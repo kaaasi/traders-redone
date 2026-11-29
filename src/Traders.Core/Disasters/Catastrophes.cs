@@ -305,9 +305,9 @@ public static class Catastrophes
     /// <summary>
     /// 0A69:0288(x, y, w, lines, count, colour, wait), its frames: for every line i = 0 … count − 1 with a non-null far pointer
     /// at DS:lines + 4i (0A69:0243) every character of the text (0A69:01AD, while strlen &gt; i, unsigned) is drawn alone into
-    /// the emptied list (<see cref="DisasterEventKind.TypeCharacter"/>), then 21FD:060D (list, flip, list), the typing sound
-    /// unless a space, the pause check 21FD:0245 and 21FD:0185(wait). No final wait (−1). The drawing is the scene's; the
-    /// rule page only follows the flips.
+    /// the emptied list (<see cref="DisasterEventKind.TypeCharacter"/>), then 21FD:060D (list, flip, list), the key click
+    /// 21A7:0054(1, 16h) unless a blank (<see cref="DisasterEventKind.Sound"/>, to the sound control), the pause check
+    /// 21FD:0245 and 21FD:0185(wait). No final wait (−1). The drawing is the scene's; the rule page only follows the flips.
     /// </summary>
     // [ORIGINAL] 0A69:0288, 0A69:0243, 0A69:01AD
     public static IEnumerable<FieldWait> TypeLines(Dgroup d, IDisasterHost host, RulePage page, DisasterTexts texts,
@@ -321,9 +321,12 @@ public static class Catastrophes
             if (offset == 0 && segment == 0) continue;
             for (int c = 0; c < texts.Length(d, offset, segment); c++)
             {
-                Emit(host, E.TypeCharacter, i, (short)c, texts.At(d, offset, segment, c));
+                byte character = texts.At(d, offset, segment, c);
+                Emit(host, E.TypeCharacter, i, (short)c, character);
                 page.Flip();
                 foreach (var f in Planting.Flip(d)) yield return f;
+                // the key click after 21FD:060D unless a blank (0A69:01F3–0207, #297)
+                if (character != (byte)' ') Emit(host, E.Sound, 1, 0x16);
                 foreach (var f in Planting.Pause(d)) yield return f;
                 foreach (var f in Planting.Retraces(wait, (short)(wait >> 15))) yield return f;
             }

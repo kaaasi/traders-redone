@@ -147,7 +147,7 @@ Befund [0E31_0003_neue_partie.md](../routines/0E31_0003_neue_partie.md), Differe
 | `4B98` | W | – | Ölvorrat des Ladens | G – `08CF:05A3` |
 | `2F26` | B | – | Obergrenze je Woche = min(30, F/2 + 3), F = Produktionsfelder aller Spieler; Bedeutung offen (BESTAND B3) | W – `0609:1178` (zweimal je Woche), RefEmu-Probe P3 |
 | `48A2` | B | – | Obergrenze je Woche = min(30, F/2 + 6); Bedeutung offen (BESTAND B3) | W – `0609:1178`, Probe P3 |
-| `48F4` | B[9·26] | – | Produktionsergebnis je Feld (4–60), Zwischenspeicher; im Roboterkampf dasselbe Raster als Kampffeld (`1E7E` u. a., BESTAND B5) | W – `22A3:0003`; S – `1E7E` |
+| `48F4` | B[9·26] | – | Produktionsergebnis je Feld (4–60), Zwischenspeicher; im Roboterkampf derselbe Puffer als Kampffeld B[26][26] bis `4B97` (`1E7E` u. a., Abschnitt „Runde 10, Spur `feld`“) | W – `22A3:0003`; S – `1E7E` |
 | `451E` / `4528` | W | – | Spielfeldursprung x = (320 − Spalten·32)/2, y = ((146 − Zeilen·22) − 14)/2 + 58 | G – `192D:0058`, Differenztest |
 | `117E` / `1180` | W | – | Tickzähler des Timer-Interrupts | G – `27C6:03C3` |
 | `5330` / `5332` | W | – | Menü-Kopie von Spalten/Zeilen | G |
@@ -703,7 +703,8 @@ Adressen der Spur `kauf` (`4BF4`, `3CB7`, `44C2`, `443E`, `48A4`, `08A2`, `0E72`
 ## Runde 10, Spur `feld` (Kampffeld `1E7E`)
 
 Befund [`1E7E_0004_kampffeld.md`](../routines/1E7E_0004_kampffeld.md); Namen in `src/Traders.Core/Robots/Field/BattleFieldLayout.cs`.
-Belege: `tests/Traders.Tests/Robots/Field/FieldCellsDifferentialTests.cs`.
+Belege: `tests/Traders.Tests/Robots/Field/FieldCellsDifferentialTests.cs`, `BattleFieldDifferentialTests.cs`,
+`tests/Traders.Tests/Ai/RobotBattlePreparationDifferentialTests.cs` (Befund `150F_012E_kampfvorbereitung.md`).
 
 | Offset | Typ | Name | Bedeutung | Beleg |
 |---|---|---|---|---|
@@ -713,3 +714,13 @@ Belege: `tests/Traders.Tests/Robots/Field/FieldCellsDifferentialTests.cs`.
 | `0F72` / `0F82` | Far[] / B[4] | `LabelText` / `LabelColour` | Beschriftungstexte / Farbe je Spieler | G – Differenztest `08F1` |
 | `0F86` | B[] | `FrameCellValue` | Zellwert je Roboterbild | G – Differenztest `08F1` |
 | `4BB6` | B[4] | `RobotFrame` | zuletzt gezeichnetes Roboterbild je Spieler | G – Differenztest `08F1` |
+| `0844` / `0848` | B[4] u | `StartX` / `StartY` | Startfeld je Spieler (Ladebild 3, 16h, 16h, 3 / 3, 3, 16h, 16h) | G – Differenztest `0004`, `150F:012E` |
+| `4478` | B[8][8] | `Plan` | Geländeplan, Zelle `8·i + j` (1 fest, 0 Loch), je Planzelle 3×3 Feldzellen | G – Differenztest `0004` |
+| `3066` | B | `HoleCount` | Zahl der Löcher des Plans (0 oder `random(30h)`) | G – Differenztest `0004` |
+| `0F32` / `0F52` / `0F62` / `0F6A` | Tabellen | `HolePieces` / `EdgeKinds` / `EdgeTileX` / `EdgeTileY` | Wandteile je Nachbarmaske; (Maske, Art) der Übergänge; Quelle x/y je Art | G – Differenztest `0004` |
+| `37B3` | B[4][4] s | `Reach` (`RobotBattlePreparation`) | Erreichbarkeit der Startfelder (1 Ecklinien, 2 vom Roboter, 0 nicht), symmetrisch per Minimum | G – Differenztest `150F:012E` |
+| `4804` | W[8][8] | `PathMap` | Wegkarte, Halbbyte je Spieler: Richtung zurück 0…7, 8 = nicht erreicht | G – Differenztest `150F:012E` |
+| `2DD5` / `2E11` | B[2][30] | `QueueX` / `QueueY` | Schlangen der Breitensuche | G – Differenztest `150F:012E` |
+| `4108` / `4109` / `4BB4` / `4BB5` | B | `NextLast` / `NextQueue` / `Last` / `Queue` | letzter Index und Nummer der Schreib- bzw. Leseschlange | G – Differenztest `150F:012E` |
+| `37C7` | B | `Flags` | Bit 0 löscht `150F:012E` | G – Differenztest `150F:012E` |
+| `07D0`–`07FC`, `0878`/`0880` | Tabellen | `DirectionStep`, `NibbleDivisor`/`Factor`/`Mask`, `CornerX`/`Y`/`XValue`/`YValue`, `DirectionX`/`Y` | Richtungen und Halbbytes der Wegkarte (Befund `150F_012E_kampfvorbereitung.md`) | G – Differenztest `150F:012E` |
