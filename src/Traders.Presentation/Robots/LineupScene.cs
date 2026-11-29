@@ -2,6 +2,7 @@ using Traders.Core.Field;
 using Traders.Core.Robots.Lineup;
 using Traders.Core.State;
 using Traders.Presentation.Field;
+using PlantingFieldScene = Traders.Presentation.Field.FieldScene;
 using Traders.Vga.Layers;
 
 namespace Traders.Presentation.Robots;
@@ -12,20 +13,20 @@ namespace Traders.Presentation.Robots;
 /// <see cref="LineupEvent"/>s – each one is a single call of the graphics layers 0A96/0A69 with the original's arguments and is
 /// appended to the command list here – and the shared requests (list, pages, objects, palette, fade, last frame) as
 /// <see cref="FieldEvent"/>s, which are played frame by frame by the output side of the field layer
-/// (<see cref="FieldScene"/>, FieldScene.Output.cs) exactly as in the planting phase. No game state is changed; the core's
+/// (<see cref="PlantingFieldScene"/>, FieldScene.Output.cs) exactly as in the planting phase. No game state is changed; the core's
 /// object fields are mirrored into the layers' records before they are read (FieldScene). Sound is not the scene's.
 /// </summary>
 public sealed class LineupScene
 {
     private readonly GraphicsLayers _gfx;
-    private readonly FieldScene _output;
+    private readonly PlantingFieldScene _output;
 
     /// <param name="layers">Graphics layers (command list, pages, atlas, objects, palettes).</param>
     /// <param name="state">The core's data segment (read only).</param>
     public LineupScene(GraphicsLayers layers, Dgroup state)
     {
         _gfx = layers;
-        _output = new FieldScene(layers, state);
+        _output = new PlantingFieldScene(layers, state);
     }
 
     public GraphicsLayers Layers => _gfx;
@@ -35,7 +36,7 @@ public sealed class LineupScene
 
     /// <summary>
     /// Starts a new frame with the keys held in it: a presenting routine in progress runs on up to its next retrace wait. Call
-    /// once per frame before the core processes the frame (see <see cref="FieldScene.NextFrame"/>).
+    /// once per frame before the core processes the frame (see <see cref="PlantingFieldScene.NextFrame"/>).
     /// </summary>
     public void NextFrame(IReadOnlyCollection<byte> held) => _output.NextFrame(held);
 
