@@ -71,10 +71,14 @@ public class CatastropheDifferentialTests(ITestOutputHelper output)
     {
         public List<string> Calls { get; } = [];
 
+        private bool _typed;
+
         public void Emit(DisasterEvent e)
         {
-            // the typed characters happen inside 0A69:0288, which the original runs as a stub here
-            if (e.Kind != DisasterEventKind.TypeCharacter) Calls.Add(e.ToString());
+            // the typed characters and their key clicks happen inside 0A69:0288, which the original runs as a stub here
+            bool click = _typed && e.Kind == DisasterEventKind.Sound;
+            _typed = e.Kind == DisasterEventKind.TypeCharacter;
+            if (!_typed && !click) Calls.Add(e.ToString());
         }
 
         public IEnumerable<FieldWait> PauseCheck(Dgroup d)
