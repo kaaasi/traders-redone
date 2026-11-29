@@ -48,6 +48,27 @@ public class CatastropheFrameDifferentialTests(ITestOutputHelper output)
     public void Catastrophe_with_four_computers_runs_in_lockstep(int week, int kind) =>
         Check(new Script(week, [], RandomFor(week, kind), []), kind);
 
+    /// <summary>
+    /// #297 (R10S-2): the sound commands of every kind frame by frame – the program's sound control on the port's requests,
+    /// at every retrace of the original and at the return the commands issued since the entry equal the original's (int 64h
+    /// function 12h, effect machine reset, timer callback and effect for every request with DS:10A5 set, among them the key
+    /// click 21A7:0054(1, 16h) of every typed character of the message 111D:0757 except blanks, 0A69:01AD).
+    /// </summary>
+    // [DIFFERENTIAL] 0A69:01AD – key click per typed character of the message window (sound commands)
+    [GameDataTheory]
+    [InlineData(3, 0)]
+    [InlineData(3, 1)]
+    [InlineData(3, 2)]
+    public void Catastrophe_sound_commands_match_the_original_frame_by_frame(int week, int kind)
+    {
+        var script = new Script(week, [], RandomFor(week, kind), []);
+        var r = Run(script, sound: true);
+        output.WriteLine($"{script}: kind {r.Kind}, retraces {r.Retraces}, typed {r.Typed}, sound commands {r.SoundCommands}");
+        Assert.Equal(kind, r.Kind);
+        Assert.True(r.Typed > 0, "no character typed");
+        Assert.True(r.SoundCommands > 0, "no sound command");
+    }
+
     public static TheoryData<int, int> Humans() => new()
     {
         { 3, 0 }, { 4, 1 }, { 5, 2 },

@@ -148,6 +148,15 @@ des Originals wartet der Port sein Bild, Datensegment (außer den Bytes der Ausg
 `DS:10D2` und Zahl der Ziehungen gleich, bei der Rückkehr erneut. Fälle: keine, Art 0, 1, 2 mit vier Computern und je eine Art mit
 einem Menschen (Steuerung 4, Ins bestätigt die Warteschleife); die Art liest der Test aus dem Original (Eintritt `0264`/`03B7`/`0519`).
 Gegenproben lokal rot: Wartezeit je Zeichen 2 statt 3; `21FD:0590` ohne Wartebilder. Nicht geprüft: Pause (P) mitten in der Routine.
+**Tonbefehle (#297, R10S-2):** `Catastrophe_sound_commands_match_the_original_frame_by_frame` (Art 0, 1, 2, Woche 3, vier Computer;
+Harness mit `sound: true`): die Tonanfragen des Ports laufen über `SoundRequests.Disasters` auf `ProgramSound` (Treiberantwort 0 wie
+der RefEmu), an jedem Rücklauf und bei der Rückkehr ist die Befehlsfolge seit dem Eintritt gleich der des Originals
+(`OriginalSoundRecorder`: `int 64h`, Effektmaschine, Rückruf). Befund: `0A69:01AD` ruft nach `21FD:060D` bei Zeichen ≠ 20h
+`21A7:0054(1, 16h)` (`0A69:01F3–0207`); in `TypeLines` fehlte dieser Klick (auch die Szene spielt ihn nicht), also nach dem
+`Effect 0000` vor der Meldung kein `int 64h 12h`, `EffectsReset`, Rückruf, `Effect 0016` (mit `DS:10A5` ≠ 0, nach R9-Zeitbasis im
+Bild des ersten Zeichens). Ohne die Behebung rot in allen drei Fällen beim ersten Zeichen der Meldung; behoben: `TypeLines` meldet den
+Klick als `DisasterEventKind.Sound(1, 16h)` an der Stelle des Originals. In `CatastropheDifferentialTests`/`StarShowDifferentialTests`
+(`0A69:0288` dort Stummel) zählt der Klick nach einem getippten Zeichen wie das Zeichen selbst nicht mit.
 Bild (Teil 2): `Catastrophe_scene_matches_the_original_frame_by_frame` (Art 0, 1, 2 mit vier Computern in Woche 3, Art 2 mit einem
 Menschen in Woche 4): an jedem Rücklauf und bei der Rückkehr VRAM-Ebenen, DAC, CRTC-Start und Befehlsliste `DS:15BA` der Szene gleich
 dem Original; die Szene wartet ihre Rückläufe in den Bildern des Kerns. Gegenproben lokal rot: Sternfarbe fest 9; getipptes Zeichen
