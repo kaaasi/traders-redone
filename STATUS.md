@@ -482,6 +482,19 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `141D:0E67` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs` | ✅ |
 | `141D:0ED7` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs` | ✅ |
 | `141D:0F01` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs` | ✅ |
+| `150F:1B56` | [150F_1B56_kampfstufe.md](docs/routines/150F_1B56_kampfstufe.md) | `src/Traders.Core/Robots/Shared/RobotHelpers.cs` | `RobotHelpersDifferentialTests.cs` | ✅ |
+| `16D6:000E` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs`, `RobotPurchaseGameDifferentialTests.cs` | ✅ |
+| `16D6:0067` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
+| `16D6:01ED` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
+| `16D6:02F7` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
+| `16D6:037C` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
+| `16D6:0499` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
+| `16D6:057C` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
+| `16D6:05DB` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
+| `16D6:06F6` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs`, `RobotPurchaseGameDifferentialTests.cs` | ✅ |
+| `16D6:074B` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
+| `16D6:0823` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
+| `16D6:08D6` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
 | `1777:000C` | [1777_000C_main.md](docs/routines/1777_000C_main.md) | `src/Traders.Core/Phases/ProgramLoop.cs`, `src/Traders.Core/Phases/ProgramMachine.cs`, `src/Traders.Core/Phases/ProgramSound.cs`, `src/Traders.Core/Phases/ProgramSteps.cs`, `src/Traders.Core/Trade/TradeRules.cs` | `ProgramHumanDifferentialTests.cs`, `ProgramMachineDifferentialTests.cs` | ✅ |
 | `1777:01F8` | [1777_01F8_wochenschleife.md](docs/routines/1777_01F8_wochenschleife.md) | `src/Traders.Core/Phases/PhaseMachine.cs`, `src/Traders.Core/Phases/WeekLoop.cs` | `ProgramHostTests.cs`, `MultiWeekDifferentialTests.cs`, `MultiWeekRound7DifferentialTests.cs`, `MultiWeekScreenDifferentialTests.cs`, `PhaseMachineDifferentialTests.cs` | ✅ |
 | `1777:02DC` | [1777_02DC_wochenpreise.md](docs/routines/1777_02DC_wochenpreise.md) | `src/Traders.Core/Rules/WeeklyPrices.cs` | `WeeklyRulesDifferentialTests.cs` | ✅ |
@@ -529,7 +542,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `192D:08E7` | [192D_00C5_menueszene.md](docs/routines/192D_00C5_menueszene.md) | `src/Traders.Presentation/Menus/MenuScene.cs` | `MenuSceneDifferentialTests.cs` | ✅ |
 | `192D:0935` | [192D_00C5_menueszene.md](docs/routines/192D_00C5_menueszene.md) | `src/Traders.Presentation/Menus/MenuScene.cs` | `MenuSceneDifferentialTests.cs` | ✅ |
 | `192D:09B0` | [192D_00C5_menueszene.md](docs/routines/192D_00C5_menueszene.md) | `src/Traders.Presentation/Menus/MenuScene.cs` | `MenuSceneDifferentialTests.cs` | ✅ |
-| `192D:0A05` | [192D_0007_menues.md](docs/routines/192D_0007_menues.md) | `src/Traders.Core/Menus/MainMenu.cs` | `MainMenuDifferentialTests.cs` | ✅ |
+| `192D:0A05` | [192D_0007_menues.md](docs/routines/192D_0007_menues.md) | `src/Traders.Core/Menus/MainMenu.cs` | `HostSettingsNewGameDifferentialTests.cs`, `MainMenuDifferentialTests.cs` | ✅ |
 | `192D:0A26` | [192D_00C5_menueszene.md](docs/routines/192D_00C5_menueszene.md) | `src/Traders.Presentation/Menus/MenuScene.cs` | `MenuSceneDifferentialTests.cs` | ✅ |
 | `192D:0AB4` | [192D_0007_menues.md](docs/routines/192D_0007_menues.md) | `src/Traders.Core/Menus/MainMenu.cs` | `MainMenuDifferentialTests.cs` | ✅ |
 | `192D:0C08` | [192D_0007_menues.md](docs/routines/192D_0007_menues.md) | `src/Traders.Core/Menus/MainMenu.cs` | `MainMenuDifferentialTests.cs` | ✅ |
@@ -621,6 +634,9 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `1C68:02ED` | [1C68_000B_roboterphase.md](docs/routines/1C68_000B_roboterphase.md) | `src/Traders.Core/Robots/Purchase/RobotPurchaseRules.cs` | `RobotPurchaseRulesDifferentialTests.cs` | ✅ |
 | `1C68:03C8` | [1C68_000B_roboterphase.md](docs/routines/1C68_000B_roboterphase.md) | `src/Traders.Core/Robots/Purchase/RobotPurchaseRules.cs` | `RobotPurchaseRulesDifferentialTests.cs` | ✅ |
 | `1C68:0641` | [1C68_000B_roboterphase.md](docs/routines/1C68_000B_roboterphase.md) | `src/Traders.Core/Robots/Purchase/RobotPurchaseRules.cs` | `RobotPurchaseRulesDifferentialTests.cs` | ✅ |
+| `1C68:0A28` | [1C68_0A28_roboterhilfen.md](docs/routines/1C68_0A28_roboterhilfen.md) | `src/Traders.Core/Robots/Shared/RobotHelpers.cs` | `RobotHelpersDifferentialTests.cs` | ✅ |
+| `1C68:0AB0` | [1C68_0A28_roboterhilfen.md](docs/routines/1C68_0A28_roboterhilfen.md) | `src/Traders.Core/Robots/Shared/RobotHelpers.cs` | `RobotHelpersDifferentialTests.cs` | ✅ |
+| `1C68:0B02` | [1C68_0A28_roboterhilfen.md](docs/routines/1C68_0A28_roboterhilfen.md) | `src/Traders.Core/Robots/Shared/RobotHelpers.cs` | `RobotHelpersDifferentialTests.cs` | ✅ |
 | `1DEF:000C` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs`, `src/Traders.Core/Extra/ExtraStep.cs` | `ProgramHostTests.cs`, `ExtraDifferentialTests.cs`, `ExtraFrameDifferentialTests.cs` | ✅ |
 | `1DEF:00DB` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs` | ✅ |
 | `1DEF:0105` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs`, `ExtraFrameDifferentialTests.cs` | ✅ |
@@ -635,6 +651,12 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `1DEF:06F8` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs` | ✅ |
 | `1DEF:0751` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs` | ✅ |
 | `1DEF:07AD` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs` | ✅ |
+| `1E7E:0004` | [1E7E_0004_kampffeld.md](docs/routines/1E7E_0004_kampffeld.md) | – | – | 🔍 |
+| `1E7E:083F` | [1E7E_0004_kampffeld.md](docs/routines/1E7E_0004_kampffeld.md) | `src/Traders.Core/Robots/Field/FieldCells.cs` | `FieldCellsDifferentialTests.cs` | ✅ |
+| `1E7E:0870` | [1E7E_0004_kampffeld.md](docs/routines/1E7E_0004_kampffeld.md) | `src/Traders.Core/Robots/Field/FieldCells.cs` | `FieldCellsDifferentialTests.cs` | ✅ |
+| `1E7E:088D` | [1E7E_0004_kampffeld.md](docs/routines/1E7E_0004_kampffeld.md) | `src/Traders.Core/Robots/Field/FieldCells.cs` | `FieldCellsDifferentialTests.cs` | ✅ |
+| `1E7E:08F1` | [1E7E_0004_kampffeld.md](docs/routines/1E7E_0004_kampffeld.md) | `src/Traders.Core/Robots/Field/FieldCells.cs` | `FieldCellsDifferentialTests.cs` | ✅ |
+| `1E7E:0DB3` | [1E7E_0004_kampffeld.md](docs/routines/1E7E_0004_kampffeld.md) | `src/Traders.Core/Robots/Field/FieldCells.cs` | `FieldCellsDifferentialTests.cs` | ✅ |
 | `1F63:000F` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `ProgramHostTests.cs`, `FatMikeDifferentialTests.cs`, `FatMikeFrameDifferentialTests.cs` | ✅ |
 | `1F63:01B2` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs` | ✅ |
 | `1F63:0305` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs`, `FatMikeFrameDifferentialTests.cs` | ✅ |
@@ -822,16 +844,16 @@ Status: ✅ portiert mit eigenem Differenztest (`[DIFFERENTIAL]`) · 🟢 portie
 | `12C8` | 0x950 | 12 | 0 | 0 | 0 |
 | `135D` | 0xC00 | 14 | 14 | 14 | 14 |
 | `141D` | 0xF20 | 17 | 17 | 17 | 17 |
-| `150F` | 0x1C70 | 41 | 0 | 0 | 0 |
-| `16D6` | 0xA10 | 12 | 0 | 0 | 0 |
+| `150F` | 0x1C70 | 41 | 1 | 1 | 1 |
+| `16D6` | 0xA10 | 12 | 12 | 12 | 12 |
 | `1777` | 0x540 | 4 | 4 | 4 | 4 |
 | `17CB` | 0xA10 | 9 | 9 | 9 | 9 |
 | `186C` | 0xC10 | 19 | 7 | 2 | 2 |
 | `192D` | 0x1D60 | 74 | 55 | 55 | 55 |
 | `1B03` | 0x1650 | 44 | 44 | 44 | 44 |
-| `1C68` | 0x1870 | 40 | 8 | 5 | 5 |
+| `1C68` | 0x1870 | 40 | 11 | 8 | 8 |
 | `1DEF` | 0x8F0 | 14 | 14 | 14 | 14 |
-| `1E7E` | 0xE50 | 19 | 0 | 0 | 0 |
+| `1E7E` | 0xE50 | 19 | 6 | 5 | 5 |
 | `1F63` | 0x1500 | 27 | 27 | 27 | 27 |
 | `20B3` | 0xD80 | 27 | 27 | 27 | 27 |
 | `218B` | 0x1C0 | 5 | 5 | 5 | 5 |
@@ -847,7 +869,7 @@ Status: ✅ portiert mit eigenem Differenztest (`[DIFFERENTIAL]`) · 🟢 portie
 | `2850` | 0x8A0 | 1 | 0 | 0 | 0 |
 | `28DA` | 0x10 | 0 | 0 | 0 | 0 |
 | `28DB` | 0x10 | 0 | 0 | 0 | 0 |
-| **Summe** | **0x28DC0** | **891** | **662** | **648** | **648** |
+| **Summe** | **0x28DC0** | **891** | **684** | **669** | **669** |
 
 ### FXDRIVER.EXE (`[ORIGINAL-FX]`, Offset im entpackten Abbild)
 

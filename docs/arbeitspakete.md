@@ -58,7 +58,7 @@ Routinen ≈ 18 900 (Kauf 55 ≈ 9 000 mit 1 Aufrufstelle von `random`, Feld und
 | `1C68:006B` „kämpft jemand?“ | Ergebnis `bool` (AL ≠ 0) im Ergebnis des Kauf-Handlers; schreibt `DS:37AA` | Spur 1 |
 | Kauf-KI `16D6:000E` und `16D6:06F6` | reine Funktionen auf `Dgroup` + `OriginalRandom` (eine Aufrufstelle von `random` laut Graph), ohne Bild; `000E` gerufen aus dem Kauf-Handler an `1C68:00CB`, `06F6` aus `1C68:00FC` an `1C68:0127` (schreibt `[bx+37C3]` über `074B`/`08D6`, Steuerbits der Computer im Kaufbildschirm, R10PL-1) | Spur 2 |
 | Hilfsroutinen `1C68:0A28`/`0AB0`/`0B02`, `150F:1B56` | `public static` auf `Dgroup`, ohne Bild, in `src/Traders.Core/Robots/Shared/` (Vorab-PR Spur 2); `0A28`/`0AB0` von `16D6` und `1C68:0515`/`0681`/`0812` (nicht in R11), `0B02` von `16D6:0823`, `1C68:0E87` und in R11 `0EDE:16D2`, `1B56` von `16D6:0067` und in R11 `0EDE:051C`/`16D2` gerufen (R10PL-1, R10PL-4) | Spur 2 |
-| Kampffeld `DS:48F4` | 9 × 26 Byte (Zeile × Spalte wie `22A3`, `DATENLAYOUT.md` §4), Arbeitsdaten `54xx` des Feldes; `1E7E:0004` füllt es, danach nur lesend außer durch Routinen der Spur 3 | Spur 3 |
+| Kampffeld `DS:48F4` | 26 × 26 Byte (berichtigt 29.11.2026, Beleg `routines/1E7E_0004_kampffeld.md`; Plan nannte 9 × 26), Arbeitsdaten `54xx` des Feldes; `1E7E:0004` füllt es, danach nur lesend außer durch Routinen der Spur 3 | Spur 3 |
 | Feld-Hilfen `1E7E:083F`/`0870`/`088D`/`08F1`/`0DB3` | `public static` auf `Dgroup` in `src/Traders.Core/Robots/Field/` (Vorab-PR Spur 3); **Zeichenanteile als Befehlsliste** (`0DB3` ruft `0A96:0311` Typ 7 vor dem Schreiben des Rasters, `08F1` zusätzlich `0A96:0525` Typ 12; R10PL-2), Befehle gehen an den Aufrufer zurück; gerufen von `0535:041F` (`083F`/`0870`/`088D`) und in R11 `0EDE:11DA`/`136C`/`189C` (nicht `0870`, R10PL-4) | Spur 3 |
 | Kampfvorbereitung `150F:012E`, `150F:0406` | Teilschritt-Handler für den Aufruf aus `1C68:000B` **und** daneben `public static` auf `Dgroup` (rein, kein Zufall); R11 ruft `012E` erneut aus `0EDE:0362`, `0406` aus `150F:100B` (R10PL-4) | Spur 3 |
 | Aufstellungshilfen `0535:095C`/`0AE1`/`0B3F`/`0B8D`, `0EDE:1EA8`/`1F3F`, `1C68:0E87`, `0EDE:0322`/`1826` | öffentlich aufrufbar (R11 nutzt sie im Kampf); Zeichenanteile als Befehlsliste der Szene | 4 bzw. 1 |
@@ -119,7 +119,7 @@ Routinen ≈ 18 900 (Kauf 55 ≈ 9 000 mit 1 Aufrufstelle von `random`, Feld und
 - **Abnahme:** alle drei Läufe grün; Gegenprobe im Review (Ziehung ausgelassen, Vergleich vorzeichenlos statt mit Vorzeichen,
   Spielerschleife ab 1 statt 0 → rot).
 - **Abhängigkeiten:** keine. Größe ≈ 3 000 Byte.
-- **Status:** –
+- **Status:** Teil 1 gemergt (#292). Teile 2–3 fertig auf `paket/kauf-ki-2` (#306), wartet auf Erstreview.
 
 ## 3 `feld` – Kampffeld `1E7E:0004` und Kampfvorbereitung der KI `150F:012E`
 
@@ -136,7 +136,7 @@ Routinen ≈ 18 900 (Kauf 55 ≈ 9 000 mit 1 Aufrufstelle von `random`, Feld und
 - **Abnahme:** alle drei Läufe grün; Raster, `DS:10D2` und Ziehungszahl gleich, Befehlsliste der Feld-Hilfen gleich, Szene pixelgenau je Bild; Gegenprobe im Review (zwei Ziehungen vertauscht,
   Raster um eine Spalte verschoben, Abbruchbedingung `<` statt `<=` → rot).
 - **Abhängigkeiten:** keine. Größe ≈ 3 900 Byte.
-- **Status:** –
+- **Status:** Teil 1 (Vorab-PR) fertig, PR #291 (Claude): Befund `1E7E_0004_kampffeld.md`, Feld-Hilfen `0DB3`/`083F`/`0870`/`088D`/`08F1` mit Differenztests. Abweichung zum Plan: Kampffeld `DS:48F4` ist 26 × 26 Byte (nicht 9 × 26), Beleg im Befund. Teile 2–4 nach dem Merge auf `paket/feld-2`.
 
 ## 4 `aufstellung` – Aufstellung `0535` mit Aufstellungs-KI `12C8`
 
@@ -171,6 +171,18 @@ Routinen ≈ 18 900 (Kauf 55 ≈ 9 000 mit 1 Aufrufstelle von `random`, Feld und
   Hintergrundlauf meldet Ende vor Testende → rot).
 - **Abhängigkeiten:** keine; vor Spur 0 mergen (Spur 0 erweitert `App/**`).
 - **Status:** –
+
+## Nachträge (Leitstelle)
+
+- **29.11.2026 – Fixläufe außerhalb des Plans** (Anweisung des Nutzers 29.11.2026, `prozess/zusammenarbeit.md` §4), gefunden von der
+  #275-Probe der Spur 5:
+  - `fix/einstellungen-feldguete` (PR #300, Claude Opus): #296 (Feldgüte `DS:45DA` nach Einstellungsmenü) und #75 B1; Dateigrenzen
+    nach Ursache, im PR begründet. Ergebnis: Lesart „Tastenplanung der Probe in Wanduhrzeit, kein Portfehler“, `beleg-strittig`,
+    Entscheidung nach Erstreview.
+  - `fix/ton-woche9` (Claude Opus): #297 (Tonbefehle nach `Effect 0000` fehlen im Host; früherer Fall Woche 4, Aufruf 4 laut #300).
+  - Spur 5 übernimmt danach die Tastenplanung der Probe (Rückläufe) und entfernt den Skip.
+- **29.11.2026 – #283** (Abdeckungsgrafik, Nutzerauftrag außerhalb der Runde): Fixlauf (Sonnet) für B1/B2, Delta-Prüfung Leitstelle.
+- **29.11.2026 – Kampffeld 26 × 26** (Spur 3, Review `reviews/2026-11-29-r10-feld-vorab.md`, P3 #301).
 
 ## Entscheidungen des Nutzers (Runde 10, 28.11.2026)
 
