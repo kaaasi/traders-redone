@@ -635,6 +635,28 @@ Spur `kauf`; hier nur gelesen. Beleg: `tests/Traders.Tests/Robots/Shared/RobotHe
 | `2F01` | B[4] s | `OwnedUpgrade` | besessener Posten der Gruppe 8–11 (0–3), `0xFF` = keiner | G – `1C68:0A28` (gelesen) |
 | `40E7` | B[4] | `BattleLevel` | 0, solange `376C[p·4]` ≤ 5 (ohne Vorzeichen), sonst `(T2·4 + T3 + T4 + T5) / 7` mit `Tk = 43CE[p·6+k]/10` | G – `150F:1B56` (indiziert geschrieben), gelesen `16D6:015C` |
 
+**Kauf-KI `16D6` (Teil 2):** Befund [`16D6_000E_roboterkauf_ki.md`](../routines/16D6_000E_roboterkauf_ki.md), Namen (vorläufig)
+in `src/Traders.Core/Ai/RobotPurchaseLayout.cs`; Beleg `tests/Traders.Tests/Ai/RobotPurchase*DifferentialTests.cs`. Gelesene
+Adressen der Spur `kauf` (`4BF4`, `3CB7`, `44C2`, `443E`, `48A4`, `08A2`, `0E72`, `3320`, `43B2`) dort.
+
+| Offset | Typ | Name | Bedeutung (vermutet) | Beleg |
+|---|---|---|---|---|
+| `4610` | W[4][8], Schritt 16 | `PlanCount` | geplante Stückzahl je Lagerposten 0–7 | G – `16D6:0067`, `0499` |
+| `2E7E` | B[4][3] | `PlanPartLevel` | geplante Stufe 1–6 je Teilepaar, 0 keine | G – `16D6:02F7` |
+| `3D1E` | B[4] s | `PlanType` | geplanter Robotertyp 0–3, `FF` keiner | G – `16D6:0067`, `057C` |
+| `2E5C` | W[8] | `PlanPrice` | `1C68:0A28(0..7)` des Spielers am Zug | G – `16D6:0067` |
+| `2E6C` | W[8] | `PlanCredit` | vorhandene Einheiten der Posten 1–7 (Felder 19–25), zuerst verbraucht; `[0]` unbenutzt | G – `16D6:0067`, `0499` |
+| `2E56` | W[3] | `PartCredit` | schon gebuchter Preis je Teilepaar | G – `16D6:01ED`, `02F7` |
+| `2E7C` | W | `TypeCredit` | schon gebuchter Preis des Typs | G – `16D6:037C`, `057C` |
+| `2E8A` | D | `PlanMoney` | Restgeld beim Planen | G – `16D6:01ED`, `037C` |
+| `458A` | B[4][12] | `ShoppingList` | Einkaufsliste, Abschluss 0 | G – `16D6:05DB` |
+| `301E` | B[4] | `ListIndex` | Stelle in der Liste | G – `16D6:000E`, `074B` |
+| `3009` | B[4] s | `TargetItem` | angesteuerter Posten = `ShoppingList[ListIndex]` | G – `16D6:000E`, `074B` |
+| `451A` | B[4] | `TargetShop` | Theke 0–4 mit `TargetItem`, 5 keine | G – `16D6:08D6` |
+| `2E4E` | W[4] | `TargetX` | Ziel-x vor der Theke, gerade | G – `16D6:08D6` |
+| `0898`/`089D` | B[5] s | `ShopFirstItem`/`ShopLastItem` | Postenbereich je Theke (Ladebild 0/0, 12/32, 1/3, 4/4, 5/11) | G – `16D6:074B`, `08D6` |
+| `08B2`/`08B4` | W[5], Schritt 4 | `ShopLeft`/`ShopRight` | x-Grenzen je Theke | G – `16D6:08D6` |
+
 ## Runde 10, Spur `feld` (Kampffeld `1E7E`)
 
 Befund [`1E7E_0004_kampffeld.md`](../routines/1E7E_0004_kampffeld.md); Namen in `src/Traders.Core/Robots/Field/BattleFieldLayout.cs`.
