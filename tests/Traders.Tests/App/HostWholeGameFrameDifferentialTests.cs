@@ -68,14 +68,17 @@ public class HostWholeGameFrameDifferentialTests
     }
 
     /// <summary>
-    /// Keys of the settings menu after the second main menu pass (offset in frames after the pass, key): F7 opens the settings,
+    /// Keys of the settings menu after the second main menu pass (offset in retraces 0D73:00D3 after the pass, key): F7 opens the settings,
     /// F2 raises the target 20000 → 30000 → 40000 → 50000 → 10000 (192D:0C34, wrapping above 50000), RETURN leaves the settings;
-    /// the RETURN that starts the game follows in the plan of the menu.
+    /// the RETURN that starts the game follows in the plan of the menu. Timed in retraces on both sides, not in wall-clock time:
+    /// the original's redraw of the main menu after the settings (192D:0A20) costs computing time the port does not have, so
+    /// keys at fixed 1/70 s steps would reach the original after fewer main menu passes (finding in
+    /// docs/routines/192D_0007_menues.md, #296 closed as no port defect).
     /// </summary>
     private static readonly (int Delay, byte Key)[] LowestTargetKeys =
         [(0, MenuKeys.F7), (80, MenuKeys.F2), (100, MenuKeys.F2), (120, MenuKeys.F2), (140, MenuKeys.F2), (180, MenuKeys.Enter)];
 
-    /// <summary>Frames after the second pass until RETURN starts the game when the settings menu came first.</summary>
+    /// <summary>Retraces after the second pass until RETURN starts the game when the settings menu came first.</summary>
     private const int SettingsStartDelay = 260;
 
     private sealed record Outcome(ProgramHost Host, OriginalProgram Original, Dictionary<(int Week, int Call), int> Frames,
@@ -157,12 +160,14 @@ public class HostWholeGameFrameDifferentialTests
     /// phase is a declared stand-in, <see cref="Traders.App.Deviations.RobotPhaseSkip"/>, 18 skips), the end check, the end screens, the
     /// end music, the key, the teardown 1777:018C and the program's exit with <c>--original-ende</c> are equal to the RefEmu:
     /// week, random state DS:10D2, data segment (the target DS:08F4 unchanged at 10000), picture, sound commands.
+    /// Open: #297 (sound commands of the catastrophe message at week 10, call 4), the probe is skipped until the fix run
+    /// (PR #303) is merged; the finding of #296 (key timing in wall-clock time, no port defect) is handled by the key plan in retraces.
     /// Time limit: <see cref="RegularMaxFrames"/> frames (about 220 000 are needed; roughly 7 minutes).
     /// Counter-checks (local, review): the target set to 0 behind the game's back (the weeks 2 to 17 not played → the end week
     /// is 2 and the test fails on the week), F2 pressed only three times (target 50000, the game does not end by week 17 →
     /// red), the end check's wealth comparison replaced by `&gt;` → red at the end check.
     /// </summary>
-    [Fact(Skip = "Open finding, see handover of PR #293: with the settings menu (F7) the field qualities DS:45DA.. (11 bytes) differ at the week report of week 0 although the random state is equal; without it (default target 20000, RETURN only) the sound commands differ in week 9, call 4 (original: query, EffectsReset, Effect 0016 more than the host at that frame). Needs a fix run (zusammenarbeit.md section 4); needs original data like a GameDataFact.")]
+    [Fact(Skip = "Open finding #297 (fix run fix/ton-woche9, PR #303): with the keys timed in retraces the weeks 0 to 9 are equal to the RefEmu; at week 10, call 4 (host frame 121326, sound command 43354) the original issues Effect 0000, int 64h 12h, EffectsReset, callback, Effect 0016 and the host ends after Effect 0000. Remove this Skip when #297 is fixed (needs original data like a GameDataFact, about 7 minutes).")]
     public void Whole_game_to_the_lowest_regular_target_runs_frame_by_frame_to_the_teardown()
     {
         var r = Play(EndBy.Regular, endWeek: RegularEndWeek, returnToMenu: false, human: false, maxFrames: RegularMaxFrames);
@@ -211,7 +216,10 @@ public class HostWholeGameFrameDifferentialTests
         var sound = new OriginalSoundRecorder(p);
         var plan = human ? HumanMenuPlan : ComputerMenuPlan;
         bool settings = endBy == EndBy.Regular;
-        int emuPasses = 0;
+        int emuPasses = 0, emuRetraces = 0, emuAnchor = -1;
+        bool keyPlan = settings;
+        var emuDown = new Dictionary<byte, int>();
+        var settingsKeys = LowestTargetKeys.Append((SettingsStartDelay, MenuKeys.Enter)).ToArray();
         ushort menu = p.Segment(0x192D);
         foreach (ushort site in new ushort[] { 0x0345, 0x1AAD })
             p.Machine.AddCodeHook(menu, site, m =>
@@ -219,12 +227,38 @@ public class HostWholeGameFrameDifferentialTests
                 emuPasses++;
                 foreach (var (n, key) in plan)
                     if (n == emuPasses && !(settings && key == MenuKeys.Enter)) m.ScheduleKey(m.Seconds + 0.001, key, MenuHold / 70.0);
-                if (settings && emuPasses == 2)
+                if (settings && emuPasses == 2) emuAnchor = emuRetraces;
+            });
+        if (settings)
+        {
+            // keys of the settings menu in retraces: written to the key table at the end of the retrace wait, released when
+            // the menu waits for the release (as HostSettingsNewGameDifferentialTests, the finding of #296)
+            void SetKey(byte sc, byte v) => p.WriteByte((ushort)(DgroupLayout.KeyState + sc), v);
+            p.Machine.AddCodeHook(p.Segment(RetraceSegment), RetraceEntry, _ => emuRetraces++);
+            p.Machine.AddCodeHook(p.Segment(RetraceSegment), RetraceEnd, _ =>
+            {
+                if (!keyPlan || emuAnchor < 0) return;
+                int r = emuRetraces - 1 - emuAnchor;
+                foreach (var (k, until) in emuDown.ToArray())
+                    if (until <= r)
+                    {
+                        SetKey(k, 0);
+                        emuDown.Remove(k);
+                    }
+                foreach (var (_, key) in settingsKeys.Where(x => x.Item1 == r))
                 {
-                    foreach (var (delay, key) in LowestTargetKeys) m.ScheduleKey(m.Seconds + 0.001 + delay / 70.0, key, MenuHold / 70.0);
-                    m.ScheduleKey(m.Seconds + 0.001 + SettingsStartDelay / 70.0, MenuKeys.Enter, MenuHold / 70.0);
+                    SetKey(key, 1);
+                    emuDown[key] = r + MenuHold;
                 }
             });
+            foreach (var (off, _) in Traders.Tests.Menus.MenuHarness.WaitEdges192D)
+                p.Machine.AddCodeHook(menu, off, _ =>
+                {
+                    if (!keyPlan) return;
+                    foreach (byte k in emuDown.Keys) SetKey(k, 0);
+                    emuDown.Clear();
+                });
+        }
         // bytes the loader and the C start-up set before main: host values (as in ProgramHostTests)
         new RefEmuProgramOracle(p).RunToCallSite(ProgramLoop.Step(1));
         var image = ProgramSteps.InitialState(File.ReadAllBytes(TestGameData.Dos("T.EXE"))).Bytes;
@@ -236,27 +270,38 @@ public class HostWholeGameFrameDifferentialTests
         ushort main = p.Segment(ProgramLoop.Segment);
         p.Machine.Run(40_000_000_000, m => m.Cpu.Cs == loop && m.Cpu.IP == call3);
         Assert.True(p.Machine.Cpu.Cs == loop && p.Machine.Cpu.IP == call3 && p.Week == 0, "original did not reach call 3 of week 0");
+        keyPlan = false;
 
         var stub = new StubSoundHost();
         var host = new ProgramHost(Dir, new RecordedClock([clock]), new NoSaveFile(), skipRobotPhase: true, returnToMenu, stub);
         var holds = new List<(long From, long To, byte Key)>();
+        var settingsHeld = new Dictionary<byte, int>(); // settings keys by retrace of the host: key -> retrace of its release
+        int hostAnchor = -1;
         int planned = 0;
         long f = 0;
         for (; f < 5000; f++)
         {
             int passes = host.Menu.Menu?.RandomCalls.Count(c => c.Argument == 1) ?? 0;
             for (; planned < plan.Length && host.Machine.NextStep == ProgramLoop.MainMenu && passes >= plan[planned].Passes; planned++)
-            {
-                if (settings && plan[planned].Key == MenuKeys.Enter)
-                {
-                    foreach (var (delay, key) in LowestTargetKeys) holds.Add((f + delay, f + delay + MenuHold, key));
-                    holds.Add((f + SettingsStartDelay, f + SettingsStartDelay + MenuHold, MenuKeys.Enter));
-                }
-                else
+                if (!(settings && plan[planned].Key == MenuKeys.Enter))
                     holds.Add((f, f + MenuHold, plan[planned].Key));
-            }
-            host.Frame(f, holds.Where(h => f >= h.From && f < h.To).Select(h => h.Key).ToList());
+            int before = host.Retraces.Count;
+            host.Frame(f, settings ? settingsHeld.Keys.ToList() : holds.Where(h => f >= h.From && f < h.To).Select(h => h.Key).ToList());
             if (host.Machine.WeekMachine is { NextStep: WeekSteps.ReportCall, Status: PhaseStatus.Waiting }) break;
+            if (!settings) continue;
+            // retrace timing as the original: the second main menu pass is the anchor, a poll frame without a retrace means the
+            // menu waits for the release of a handled key
+            if (hostAnchor < 0 && (host.Menu.Menu?.RandomCalls.Count(c => c.Argument == 1) ?? 0) >= 2) hostAnchor = before;
+            if (hostAnchor < 0) continue;
+            if (host.Retraces.Count == before)
+            {
+                settingsHeld.Clear();
+                continue;
+            }
+            int r = host.Retraces.Count - 1 - hostAnchor;
+            foreach (var (k, until) in settingsHeld.ToArray())
+                if (until <= r) settingsHeld.Remove(k);
+            foreach (var (_, key) in settingsKeys.Where(x => x.Item1 == r)) settingsHeld[key] = r + MenuHold;
         }
         Assert.True(host.Machine.WeekMachine is { NextStep: WeekSteps.ReportCall, Status: PhaseStatus.Waiting, Week: 0 }, "host did not reach the week report");
         Assert.Equal(human ? 0 : 1, host.Core.U8(DgroupLayout.IsComputer));
