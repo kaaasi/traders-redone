@@ -635,6 +635,7 @@ Belege: `tests/Traders.Tests/Robots/Field/FieldCellsDifferentialTests.cs`.
 | `0F72` / `0F82` | Far[] / B[4] | `LabelText` / `LabelColour` | Beschriftungstexte / Farbe je Spieler | G – Differenztest `08F1` |
 | `0F86` | B[] | `FrameCellValue` | Zellwert je Roboterbild | G – Differenztest `08F1` |
 | `4BB6` | B[4] | `RobotFrame` | zuletzt gezeichnetes Roboterbild je Spieler | G – Differenztest `08F1` |
+
 ## Runde 10, Spur `aufstellung` (Aufstellungs-KI `12C8`)
 
 Befund [`12C8_000B_aufstellung_ki.md`](../routines/12C8_000B_aufstellung_ki.md); Namen in `src/Traders.Core/Ai/RobotLineupLayout.cs`
