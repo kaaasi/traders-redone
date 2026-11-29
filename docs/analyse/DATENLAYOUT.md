@@ -147,7 +147,7 @@ Befund [0E31_0003_neue_partie.md](../routines/0E31_0003_neue_partie.md), Differe
 | `4B98` | W | – | Ölvorrat des Ladens | G – `08CF:05A3` |
 | `2F26` | B | – | Obergrenze je Woche = min(30, F/2 + 3), F = Produktionsfelder aller Spieler; Bedeutung offen (BESTAND B3) | W – `0609:1178` (zweimal je Woche), RefEmu-Probe P3 |
 | `48A2` | B | – | Obergrenze je Woche = min(30, F/2 + 6); Bedeutung offen (BESTAND B3) | W – `0609:1178`, Probe P3 |
-| `48F4` | B[9·26] | – | Produktionsergebnis je Feld (4–60), Zwischenspeicher; im Roboterkampf dasselbe Raster als Kampffeld (`1E7E` u. a., BESTAND B5) | W – `22A3:0003`; S – `1E7E` |
+| `48F4` | B[9·26] | – | Produktionsergebnis je Feld (4–60), Zwischenspeicher; im Roboterkampf derselbe Puffer als Kampffeld B[26][26] bis `4B97` (`1E7E` u. a., Abschnitt „Runde 10, Spur `feld`“) | W – `22A3:0003`; S – `1E7E` |
 | `451E` / `4528` | W | – | Spielfeldursprung x = (320 − Spalten·32)/2, y = ((146 − Zeilen·22) − 14)/2 + 58 | G – `192D:0058`, Differenztest |
 | `117E` / `1180` | W | – | Tickzähler des Timer-Interrupts | G – `27C6:03C3` |
 | `5330` / `5332` | W | – | Menü-Kopie von Spalten/Zeilen | G |
@@ -635,10 +635,33 @@ Spur `kauf`; hier nur gelesen. Beleg: `tests/Traders.Tests/Robots/Shared/RobotHe
 | `2F01` | B[4] s | `OwnedUpgrade` | besessener Posten der Gruppe 8–11 (0–3), `0xFF` = keiner | G – `1C68:0A28` (gelesen) |
 | `40E7` | B[4] | `BattleLevel` | 0, solange `376C[p·4]` ≤ 5 (ohne Vorzeichen), sonst `(T2·4 + T3 + T4 + T5) / 7` mit `Tk = 43CE[p·6+k]/10` | G – `150F:1B56` (indiziert geschrieben), gelesen `16D6:015C` |
 
+**Kauf-KI `16D6` (Teil 2):** Befund [`16D6_000E_roboterkauf_ki.md`](../routines/16D6_000E_roboterkauf_ki.md), Namen (vorläufig)
+in `src/Traders.Core/Ai/RobotPurchaseLayout.cs`; Beleg `tests/Traders.Tests/Ai/RobotPurchase*DifferentialTests.cs`. Gelesene
+Adressen der Spur `kauf` (`4BF4`, `3CB7`, `44C2`, `443E`, `48A4`, `08A2`, `0E72`, `3320`, `43B2`) dort.
+
+| Offset | Typ | Name | Bedeutung (vermutet) | Beleg |
+|---|---|---|---|---|
+| `4610` | W[4][8], Schritt 16 | `PlanCount` | geplante Stückzahl je Lagerposten 0–7 | G – `16D6:0067`, `0499` |
+| `2E7E` | B[4][3] | `PlanPartLevel` | geplante Stufe 1–6 je Teilepaar, 0 keine | G – `16D6:02F7` |
+| `3D1E` | B[4] s | `PlanType` | geplanter Robotertyp 0–3, `FF` keiner | G – `16D6:0067`, `057C` |
+| `2E5C` | W[8] | `PlanPrice` | `1C68:0A28(0..7)` des Spielers am Zug | G – `16D6:0067` |
+| `2E6C` | W[8] | `PlanCredit` | vorhandene Einheiten der Posten 1–7 (Felder 19–25), zuerst verbraucht; `[0]` unbenutzt | G – `16D6:0067`, `0499` |
+| `2E56` | W[3] | `PartCredit` | schon gebuchter Preis je Teilepaar | G – `16D6:01ED`, `02F7` |
+| `2E7C` | W | `TypeCredit` | schon gebuchter Preis des Typs | G – `16D6:037C`, `057C` |
+| `2E8A` | D | `PlanMoney` | Restgeld beim Planen | G – `16D6:01ED`, `037C` |
+| `458A` | B[4][12] | `ShoppingList` | Einkaufsliste, Abschluss 0 | G – `16D6:05DB` |
+| `301E` | B[4] | `ListIndex` | Stelle in der Liste | G – `16D6:000E`, `074B` |
+| `3009` | B[4] s | `TargetItem` | angesteuerter Posten = `ShoppingList[ListIndex]` | G – `16D6:000E`, `074B` |
+| `451A` | B[4] | `TargetShop` | Theke 0–4 mit `TargetItem`, 5 keine | G – `16D6:08D6` |
+| `2E4E` | W[4] | `TargetX` | Ziel-x vor der Theke, gerade | G – `16D6:08D6` |
+| `0898`/`089D` | B[5] s | `ShopFirstItem`/`ShopLastItem` | Postenbereich je Theke (Ladebild 0/0, 12/32, 1/3, 4/4, 5/11) | G – `16D6:074B`, `08D6` |
+| `08B2`/`08B4` | W[5], Schritt 4 | `ShopLeft`/`ShopRight` | x-Grenzen je Theke | G – `16D6:08D6` |
+
 ## Runde 10, Spur `feld` (Kampffeld `1E7E`)
 
 Befund [`1E7E_0004_kampffeld.md`](../routines/1E7E_0004_kampffeld.md); Namen in `src/Traders.Core/Robots/Field/BattleFieldLayout.cs`.
-Belege: `tests/Traders.Tests/Robots/Field/FieldCellsDifferentialTests.cs`.
+Belege: `tests/Traders.Tests/Robots/Field/FieldCellsDifferentialTests.cs`, `BattleFieldDifferentialTests.cs`,
+`tests/Traders.Tests/Ai/RobotBattlePreparationDifferentialTests.cs` (Befund `150F_012E_kampfvorbereitung.md`).
 
 | Offset | Typ | Name | Bedeutung | Beleg |
 |---|---|---|---|---|
@@ -648,6 +671,16 @@ Belege: `tests/Traders.Tests/Robots/Field/FieldCellsDifferentialTests.cs`.
 | `0F72` / `0F82` | Far[] / B[4] | `LabelText` / `LabelColour` | Beschriftungstexte / Farbe je Spieler | G – Differenztest `08F1` |
 | `0F86` | B[] | `FrameCellValue` | Zellwert je Roboterbild | G – Differenztest `08F1` |
 | `4BB6` | B[4] | `RobotFrame` | zuletzt gezeichnetes Roboterbild je Spieler | G – Differenztest `08F1` |
+| `0844` / `0848` | B[4] u | `StartX` / `StartY` | Startfeld je Spieler (Ladebild 3, 16h, 16h, 3 / 3, 3, 16h, 16h) | G – Differenztest `0004`, `150F:012E` |
+| `4478` | B[8][8] | `Plan` | Geländeplan, Zelle `8·i + j` (1 fest, 0 Loch), je Planzelle 3×3 Feldzellen | G – Differenztest `0004` |
+| `3066` | B | `HoleCount` | Zahl der Löcher des Plans (0 oder `random(30h)`) | G – Differenztest `0004` |
+| `0F32` / `0F52` / `0F62` / `0F6A` | Tabellen | `HolePieces` / `EdgeKinds` / `EdgeTileX` / `EdgeTileY` | Wandteile je Nachbarmaske; (Maske, Art) der Übergänge; Quelle x/y je Art | G – Differenztest `0004` |
+| `37B3` | B[4][4] s | `Reach` (`RobotBattlePreparation`) | Erreichbarkeit der Startfelder (1 Ecklinien, 2 vom Roboter, 0 nicht), symmetrisch per Minimum | G – Differenztest `150F:012E` |
+| `4804` | W[8][8] | `PathMap` | Wegkarte, Halbbyte je Spieler: Richtung zurück 0…7, 8 = nicht erreicht | G – Differenztest `150F:012E` |
+| `2DD5` / `2E11` | B[2][30] | `QueueX` / `QueueY` | Schlangen der Breitensuche | G – Differenztest `150F:012E` |
+| `4108` / `4109` / `4BB4` / `4BB5` | B | `NextLast` / `NextQueue` / `Last` / `Queue` | letzter Index und Nummer der Schreib- bzw. Leseschlange | G – Differenztest `150F:012E` |
+| `37C7` | B | `Flags` | Bit 0 löscht `150F:012E` | G – Differenztest `150F:012E` |
+| `07D0`–`07FC`, `0878`/`0880` | Tabellen | `DirectionStep`, `NibbleDivisor`/`Factor`/`Mask`, `CornerX`/`Y`/`XValue`/`YValue`, `DirectionX`/`Y` | Richtungen und Halbbytes der Wegkarte (Befund `150F_012E_kampfvorbereitung.md`) | G – Differenztest `150F:012E` |
 
 ## Runde 10, Spur `aufstellung` (Aufstellungs-KI `12C8`)
 

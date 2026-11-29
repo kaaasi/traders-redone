@@ -191,7 +191,7 @@ sonst V:
 | `3D47–3DC6` | Tastenzustand je Scancode | `27C6`, Phasen | S |
 | `3DCB–40CA`, `5017–5316`, `54E8–57E7` | Basis-, geladene und Arbeitspalette (je 768 Byte) | `21FD`, `186C` | S |
 | `40CC–45FF`, `4898–48A2`, `4B98–4BF2` | Spielzustand Teil 2 (Preise, HQ, Verlauf `411C`, Roboterteile, Felder `4442`/`45DA`, Stationen) | Phasen, KI | S (soweit in `DATENLAYOUT.md`) |
-| `48F4–49DD` | Raster 9 × 26 Byte, **mehrfach genutzt**: Produktionsergebnis (`22A3`, `11A3`) und Kampffeld (`1E7E`, `0EDE`, `0535`, `12C8`, `150F`) | s. links | S |
+| `48F4–4B97` | Puffer, **mehrfach genutzt**: Produktionsergebnis 9 × 26 Byte bis `49DD` (`22A3`, `11A3`) und Kampffeld 26 × 26 Byte bis `4B97` (`1E7E`, `0EDE`, `0535`, `12C8`, `150F`; `DATENLAYOUT.md` „Runde 10, Spur `feld`“) | s. links | S |
 | `4C00–4CFF`, `5330–53FF` | Zustand des Ressourcenladers, Menükopien, Raketenphase | `186C`, `192D`, `1B03` | V |
 | `5400–54E7` | Arbeitsdaten Fat Mike, Roboterkauf, Rakete, Kampffeld, Zusatzphase | `1F63`, `1C68`, `1B03`, `1E7E`, `1DEF` | V |
 | `57F8` | Schreibzeiger Spielstand | `2336` | S |
