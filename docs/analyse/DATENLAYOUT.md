@@ -649,6 +649,22 @@ unter 10 = nicht gekauft, `0EDE:1826`). Die spielerische Bedeutung der Posten bl
 | `3320` / `3322`, `330E` | W | `ObjectX` / `ObjectY`, `ObjectHeight` | Objektsätze `330C + 1Ah·p` (`GRAFIK.md` §4): Zeiger x = 6p + 8Ch (0 ≤ x < 12Dh), y = p + 6Eh, Höhe 0Bh | G – `01A8`, `0641`; W – `177F` |
 | `43B2` | B[4] u | `RobotPhaseMode` | im Kauf: 0Bh laufen, 0Ch an der Theke | G – `01A8`; W – `0515`, `0681` |
 
+**Teil 2** (Kaufablauf, `src/Traders.Core/Robots/Purchase/RobotShopLayout.cs`, Beleg `RobotShopFrameDifferentialTests.cs`; nur gelesen,
+initialisierte Daten). Die Thekenbereiche `0898`/`089D` und Kanten `08B2`/`08B4` heißen wie bei Spur `kauf-ki`
+(`Ai/RobotPurchaseLayout.cs`). Doppelt benannt sind dort noch `4BF4`, `3CB7`, `44C2`, `443E`, `48A4`, `08A2`, `0E72`, `3320`, `43B2`
+(gleiche Namen wie in `DgroupLayout.cs`) und `2F01` (`RobotSharedLayout.OwnedUpgrade` = `DgroupLayout.RobotType`: `0812` schreibt
+den gekauften Typ, `0A28` liest ihn); Zusammenführen außerhalb der Dateigrenzen dieser Spur.
+
+| DS-Offset | Breite | Name (Port) | Bedeutung | Beleg |
+|---|---|---|---|---|
+| `08DE` | W | `Picture` | Bild des Ladens | G – `00A5` |
+| `0E4C` | far | `Palette` | Grundpalette des Ladens | G – `00A5` |
+| `0E85` | B[5] | `CounterShop` | Ladennummer je Theke 0–4 (0 Ausgang, 1 Typbild) → `3CB7` | G – `0515` |
+| `0E8A` | B[5] | `CounterItem` | erster gewählter Posten je Theke → `44C2` | G – `0515` |
+| `0888` / `0890` | W[4] | `PanelX` / `PanelY` | Lage der Tafel je Spieler (Zeichenargumente) | G – `0515`, `099D` |
+| `0EE1` / `0EE9` / `0EED` | W[4] / B[4] / W[4] | `LampX` / `LampY` / `LampSource` | Argumente der Animation `15BB` (Bedeutung vermutet) | G – `15BB` |
+| `0EF5` / `0EFC` / `0F03` | B[8] s | `DoorFrame` / `DoorOffset` / `DoorWidth` | Bildfolge der Animation `1617` (Bedeutung vermutet) | G – `1617` |
+
 ## Runde 10, Spur `kauf-ki` (gemeinsame Hilfen `1C68:0A28`/`0AB0`/`0B02`, `150F:1B56`)
 
 Befunde [`1C68_0A28_roboterhilfen.md`](../routines/1C68_0A28_roboterhilfen.md), [`150F_1B56_kampfstufe.md`](../routines/150F_1B56_kampfstufe.md);

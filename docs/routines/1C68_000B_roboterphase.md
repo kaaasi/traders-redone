@@ -1,4 +1,4 @@
-# 1C68:000B / 1C68:006B / 1C68:00A5 / 1C68:00FC / 1C68:01A8 / 1C68:02ED / 1C68:03C8 / 1C68:0641 / 0EDE:0322 / 0EDE:1826 – Roboterphase: Steuerung und Roboterkauf
+# 1C68:000B / 1C68:006B / 1C68:00A5 / 1C68:00FC / 1C68:01A8 / 1C68:02ED / 1C68:03C8 / 1C68:04A9 / 1C68:0515 / 1C68:0641 / 1C68:0681 / 1C68:0812 / 1C68:099D / 1C68:0B51 / 1C68:0B75 / 1C68:14B9 / 1C68:14D7 / 1C68:152E / 1C68:15BB / 1C68:1617 / 1C68:16F4 / 1C68:177F / 1C68:17FE / 1C68:1824 / 0EDE:0322 / 0EDE:1826 – Roboterphase: Steuerung und Roboterkauf
 
 - **Ladebild-Adresse:** Segment `1C68` (Dateioffset `0x1FC80`, Größe `0x1870`); `0EDE:0322`/`1826` im Segment `0EDE`.
 - **Aufgabe:** Aufruf 18 der Wochenschleife. `000B` prüft die Bedingung, ruft den Kauf `00A5`, fragt mit `006B`, ob jemand
@@ -81,8 +81,17 @@
 
 `src/Traders.Core/Robots/Purchase/RobotPurchaseRules.cs` (`Setup` = `01A8` mit `SaveStock` = `02ED`, `Commit` = `03C8`,
 `MovePointer` = `0641`), `RobotReadiness.cs` (`AnyoneFights` = `006B`, `UpdateFights` = `0EDE:0322`, `HasNoParts` = `0EDE:1826`).
-Teil 2 (Kaufablauf `00A5`/`00FC` als Kern-Ereignis je Bild mit `04A9`, `0515`, `0681`, `0812`, `099D`, `1824`) folgt nach dem Merge
-der Spur `kauf-ki`; Teil 3 (Szene, alle Zeichenroutinen als Befehlsliste) danach.
+**Teil 2:** `RobotShop.cs` – `Run` = `00A5` mit `006B` (Ergebnis an den Aufrufer), `Loop` = `00FC`, `Walk` = `04A9`, `EnterCounter` =
+`0515`, `AtCounter` = `0681`, `Buy` = `0812`, `BuyPart` = `099D`, `WalkSound` = `1824`, `Animate` = `14B9` mit `14D7`…`16F4`,
+`SetUpObjects` = `177F`, `ShowObjects` = `17FE`, `DrawPanel` = `0B51` (Kernteil `37AA` = `0E72`), Kernteile von `0B75` (`37AA` = 4)
+und `21AF:0412`/`0472`. `RobotPurchaseStep.cs` bindet das als Schritt der Phasenmaschine (Ende im Bild der Rückkehr von `006B`,
+AL als Ergebnis). Ausgaben als `PurchaseEvent` in Originalreihenfolge (`PurchaseEvent.cs`): Aufrufe der Ausgabeschichten mit
+Argumenten; die reinen Zeichenroutinen von `1C68` (`0B75`, `0D8C`, `0DEA`, `0E87`, `0EF6`, `0F41`, `0FE9`, `1061`, `10A3`, `10DC`,
+`1372`, `1422`) als je ein Ereignis, das die Szene (Teil 3) mit dem DS dieses Augenblicks ausführt – sie schreiben laut Disassembly
+nichts außer der Befehlsliste (`0B75` nur `37AA`, Kernteil). `23CD:071C`/`06E9` ohne Seitenargument (`DS:082E` gehört der
+Ausgabe). Bilder: je Wartezeit auf den Strahlrücklauf ein `FieldWait.Retrace` (`21FD:051F`/`0665` über `Planting.Flip`,
+Blenden `21FD:037D`/`0329` über `Planting.Fade`), Pause `21FD:0245` als `Poll`. Einen Verkauf gibt es im Kaufbildschirm nicht
+(`0681`: nur runter, links, rechts, Feuer/hoch).
 
 ## Prüfung
 
@@ -92,3 +101,14 @@ viele Zustände je Routine, dazu Grenzfälle – Vermögen 4999/5000/20009/20010
 (Produkt 8004h mit Vorzeichen) und −1; `0840` = 0/1/2; Zeiger x 0/1/2, 12Ah–12Dh, −1, −3, 7FFFh mit Schritten ±2, −128, 127; Teile
 9/10/FFh je Paar, `376C` = 0 bei gesetztem `376E`, 8000h. Gegenproben (lokal, je einzeln rot): `≥ 10` als `> 10`, Merker in `006B`
 vergessen, Computer `≠ 0` statt `= 1`, IQ·12 ohne 16-Bit-Schnitt, Obergrenze 2000 fehlt, `≤ 12Dh`, `377C` als Wort zurück.
+
+**Teil 2** (`tests/Traders.Tests/Robots/Purchase/RobotShopFrameHarness.cs`, `RobotShopFrameDifferentialTests.cs`): Gleichschritt
+Bild für Bild in echten Partien (Standardpartie, vier Computer, ROBOT BATTLE an; Abzug am Einsprung `1C68:00A5` je Roboterwoche,
+Kampfteil übersprungen): je Strahlrücklauf (Einsprung `0D73:00D3`) ganzes DS außerhalb der Ausgabe- und Interruptbytes
+(`Owned`, dazu die Bildablage `186C` ab `4C00`), Zahl der Ziehungen, Zahl der Ausgaben; bei der Rückkehr von `006B` (`1C68:0031`)
+zusätzlich AL und die ganze Ausgabeliste (Routine und Argumente, nur Aufrufe direkt aus dem Kaufcode). Menschen (Steuerung 4) spielt
+ein Skript, das am Ende jedes Rücklaufs das DS des Originals ansieht und die Tastentabelle schreibt; der Port bekommt dieselben
+Tasten. Fälle: Computer allein über vier Roboterwochen (Zyklus 1); Mensch kauft Vorrat, Typ und Teile, bis das Geld knapp wird;
+Mensch geht sofort; Mensch am Vorratslimit (Posten 1 = FFFFh) und Postenwechsel links über den ersten Posten; zwei Menschen über vier
+Roboterwochen mit Zyklus 2 und IQ DIM. Gegenproben (Test): ein Bild doppelt verarbeitet, eine Eingabe des Menschen doppelt → rot.
+`Owned` enthält keine Kaufadresse (eigener Test).
