@@ -1,4 +1,5 @@
 using Traders.Core.Input;
+using Traders.Core.Robots.Field;
 using Traders.Core.State;
 using static Traders.Core.Ai.RobotLineupLayout;
 
@@ -280,7 +281,7 @@ public static class RobotLineupAi
             }
 
             short sx = (sbyte)x, sy = (sbyte)y;
-            byte cell = d.U8(At(BattleGrid, Int16Math.S(Int16Math.S(sx * 26) + sy)));
+            byte cell = d.U8(At(BattleFieldLayout.Grid, Int16Math.S(Int16Math.S(sx * 26) + sy)));
             byte kind = (byte)(cell / 8);
             if (kind != 0 && kind != 2) continue;
 
@@ -311,9 +312,6 @@ public static class RobotLineupAi
         d.Set(Word4(TargetX, p), (short)(sbyte)x);
         d.Set(Word4(TargetY, p), (short)(sbyte)y);
     }
-
-    /// <summary>Battle field byte[26][26] of lane feld (BattleFieldLayout.Grid), cell (x, y) at 26·x + y.</summary>
-    private const int BattleGrid = 0x48F4;
 
     /// <summary>
     /// 12C8:0539 – control bits of the computer players for one frame of the lineup. For p = 0..3 (written to DS:37AA, ends

@@ -3,9 +3,9 @@ namespace Traders.Core.Ai;
 /// <summary>
 /// Data segment addresses of the lineup AI, segment 12C8 (R10 lane aufstellung, part 1; finding
 /// docs/routines/12C8_000B_aufstellung_ki.md, docs/analyse/DATENLAYOUT.md section "R10 aufstellung"). The battle field is
-/// the 26 × 26 grid DS:48F4 of lane feld; the coarse grid is 8 × 8 blocks of 3 × 3 field cells (block = (cell - 1) / 3).
-/// Names beyond the access pattern are tentative. Robot fields 18..25 use the names in DgroupLayout; addresses that lane
-/// kauf names (R10PL-5) are private here until that lane is merged.
+/// the 26 × 26 grid <see cref="Robots.Field.BattleFieldLayout.Grid"/> of lane feld; the coarse grid is 8 × 8 blocks of 3 × 3 field cells (block = (cell - 1) / 3).
+/// Names beyond the access pattern are tentative. Robot fields 18..25 use the names in DgroupLayout; the mode DS:43B2, which
+/// lane kauf names (R10PL-5), stays here until that lane is merged.
 /// </summary>
 public static class RobotLineupLayout
 {
