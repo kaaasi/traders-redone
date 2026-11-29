@@ -489,6 +489,18 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `150F:05BB` | [150F_012E_kampfvorbereitung.md](docs/routines/150F_012E_kampfvorbereitung.md) | `src/Traders.Core/Ai/RobotBattlePreparation.cs` | `RobotBattlePreparationDifferentialTests.cs` | ✅ |
 | `150F:065A` | [150F_012E_kampfvorbereitung.md](docs/routines/150F_012E_kampfvorbereitung.md) | `src/Traders.Core/Ai/RobotBattlePreparation.cs` | `RobotBattlePreparationDifferentialTests.cs` | ✅ |
 | `150F:1B56` | [150F_1B56_kampfstufe.md](docs/routines/150F_1B56_kampfstufe.md) | `src/Traders.Core/Robots/Shared/RobotHelpers.cs` | `RobotHelpersDifferentialTests.cs` | ✅ |
+| `16D6:000E` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs`, `RobotPurchaseGameDifferentialTests.cs` | ✅ |
+| `16D6:0067` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
+| `16D6:01ED` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
+| `16D6:02F7` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
+| `16D6:037C` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
+| `16D6:0499` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
+| `16D6:057C` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
+| `16D6:05DB` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
+| `16D6:06F6` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs`, `RobotPurchaseGameDifferentialTests.cs` | ✅ |
+| `16D6:074B` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
+| `16D6:0823` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
+| `16D6:08D6` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
 | `1777:000C` | [1777_000C_main.md](docs/routines/1777_000C_main.md) | `src/Traders.Core/Phases/ProgramLoop.cs`, `src/Traders.Core/Phases/ProgramMachine.cs`, `src/Traders.Core/Phases/ProgramSound.cs`, `src/Traders.Core/Phases/ProgramSteps.cs`, `src/Traders.Core/Trade/TradeRules.cs` | `ProgramHumanDifferentialTests.cs`, `ProgramMachineDifferentialTests.cs` | ✅ |
 | `1777:01F8` | [1777_01F8_wochenschleife.md](docs/routines/1777_01F8_wochenschleife.md) | `src/Traders.Core/Phases/PhaseMachine.cs`, `src/Traders.Core/Phases/WeekLoop.cs` | `ProgramHostTests.cs`, `MultiWeekDifferentialTests.cs`, `MultiWeekRound7DifferentialTests.cs`, `MultiWeekScreenDifferentialTests.cs`, `PhaseMachineDifferentialTests.cs` | ✅ |
 | `1777:02DC` | [1777_02DC_wochenpreise.md](docs/routines/1777_02DC_wochenpreise.md) | `src/Traders.Core/Rules/WeeklyPrices.cs` | `WeeklyRulesDifferentialTests.cs` | ✅ |
@@ -838,7 +850,7 @@ Status: ✅ portiert mit eigenem Differenztest (`[DIFFERENTIAL]`) · 🟢 portie
 | `135D` | 0xC00 | 14 | 14 | 14 | 14 |
 | `141D` | 0xF20 | 17 | 17 | 17 | 17 |
 | `150F` | 0x1C70 | 41 | 9 | 9 | 9 |
-| `16D6` | 0xA10 | 12 | 0 | 0 | 0 |
+| `16D6` | 0xA10 | 12 | 12 | 12 | 12 |
 | `1777` | 0x540 | 4 | 4 | 4 | 4 |
 | `17CB` | 0xA10 | 9 | 9 | 9 | 9 |
 | `186C` | 0xC10 | 19 | 7 | 2 | 2 |
@@ -862,7 +874,7 @@ Status: ✅ portiert mit eigenem Differenztest (`[DIFFERENTIAL]`) · 🟢 portie
 | `2850` | 0x8A0 | 1 | 0 | 0 | 0 |
 | `28DA` | 0x10 | 0 | 0 | 0 | 0 |
 | `28DB` | 0x10 | 0 | 0 | 0 | 0 |
-| **Summe** | **0x28DC0** | **891** | **677** | **666** | **666** |
+| **Summe** | **0x28DC0** | **891** | **689** | **678** | **678** |
 
 ### FXDRIVER.EXE (`[ORIGINAL-FX]`, Offset im entpackten Abbild)
 
