@@ -43,6 +43,7 @@ public sealed partial class GraphicsLayers
         if (mode != 1)
             throw new NotSupportedException($"Display mode {mode}: only the VGA path of 0B67:0002 is ported.");
         Driver.SelectCard(mode);
+        AfterCardSelected?.Invoke();
         Set16(Page0, 0x0000);
         Set16(Page0 + 2, 0xA000);
         Set16(Page1, 0x0000);
@@ -57,6 +58,13 @@ public sealed partial class GraphicsLayers
         Driver.FillRect(0, 0, 320, 200);
         return 0;
     }
+
+    /// <summary>
+    /// Test seam of <see cref="InitializePages"/> (#75 B1): called right after the card is selected, where 23CD:04F6 returns
+    /// to 0B67:003B. The mode set clears all four planes, so a differential test fills VRAM here on both sides to see the two
+    /// page fills. Null in the game.
+    /// </summary>
+    public Action? AfterCardSelected { get; set; }
 
     /// <summary>[ORIGINAL] 0B67:016B: show the other page, then keep drawing on the shown or hidden page as before.</summary>
     public void FlipShownPage()

@@ -5,13 +5,16 @@ using Traders.Core.Input;
 using Traders.Core.Menus;
 using Traders.Core.Phases;
 using Traders.Core.Pixels;
+using Traders.Core.Sound;
 using Traders.Core.State;
 using Traders.Presentation.Disasters;
 using Traders.Presentation.Menus;
+using Traders.Tests.App;
 using Traders.RefEmu;
 using Traders.RefEmu.Machine;
 using Traders.Tests.Field;
 using Traders.Tests.Input;
+using Traders.Tests.Phases;
 using Traders.Tests.Startup;
 using Traders.Vga;
 using Traders.Vga.Layers;
@@ -89,7 +92,7 @@ internal static class CatastropheFrameHarness
 
     /// <summary>The kind as the original took it: −1 none, 0 (0264), 1 (03B7), 2 (0519).</summary>
     public sealed record Result(int Kind, int Retraces, int Polls, long RandomCalls, int Typed, int WaitLoopFrames, byte[] DataSegment,
-        int PicturesCompared);
+        int PicturesCompared, int SoundCommands = 0);
 
     /// <summary>
     /// The picture (part 2): the port's <see cref="DisasterScene"/> plays every event of the core through the graphics layers
@@ -196,7 +199,13 @@ internal static class CatastropheFrameHarness
         throw new InvalidOperationException($"no random state for kind {kind} in week {week} within {Tries} tries");
     }
 
-    public static Result Run(Script script, bool picture = false)
+    /// <summary>
+    /// Runs the script. With <paramref name="sound"/> the port's sound requests go through the program's sound control
+    /// (<see cref="SoundRequests.Disasters"/> on a <see cref="ProgramSound"/> with the RefEmu's answer "nothing playing", as
+    /// the host) and the sound commands issued so far (int 64h, effect machine, timer callback;
+    /// <see cref="OriginalSoundRecorder"/>) are equal at every retrace and at the return (#297).
+    /// </summary>
+    public static Result Run(Script script, bool picture = false, bool sound = false)
     {
         var o = OriginalProgram.Resume(TestGameData.DosDir, AtCatastrophes[script.Week].Value);
         var m = o.Machine;
@@ -227,10 +236,14 @@ internal static class CatastropheFrameHarness
 
         var run = new OriginalRun(o, retCs, retIp);
         var core = new Dgroup(o.DataSegment()[..L.Size]);
+        var recorder = sound ? new OriginalSoundRecorder(o) : null;
+        int before = recorder?.Commands().Count ?? 0;
+        var stub = new StubSoundHost();
+        var programSound = sound ? new ProgramSound(core, stub) : null;
         var random = new OriginalRandom(new RecordedClock([]), core.U32(L.RandomSeed));
         var page = new RulePage(RulePage.DrawPageOf(core));
         var output = picture ? SetUpOutput(o, core) : null;
-        var host = new CountingHost(output is null ? null : output.Scene.Apply);
+        var host = new CountingHost(output is null ? null : output.Scene.Apply, programSound);
         var step = new CatastropheStep(host, ProgramStartDifferentialTests.Files, page, n => Pictures.Value[n],
             DisasterTestTexts.From(o));
         var machine = new PhaseMachine(core, random,
@@ -249,6 +262,7 @@ internal static class CatastropheFrameHarness
             Assert.True(run.RunToRetraceOrReturn(), $"port waits frame {frame}, the original returned (retrace {retraces}); last events {string.Join("; ", host.Last)}");
             string where = $"retrace {retraces} (port frame {frame}); last events {string.Join("; ", host.Last)}";
             run.Compare(core, random.Calls, where);
+            CompareSound(recorder, before, programSound, stub, where);
             if (output is not null)
             {
                 Assert.True(output.Retraces.Frames.Count == retraces + 1 && output.Retraces.Frames[^1] == frame,
@@ -273,6 +287,7 @@ internal static class CatastropheFrameHarness
         Assert.True(machine.Status == PhaseStatus.Blocked && machine.NextStep == CatastropheGuardStep.Call + 1,
             $"phase machine {machine.Status} at {machine.NextStep}");
         run.Compare(core, random.Calls, $"return of 111D:0009 after {retraces} retraces");
+        CompareSound(recorder, before, programSound, stub, $"return of 111D:0009 after {retraces} retraces");
         Assert.Equal(retraces, step.Retraces);
         if (output is not null)
         {
@@ -281,7 +296,23 @@ internal static class CatastropheFrameHarness
             ComparePicture(o, output, $"return of 111D:0009 after {retraces} retraces");
             pictures++;
         }
-        return new Result(kind, retraces, step.Polls, random.Calls, host.Typed, host.WaitLoopFrames, core.Bytes, pictures);
+        return new Result(kind, retraces, step.Polls, random.Calls, host.Typed, host.WaitLoopFrames, core.Bytes, pictures,
+            stub.Executed.Count);
+    }
+
+    /// <summary>The sound commands since the entry of 111D:0009 are equal on both sides (nothing to do without sound).</summary>
+    private static void CompareSound(OriginalSoundRecorder? recorder, int before, ProgramSound? programSound, StubSoundHost stub,
+        string where)
+    {
+        if (recorder is null || programSound is null) return;
+        programSound.Flush();
+        var original = recorder.Commands().Skip(before).Select(c => OriginalSoundRecorder.Comparable(c, 0)).ToList();
+        var port = stub.Executed.Select(c => OriginalSoundRecorder.Comparable(c, 0)).ToList();
+        int k = 0;
+        while (k < original.Count && k < port.Count && original[k] == port[k]) k++;
+        if (k < original.Count || k < port.Count)
+            Assert.Fail($"{where}: sound command {k} of {original.Count} (original) / {port.Count} (port): original " +
+                $"{string.Join(", ", original.Skip(Math.Max(0, k - 2)).Take(6))} | port {string.Join(", ", port.Skip(Math.Max(0, k - 2)).Take(6))}");
     }
 
     /// <summary>The production host; counts typed characters and the wait loop's frames, keeps the last events.</summary>
@@ -289,13 +320,14 @@ internal static class CatastropheFrameHarness
     {
         private readonly DisasterHost _host;
 
-        public CountingHost(Action<DisasterEvent>? scene) => _host = new DisasterHost(e =>
-        {
-            scene?.Invoke(e);
-            if (e.Kind == DisasterEventKind.TypeCharacter) Typed++;
-            Last.Enqueue(e.ToString());
-            if (Last.Count > 8) Last.Dequeue();
-        });
+        public CountingHost(Action<DisasterEvent>? scene, ProgramSound? sound = null) => _host = new DisasterHost(
+            SoundRequests.Disasters(e =>
+            {
+                scene?.Invoke(e);
+                if (e.Kind == DisasterEventKind.TypeCharacter) Typed++;
+                Last.Enqueue(e.ToString());
+                if (Last.Count > 8) Last.Dequeue();
+            }, sound));
 
         public int Typed { get; private set; }
 

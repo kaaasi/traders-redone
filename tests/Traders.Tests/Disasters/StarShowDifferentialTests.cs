@@ -117,9 +117,15 @@ public class StarShowDifferentialTests(ITestOutputHelper output)
         /// <summary>Characters typed by the port (0A69:0288 is a stub in the original here, each character flips the pages).</summary>
         public int Typed { get; private set; }
 
+        private bool _typed;
+
         public void Emit(DisasterEvent e)
         {
-            if (e.Kind == DisasterEventKind.TypeCharacter)
+            // the key click of a typed character (0A69:01AD) is inside the stub 0A69:0288 as well
+            bool click = _typed && e.Kind == DisasterEventKind.Sound;
+            _typed = e.Kind == DisasterEventKind.TypeCharacter;
+            if (click) return;
+            if (_typed)
             {
                 Typed++;
                 return;
