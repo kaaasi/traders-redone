@@ -634,3 +634,17 @@ Spur `kauf`; hier nur gelesen. Beleg: `tests/Traders.Tests/Robots/Shared/RobotHe
 | `0E9F` | W[4] s | `UpgradePrice` | = `ItemPrice[8..11]`, abgezogen für den besessenen Posten | G – `1C68:0A28` |
 | `2F01` | B[4] s | `OwnedUpgrade` | besessener Posten der Gruppe 8–11 (0–3), `0xFF` = keiner | G – `1C68:0A28` (gelesen) |
 | `40E7` | B[4] | `BattleLevel` | 0, solange `376C[p·4]` ≤ 5 (ohne Vorzeichen), sonst `(T2·4 + T3 + T4 + T5) / 7` mit `Tk = 43CE[p·6+k]/10` | G – `150F:1B56` (indiziert geschrieben), gelesen `16D6:015C` |
+
+## Runde 10, Spur `feld` (Kampffeld `1E7E`)
+
+Befund [`1E7E_0004_kampffeld.md`](../routines/1E7E_0004_kampffeld.md); Namen in `src/Traders.Core/Robots/Field/BattleFieldLayout.cs`.
+Belege: `tests/Traders.Tests/Robots/Field/FieldCellsDifferentialTests.cs`.
+
+| Offset | Typ | Name | Bedeutung | Beleg |
+|---|---|---|---|---|
+| `48F4` | B[26][26] | `Grid` | Kampffeld, Zelle (x, y) bei `26·x + y`, endet vor `4B98`; außerhalb der Roboterphase dasselbe Raster als Produktionsergebnis (nur 9·26) | G – `1E7E:0004` (x, y 0…19h), Differenztest `0DB3` |
+| `084C` / `0850` | B[4] u | `RobotX` / `RobotY` | Feldlage des Roboters je Spieler | G – Differenztest `08F1` |
+| `2F01` | B[4] s | `RobotLabel` | Beschriftung je Spieler, Index in `0F72`, −1 = keine | G – Differenztest `08F1` |
+| `0F72` / `0F82` | Far[] / B[4] | `LabelText` / `LabelColour` | Beschriftungstexte / Farbe je Spieler | G – Differenztest `08F1` |
+| `0F86` | B[] | `FrameCellValue` | Zellwert je Roboterbild | G – Differenztest `08F1` |
+| `4BB6` | B[4] | `RobotFrame` | zuletzt gezeichnetes Roboterbild je Spieler | G – Differenztest `08F1` |
