@@ -202,25 +202,25 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `0000:4F65` | [218B_21A7_ton.md](docs/routines/218B_21A7_ton.md) | `src/Traders.Core/Sound/SoundControl.cs` | `SoundControlDifferentialTests.cs` | ✅ |
 | `0000:5079` | [218B_21A7_ton.md](docs/routines/218B_21A7_ton.md) | `src/Traders.Core/Sound/SoundControl.cs` | `SoundControlDifferentialTests.cs` | ✅ |
 | `0000:5101` | [21AF_000D_objekte.md](docs/routines/21AF_000D_objekte.md) | `src/Traders.Vga/Layers/Objects.cs` | `ObjectLayerTests.cs` | ✅ |
-| `0535:000A` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs`, `LineupGameStateDifferentialTests.cs` | ✅ |
+| `0535:000A` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupFrameDifferentialTests.cs`, `LineupDifferentialTests.cs`, `LineupGameStateDifferentialTests.cs` | ✅ |
 | `0535:00B4` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
-| `0535:012B` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs`, `LineupGameStateDifferentialTests.cs` | ✅ |
+| `0535:012B` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupFrameDifferentialTests.cs`, `LineupDifferentialTests.cs`, `LineupGameStateDifferentialTests.cs` | ✅ |
 | `0535:027A` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
 | `0535:02C1` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
 | `0535:031E` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
 | `0535:0360` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
-| `0535:041F` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
+| `0535:041F` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupFrameDifferentialTests.cs`, `LineupDifferentialTests.cs` | ✅ |
 | `0535:05E8` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
 | `0535:063A` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
-| `0535:078A` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs`, `LineupGameStateDifferentialTests.cs` | ✅ |
-| `0535:07CA` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
-| `0535:08ED` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs`, `LineupGameStateDifferentialTests.cs` | ✅ |
+| `0535:078A` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupFrameDifferentialTests.cs`, `LineupDifferentialTests.cs`, `LineupGameStateDifferentialTests.cs` | ✅ |
+| `0535:07CA` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupFrameDifferentialTests.cs`, `LineupDifferentialTests.cs` | ✅ |
+| `0535:08ED` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupFrameDifferentialTests.cs`, `LineupDifferentialTests.cs`, `LineupGameStateDifferentialTests.cs` | ✅ |
 | `0535:095C` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
 | `0535:0995` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
 | `0535:0A07` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
 | `0535:0AE1` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
 | `0535:0B3F` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
-| `0535:0B8D` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
+| `0535:0B8D` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupFrameDifferentialTests.cs`, `LineupDifferentialTests.cs` | ✅ |
 | `0535:0BFD` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
 | `0535:0C88` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
 | `0535:0CB3` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
@@ -343,7 +343,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `0A69:000B` | [0A69_000B_hilfen.md](docs/routines/0A69_000B_hilfen.md) | `src/Traders.Vga/Layers/DrawHelpers.cs` | `CommandListTests.cs` | ✅ |
 | `0A69:002C` | [0A69_000B_hilfen.md](docs/routines/0A69_000B_hilfen.md) | `src/Traders.Vga/Layers/DrawHelpers.cs` | `CommandListTests.cs` | ✅ |
 | `0A69:004D` | [0A69_000B_hilfen.md](docs/routines/0A69_000B_hilfen.md) | `src/Traders.Vga/Layers/DrawHelpers.cs` | `CommandListTests.cs` | ✅ |
-| `0A69:0090` | [0A69_000B_hilfen.md](docs/routines/0A69_000B_hilfen.md) | `src/Traders.Vga/Layers/DrawHelpers.cs` | `CommandListTests.cs` | ✅ |
+| `0A69:0090` | [0A69_000B_hilfen.md](docs/routines/0A69_000B_hilfen.md) | `src/Traders.Presentation/Robots/LineupScene.cs`, `src/Traders.Vga/Layers/DrawHelpers.cs` | `CommandListTests.cs` | ✅ |
 | `0A69:00D3` | [0A69_000B_hilfen.md](docs/routines/0A69_000B_hilfen.md) | `src/Traders.Vga/Layers/DrawHelpers.cs` | `CommandListTests.cs` | ✅ |
 | `0A69:011B` | [0A69_000B_hilfen.md](docs/routines/0A69_000B_hilfen.md) | `src/Traders.Vga/Layers/DrawHelpers.cs` | `CommandListTests.cs` | ✅ |
 | `0A69:0164` | [0A69_000B_hilfen.md](docs/routines/0A69_000B_hilfen.md) | `src/Traders.Vga/Layers/DrawHelpers.cs` | `CommandListTests.cs` | ✅ |
@@ -352,23 +352,23 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `0A69:0288` | [0A69_000B_hilfen.md](docs/routines/0A69_000B_hilfen.md) | `src/Traders.Core/Disasters/Catastrophes.cs`, `src/Traders.Core/Events/WeekIncidents.cs`, `src/Traders.Core/Harvest/Harvest.cs`, `src/Traders.Core/Pixels/StationsPage.cs`, `src/Traders.Core/Stations/StationPhase.cs`, `src/Traders.Presentation/Events/IncidentScene.cs`, `src/Traders.Presentation/Stations/StationScene.cs`, `src/Traders.Vga/Layers/DrawHelpers.cs` | `CatastropheFrameDifferentialTests.cs`, `HarvestDifferentialTests.cs`, `HarvestFrameDifferentialTests.cs`, `EventsSceneDifferentialTests.cs`, `CommandListTests.cs` | ✅ |
 | `0A96:000A` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
 | `0A96:001B` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Core/Pixels/EndingPage.cs`, `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
-| `0A96:0030` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Core/Pixels/RulePage.cs`, `src/Traders.Vga/Layers/CommandList.cs` | `RulePageDifferentialTests.cs`, `CommandListTests.cs` | ✅ |
+| `0A96:0030` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Core/Pixels/RulePage.cs`, `src/Traders.Presentation/Robots/LineupScene.cs`, `src/Traders.Vga/Layers/CommandList.cs` | `RulePageDifferentialTests.cs`, `CommandListTests.cs` | ✅ |
 | `0A96:0089` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
 | `0A96:00E2` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
 | `0A96:013B` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Presentation/Extra/ExtraScene.cs`, `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
-| `0A96:01AA` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
+| `0A96:01AA` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Presentation/Robots/LineupScene.cs`, `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
 | `0A96:020E` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
 | `0A96:0267` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Core/Pixels/RulePage.cs`, `src/Traders.Vga/Layers/CommandList.cs` | `StarShowDifferentialTests.cs`, `CommandListTests.cs` | ✅ |
-| `0A96:02D6` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
-| `0A96:0311` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Core/Pixels/StationsPage.cs`, `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
+| `0A96:02D6` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Presentation/Robots/LineupScene.cs`, `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
+| `0A96:0311` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Core/Pixels/StationsPage.cs`, `src/Traders.Presentation/Robots/LineupScene.cs`, `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
 | `0A96:035F` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
 | `0A96:03AD` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
 | `0A96:03FB` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Core/Pixels/RulePage.cs`, `src/Traders.Vga/Layers/CommandList.cs` | `RulePageDifferentialTests.cs`, `CommandListTests.cs` | ✅ |
 | `0A96:0433` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
-| `0A96:0481` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
-| `0A96:04D7` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Core/Pixels/RulePage.cs`, `src/Traders.Vga/Layers/CommandList.cs` | `RulePageDifferentialTests.cs`, `CommandListTests.cs` | ✅ |
-| `0A96:0525` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
-| `0A96:057A` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Presentation/Extra/ExtraScene.cs`, `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
+| `0A96:0481` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Presentation/Robots/LineupScene.cs`, `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
+| `0A96:04D7` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Core/Pixels/RulePage.cs`, `src/Traders.Presentation/Robots/LineupScene.cs`, `src/Traders.Vga/Layers/CommandList.cs` | `RulePageDifferentialTests.cs`, `CommandListTests.cs` | ✅ |
+| `0A96:0525` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Presentation/Robots/LineupScene.cs`, `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
+| `0A96:057A` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Presentation/Extra/ExtraScene.cs`, `src/Traders.Presentation/Robots/LineupScene.cs`, `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
 | `0A96:05FB` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
 | `0A96:0686` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
 | `0A96:06A8` | [0A96_06A8_befehlsliste.md](docs/routines/0A96_06A8_befehlsliste.md) | `src/Traders.Core/Pixels/EndingPage.cs`, `src/Traders.Core/Pixels/StationsPage.cs`, `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
@@ -450,8 +450,8 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `0E9E:0264` | [0E9E_000E_steuerung.md](docs/routines/0E9E_000E_steuerung.md) | `src/Traders.Core/Input/ControlReader.cs` | `ControlReaderDifferentialTests.cs` | ✅ |
 | `0E9E:0312` | [0E9E_000E_steuerung.md](docs/routines/0E9E_000E_steuerung.md) | `src/Traders.Core/Input/ControlReader.cs` | `ControlReaderDifferentialTests.cs` | ✅ |
 | `0E9E:037A` | [0E9E_000E_steuerung.md](docs/routines/0E9E_000E_steuerung.md) | `src/Traders.Core/Input/ControlReader.cs` | `ControlReaderDifferentialTests.cs` | ✅ |
-| `0EDE:1EA8` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
-| `0EDE:1F3F` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
+| `0EDE:1EA8` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupFrameDifferentialTests.cs`, `LineupDifferentialTests.cs` | ✅ |
+| `0EDE:1F3F` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupFrameDifferentialTests.cs`, `LineupDifferentialTests.cs` | ✅ |
 | `111D:0009` | [111D_0009_katastrophen.md](docs/routines/111D_0009_katastrophen.md) | `src/Traders.Core/Disasters/Catastrophes.cs`, `src/Traders.Core/Phases/CatastropheGuardStep.cs` | `HostLoadedWeekFrameDifferentialTests.cs`, `CatastropheFrameDifferentialTests.cs`, `StarShowDifferentialTests.cs`, `CatastropheGuardDifferentialTests.cs` | ✅ |
 | `111D:0112` | [111D_0112_regelseite.md](docs/routines/111D_0112_regelseite.md) | `src/Traders.Core/Disasters/Catastrophes.cs` | `StarShowDifferentialTests.cs` | ✅ |
 | `111D:0264` | [111D_0009_katastrophen.md](docs/routines/111D_0009_katastrophen.md) | `src/Traders.Core/Disasters/Catastrophes.cs` | `StarShowDifferentialTests.cs` | ✅ |

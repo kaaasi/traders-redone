@@ -83,7 +83,13 @@ Rückläufe (`Planting.Flip`), `0329` 8·3 (Kartenmodus 1: 8·4); jeder Durchlau
 `LineupEvents.cs` (`LineupEvent` für eigene Zeichenaufrufe und die Befehle der Feld-Hilfen, `FieldEvent` für Liste, Seiten,
 Objekte, Palette, Ton), Handler `LineupStep.cs` (`ResetMarks` = `12C8:000B`, `StrengthPanels`, `PanelValues`, `Lineup`) mit
 `LineupHost` (`0E9E:000E` = `ControlReader.ReadAll`, Pause `Planting.Pause`). Aufrufe in Ausgaberoutinen gehen als Anforderung
-an die Szene (Teil 3); die Kernanteile von `21AF:0412`/`045E`/`0472` (Objekt +0, +18h) macht der Kern. Keine `[APPROX]`.
+an die Szene; die Kernanteile von `21AF:0412`/`045E`/`0472` (Objekt +0, +18h) macht der Kern. Keine `[APPROX]`.
+
+**Szene (Teil 3):** `src/Traders.Presentation/Robots/LineupScene.cs`. Jede `LineupEvent` ist genau ein Aufruf der Grafikschicht mit
+den Originalargumenten in Aufrufreihenfolge: `04D7` → `AddFilledRect`, `0481` → `AddFrame`, `0030` → `AddBlit`, `01AA` →
+`AddMaskFill`, `02D6` → `AddBlit40`, `0A69:0090` → `AddCenteredText` (Farbe 0, Schatten 0Bh), `057A` → `AddNumber` (Low/High-Wort),
+`0311` → `AddBlit8`, `0525` → `AddText`. Die `FieldEvent`s (Liste, Seiten, Objekte, Palette, Einblenden, letztes Bild) spielt die
+Ausgabeseite von `FieldScene` (Ebene `0609`) Bild für Bild ab wie im Anbau; die Objektfelder des Kerns werden vor dem Lesen gespiegelt.
 
 ## Prüfung
 - `tests/Traders.Tests/Robots/Lineup/LineupDifferentialTests.cs`: jede Routine einzeln auf erzeugten Zuständen (Modus, Wahl,
@@ -98,4 +104,13 @@ an die Szene (Teil 3); die Kernanteile von `21AF:0412`/`045E`/`0472` (Objekt +0,
   Zyklus 2/1, Zustände am Einsprung von `078A`, `08ED`, `000A` in den Wochen 1–4 (`RobotLineupGame`, gemeinsam mit Teil 1);
   `000A` mit vier Computern und mit einem bzw. zwei Menschen.
 - Gegenprobe (lokal, nicht eingecheckt): v ≥ 0Ch statt 0Dh in `041F`, Animation > 4 statt > 5, gewählte Farbe 6 statt 7 → rot.
-- Bild für Bild gegen den RefEmu (Bildzähler, Szene pixelgenau): Teil 3.
+- `tests/Traders.Tests/Presentation/Robots/LineupFrameDifferentialTests.cs` (Teil 3, Bildharness `LineupFrameHarness` nach dem
+  Vorbild `PlantingFrameHarness`): Schnappschüsse der Partie von `RobotLineupGame` am Einsprung von `078A`, `08ED`, `000A` in den
+  Wochen 1 und 2 (Zyklus 1 und 2); das Original läuft mit echter Grafik, der Port als `LineupStep` (Aufruf 18) in der
+  `PhaseMachine` mit `LineupScene`. Je Rücklauf des Originals (Einsprung `0D73:00D3`): Bildzähler (k-ter Rücklauf = k-tes Bild
+  des Ports, k-te Rücklaufwarte der Szene im selben Bild), DS (außer `PlantingFrameHarness.Owned`), Zahl der `random`-Aufrufe,
+  vier VRAM-Ebenen, DAC, CRTC-Start; beim Rücksprung noch einmal. `000A` mit vier Computern (auch Wetter 3 und 5) und mit
+  einem oder zwei Menschen (Steuerung 4 und 3, anderen Vorräten): Tasten werden je Rücklauf aus dem Portzustand gewählt und dem Original als echte
+  Make-/Break-Codes innerhalb dieser Rücklaufwarte gegeben (wo sie Interrupts sperrt, gleich nach ihrem Ende vor dem nächsten
+  Rücklauf oder Steuerlesen; Tastaturabstand des RefEmu dafür 16 PIT-Takte statt 10 ms). Gegenproben im Test: Seitenwechsel ausgelassen, Objekte nicht
+  gezeichnet, Tafelfarbe + 1, ein Bild zu viel → rot.
