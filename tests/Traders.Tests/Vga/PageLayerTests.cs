@@ -105,14 +105,40 @@ public class PageLayerTests
         // replaced by "mov ax,lo / mov dx,hi / retf" in the emulator, and the port takes the same pointer as input.
         h.Original.Machine.Mem.WriteBlock(((uint)h.Original.Segment(0x186C) << 4) + 0x02C6,
             [0xB8, (byte)buffer, (byte)(buffer >> 8), 0xBA, (byte)(buffer >> 16), (byte)(buffer >> 24), 0xCB]);
+        // #75 B1: the mode set 23CD:04F6(1) clears all four planes on both sides, so the two fills in colour 0 left no trace.
+        // Right after it (return to 0B67:003B, the port's seam AfterCardSelected) VRAM gets the same random bytes on both
+        // sides; then the fills must clear both pages and leave the rest of VRAM as it was.
+        var noise = new byte[4][];
+        for (int p = 0; p < 4; p++)
+        {
+            noise[p] = new byte[0x10000];
+            h.Rng.NextBytes(noise[p]);
+        }
+        int filled = 0;
+        h.Original.Machine.AddCodeHook(h.Original.Segment(Pages), 0x003B, m =>
+        {
+            for (int p = 0; p < 4; p++) noise[p].CopyTo(m.Vga.Planes[p], 0);
+            filled++;
+        });
+        h.Port.AfterCardSelected = () =>
+        {
+            for (int p = 0; p < 4; p++) noise[p].CopyTo(h.Driver.Port.Vram.Planes[p], 0);
+            filled++;
+        };
         var (ax, _) = h.Call(Pages, 0x0002);
         ushort result = h.Port.InitializePages(buffer);
+        Assert.Equal(2, filled);
         Assert.Equal(expected, ax);
         Assert.Equal(ax, result);
         h.AssertScreenEqual($"0B67:0002 (buffer {buffer:X8})");
-        if (expected == 0)
-            for (int p = 0; p < 4; p++)
-                Assert.All(new ArraySegment<byte>(h.Driver.Port.Vram.Planes[p], 0, 0x8000), b => Assert.Equal(0, b));
+        // page 0 at A000:0000 and page 1 at A400:0000 (offset 4000h in each plane), 80 × 200 bytes per plane each
+        for (int p = 0; p < 4; p++)
+            for (int page = 0; page < 2; page++)
+            {
+                var bytes = new ArraySegment<byte>(h.Driver.Port.Vram.Planes[p], page * 0x4000, 80 * 200);
+                if (expected == 0) Assert.All(bytes, b => Assert.Equal(0, b));
+                else Assert.Equal(new ArraySegment<byte>(noise[p], page * 0x4000, 80 * 200), bytes); // no fill without the buffer
+            }
     }
 
     // [DIFFERENTIAL] 21FD:051F
