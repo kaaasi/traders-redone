@@ -134,4 +134,12 @@ Unterbrechungsroutinen (`RefEmuWeekOracle.InterruptOwned`, eigener Test), dazu d
   (`0D73:00D3` nicht erreicht).
 - `Field_matches_the_original_for_many_seeds_and_inputs` – 48 Fälle (`new Random(4 + n)`), Startwerte 1, 0, FFFFFFFFh und
   beliebige, Müll in Raster, Plan und `3066`, verschobene Roboter- und Startfelder, `37AA` beliebig, Seite 0/1; Lochzahlen
-  einschließlich 0 und über zehn verschiedene, Direktaufruf mit Befehlsbudget (Abbruchzähler).
+  einschließlich 0 und über zehn verschiedene, Spielertypen und Zyklus `08EC` beliebig (nicht gelesen), Direktaufruf mit
+  Befehlsbudget (Abbruchzähler).
+- `tests/Traders.Tests/Presentation/Robots/FieldSceneDifferentialTests.cs` (Teil 4): Befehlsliste, vier VRAM-Ebenen, Bildstart und
+  DAC nach `0004` gleich dem Original (einziges Bild, vier Roboterwochen); Gegenprobe im Test: eine sichtbare Zelle weggelassen
+  bzw. Seite der Kopie vertauscht → verschieden.
+
+Schnappschüsse: mit `TR_ROBOT_SNAPSHOTS=<Ordner außerhalb des Repos>` legt `RobotFieldStates` die vier Zustände dort ab und liest
+sie beim nächsten Lauf (rund 13 min Spiellauf → Sekunden). Gegenprobe Teil 2 (lokal, nicht eingecheckt): Ziehungen in `07AA`
+vertauscht, Raster in `Free` um eine Spalte verschoben, Reihenschleife `y < 19h` statt `≤` → jeweils drei Tests rot.

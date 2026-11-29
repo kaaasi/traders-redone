@@ -65,3 +65,9 @@ ein DOS-Divisionsfehler; der Port wirft dann.
 - `Preparation_matches_the_original_for_prepared_plans_and_cells` – 300 Pläne (fest, löchrig, Werte ≠ 0/1), Roboter- und
   Startfelder 1…24 und Ränder 0, 25, 26, 255 (Linien und Karte außerhalb von 8×8), Müll in Schlangen und Matrix.
 - `Steps_match_the_original_for_all_players_and_cells` – `0406` mit beliebigen Wörtern, Zellen außerhalb, Hochbytes der Argumente.
+- `Queue_overflow_of_a_wave_matches_the_original` – geänderte Richtungstabellen (Welle mit 37 Zellen): der Überlauf von `0331`
+  (markiert, nicht eingereiht). Mit den Tabellen des Ladebilds hat eine Welle im 8×8-Plan höchstens 24 Zellen, der Zweig ist im
+  Spiel nicht erreichbar.
+
+Gegenprobe (lokal, nicht eingecheckt): `4108 ≥ 1Eh` → `> 1Eh` (nur der Überlauftest rot), Richtungen `k < 7` statt `≤ 7`, Minimum
+nur für Werte > 0 → jeweils rot.

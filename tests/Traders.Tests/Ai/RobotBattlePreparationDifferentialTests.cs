@@ -93,10 +93,48 @@ public class RobotBattlePreparationDifferentialTests
             d.Set(P.NextLast, (byte)r.Next(256));
             d.Set(P.Last, (byte)r.Next(256));
             d.Set(P.Flags, (byte)r.Next(256));
+            if (n % 4 == 3)
+            {
+                // other direction tables (data of the load image): far jumps make waves of more than 30 cells, so the
+                // queue overflow of 0331 (4108 ≥ 1Eh: cell marked, not queued) is reached
+                for (int k = 0; k < 8; k++)
+                {
+                    d.Set(P.DirectionX + k, (sbyte)r.Next(-7, 8));
+                    d.Set(P.DirectionY + k, (sbyte)r.Next(-7, 8));
+                    d.Set(P.DirectionStep + k, (byte)r.Next(8));
+                }
+            }
             var ported = Harness.AssertSame(d, 0x150F, 0x012E, Prepare, $"case {n}");
             reached.Add(string.Concat(Enumerable.Range(0, 16).Select(i => ported.U8(P.Reach + i).ToString())));
         }
         Assert.True(reached.Count > 20, $"only {reached.Count} reach matrices");
+
+    }
+
+    /// <summary>
+    /// The queue overflow of 0331: with these direction tables (data of the load image changed) and a solid plan, the third
+    /// wave from plan cell (0, 1) has 37 cells (waves 4, 15, 37, 7, found by a search), so 4108 passes 1Dh and the cells
+    /// beyond index 1Dh are marked but not queued. In the game's 8 × 8 plan with its eight neighbours a wave has at most 24.
+    /// </summary>
+    // [DIFFERENTIAL] 150F:0331
+    [GameDataFact]
+    public void Queue_overflow_of_a_wave_matches_the_original()
+    {
+        (sbyte X, sbyte Y)[] directions = [(-4, -1), (3, 2), (2, 2), (2, -1), (-4, -4), (-1, 2), (2, 1), (1, -3)];
+        var d = Harness.Initial();
+        for (int i = 0; i < F.PlanSize * F.PlanSize; i++) d.Set(F.Plan + i, (byte)1);
+        for (int k = 0; k < 8; k++)
+        {
+            d.Set(P.DirectionX + k, directions[k].X);
+            d.Set(P.DirectionY + k, directions[k].Y);
+        }
+        for (int p = 0; p < 4; p++)
+        {
+            d.Set(F.RobotX + p, (byte)1);
+            d.Set(F.RobotY + p, (byte)4);
+        }
+        var ported = Harness.AssertSame(d, 0x150F, 0x012E, Prepare, "overflow");
+        Assert.Equal((byte)0xFF, ported.U8(P.NextLast));
     }
 
     /// <summary>A field coordinate of a robot or start cell: mostly 1…24 as in the game, sometimes the edges 0, 25, 26, 255.</summary>

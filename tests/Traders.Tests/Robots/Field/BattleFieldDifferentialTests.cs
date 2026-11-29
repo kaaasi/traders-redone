@@ -46,11 +46,11 @@ public class BattleFieldDifferentialTests
         /// <summary>Takes the original's data segment as it is now as the port's input.</summary>
         public void Begin()
         {
-            Assert.Equal(P.Dgroup, P.Machine.Cpu.Ss);
-            _sp = P.Machine.Cpu.Sp;
+            _sp = RobotFieldStates.StackInDs(P);
             Port = P.DataSegment();
             D = new Dgroup(Port);
-            Layers = new GraphicsLayers(new ModeXDriver(), Port, new VgaDac(), new RetraceCounter()) { DataSegment = P.Dgroup };
+            Layers = new GraphicsLayers(Traders.Tests.Field.FieldSceneHarness.DriverFrom(P), Port, new VgaDac(), new RetraceCounter())
+                { DataSegment = P.Dgroup, OtherMemory = new Traders.Tests.Field.FieldSceneHarness.MachineMemory(P.Machine.Mem) };
             Random = new OriginalRandom(new RecordedClock([]), D.U32(DgroupLayout.RandomSeed));
             Commands.Clear();
             _draws.Clear();
@@ -112,7 +112,8 @@ public class BattleFieldDifferentialTests
     private static Case At(int k) => new(RobotFieldStates.Resume(k));
 
     /// <summary>
-    /// Random input on a real state: seed, page index, player byte, robot and start cells, labels and robot frames; the
+    /// Random input on a real state: seed, page index, player byte, robot and start cells, labels and robot frames, player
+    /// types and robot cycle; the
     /// grid, the plan and the hole count with garbage (0004 must overwrite them).
     /// </summary>
     private static void Vary(Case c, Random r, int n)
@@ -131,7 +132,9 @@ public class BattleFieldDifferentialTests
             }
             if (r.Next(3) == 0) c.P.WriteByte((ushort)(L.RobotLabel + p), (byte)(r.Next(3) == 0 ? 0xFF : r.Next(4)));
             c.P.WriteByte((ushort)(L.RobotFrame + p), (byte)r.Next(256));
+            c.P.WriteByte((ushort)(DgroupLayout.IsComputer + p), (byte)r.Next(2)); // humans and computers (not read)
         }
+        c.P.WriteByte(0x08EC, (byte)r.Next(1, 5)); // robot cycle 1…4 (not read)
         c.P.WriteByte(DgroupLayout.ActivePlayer, (byte)r.Next(256));
         c.P.WriteWord(0x082E, (ushort)r.Next(2));
         uint seed = n switch { 0 => 1, 1 => 0, 2 => uint.MaxValue, _ => (uint)r.Next() ^ ((uint)r.Next() << 16) };

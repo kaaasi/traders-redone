@@ -77,18 +77,20 @@ public class FieldSceneDifferentialTests
         }
     }
 
-    /// <summary>Counter-check: one cell left out or two commands swapped make the picture differ.</summary>
+    /// <summary>Counter-check: one visible cell left out or the page copied from the other page make the picture differ.</summary>
     [GameDataFact]
     public void A_missing_or_swapped_command_changes_the_picture()
     {
         var original = Original(0);
-        Assert.NotNull(Difference(original, Port(0, c => c.Where((_, i) => i != c.Count / 2))));
+        // the last cell before the robots' list (an obstacle or an edge, drawn after everything below it)
         Assert.NotNull(Difference(original, Port(0, c =>
         {
-            var l = c.ToList();
-            int i = l.FindIndex(x => x.Kind == FieldCommandKind.Text);
-            (l[i - 1], l[i]) = (l[i], l[i - 1]);
-            return l;
+            int robots = c.Select((x, i) => (x, i)).Last(t => t.x.Kind == FieldCommandKind.ClearList).i;
+            int drop = c.Select((x, i) => (x, i)).Last(t => t.i < robots && t.x.Kind == FieldCommandKind.Blit8).i;
+            return c.Where((_, i) => i != drop);
         })));
+        // the page copy 0A96:0C3F from the other page
+        Assert.NotNull(Difference(original, Port(0, c => c.Select(x =>
+            x.Kind == FieldCommandKind.CopyGamePage ? x with { A = (ushort)(x.A ^ 1) } : x))));
     }
 }
