@@ -9,62 +9,22 @@ namespace Traders.Tests.Ai;
 
 /// <summary>
 /// Lineup AI 12C8 on data segments from real games (multi-round probe of lane aufstellung, part 1; finding
-/// docs/routines/12C8_000B_aufstellung_ki.md). The default game (four computer players, RETURN after 0.5 s) runs in the
-/// RefEmu with the robot battle switched on (DS:411A = 1 at every entry of 1C68:000B) and the robot cycle DS:08EC set to 2 in
-/// even and 1 in odd weeks, so that weeks 0..4 all have a robot phase with both cycles; week 0 has no battle (1C68:006B), weeks
-/// 1..4 reach the lineup. At every entry of 12C8:000B, 003B, 005A, 030B, 06D6, 0539, 0621 and 08EA the data segment is
-/// recorded (0539, 0621 and 06D6: a seeded sample of at most <see cref="PerWeek"/> per week). Each state is replayed: the
+/// docs/routines/12C8_000B_aufstellung_ki.md) from the game recorded by <see cref="RobotLineupGame"/> (weeks 0..4, robot
+/// battle on, cycles 1 and 2; data segments at every entry of 12C8:000B, 003B, 005A, 030B, 06D6, 0539, 0621 and 08EA, the
+/// frequent ones sampled). Each state is replayed: the
 /// original routine (RefEmu, LoadOnly, direct call) and the port run on it; the whole data segment and DS:10D2 must match.
 /// The probe with a human player replays the 003B/0539 states with one computer switched to human (IsComputer = 0), the
-/// state 0535:00B4 and 0535:012B leave for a human; a lineup played by a human in the RefEmu belongs to part 2 (input via
-/// 0E9E). Expected values come only from the RefEmu.
+/// state 0535:00B4 and 0535:012B leave for a human; lineups played by humans in the RefEmu are in
+/// Robots.Lineup.LineupGameStateDifferentialTests (part 2). Expected values come only from the RefEmu.
 /// </summary>
 public class RobotLineupAiGameStateDifferentialTests
 {
     private const ushort Seg = 0x12C8;
-    private const int LastWeek = 4;
-    private const int PerWeek = 300;
-    private static readonly ushort[] Entries = [0x000B, 0x003B, 0x005A, 0x030B, 0x06D6, 0x0539, 0x0621, 0x08EA];
-    private static readonly HashSet<ushort> Sampled = [0x0539, 0x0621, 0x06D6];
+    private const int LastWeek = RobotLineupGame.LastWeek;
 
-    private sealed record Capture(ushort Entry, int Week, int Cycle, int Player, byte[] Data);
+    private static Lazy<List<RobotLineupGame.Capture>> Game => RobotLineupGame.Recorded;
 
-    private static readonly Lazy<List<Capture>> Game = new(RecordGame);
-
-    private static List<Capture> RecordGame()
-    {
-        var p = OriginalProgram.StartGame(TestGameData.DosDir);
-        var byKey = new Dictionary<(ushort, int), List<Capture>>();
-        var seen = new Dictionary<(ushort, int), int>();
-        var sample = new Random(0x12C8);
-        p.Machine.AddCodeHook(p.Segment(0x1C68), 0x000B, _ =>
-        {
-            p.WriteByte(DgroupLayout.RobotBattle, 1);
-            p.WriteByte(DgroupLayout.RobotCycle, (byte)(p.Week % 2 == 0 ? 2 : 1));
-        });
-        foreach (ushort entry in Entries)
-            p.Machine.AddCodeHook(p.Segment(Seg), entry, _ =>
-            {
-                var key = (entry, p.Week);
-                int n = seen[key] = seen.GetValueOrDefault(key) + 1;
-                if (!byKey.TryGetValue(key, out var list)) byKey[key] = list = [];
-                int slot = !Sampled.Contains(entry) || n <= PerWeek ? list.Count : sample.Next(n); // reservoir sample per key
-                if (slot >= PerWeek && Sampled.Contains(entry)) return;
-                var c = new Capture(entry, p.Week, p.ReadByte(DgroupLayout.RobotCycle), (sbyte)p.ReadByte(DgroupLayout.ActivePlayer),
-                    p.Machine.Mem.ReadBlock(p.Dgroup, 0, DgroupLayout.Size));
-                if (slot == list.Count) list.Add(c); else list[slot] = c;
-            });
-        while (true)
-        {
-            Assert.True(p.RunToRoutine(0x0EDE, 0x0009, 1200),
-                $"battle of week {LastWeek} not reached (at week {p.Week}, {p.Machine.Seconds:F0} s emulated, {byKey.Values.Sum(l => l.Count)} captures)");
-            if (p.Week >= LastWeek) break;
-        }
-        var captures = byKey.Values.SelectMany(l => l).ToList();
-        return captures;
-    }
-
-    private static void Replay(OriginalProgram o, Capture c, string label, Action<byte[]>? change = null)
+    private static void Replay(OriginalProgram o, RobotLineupGame.Capture c, string label, Action<byte[]>? change = null)
     {
         var data = (byte[])c.Data.Clone();
         change?.Invoke(data);
@@ -98,7 +58,7 @@ public class RobotLineupAiGameStateDifferentialTests
     [GameDataFact]
     public void Lineup_ai_of_four_robot_weeks_matches_the_original()
     {
-        var captures = Game.Value;
+        var captures = Game.Value.Where(c => c.Segment == Seg).ToList();
         var o = OriginalProgram.LoadOnly(TestGameData.DosDir);
         foreach (var c in captures)
             Replay(o, c, $"{c.Entry:X4} week {c.Week} cycle {c.Cycle} player {c.Player}");
@@ -125,7 +85,7 @@ public class RobotLineupAiGameStateDifferentialTests
     [GameDataFact]
     public void Lineup_ai_with_a_human_player_matches_the_original()
     {
-        var captures = Game.Value;
+        var captures = Game.Value.Where(c => c.Segment == Seg).ToList();
         var o = OriginalProgram.LoadOnly(TestGameData.DosDir);
         int replayed = 0;
         foreach (var c in captures.Where(c => c.Entry is 0x0539 or 0x003B))
@@ -146,7 +106,7 @@ public class RobotLineupAiGameStateDifferentialTests
     [GameDataFact]
     public void Recorded_lineups_reach_the_branches()
     {
-        var captures = Game.Value;
+        var captures = Game.Value.Where(c => c.Segment == Seg).ToList();
         var steer = captures.Where(c => c.Entry == 0x0539).ToList();
         Assert.Contains(steer, c => Enumerable.Range(0, 4).Any(pl => c.Data[L.Presses + pl] > 0
             && c.Data[L.Mode + pl] == L.ModePlacing));

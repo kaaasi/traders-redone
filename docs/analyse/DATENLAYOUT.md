@@ -661,3 +661,18 @@ Belege: `tests/Traders.Tests/Ai/RobotLineupAiDifferentialTests.cs`, `RobotLineup
 | `454A` / `4552` | W[4] s | `TargetX` / `TargetY` | Zielzelle der Suche `06D6` | G – `06D6`, `0539`, `0621` |
 | `45CC` | B[4] u | `Presses` | Feuerdrücke am Ziel, `0539` zählt herunter | G – `06D6`, `0539` |
 | `4650` | B[4] u | `Pass` | Gang der Zielsuche, + 1 je vollem Durchlauf des Quadranten | G – `003B`, `06D6`, `08EA` |
+
+**Teil 2 (Aufstellung `0535`):** Befund [`0535_000A_aufstellung.md`](../routines/0535_000A_aufstellung.md); Namen in
+`src/Traders.Core/Robots/Lineup/LineupLayout.cs` (vorläufig). `2E90` ist dort `Option` (gewählte Wahl 0..3, `0535:031E`
+schreibt sie). Belege: `tests/Traders.Tests/Robots/Lineup/LineupDifferentialTests.cs`, `LineupGameStateDifferentialTests.cs`.
+
+| Offset | Typ | Name | Bedeutung | Beleg |
+|---|---|---|---|---|
+| `0090` | B[3] u | `OptionIcon` | Symbol der Wahl 0..2 (`0A96:02D6`) | G – `0995` |
+| `0093` / `009B` | W[4] | `WeatherColours3` / `WeatherColours5` | Grundfarben 4..7 bei Wetter 3 bzw. 5 | G – `0B8D` |
+| `00A3` / `00A5` | W s | `AnimationFrame` / `AnimationTimer` | Bild der Zeigeranimation 0..5 / Durchläufe bis zum nächsten (neu 4) | G – `0D04` |
+| `0864` | B[4] u | `PanelColour` | Farbe der Tafel je Spieler | G – `07CA` |
+| `0868` / `0870` | W[4] s | `PanelX` / `PanelY` | Lage der Tafel je Spieler | G – `07CA`, `095C`, `0A07` |
+| `157A` | W[4] s | `Blink` | Blinkzähler des Wahlrahmens (`08ED` setzt 1) | G – `0AE1`, `08ED` |
+| `3CE6` | B u | `Placing` | Spieler noch beim Aufstellen (4, `02C1` zählt herunter) | G – `000A`, `02C1`, `012B` |
+| `43FE` / `441A` | B[4][7] u | `MarkerX` / `MarkerY` | Feldlage der Marken (Zellwert / 8 = 4), FFh leer; ohne Obergrenze geschrieben | G – `063A`, `08ED` |

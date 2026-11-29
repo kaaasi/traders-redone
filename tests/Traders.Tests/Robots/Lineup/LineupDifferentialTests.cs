@@ -238,26 +238,30 @@ public class LineupDifferentialTests
         var keys = new List<byte>();
         foreach (int p in humans)
         {
+            // control type 3: X, Z, Q, A, space; otherwise (4) the arrows and Ins
+            bool letters = d.U8(ControlReader.ControlType + p) == 3;
+            byte right = letters ? (byte)0x2D : Right, left = letters ? (byte)0x2C : Left, up = letters ? (byte)0x10 : Up,
+                down = letters ? (byte)0x1E : Down, fire = letters ? (byte)0x39 : Ins;
             if (n < wander)
             {
                 if (r.Next(3) == 0) continue;
-                byte[] pool = [Right, Left, Up, Down, Ins, Ins];
+                byte[] pool = [right, left, up, down, fire, fire];
                 keys.Add(pool[r.Next(pool.Length)]);
                 if (r.Next(5) == 0) keys.Add(pool[r.Next(pool.Length)]);
                 continue;
             }
             byte mode = d.U8(A.Mode + p);
             if (mode == X.ModeMenu)
-                keys.Add(d.U8(X.Option + p) < X.OptionDone ? Right : Ins);
+                keys.Add(d.U8(X.Option + p) < X.OptionDone ? right : fire);
             else if (mode == X.ModePlacing)
             {
                 int px = d.S16(A.PointerX + 2 * p), py = d.S16(A.PointerY + 2 * p);
                 int sx = d.U8(A.StartX + p), sy = d.U8(A.StartY + p);
-                if (px < sx) keys.Add(Right);
-                else if (px > sx) keys.Add(Left);
-                else if (py < sy) keys.Add(Down);
-                else if (py > sy) keys.Add(Up);
-                else keys.Add(Ins);
+                if (px < sx) keys.Add(right);
+                else if (px > sx) keys.Add(left);
+                else if (py < sy) keys.Add(down);
+                else if (py > sy) keys.Add(up);
+                else keys.Add(fire);
             }
         }
         return [.. keys.Distinct()];
@@ -274,6 +278,19 @@ public class LineupDifferentialTests
             h.Program.WriteByte((ushort)(BattleFieldLayout.Grid + 26 * sx + sy), (byte)(8 + r.Next(8)));
             h.Program.WriteByte((ushort)(ControlReader.ControlType + i), 4);
         }
+    }
+
+    /// <summary>
+    /// Up to two human players (none in a third of the cases), the first with control type 4, the second with 3, so that their
+    /// keys do not mix; the others are computers. IsComputer is written accordingly.
+    /// </summary>
+    internal static int[] PickHumans(OriginalProgram p, Random r)
+    {
+        int count = r.Next(3);
+        var humans = Enumerable.Range(0, 4).OrderBy(_ => r.Next()).Take(count).ToArray();
+        for (int i = 0; i < 4; i++) p.WriteByte((ushort)(L.IsComputer + i), (byte)(humans.Contains(i) ? 0 : 1));
+        for (int k = 0; k < humans.Length; k++) p.WriteByte((ushort)(ControlReader.ControlType + humans[k]), (byte)(k == 0 ? 4 : 3));
+        return humans;
     }
 
     /// <summary>
@@ -296,8 +313,7 @@ public class LineupDifferentialTests
         {
             Arrange(h, r);
             Playable(h, r);
-            int[] humans = [.. Enumerable.Range(0, 4).Where(_ => r.Next(3) == 0)];
-            for (int i = 0; i < 4; i++) h.Program.WriteByte((ushort)(L.IsComputer + i), (byte)(humans.Contains(i) ? 0 : 1));
+            int[] humans = PickHumans(h.Program, r);
             for (int i = 0; i < 4; i++)
             {
                 h.Program.WriteDword((ushort)(ControlReader.MoveDelay + 4 * i), 0);
@@ -361,10 +377,9 @@ public class LineupDifferentialTests
         {
             Arrange(h, r);
             Playable(h, r);
-            int[] humans = [.. Enumerable.Range(0, 4).Where(_ => r.Next(3) == 0)];
+            int[] humans = PickHumans(h.Program, r);
             for (int i = 0; i < 4; i++)
             {
-                h.Program.WriteByte((ushort)(L.IsComputer + i), (byte)(humans.Contains(i) ? 0 : 1));
                 h.Program.WriteDword((ushort)(ControlReader.MoveDelay + 4 * i), 0);
                 h.Program.WriteDword((ushort)(ControlReader.FireDelay + 4 * i), 0);
             }
