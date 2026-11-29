@@ -147,6 +147,14 @@ def read_layout(exe: bytes):
 # ---------------------------------------------------------------- disassembly
 
 INSN = re.compile(r"^([0-9A-F]{8})\s+([0-9A-F]+)\s+(.*)$")
+# Extra function starts without prolog and with a single near caller, which the call rule below would not accept:
+# the three entry points of the graphics driver 23CD, each called exactly once from 23CD:04F6 (docs/analyse/GRAFIK.md:53).
+EXTRA_STARTS = [
+    (0x23CD, 0x0797, "docs/analyse/GRAFIK.md:53 (EGA part, called from 23CD:04F6)"),
+    (0x23CD, 0x1645, "docs/analyse/GRAFIK.md:53 (Tandy part, called from 23CD:04F6)"),
+    (0x23CD, 0x3F0A, "docs/analyse/GRAFIK.md:53 (Tandy emulation, called from 23CD:04F6)"),
+]
+
 NEAR_CALL = re.compile(r"^call 0x([0-9a-f]+)$")
 IMM = re.compile(r"^(push|mov) (?:word )?(?:[a-z]{2}|word \[[^\]]+\]|\[[^\]]+\])?,?(?:word )?0x([0-9a-f]+)$")
 MEM = re.compile(r"\[(?:(?:[a-z]{2})(?:\+[a-z]{2})?)?([+-])?0x([0-9a-f]+)\]")
@@ -200,6 +208,10 @@ class Analyzer:
             blob = self.img[r.start:r.end]
             for m in re.finditer(rb"\x55\x8b\xec", blob):  # push bp; mov bp,sp
                 starts[r.start + m.start()].add("Prolog")
+        for seg, off, _proof in EXTRA_STARTS:
+            tgt = self.lin(seg, off)
+            if tgt is not None:
+                starts[tgt].add("Beleg")
         far_calls: list[tuple[int, int]] = []
         for lin in self.sites:
             seg = struct.unpack_from("<H", self.img, lin)[0]

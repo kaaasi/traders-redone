@@ -120,6 +120,13 @@ def build(exe: Path, repo: Path, with_texts: bool):
         f = an.func_at(a) if a is not None else None
         if f is not None and f.start == a:
             yellow[f.start] = f"{where} (Befehlsausführung über den Versatz, ohne Marker)"
+    unmatched = []
+    for seg, lo, hi, proof in GREY + YELLOW:
+        if not any(f.region.seg == seg and ((hi is None and f.offset == lo) or (hi is not None and lo <= f.offset <= hi))
+                   for f in an.functions):
+            unmatched.append(f"{seg:04X}:{lo:04X}" + ("" if hi is None else f"..{hi:04X}"))
+    if unmatched:
+        raise SystemExit("GREY/YELLOW entries match no function: " + ", ".join(unmatched))
     rows = []
     for f in an.functions:
         col, ks, proof = colour_of(f, classes, an, yellow)
