@@ -152,7 +152,7 @@ Routinen ≈ 18 900 (Kauf 55 ≈ 9 000 mit 1 Aufrufstelle von `random`, Feld und
 - **Abnahme:** alle drei Läufe grün; Aufstellung im Gleichschritt mit Mensch und Computern, Szene pixelgenau; Gegenprobe im Review
   (Kampfwert `40EC` ohne Obergrenze, KI wählt Platz eins daneben, Effekt nicht gestoppt, Bild doppelt → rot).
 - **Abhängigkeiten:** Teil 2 nach Merge von Spur 3 Teil 1. Größe ≈ 5 800 Byte.
-- **Status:** –
+- **Status:** PR #295 (Draft). Teil 1 fertig (Befund `12C8_000B_aufstellung_ki.md`, Port `RobotLineupAi`, Differenztests und Orakelzustände Wochen 1–4). Teil 2 fertig (Befund `0535_000A_aufstellung.md`, Port `Robots/Lineup/` mit Handlern `LineupStep`, Differenztests je Routine, Schleife `012B` je Durchlauf, `000A` ganz mit Mensch und Computer, Orakelzustände Wochen 1–4); Teil 3 fertig (Szene `src/Traders.Presentation/Robots/LineupScene.cs`, Bildharness `LineupFrameHarness`: `078A`, `08ED`, `000A` je Rücklauf gegen den RefEmu – Bildzähler, DS, Bild – in den Wochen 1 und 2 mit Computern, Wetter 3/5 und Menschen). `43B2` bleibt in `RobotLineupLayout`, bis Spur `kauf` ihn benennt.
 
 ## 5 `sammel` – Testlücken, P3, Werkzeuge
 
