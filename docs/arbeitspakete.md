@@ -173,7 +173,14 @@ Routinen ≈ 18 900 (Kauf 55 ≈ 9 000 mit 1 Aufrufstelle von `random`, Feld und
 - **Abnahme:** alle drei Läufe grün (Test-Infrastruktur); Gegenprobe im Review (Ziel nachträglich gesetzt, Fortsetzen ohne Woche +1,
   Hintergrundlauf meldet Ende vor Testende → rot).
 - **Abhängigkeiten:** keine; vor Spur 0 mergen (Spur 0 erweitert `App/**`).
-- **Status:** –
+- **Status** (Claude Sonnet, 29.11.2026, PR #293, Draft): Teil 4 fertig (`pruefen.sh --hintergrund`/`--stand`, Ende-Marker `ENDE-MARKER rc=<n>`, Docs in
+  `spur-start.md` Schritt 5 und `review-anfrage.md`; `abdeckung.py --check` warnt bei „Ausnahmeliste“ ohne vorhandenen Test, Vorlage ergänzt).
+  Teil 3: #249 behoben; #75 B2/B3 standen schon in `main`, B1 ist durch den Fixlauf #300 erledigt (nicht mehr in dieser Spur).
+  Teil 2 (#276) fertig: `HostWholeGameContinueTests`. Teil 1 (#275): #296 war kein Portfehler (die Probe plante das Start-RETURN
+  in Wanduhrzeit, das Original rechnet nach dem Einstellungsmenü länger; Befund in `docs/routines/192D_0007_menues.md`, Fixlauf #300);
+  die Tasten der Probe sind jetzt in Rückläufen geplant (wie `HostSettingsNewGameDifferentialTests`), Wochen 0–9 laufen gleich zum RefEmu.
+  Nach #297 (PR #303) ist die Skip-Zeile entfernt: die Probe läuft Bild für Bild gleich zum RefEmu über alle 19 Wochen bis zum
+  Ende (Ziel 10000 am Endcheck von Woche 18; Weltpartie ≈ 250 000 Bilder, lokal bis zu 1 h). Teil 1 (#275) fertig.
 
 ## Nachträge (Leitstelle)
 
