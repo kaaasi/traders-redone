@@ -4,8 +4,8 @@ namespace Traders.Core.Ai;
 /// Data segment addresses of the lineup AI, segment 12C8 (R10 lane aufstellung, part 1; finding
 /// docs/routines/12C8_000B_aufstellung_ki.md, docs/analyse/DATENLAYOUT.md section "R10 aufstellung"). The battle field is
 /// the 26 × 26 grid <see cref="Robots.Field.BattleFieldLayout.Grid"/> of lane feld; the coarse grid is 8 × 8 blocks of 3 × 3 field cells (block = (cell - 1) / 3).
-/// Names beyond the access pattern are tentative. Robot fields 18..25 use the names in DgroupLayout; the mode DS:43B2, which
-/// lane kauf names (R10PL-5), stays here until that lane is merged.
+/// Names beyond the access pattern are tentative. Robot fields 18..25 and the mode DS:43B2 use the names in DgroupLayout
+/// (named by lane kauf, R10PL-5).
 /// </summary>
 public static class RobotLineupLayout
 {
@@ -88,8 +88,9 @@ public static class RobotLineupLayout
     /// <summary>byte[4], value compared with Pass in 12C8:08EA (outside mode 0Eh; written by 0535).</summary>
     public const int Wanted = 0x2E90;
 
-    /// <summary>byte[4], phase mode of the player; 0Eh = placing robots (0535:00B4). Named by lane kauf (R10PL-5).</summary>
-    public const int Mode = 0x43B2;
+    /// <summary>byte[4], phase mode of the player; 0Eh = placing robots (0535:00B4). Alias of
+    /// <see cref="State.DgroupLayout.RobotPhaseMode"/> (lane kauf, R10PL-5).</summary>
+    public const int Mode = State.DgroupLayout.RobotPhaseMode;
 
     /// <summary>Mode value while the player places robots.</summary>
     public const byte ModePlacing = 0x0E;
