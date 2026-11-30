@@ -125,7 +125,7 @@ public sealed class RobotPhaseStep : IHaltingWeekStepHandler
     /// so the remainder follows the sign of the week: week 8001h with cycle 3 leaves −1 (the phase returns), where an unsigned
     /// division would leave 0. A cycle of 0 (or week 8000h with cycle −1) faults in the original's <c>idiv</c>; so it does here.
     /// </summary>
-    // [ORIGINAL] 1C68:000E – cmp byte [411A],0 / mov al,[08EC] / cbw / mov ax,[4B9A] / cwd / idiv bx / or dx,dx
+    // [ORIGINAL] 1C68:000B – the condition at 000E: cmp byte [411A],0 / mov al,[08EC] / cbw / mov ax,[4B9A] / cwd / idiv bx / or dx,dx
     public static bool ReturnsAtOnce(Dgroup d)
     {
         if (d.U8(DgroupLayout.RobotBattle) == 0) return true;
@@ -176,7 +176,7 @@ public sealed class RobotPhaseStep : IHaltingWeekStepHandler
         }
         if (_part == RobotPhasePart.Purchase)
         {
-            // [ORIGINAL] 1C68:0031 – or al,al / jnz: nobody fights → pop bp; retf
+            // [ORIGINAL] 1C68:000B – at 0031: or al,al / jnz; nobody fights → pop bp; retf
             Fights = outcome.Result != 0;
             if (Fights == false) return Finish();
         }
