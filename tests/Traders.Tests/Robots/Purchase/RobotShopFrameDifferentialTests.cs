@@ -109,6 +109,20 @@ public class RobotShopFrameDifferentialTests(ITestOutputHelper output)
         Assert.Equal(0xFFFF, new Dgroup(r.DataSegment).U16(DgroupLayout.Robot376C + 8));
     }
 
+    // [DIFFERENTIAL] 1C68:0812
+    [GameDataFact]
+    public void A_human_buying_up_to_the_stock_limit_and_once_more_matches_the_original()
+    {
+        // item 1 of player 2 (DS:376C + 8) one below its limit DS:08A2 + 2: the first purchase reaches the limit, the second one
+        // is refused by 0812 (stock at the limit, unsigned compare); a port that refuses only above the limit buys again
+        int limit = new Dgroup(H.EntryState(H.Cycle1, 2)).U16(DgroupLayout.RobotItemLimit + 2);
+        Assert.InRange(limit, 1, 0xFFFE);
+        var r = H.Run(new H.Script(H.Cycle1, 2, [new H.Seat(2, [new(1), new(1)])],
+            [(DgroupLayout.Robot376C + 8, [(byte)((limit - 1) & 0xFF), (byte)((limit - 1) >> 8)])]));
+        Report(output, r);
+        Assert.Equal(limit, new Dgroup(r.DataSegment).U16(DgroupLayout.Robot376C + 8)); // not limit + 1
+    }
+
     [GameDataFact]
     public void A_frame_processed_twice_is_detected()
     {
