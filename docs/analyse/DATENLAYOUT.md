@@ -665,6 +665,22 @@ den gekauften Typ, `0A28` liest ihn); Zusammenführen außerhalb der Dateigrenze
 | `0EE1` / `0EE9` / `0EED` | W[4] / B[4] / W[4] | `LampX` / `LampY` / `LampSource` | Argumente der Animation `15BB` (Bedeutung vermutet) | G – `15BB` |
 | `0EF5` / `0EFC` / `0F03` | B[8] s | `DoorFrame` / `DoorOffset` / `DoorWidth` | Bildfolge der Animation `1617` (Bedeutung vermutet) | G – `1617` |
 
+**Teil 3** (Zeichenroutinen `0B75`…`1422`, Namen in `RobotShopLayout.cs`, nur von der Szene gelesen; Beleg
+`PurchaseShopSceneDifferentialTests.cs` über den Bildvergleich). Tafelfarbe `0864` heißt wie bei Spur `aufstellung`
+(`LineupLayout.PanelColour`).
+
+| DS-Offset | Breite | Name (Port) | Bedeutung | Beleg |
+|---|---|---|---|---|
+| `0E6C` | B[6] | `PartBarColour` | Farbe des Balkens je Teilebyte 2·Paar + h | G – `1372`, `1422` |
+| `0E74` | W[7] | `PartSourceX` | Atlas-x des Teilebilds je Stufe | G – `0E87`, `10DC` |
+| `0E82` / `0EA7` / `0EAA` | B[3] | `PartSourceY` / `PartOffsetY` / `PartHeight` | Atlas-y, y-Versatz in der Tafel, Höhe je Paar | G – `0E87` |
+| `0EAD` | far[4] | `TypeText` | Text je Robotertyp | G – `0FE9` |
+| `0EBD` / `0ED5` | W[12] / B[12] | `ItemSourceX` / `ItemSourceY` | Atlaslage des Bilds je Posten 0–11 | G – `10DC` |
+| `0F1B`, `0F1F` | Text | `NoTypeText`, `NegativePriceText` | ohne Typ; Zeichen hinter negativem Preis | G – `0FE9`, `129F` |
+| `3B58` | far | `ItemZeroText` | Text von Posten 0 | G – `0FA3` |
+
+`43B2` (`RobotPhaseMode`) hat in der Aufstellung den Wert 0Eh (Spur `aufstellung`, `RobotLineupLayout.Mode` verweist darauf).
+
 ## Runde 10, Spur `kauf-ki` (gemeinsame Hilfen `1C68:0A28`/`0AB0`/`0B02`, `150F:1B56`)
 
 Befunde [`1C68_0A28_roboterhilfen.md`](../routines/1C68_0A28_roboterhilfen.md), [`150F_1B56_kampfstufe.md`](../routines/150F_1B56_kampfstufe.md);

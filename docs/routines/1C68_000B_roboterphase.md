@@ -1,4 +1,4 @@
-# 1C68:000B / 1C68:006B / 1C68:00A5 / 1C68:00FC / 1C68:01A8 / 1C68:02ED / 1C68:03C8 / 1C68:04A9 / 1C68:0515 / 1C68:0641 / 1C68:0681 / 1C68:0812 / 1C68:099D / 1C68:0B51 / 1C68:0B75 / 1C68:14B9 / 1C68:14D7 / 1C68:152E / 1C68:15BB / 1C68:1617 / 1C68:16F4 / 1C68:177F / 1C68:17FE / 1C68:1824 / 0EDE:0322 / 0EDE:1826 – Roboterphase: Steuerung und Roboterkauf
+# 1C68:000B / 1C68:006B / 1C68:00A5 / 1C68:00FC / 1C68:01A8 / 1C68:02ED / 1C68:03C8 / 1C68:04A9 / 1C68:0515 / 1C68:0641 / 1C68:0681 / 1C68:0812 / 1C68:099D / 1C68:0B51 / 1C68:0B75 / 1C68:0D8C / 1C68:0DEA / 1C68:0E67 / 1C68:0E87 / 1C68:0EF6 / 1C68:0F41 / 1C68:0FA3 / 1C68:0FE9 / 1C68:1061 / 1C68:10A3 / 1C68:10DC / 1C68:129F / 1C68:1372 / 1C68:1422 / 1C68:14B9 / 1C68:14D7 / 1C68:152E / 1C68:15BB / 1C68:1617 / 1C68:16F4 / 1C68:177F / 1C68:17FE / 1C68:1824 / 0EDE:0322 / 0EDE:1826 – Roboterphase: Steuerung und Roboterkauf
 
 - **Ladebild-Adresse:** Segment `1C68` (Dateioffset `0x1FC80`, Größe `0x1870`); `0EDE:0322`/`1826` im Segment `0EDE`.
 - **Aufgabe:** Aufruf 18 der Wochenschleife. `000B` prüft die Bedingung, ruft den Kauf `00A5`, fragt mit `006B`, ob jemand
@@ -112,3 +112,35 @@ Tasten. Fälle: Computer allein über vier Roboterwochen (Zyklus 1); Mensch kauf
 Mensch geht sofort; Mensch am Vorratslimit (Posten 1 = FFFFh) und Postenwechsel links über den ersten Posten; zwei Menschen über vier
 Roboterwochen mit Zyklus 2 und IQ DIM. Gegenproben (Test): ein Bild doppelt verarbeitet, eine Eingabe des Menschen doppelt → rot.
 `Owned` enthält keine Kaufadresse (eigener Test).
+
+**Teil 3** (Szene `src/Traders.Presentation/Robots/PurchaseShopScene.cs`): spielt die `PurchaseEvent`s in Originalreihenfolge.
+Aufrufe der gemeinsamen Ausgabeschichten (Bild, Objekte, Palette, Blenden, Seiten, Liste, letztes Bild) über die Ausgabe der
+Anbauszene (`Presentation/Field/FieldScene.Output.cs`), Bild für Bild im Takt der Kern-Rückläufe; `21FD:026C` übernimmt
+unabhängig vom Argument die geladene Palette `5017`. Die Blits der Ladenanimationen (`0030`, `0311`, `035F`) und die zwölf
+Zeichenroutinen als Befehlsliste `0A96` mit den Werten, die sie im Augenblick der Meldung aus dem DS lesen:
+
+- **`0B75`:** Liste leeren, Rechteck (0, 7Bh) 140h × 4Dh Farbe 0, Atlas (0, D0h) 140h × 30h nach (0, 4Bh), (0, 80h) 20h × 4Bh nach
+  (90h, 0), ausführen; je Spieler p (`37AA` = 0…3, Tafel (x, y) = (`0888[p]`, `0890[p]`)): leeren, Rahmen 90h × 4Bh Farbe 0Bh,
+  Rechteck in Tafelfarbe `0864[p]`, Bildfeld und Typfeld (je Rechteck 0Bh und Rahmen 1), `0E67` (= `0E87` für Paar 0…2), Geld
+  `0EF6`, je k = 0…2 `0D8C`, `0DEA(k)`, `1372(k)`; ausführen. Zuletzt `0A96:0C3F([082E])`.
+- **`0D8C(x, y)`** zwei Rechtecke 1Ah × 5 mit Rahmen; **`0DEA(x, y, n)`** Rechteck Fh × Fh in Tafelfarbe, zwei Masken
+  (n·32 + D0h/E0h, 44h) Fh × 7 in Farbe 0Bh (`0A96:01AA`); **`0E87(x, y, pair)`** Stufe = `0B02(pair)` (Spur `kauf-ki`), fünf
+  8-Pixel-Blits (`02D6`) aus (`0E74[Stufe]`, `0E82[pair]`), Höhe `0EAA[pair]`, y + `0EA7[pair]`; bei Stufe 0 dazu `0311` aus
+  (100h, A0h).
+- **`0EF6`** Geld `4BF4[p]` mit „$“ (`05FB`), 5 Stellen; **`0F41`** Vorrat `48A4[16p + 2·Posten]` (`057A`, 3 Stellen, Posten mit
+  Vorzeichen); **`0FA3`** Text far `3B58`; **`0FE9`** Typtext (`2F01` = −1: `0F1B`, sonst far `0EAD[Typ]`); **`1061`**,
+  **`10A3`** Rechtecke (Tafelfarbe bzw. 0Bh).
+- **`10DC`** (Posten = `44C2[p]` vorzeichenlos): < 0Ch → Text (0: `0FA3`, < 8: `0F41`, sonst `0FE9`), Bild `03AD` aus
+  (`0EBD[Posten]`, `0ED5[Posten]`) und `0311` daneben; sonst Paar t (< 13h: 0, < 1Ah: 1, sonst 2), Stufe r = (Posten − 12) mod 7
+  (`idiv`): `03AD` aus (`0E74[r]`, `0E82[t]`), daneben `0311` (r = 0: aus (100h, A0h)), bei t = 2 Rechteck 28h × 4, `0DEA(t)`,
+  `1422(Posten − 12)`. Zuletzt **`129F`**: Preis `3CBC[p]`, Farbe 6, wenn Geld ≥ Preis (32 Bit mit Vorzeichen), sonst 8; Betrag
+  |unteres Wort| (mit Vorzeichen erweitert) und bei negativem oberem Wort der Text `0F1F`.
+- **`1372(pair)`/`1422(n)`** je zwei Balken 18h × 3 Farbe 1, darüber (Teil/10)·4 bzw. (n mod 7)·4 in Farbe `0E6C[2·Paar + h]`.
+
+`0B75` läuft über `37AA`; die Szene schreibt den Kern nicht und gibt `0B02` dafür eine Kopie des DS mit dem Schleifenwert.
+Ton ist nicht Sache der Szene. **Prüfung:** `RobotShopFrameHarness` vergleicht in allen Läufen (Teil 2 und
+`tests/Traders.Tests/Presentation/Robots/PurchaseShopSceneDifferentialTests.cs`) je Strahlrücklauf und bei der Rückkehr von
+`006B` VRAM, Bildstart, DAC und die Befehlsliste mit dem Original; die Szene wartet genau die Rückläufe des Kerns. Eigener Lauf:
+Mensch an allen Theken (Vorrat, Typ, Teile aller drei Paare, Posten 0). Gegenproben: Tafel `10DC` ausgelassen, Typbild `0DEA`
+des nächsten Typs, Balken `1372` des Paars davor → rot.
+

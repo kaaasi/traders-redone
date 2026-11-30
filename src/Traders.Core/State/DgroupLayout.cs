@@ -136,7 +136,7 @@ public static class DgroupLayout
     public const int ObjectHeight = 0x330E;    // word        ObjectRecords + 2
     public const int ObjectX = 0x3320;         // word        ObjectRecords + 14h
     public const int ObjectY = 0x3322;         // word        ObjectRecords + 16h
-    public const int RobotPhaseMode = 0x43B2;  // byte[4]     in the purchase: 0Bh walking, 0Ch at a counter
+    public const int RobotPhaseMode = 0x43B2;  // byte[4]     in the purchase: 0Bh walking, 0Ch at a counter; lineup 0Eh placing
 
     /// <summary>Index into the field grid arrays (x = column, y = row).</summary>
     public static int FieldIndex(int x, int y) => x * FieldRowsMax + y;

@@ -1,13 +1,18 @@
+using Traders.Assets;
 using Traders.Core;
 using Traders.Core.Input;
 using Traders.Core.Menus;
 using Traders.Core.Phases;
 using Traders.Core.Robots.Purchase;
 using Traders.Core.State;
+using Traders.Presentation.Menus;
+using Traders.Presentation.Robots;
 using Traders.RefEmu;
 using Traders.RefEmu.Machine;
 using Traders.Tests.Harvest;
 using Traders.Tests.Startup;
+using Traders.Vga;
+using Traders.Vga.Layers;
 using K = Traders.Core.Ai.RobotPurchaseLayout;
 using L = Traders.Core.State.DgroupLayout;
 using S = Traders.Core.Robots.Purchase.RobotShopLayout;
@@ -24,8 +29,12 @@ namespace Traders.Tests.Robots.Purchase;
 /// <see cref="PhaseTick"/> per frame. At the k-th retrace of the original the port must wait its k-th frame; there the data
 /// segment (outside <see cref="Owned"/>), the number of random() calls and the number of output calls so far are compared; at
 /// the return of 006B (1C68:0031) once more, with AL and the whole list of output calls (routine and arguments; calls made by
-/// the output layers or inside the drawing routines of 1C68 left out, see <see cref="Recorded"/>). Expected values come only
-/// from the RefEmu; nothing derived from T.EXE is written to disk (AGENTS.md 2.1).
+/// the output layers or inside the drawing routines of 1C68 left out, see <see cref="Recorded"/>). Part 3: the port's
+/// <see cref="PurchaseShopScene"/> plays every output call when the core reports it, on graphics layers set up from the
+/// original at the entry (VRAM, atlas, DAC, layers' data segment); at every retrace and at the return the picture (VRAM planes,
+/// display start, DAC) and the command list 0A96 are compared with the original's, and the scene must wait exactly the core's
+/// retraces (as <c>FatMikeFrameHarness</c>). Expected values come only from the RefEmu; nothing derived from T.EXE is written to
+/// disk (AGENTS.md 2.1).
 /// </summary>
 internal static class RobotShopFrameHarness
 {
@@ -121,10 +130,100 @@ internal static class RobotShopFrameHarness
 
     /// <summary>Result of a run (diagnostics and coverage of the scenarios).</summary>
     public sealed record Result(int Retraces, int Passes, long RandomCalls, bool Fights, List<string> Events, byte[] DataSegment,
-        List<string> Log);
+        List<string> Log, int PicturesCompared, int DistinctPictures);
 
-    /// <summary>Counter-tests: a mutation of the port.</summary>
-    public enum Mutation { None, DoubleFrame, HumanInputTwice }
+    /// <summary>
+    /// Counter-tests: a mutation of the port (core frames or input) or of what the scene is given (an item panel 10DC left
+    /// out, the type picture 0DEA of the next type, the part bar 1372 of the pair before).
+    /// </summary>
+    public enum Mutation { None, DoubleFrame, HumanInputTwice, SkipItemPanel, NextTypePicture, PartBarOfPairBefore }
+
+    /// <summary>Retrace wait of the port's layers: notes the port frame of every wait.</summary>
+    private sealed class FrameRetraces : IRetraceWait
+    {
+        public long CurrentFrame { get; set; }
+
+        public List<long> Frames { get; } = [];
+
+        public void WaitForRetrace() => Frames.Add(CurrentFrame);
+    }
+
+    /// <summary>Picture resources (186C:0002) from the original files.</summary>
+    private sealed class Pictures : IPictureSource
+    {
+        public byte[] Decrunched(int resource) =>
+            PowerPacker.Decrunch(File.ReadAllBytes(TestGameData.Dos(ResourceTable.Pictures[resource].Vga)));
+    }
+
+    /// <summary>Real-mode memory as a flat copy (texts outside DS).</summary>
+    private sealed class LinearMemory(byte[] memory) : IFarMemory
+    {
+        public byte Read(ushort segment, ushort offset) => memory[((segment << 4) + offset) & 0xFFFFF];
+
+        public void Write(ushort segment, ushort offset, byte value) => memory[((segment << 4) + offset) & 0xFFFFF] = value;
+    }
+
+    private sealed record PortOutput(PurchaseShopScene Scene, ModeXDriver Driver, VgaDac Dac, FrameRetraces Retraces);
+
+    private static PortOutput SetUpOutput(OriginalProgram o, Dgroup core)
+    {
+        var retraces = new FrameRetraces();
+        var driver = Traders.Tests.Field.FieldSceneHarness.DriverFrom(o);
+        var dac = new VgaDac();
+        o.Machine.Vga.Dac.CopyTo(dac.Registers, 0);
+        var memory = o.Machine.Mem.ReadBlock(0, 0, 0x100000);
+        var layers = new GraphicsLayers(driver, o.DataSegment(), dac, retraces)
+            { DataSegment = o.Dgroup, OtherMemory = new LinearMemory(memory) };
+        return new PortOutput(new PurchaseShopScene(layers, core, new Pictures()), driver, dac, retraces);
+    }
+
+    /// <summary>Picture state: VRAM planes, DAC, CRTC start (first difference named).</summary>
+    private static void ComparePicture(OriginalProgram o, PortOutput port, string where)
+    {
+        var vga = o.Machine.Vga;
+        Assert.True(vga.StartAddress == port.Driver.DisplayStart,
+            $"{where}: display start original {vga.StartAddress:X4}, port {port.Driver.DisplayStart:X4}");
+        for (int pl = 0; pl < 4; pl++)
+        {
+            var a = vga.Planes[pl].AsSpan();
+            var b = port.Driver.Vram.Planes[pl].AsSpan();
+            int k = a.CommonPrefixLength(b);
+            if (k < a.Length)
+                Assert.Fail($"{where}: plane {pl} offset {k:X4} (page {k / 0x4000}, x {(k % 0x4000) % 80 * 4 + pl}, y {k % 0x4000 / 80}) " +
+                            $"original {a[k]:X2} port {b[k]:X2}");
+        }
+        int d = vga.Dac.AsSpan().CommonPrefixLength(port.Dac.Registers);
+        if (d < port.Dac.Registers.Length)
+            Assert.Fail($"{where}: DAC colour {d / 3} component {d % 3} original {vga.Dac[d]:X2} port {port.Dac.Registers[d]:X2}");
+    }
+
+    /// <summary>The command list 0A96: count DS:15BE and its used entries of the original against the port's layers.</summary>
+    private static void CompareList(OriginalProgram o, PortOutput port, string where)
+    {
+        var ods = o.DataSegment();
+        var pds = port.Scene.Layers.Ds;
+        int count = ods[GraphicsLayers.ListCount] | ods[GraphicsLayers.ListCount + 1] << 8;
+        int portCount = pds[GraphicsLayers.ListCount] | pds[GraphicsLayers.ListCount + 1] << 8;
+        Assert.True(count == portCount, $"{where}: command list with {count} entries in the original, {portCount} in the port");
+        var a = ods.AsSpan(GraphicsLayers.ListStart, count * GraphicsLayers.EntrySize);
+        var b = pds.AsSpan(GraphicsLayers.ListStart, count * GraphicsLayers.EntrySize);
+        int k = a.CommonPrefixLength(b);
+        if (k < a.Length)
+            Assert.Fail($"{where}: command list entry {k / GraphicsLayers.EntrySize} byte {k % GraphicsLayers.EntrySize:X2} " +
+                        $"original {a[k]:X2} port {b[k]:X2}");
+    }
+
+    private static ulong PictureHash(OriginalProgram o) =>
+        Traders.Tests.Presentation.MenuSceneHarness.Hash(o.Machine.Vga.Planes, o.Machine.Vga.Dac, o.Machine.Vga.StartAddress);
+
+    /// <summary>What the scene is given for an output call of the core under <paramref name="mutation"/> (null: left out).</summary>
+    private static PurchaseEvent? ForScene(PurchaseEvent e, Mutation mutation) => mutation switch
+    {
+        Mutation.SkipItemPanel when e.Call == PurchaseCall.DrawItemPanel => null,
+        Mutation.NextTypePicture when e.Call == PurchaseCall.DrawType => e with { Args = [e.Args[0], e.Args[1], (short)((e.Args[2] + 1) % 3)] },
+        Mutation.PartBarOfPairBefore when e.Call == PurchaseCall.DrawPartBar => e with { Args = [(short)((e.Args[0] + 2) % 3)] },
+        _ => e,
+    };
 
     /// <summary>Output calls recorded on the original's side: routine and number of word arguments.</summary>
     private static readonly (PurchaseCall Call, int Args)[] Recorded =
@@ -178,8 +277,12 @@ internal static class RobotShopFrameHarness
         var core = new Dgroup(o.DataSegment()[..L.Size]);
         var random = new OriginalRandom(new RecordedClock([]), core.U32(L.RandomSeed));
         var portEvents = new List<string>();
-        var step = new RobotPurchaseStep(KeyboardOnlyDevices.Instance, e => portEvents.Add(e.ToString()),
-            ProgramStartDifferentialTests.Files);
+        var output = SetUpOutput(o, core);
+        var step = new RobotPurchaseStep(KeyboardOnlyDevices.Instance, e =>
+        {
+            portEvents.Add(e.ToString());
+            if (ForScene(e, mutation) is PurchaseEvent given) output.Scene.Apply(given);
+        }, ProgramStartDifferentialTests.Files);
         IWeekStepHandler handler = mutation == Mutation.DoubleFrame ? new DoubleTick(step, 300) : step;
         var machine = new PhaseMachine(core, random, new Dictionary<int, IWeekStepHandler> { [18] = handler }, nextStep: 18);
         var shoppers = script.Humans.Select(h => new Shopper(h)).ToList();
@@ -188,8 +291,10 @@ internal static class RobotShopFrameHarness
         long frame = 0;
         IReadOnlyCollection<byte> held = [];
         var keysOfPass = new Dictionary<int, List<byte>>();
+        output.Scene.NextFrame(held);
         machine.Advance(new PhaseTick(frame, held));
-        int retraces = 0;
+        int retraces = 0, sceneWaits = 0, pictures = 0;
+        var distinct = new HashSet<ulong>();
         while (machine.Status == PhaseStatus.Waiting)
         {
             Assert.True(frame < MaxFrames, $"purchase did not end within {MaxFrames} frames; {string.Join("; ", log.TakeLast(10))}");
@@ -198,6 +303,13 @@ internal static class RobotShopFrameHarness
             run.Compare(core, random.Calls, where);
             Assert.True(originalEvents.Count == portEvents.Count,
                 $"{where}: output calls original {originalEvents.Count}, port {portEvents.Count}; " + FirstDifference(originalEvents, portEvents));
+            sceneWaits++;
+            Assert.True(output.Retraces.Frames.Count == sceneWaits && output.Retraces.Frames[^1] == frame,
+                $"{where}: the core waits its retrace {sceneWaits - 1}, the scene made {output.Retraces.Frames.Count} waits");
+            ComparePicture(o, output, where);
+            CompareList(o, output, where);
+            pictures++;
+            distinct.Add(PictureHash(o));
             retraces++;
             run.RunToRetraceEnd();
             run.CheckControls();
@@ -216,6 +328,8 @@ internal static class RobotShopFrameHarness
             keysOfPass[originalFlips] = keys;
             if (mutation == Mutation.HumanInputTwice && keysOfPass.TryGetValue(originalFlips - 1, out var before))
                 held = [.. held.Union(before)];
+            output.Retraces.CurrentFrame = frame;
+            output.Scene.NextFrame(held);
             machine.Advance(new PhaseTick(frame, held));
         }
         Assert.False(run.RunToRetraceOrReturn(), $"the port returned after {retraces} retraces, the original waits another");
@@ -224,6 +338,11 @@ internal static class RobotShopFrameHarness
         bool fights = (m.Cpu.Ax & 0xFF) != 0;
         Assert.True(step.Fights == fights, $"1C68:006B: original AL {m.Cpu.Ax & 0xFF}, port {step.Fights}");
         Assert.True(originalEvents.SequenceEqual(portEvents), "output calls differ: " + FirstDifference(originalEvents, portEvents));
+        Assert.False(output.Scene.Presenting, "the scene still presents after the return");
+        Assert.Equal(sceneWaits, output.Retraces.Frames.Count);
+        ComparePicture(o, output, $"return of 1C68:006B after {retraces} retraces");
+        CompareList(o, output, $"return of 1C68:006B after {retraces} retraces");
+        pictures++;
         Assert.Equal(retraces, step.Retraces);
         Assert.Equal(0, step.Polls);
         foreach (var s in shoppers)
@@ -231,7 +350,7 @@ internal static class RobotShopFrameHarness
             Assert.True(s.AllWishesTried, $"player {s.Player}: the scripted human did not try all his wishes");
             Assert.True(core.U8(L.RobotShop + s.Player) == 0, $"player {s.Player}: the scripted human did not leave by the exit");
         }
-        return new Result(retraces, step.Shop!.Passes, random.Calls, fights, portEvents, core.Bytes, log);
+        return new Result(retraces, step.Shop!.Passes, random.Calls, fights, portEvents, core.Bytes, log, pictures, distinct.Count);
     }
 
     private static string FirstDifference(List<string> a, List<string> b)
