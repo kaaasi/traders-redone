@@ -1,6 +1,6 @@
 # Zwischenstände
 
-## Runde 10 – Roboterphase bis vor den Kampf (28.–30.11.2026) · letzter Code `0596d83`, Gesamtreview offen
+## Runde 10 – Roboterphase bis vor den Kampf (28.–30.11.2026) · letzter Code `0596d83`, Abschluss nach Gesamtreview „Ja“
 
 - Prozess: Plan (PR #288, Plan-Review „Nein“ R10PL-1–6 eingearbeitet), Nachträge (PR #304).
 - Spur 2 `kauf-ki` (PR #292 vorab, #306): gemeinsame Hilfen `1C68:0A28`/`0AB0`/`0B02`, `150F:1B56`; Kauf-KI `16D6` im Gleichschritt.
@@ -10,6 +10,7 @@
 - Spur 5 `sammel` (PR #293): Gesamtpartie mit regulärem Ziel Bild für Bild bis zum Teardown (#275), Fortsetzen nach dem Ende (#276), #249, #75; `tools/pruefen.sh --hintergrund`/`--stand`, Warnung für Ausnahmelisten ohne Test.
 - Spur 0 `roboter` (PR #322): Aufruf 18 im Kern bis vor den Kampf, Mehrrundenprobe, Host `--original-roboter`; #312, #314.
 - Fixläufe: #300 (#296 kein Portfehler, Tastenplanung der Probe; #75 B1), #303 (#297 fehlender Tastenklick bei Katastrophen).
+- Gesamtreview (Codex) „Ja“: keine neuen Fehler; P3 → #327, #328. M12 🟡.
 - Außerhalb der Runde: Abdeckungsüberblick `T.EXE` (PR #283), Hörvergleich M14 (PR #284, Befunde #285–#287 zurückgestellt).
 
 ## Runde 9 – Ende und Abend, Ton, Gesamtpartie ohne Roboterkampf (22.–24.11.2026) · letzter Code `c8e35de`, Abschluss nach Gesamtreview „Ja“
