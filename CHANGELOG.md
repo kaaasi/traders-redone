@@ -1,5 +1,14 @@
 # Zwischenstände
 
+## Runde 10 – Roboterphase bis vor den Kampf (28.11.2026–, läuft)
+
+- Prozess: Plan (PR #288, Plan-Review „Nein“ R10PL-1–6 eingearbeitet), Nachträge (PR #304).
+- Spur 2 `kauf-ki` (PR #292 vorab, #306): gemeinsame Hilfen `1C68:0A28`/`0AB0`/`0B02`, `150F:1B56`; Kauf-KI `16D6` im Gleichschritt.
+- Spur 3 `feld` (PR #291 vorab, #302): Feld-Hilfen, Kampffeld `1E7E:0004` (26 × 26), Kampfvorbereitung `150F:012E`, Szene pixelgenau.
+- Spur 4 `aufstellung` (PR #295): Aufstellungs-KI `12C8`, Aufstellung `0535` im Kern und als Szene je Bild.
+- Fixläufe: #300 (#296 kein Portfehler, Tastenplanung der Probe; #75 B1), #303 (#297 fehlender Tastenklick bei Katastrophen).
+- Außerhalb der Runde: Abdeckungsüberblick `T.EXE` (PR #283), Hörvergleich M14 (PR #284, Befunde #285–#287 zurückgestellt).
+
 ## Runde 9 – Ende und Abend, Ton, Gesamtpartie ohne Roboterkampf (22.–24.11.2026) · letzter Code `c8e35de`, Abschluss nach Gesamtreview „Ja“
 
 - Prozess: Plan (PR #239, Plan-Review „Nein“ R9PL-1–9 eingearbeitet; F1 = B, E8 nach v1.0), Einheit der OPL-Ticks und
