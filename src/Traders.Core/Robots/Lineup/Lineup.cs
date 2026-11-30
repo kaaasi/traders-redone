@@ -211,7 +211,7 @@ public static class Lineup
         ShowOption(d, o, 0);
         foreach (var w in BothPages(d, o)) yield return w;
         short p = P(d);
-        d.Set(Byte4(A.Mode, p), ModePlacing);
+        d.Set(Byte4(L.RobotPhaseMode, p), ModePlacing);
         d.Set(Word4(A.PointerX, p), (short)d.U8(Byte4(A.StartX, p)));
         d.Set(Word4(A.PointerY, p), (short)d.U8(Byte4(A.StartY, p)));
         if (d.U8(Byte4(L.IsComputer, p)) == 1) RobotLineupAi.Plan(d);
@@ -304,7 +304,7 @@ public static class Lineup
         host.ReadControls(d);
         ForPlayers(d, p =>
         {
-            switch (d.U8(Byte4(A.Mode, p)))
+            switch (d.U8(Byte4(L.RobotPhaseMode, p)))
             {
                 case ModeMenu:
                     BlinkStep(d, host, BlinkPeriod);
@@ -353,10 +353,10 @@ public static class Lineup
             d.Set(At(Planting.Objects, Object(p)), (byte)0);
             ClearPanel(d, o);
             d.Set(Placing, unchecked((byte)(d.U8(Placing) - 1)));
-            d.Set(Byte4(A.Mode, P(d)), ModeDone);
+            d.Set(Byte4(L.RobotPhaseMode, P(d)), ModeDone);
         }
         else
-            d.Set(Byte4(A.Mode, p), ModePlacing);
+            d.Set(Byte4(L.RobotPhaseMode, p), ModePlacing);
         d.Set(Dword4(ControlReader.FireDelay, P(d)), LongFireDelay);
         OptionFrame(d, o, 0);
     }
@@ -412,7 +412,7 @@ public static class Lineup
         if (v == 1)
         {
             d.Set(Dword4(ControlReader.FireDelay, P(d)), LongFireDelay);
-            d.Set(Byte4(A.Mode, P(d)), ModeMenu);
+            d.Set(Byte4(L.RobotPhaseMode, P(d)), ModeMenu);
             return;
         }
         d.Set(Dword4(ControlReader.FireDelay, P(d)), ShortFireDelay);
