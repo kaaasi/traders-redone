@@ -78,6 +78,10 @@ public sealed record WeekScreenInputs(
 /// <param name="EndingField">Field-layer requests of the end screens (call 19 where the game ends).</param>
 /// <param name="Ending">The requests of segment 20B3 from 20B3:0053 on (call 19).</param>
 /// <param name="EndingReport">Requests of the report 0825:000A(0) at the end of the game (call 19).</param>
+/// <param name="RobotPurchase">Output calls of the robot purchase 1C68:00A5 (call 18).</param>
+/// <param name="RobotField">Drawing commands of the battle field 1E7E:0004 (call 18).</param>
+/// <param name="Lineup">The lineup's own drawing requests 0535 (call 18).</param>
+/// <param name="RobotShared">Shared requests of call 18: the fade-out 21FD:037D(47h) and those of the lineup.</param>
 public sealed record WeekScreenOutputs(
     Action<DisasterEvent> Disasters,
     Action<StationEvent> Stations,
@@ -93,7 +97,11 @@ public sealed record WeekScreenOutputs(
     Action<FieldEvent>? PurchaseField = null,
     Action<FieldEvent>? EndingField = null,
     Action<EndingEvent>? Ending = null,
-    Action<WeekEvent>? EndingReport = null);
+    Action<WeekEvent>? EndingReport = null,
+    Action<Robots.Purchase.PurchaseEvent>? RobotPurchase = null,
+    Action<IReadOnlyList<Robots.Field.FieldCommand>>? RobotField = null,
+    Action<Robots.Lineup.LineupEvent>? Lineup = null,
+    Action<FieldEvent>? RobotShared = null);
 
 /// <summary>
 /// The handlers of the screen steps of round 6 for <see cref="WeekSteps"/> (lane ernte part 3): call 4 beyond its guard
@@ -115,6 +123,9 @@ public sealed class WeekScreens
         _sound = inputs.Sound;
         outputs = WithSound(outputs, inputs.Sound);
         var devices = inputs.Devices ?? KeyboardOnlyDevices.Instance;
+        _outputs = outputs;
+        _devices = devices;
+        _files = inputs.Files;
         byte[] Texts() => inputs.TextBuffer() ?? throw new InvalidOperationException("Text buffer used before the program start.");
         StepContext Pages(StepContext c)
         {
@@ -167,6 +178,21 @@ public sealed class WeekScreens
     }
 
     private readonly ProgramSound? _sound;
+    private readonly WeekScreenOutputs _outputs;
+    private readonly IControlDevices _devices;
+    private readonly Func<int, ImageFileLengths> _files;
+
+    /// <summary>
+    /// Call 18 in the core, the robot phase 1C68:000B (R10 lane roboter): a new <see cref="Robots.Phase.RobotPhaseStep"/> on the
+    /// receivers <see cref="WeekScreenOutputs.RobotPurchase"/>, <see cref="WeekScreenOutputs.RobotField"/>,
+    /// <see cref="WeekScreenOutputs.Lineup"/> and <see cref="WeekScreenOutputs.RobotShared"/> (a receiver left out discards its
+    /// output), to be passed as <c>robots</c> to <see cref="Week"/>. Without <paramref name="battle"/> the step halts at the
+    /// battle 0EDE:0009 and the machine is blocked there (R10: up to before the battle).
+    /// </summary>
+    /// <param name="battle">The rest 0EDE:0009 and 0535:06CE (R11, or the RefEmu oracle of a test); null = pending.</param>
+    public Robots.Phase.RobotPhaseStep RobotPhase(IWeekStepHandler? battle = null) => new(_devices,
+        new Robots.Phase.RobotPhaseOutputs(_outputs.RobotPurchase ?? (_ => { }), _outputs.RobotField ?? (_ => { }),
+            _outputs.Lineup ?? (_ => { }), _outputs.RobotShared ?? (_ => { })), _files, battle);
 
     /// <summary>The receivers with the sound requests run on <paramref name="sound"/> first (<see cref="SoundRequests"/>).</summary>
     private static WeekScreenOutputs WithSound(WeekScreenOutputs o, ProgramSound? sound)
@@ -178,7 +204,9 @@ public sealed class WeekScreens
             o.Trade is null ? null : SoundRequests.Trade(o.Trade, sound), F(o.ExtraField), o.Extra, F(o.FatMikeField), o.FatMike,
             F(o.ContestField), o.Purchase is null ? null : SoundRequests.Purchase(o.Purchase, sound), F(o.PurchaseField),
             F(o.EndingField), o.Ending is null ? null : SoundRequests.Ending(o.Ending, sound),
-            o.EndingReport is null ? null : SoundRequests.Week(o.EndingReport, sound));
+            o.EndingReport is null ? null : SoundRequests.Week(o.EndingReport, sound),
+            o.RobotPurchase is null ? null : SoundRequests.RobotPurchase(o.RobotPurchase, sound), o.RobotField, o.Lineup,
+            F(o.RobotShared));
     }
 
     /// <summary>

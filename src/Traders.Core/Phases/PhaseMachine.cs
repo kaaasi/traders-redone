@@ -31,7 +31,10 @@ public enum PhaseEventKind
     /// <summary>A phase marker 21FD:0977(n) was passed (Value = n).</summary>
     MarkerPassed,
 
-    /// <summary>The step has no handler (not ported yet); the machine is blocked.</summary>
+    /// <summary>
+    /// The step has no handler (not ported yet; Value = 0) or its running call reached a part not ported yet (Value = 1,
+    /// <see cref="IHaltingWeekStepHandler"/>); the machine is blocked.
+    /// </summary>
     StepPending,
 
     /// <summary>The week counter DS:4B9A was incremented after call 30 (Value = new counter).</summary>
@@ -152,7 +155,11 @@ public sealed class PhaseMachine
             {
                 var step = WeekLoop.Step(NextStep);
                 var outcome = Invoke(step, h => h.Tick(Context(step)));
-                if (!outcome.Done) return;
+                if (!outcome.Done)
+                {
+                    HaltIfPending(step);
+                    return;
+                }
                 if (!Complete(step, outcome.Result)) return;
                 RunSteps();
                 return;
@@ -193,10 +200,22 @@ public sealed class PhaseMachine
             if (!outcome.Done)
             {
                 Status = PhaseStatus.Waiting;
+                HaltIfPending(step);
                 return;
             }
             if (!Complete(step, outcome.Result)) return;
         }
+    }
+
+    /// <summary>
+    /// A running step that reached a part not ported yet (<see cref="IHaltingWeekStepHandler.Halted"/>) blocks the machine
+    /// inside its call; the event's value 1 tells it from a call that did not start.
+    /// </summary>
+    private void HaltIfPending(WeekStep step)
+    {
+        if (_handlers[step.Number] is not IHaltingWeekStepHandler { Halted: true }) return;
+        Status = PhaseStatus.Blocked;
+        _events.Add(new PhaseEvent(PhaseEventKind.StepPending, Week, step.Number, _currentFrame, 1));
     }
 
     /// <summary>Step returned: exit checks of the loop, then move on. False if the loop exited.</summary>

@@ -88,7 +88,10 @@ Routinen ≈ 18 900 (Kauf 55 ≈ 9 000 mit 1 Aufrufstelle von `random`, Feld und
   `div` statt `idiv` im synthetischen Grenzfall, `006B` ignoriert, Ausblenden fehlt, Aufstellung vor Feld, ein Bild doppelt → rot); Host nach F1;
   `check-architecture.py` grün.
 - **Abhängigkeiten:** Start nach Merge von 1–4.
-- **Status:** in Arbeit (Claude, Draft-PR, Base `e747ec0`).
+- **Status:** Draft-PR #322 (Claude, Base `e747ec0`): Teil 1 (`RobotPhaseStep`, Bindung `WeekScreens.RobotPhase`, Halt vor dem Kampf
+  über `IHaltingWeekStepHandler`, Grenzfall R10PL-3) und Teil 2 (Gleichschritt `RobotPhaseFrameDifferentialTests`, Mehrrundenprobe
+  `MultiWeekRound7DifferentialTests` mit Aufruf 18 im Kern, #314, #312) fertig; Teil 3 (Host) wartet auf den Merge von #293
+  (`ProgramHostTests.cs` gehört Spur 5 und erwartet den Halt an Aufruf 18).
 
 ## 1 `kauf` – Roboterkauf `1C68` (Steuerung, Bildschirm, Mensch)
 

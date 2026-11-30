@@ -60,7 +60,7 @@ public class BattleFieldDifferentialTests
         public void RunAndAssert(string label)
         {
             Begin();
-            BattleField.Build(D, Random, Commands);
+            Build(D, Random, Commands);
             D.Set(DgroupLayout.RandomSeed, Random.Seed);
             P.CallWithBudget(Budget, Seg, 0x0004);
             AssertSame(label);
@@ -84,6 +84,10 @@ public class BattleFieldDifferentialTests
     /// interrupts. Nothing of the field, the plan, the list or the random state may be among them
     /// (<see cref="Skipped_bytes_are_only_those_of_the_interrupt_handlers"/>).
     /// </summary>
+    /// <summary>The port's 1E7E:0004 with the abort guard of the test setup (#312): a loop without end fails instead of hanging.</summary>
+    private static void Build(Dgroup d, OriginalRandom random, List<FieldCommand> commands) =>
+        PortTimeLimit.Run(() => BattleField.Build(d, random, commands), "1E7E:0004");
+
     internal static bool Skipped(int offset) =>
         Traders.Tests.Phases.RefEmuWeekOracle.InterruptOwned.Any(r => offset >= r.Offset && offset < r.Offset + r.Length);
 
@@ -162,7 +166,7 @@ public class BattleFieldDifferentialTests
             c.P.Machine.AddCodeHook(c.P.Segment(0x0D73), 0x00D3, _ => retraces++);
             c.Begin();
             Assert.Equal(states[k].FieldEntry, c.Port);
-            BattleField.Build(c.D, c.Random, c.Commands);
+            Build(c.D, c.Random, c.Commands);
             c.D.Set(DgroupLayout.RandomSeed, c.Random.Seed);
             Assert.True(c.P.RunToRoutine(0x150F, 0x012E, 60), "150F:012E not reached");
             c.AssertSame($"robot week {k} (week {states[k].Week})");

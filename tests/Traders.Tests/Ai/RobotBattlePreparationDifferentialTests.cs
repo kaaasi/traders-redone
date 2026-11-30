@@ -1,6 +1,7 @@
 using Traders.Core.Ai;
 using Traders.Core.Robots.Field;
 using Traders.Core.State;
+using Traders.Tests.Robots;
 using Traders.Tests.Robots.Field;
 using Traders.Tests.Rules;
 using F = Traders.Core.Robots.Field.BattleFieldLayout;
@@ -20,7 +21,8 @@ public class RobotBattlePreparationDifferentialTests
 {
     private static readonly RulesHarness Harness = new();
 
-    private static void Prepare(Dgroup d) => P.Prepare(d);
+    // abort guard of the test setup (#312): a port whose search does not end fails instead of hanging the run
+    private static void Prepare(Dgroup d) => PortTimeLimit.Run(() => P.Prepare(d), "150F:012E");
 
     // [DIFFERENTIAL] 150F:012E
     // [DIFFERENTIAL] 150F:02C2
@@ -40,7 +42,7 @@ public class RobotBattlePreparationDifferentialTests
         {
             // In the game itself: the port on the entry state gives the original's state at the entry of 12C8:000B.
             var d = RobotFieldStates.Dgroup(s.FieldExit);
-            P.Prepare(d);
+            Prepare(d);
             for (int i = 0; i < 0x10000; i++)
             {
                 if (d.Bytes[i] != s.PreparationExit[i] && !BattleFieldDifferentialTests.Skipped(i) && !RobotFieldStates.InStack(i, s.Sp))

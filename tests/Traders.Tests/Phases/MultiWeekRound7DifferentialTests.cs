@@ -126,8 +126,31 @@ public class MultiWeekRound7DifferentialTests
     /// with only calls 26, 29, 30 ported).
     /// </remarks>
     [GameDataFact]
-    public void Five_weeks_with_the_steps_of_rounds_6_to_8_and_a_human_match_the_original()
+    public void Five_weeks_with_the_steps_of_rounds_6_to_8_and_a_human_match_the_original() => Run(robots: false);
+
+    /// <summary>
+    /// [DIFFERENTIAL] 1777:01F8 with 1C68:000B – the same probe over four weeks with call 18 in the core as well (R10 lane roboter part 2): the
+    /// robot phase <see cref="Core.Robots.Phase.RobotPhaseStep"/> runs frame by frame in lockstep (<see cref="RobotSchedule"/>:
+    /// purchase without a battle, purchase with the battle – compared at the entry of 0EDE:0009, the battle and 0535:06CE from
+    /// the oracle –, a week with the switch off). Player 0 is a computer during
+    /// call 18 only (the human's scheduled keys would never lead him out of the shop; the human in the shop: lane roboter's
+    /// frame probe RobotPhaseFrameDifferentialTests); all assertions of the probe hold as well.
+    /// </summary>
+    [GameDataFact]
+    public void Four_weeks_with_the_robot_phase_in_the_core_match_the_original() => Run(robots: true);
+
+    /// <summary>
+    /// Robot switch DS:411A and cycle DS:08EC set at the call site of call 18 per week (both sides start from it), four weeks
+    /// (the probe ends at call 2 of week 4): week 0 cycle 1 (the computers buy, nobody fights yet), weeks 1 and 2 cycles 1 and
+    /// 2 (battles), week 3 switch off. A week whose phase returns by the cycle: RobotPhaseFrameDifferentialTests.
+    /// </summary>
+    private static readonly (byte Switch, byte Cycle)[] RobotSchedule = [(1, 1), (1, 1), (1, 2), (0, 1)];
+
+    private static readonly (int Offset, int Length)[] RobotOwned = Ranges(Robots.Purchase.RobotShopFrameHarness.Owned);
+
+    private void Run(bool robots)
     {
+        int weeks = robots ? RobotSchedule.Length : Weeks;
         var p = OriginalProgram.StartGame(TestGameData.DosDir);
         Assert.True(p.RunToWeekStart(0, 5), "week 0 did not start within 5 s after the menu");
         p.WriteByte((ushort)(ControlReader.IsComputer + 0), 0);
@@ -206,7 +229,20 @@ public class MultiWeekRound7DifferentialTests
                 if (d.U32(DgroupLayout.Cash + 4 * pl) < before[pl]) purchases.Add((week, pl));
         }), PurchaseOwned, ClearClock);
         var contest = oracle.FramedPortHandler(core, ported.Handlers[WeekSteps.ContestCall], FatMikeOwned, ClearClock);
-        RefEmuWeekOracle.FramedStep[] framed = [report, catastrophes, planting, incidents, stations, harvest, trade, extra, fatMike, purchase, contest];
+        // call 18 in the core (robots): the battle from the oracle, entered at 0EDE:0009 of the original
+        RefEmuWeekOracle.FramedStep? robotPhase = null;
+        var robotStep = screens.RobotPhase(oracle.RestOfCall(core, () => robotPhase!));
+        var robotRuns = new List<(int Week, int Played, bool? Fights, int Frames)>();
+        robotPhase = oracle.FramedPortHandler(core, robotStep, RobotOwned, o =>
+        {
+            clock.Clear();
+            var (on, cycle) = RobotSchedule[o.Week];
+            o.WriteByte(DgroupLayout.RobotBattle, on);
+            o.WriteByte(DgroupLayout.RobotCycle, cycle);
+            o.WriteByte((ushort)(ControlReader.IsComputer + 0), 1); // a computer in call 18 only
+        }, stopAt: (0x0EDE, 0x0009));
+        RefEmuWeekOracle.FramedStep[] framed = [report, catastrophes, planting, incidents, stations, harvest, trade, extra, fatMike, purchase, contest,
+            .. robots ? [robotPhase] : Array.Empty<RefEmuWeekOracle.FramedStep>()];
         // the text buffer outside DS: compared after every ported step, taken over after every step of the RefEmu (the trade
         // phases also write amounts into it)
         var textChecks = new List<string>();
@@ -236,16 +272,21 @@ public class MultiWeekRound7DifferentialTests
             WeekSteps.FatMikeCall => new AfterStep(fatMike, CompareTexts),
             WeekSteps.PurchaseCall => new AfterStep(purchase, CompareTexts),
             WeekSteps.ContestCall => new AfterStep(contest, CompareTexts),
+            WeekSteps.RobotCall when robots => new AfterStep(robotPhase, _ =>
+                robotRuns.Add((p.Week, robotStep.Played, robotStep.Fights, robotStep.Frames))),
+            // the human again after call 18 (both sides)
+            WeekSteps.EndCall when robots => oracle.PortHandler(core, ported.Handlers[s.Number],
+                o => o.WriteByte((ushort)(ControlReader.IsComputer + 0), 0), compareResult: true),
             WeekSteps.EndCall => oracle.PortHandler(core, ported.Handlers[s.Number], compareResult: true),
             _ when ported.Handlers.ContainsKey(s.Number) => oracle.PortHandler(core, ported.Handlers[s.Number]),
             _ => new AfterStep(oracle.Handler(core), TakeOverTexts),
         });
-        handlers[2] = new StopAtWeek(handlers[2], Weeks); // the probe ends at call 2 of week 5 (a frame can run on into week 5)
+        handlers[2] = new StopAtWeek(handlers[2], weeks); // the probe ends at call 2 of week 5 (a frame can run on into week 5)
         var random = new OriginalRandom(new QueueClock(clock));
         var machine = new PhaseMachine(core, random, handlers, nextStep: 2);
         var events = new List<PhaseEvent>();
         var catastrophesInPort = new List<(int Week, int Retraces)>();
-        for (int f = 0; f < 400_000 && !(machine.Week == Weeks && machine.NextStep == 2 && machine.Status == PhaseStatus.Waiting); f++)
+        for (int f = 0; f < 400_000 && !(machine.Week == weeks && machine.NextStep == 2 && machine.Status == PhaseStatus.Waiting); f++)
         {
             IReadOnlyCollection<byte>? held = null;
             foreach (var step in framed.Where(s => s.AtRetrace))
@@ -271,13 +312,14 @@ public class MultiWeekRound7DifferentialTests
         _out.WriteLine($"human actions: planting {human.Count}, stations {humanStations.Count}, harvest {humanHarvest.Count}, trade {humanTrade.Count}");
         _out.WriteLine(string.Join("; ", human.Take(40)));
 
+        _out.WriteLine($"call 18: {string.Join(", ", robotRuns)}; rests {string.Join(", ", oracle.Rests)}");
         Assert.Empty(oracle.Differences);
         Assert.Equal(PhaseStatus.Waiting, machine.Status);
         Assert.Equal(2, machine.NextStep);
-        Assert.Equal(Weeks, machine.Week);
-        Assert.Equal(Weeks, p.Week);
+        Assert.Equal(weeks, machine.Week);
+        Assert.Equal(weeks, p.Week);
 
-        var expected = Enumerable.Range(2, 29).Concat(Enumerable.Range(0, Weeks - 1).SelectMany(_ => Enumerable.Range(1, 30))).Append(1).ToList();
+        var expected = Enumerable.Range(2, 29).Concat(Enumerable.Range(0, weeks - 1).SelectMany(_ => Enumerable.Range(1, 30))).Append(1).ToList();
         Assert.Equal(expected.Append(2), events.Where(e => e.Kind is PhaseEventKind.StepStarted or PhaseEventKind.MarkerPassed).Select(e => e.Step));
         Assert.Equal(expected.Append(2), oracle.Passed.Select(site => WeekLoop.Steps.FirstOrDefault(s => s.Site == site)?.Number).OfType<int>());
 
@@ -288,22 +330,23 @@ public class MultiWeekRound7DifferentialTests
             WeekSteps.IncidentsCall, WeekSteps.StationsCall, WeekSteps.HarvestCall, WeekSteps.EndCall, WeekPlanningStep.BeforeTradeCall,
             WeekSteps.TradeCall, WeekSteps.ExtraCall, WeekSteps.FatMikeCall, WeekSteps.PurchaseCall, WeekSteps.ContestCall,
         ];
-        for (int week = 0; week < Weeks; week++)
+        for (int week = 0; week < weeks; week++)
         {
             var steps = oracle.PortedSteps.Where(x => x.Week == week).Select(x => x.Step).ToList();
             Assert.All(screenCalls.Concat(WeekRuleSteps.Rules.Keys.Where(n => week > 0 || n != 1)), n => Assert.Contains(n, steps));
         }
         foreach (var step in new[] { report, planting, stations, harvest, trade, fatMike, purchase })
         {
-            Assert.Equal(Weeks, step.Runs.Count);
+            Assert.Equal(weeks, step.Runs.Count);
             Assert.All(step.Runs, r => Assert.True(r.Retraces > 100, $"week {r.Week}: only {r.Retraces} frames"));
         }
-        // the incidents return at once in a week without an incident; at least one week shows one
-        Assert.Equal(Weeks, incidents.Runs.Count);
-        Assert.Contains(incidents.Runs, r => r.Retraces > 100);
-        Assert.Equal(Weeks, catastrophes.Runs.Count);
+        // the incidents return at once in a week without an incident; at least one week shows one (with the robot phase the
+        // game takes another course and has no incident in these weeks; the incidents are the other probe's)
+        Assert.Equal(weeks, incidents.Runs.Count);
+        if (!robots) Assert.Contains(incidents.Runs, r => r.Retraces > 100);
+        Assert.Equal(weeks, catastrophes.Runs.Count);
         // the extra phase returns at once where it does not fall; it fell at least once and ran frame by frame in the port
-        Assert.Equal(Weeks, extra.Runs.Count);
+        Assert.Equal(weeks, extra.Runs.Count);
         Assert.NotEmpty(extraFell);
         Assert.All(extraFell, w => Assert.Contains(extra.Runs, r => r.Week == w && r.Retraces > 100));
 
@@ -319,11 +362,23 @@ public class MultiWeekRound7DifferentialTests
         Assert.NotEmpty(humanHarvest);
         Assert.NotEmpty(humanTrade);
         // R8: the contest has its scene only in week mod 3 = 2; Fat Mike's flag and a purchase were seen in the port
-        Assert.Equal(Weeks, contest.Runs.Count);
+        Assert.Equal(weeks, contest.Runs.Count);
         Assert.All(contest.Runs, r => Assert.True((r.Week % 3 == 2) == (r.Retraces > 0), $"contest, week {r.Week}: {r.Retraces} frames"));
         Assert.NotEmpty(flags);
         Assert.NotEmpty(purchases);
-        Assert.Equal(9 * Weeks, textChecks.Count); // text buffer equal after calls 4, 9, 11, 16, 23, 24, 26, 29, 30 of every week
+        Assert.Equal(9 * weeks, textChecks.Count); // text buffer equal after calls 4, 9, 11, 16, 23, 24, 26, 29, 30 of every week
+        if (!robots) return;
+
+        // call 18 ran in the port in every week, as scheduled: played in weeks 0–2, a battle (from the oracle) at least once,
+        // a purchase without a battle in week 0, at once in week 3 (switch off)
+        Assert.Equal(Enumerable.Range(0, weeks), robotRuns.Select(r => r.Week));
+        Assert.Equal([1, 2, 3, 3], robotRuns.Select(r => r.Played));
+        Assert.True(robotRuns[0].Fights == false && robotRuns[0].Frames > 100, $"week 0: {robotRuns[0]}");
+        Assert.All(robotRuns.Skip(3), r => Assert.True(r.Fights is null && r.Frames == 0, $"week {r.Week}: {r}"));
+        Assert.NotEmpty(oracle.Rests);
+        Assert.All(oracle.Rests, r => Assert.True(r.Step == WeekSteps.RobotCall && robotRuns[r.Week].Fights == true));
+        Assert.Equal(robotRuns.Count(r => r.Fights == true), oracle.Rests.Count);
+        Assert.Equal(weeks, robotPhase.Runs.Count);
     }
 
     /// <summary>Key presses of the human in the RefEmu: every <see cref="KeyEvery"/> frames from the next frame on.</summary>

@@ -159,8 +159,45 @@ internal sealed class RefEmuWeekOracle
     /// Handler for a ported call step with a screen, frame by frame in lockstep with the RefEmu (<see cref="FramedStep"/>).
     /// <paramref name="owned"/> are the data segment bytes of the output layers (not compared; taken from the RefEmu at the return).
     /// </summary>
+    /// <remarks>
+    /// With <paramref name="stopAt"/> (image address) the original's frame also ends at the entry of that routine, inside the
+    /// step: the port must carry out the rest of the call in that frame (<see cref="RestOfCall"/>, call 18: the battle 0EDE:0009).
+    /// </remarks>
     public FramedStep FramedPortHandler(Dgroup core, IWeekStepHandler port, (int Offset, int Length)[] owned,
-        Action<OriginalProgram>? atCallSite = null) => new(this, core, port, owned, atCallSite);
+        Action<OriginalProgram>? atCallSite = null, (ushort Segment, ushort Offset)? stopAt = null) =>
+        new(this, core, port, owned, atCallSite, stopAt);
+
+    /// <summary>
+    /// The rest of a framed call from the RefEmu, as the part of the port that is not ported yet (call 18: the battle 0EDE:0009
+    /// and 0535:06CE, R11): at its begin the RefEmu must stand at the stop of <paramref name="framed"/> (<see cref="FramedStep.AtStop"/>);
+    /// the data segment is compared there (outside the step's output bytes and DS:10D2, the generator against DS:10D2), the RefEmu
+    /// runs on to the return of the call, and the core takes over its data segment and random state; it finishes in that frame.
+    /// </summary>
+    public IWeekStepHandler RestOfCall(Dgroup core, Func<FramedStep> framed) => new RestHandler(this, core, framed);
+
+    /// <summary>Rests of calls carried out by <see cref="RestOfCall"/>, in order (week, call number).</summary>
+    public List<(int Week, int Step)> Rests { get; } = [];
+
+    private sealed class RestHandler(RefEmuWeekOracle o, Dgroup core, Func<FramedStep> framed) : IWeekStepHandler
+    {
+        public StepOutcome Begin(StepContext context)
+        {
+            var f = framed();
+            string where = $"week {o._p.Week} {context.Step} at the rest of the call";
+            if (!f.AtStop) throw new InvalidOperationException($"{where}: the RefEmu is not at the stop of the step");
+            core.Set(DgroupLayout.RandomSeed, context.Random.Seed); // the machine stores it back only after the frame
+            o.Compare(core, where, skipRandomState: false, f.Owned);
+            if (o.Differences.Count > 0) throw new InvalidOperationException(o.Differences[^1]);
+            o.Rests.Add((o._p.Week, context.Step.Number));
+            o.RunToReturn(context.Step);
+            o.Passed.RemoveAt(o.Passed.Count - 1); // the framed step notes the return itself
+            o.TakeOver(core);
+            context.Random.Seed = core.U32(DgroupLayout.RandomSeed);
+            return StepOutcome.Finished((byte)o._p.Machine.Cpu.Ax);
+        }
+
+        public StepOutcome Tick(StepContext context) => throw new InvalidOperationException("the oracle's rest ends at once");
+    }
 
     /// <summary>
     /// A ported screen step in lockstep with the RefEmu: at the call site the data segment is compared and taken over; then every
@@ -171,8 +208,14 @@ internal sealed class RefEmuWeekOracle
     /// RefEmu holds then (<see cref="Held"/>).
     /// </summary>
     public sealed class FramedStep(RefEmuWeekOracle o, Dgroup core, IWeekStepHandler port, (int Offset, int Length)[] owned,
-        Action<OriginalProgram>? atCallSite) : IWeekStepHandler
+        Action<OriginalProgram>? atCallSite, (ushort Segment, ushort Offset)? stopAt = null) : IWeekStepHandler
     {
+        /// <summary>The step's output bytes (not compared).</summary>
+        public (int Offset, int Length)[] Owned => owned;
+
+        /// <summary>True while the RefEmu stands at the stop routine inside the step (see <see cref="RestOfCall"/>).</summary>
+        public bool AtStop { get; private set; }
+
         private const ushort RetraceSegment = 0x0D73, RetraceEntry = 0x00D3, RetraceEnd = 0x00F7;
         private int _week;
         private long _draws;
@@ -216,9 +259,12 @@ internal sealed class RefEmuWeekOracle
         {
             var m = o._p.Machine;
             ushort retrace = o._p.Segment(RetraceSegment), ret = (ushort)(step.Site + 5);
+            ushort stopCs = stopAt is { } s ? o._p.Segment(s.Segment) : (ushort)0, stopIp = stopAt?.Offset ?? 0;
             m.Run(1);
-            m.Run(4_000_000_000, mm => (mm.Cpu.Cs == retrace && mm.Cpu.IP == RetraceEntry) || (mm.Cpu.Cs == o._loopSegment && mm.Cpu.IP == ret));
+            m.Run(4_000_000_000, mm => (mm.Cpu.Cs == retrace && mm.Cpu.IP == RetraceEntry) || (mm.Cpu.Cs == o._loopSegment && mm.Cpu.IP == ret)
+                                      || (stopAt is not null && mm.Cpu.Cs == stopCs && mm.Cpu.IP == stopIp));
             if (m.Exited) throw new InvalidOperationException("original exited");
+            AtStop = stopAt is not null && m.Cpu.Cs == stopCs && m.Cpu.IP == stopIp;
             return m.Cpu.Cs == retrace && m.Cpu.IP == RetraceEntry;
         }
 

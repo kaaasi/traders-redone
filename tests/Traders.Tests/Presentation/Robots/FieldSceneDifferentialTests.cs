@@ -3,6 +3,7 @@ using Traders.Core.Robots.Field;
 using Traders.Core.State;
 using Traders.Presentation.Robots;
 using Traders.Tests.Field;
+using Traders.Tests.Robots;
 using Traders.Tests.Robots.Field;
 using Traders.Vga;
 using Traders.Vga.Layers;
@@ -34,7 +35,7 @@ public class FieldSceneDifferentialTests
         var core = new Dgroup(o.DataSegment()[..DgroupLayout.Size]);
         var random = new OriginalRandom(new RecordedClock([]), core.U32(DgroupLayout.RandomSeed));
         var commands = new List<FieldCommand>();
-        BattleField.Build(core, random, commands);
+        PortTimeLimit.Run(() => BattleField.Build(core, random, commands), "1E7E:0004"); // abort guard (#312)
         new FieldScene(layers).Play(mutate is null ? commands : mutate(commands));
         return new Picture(driver.Vram.Planes.Select(p => (byte[])p.Clone()).ToArray(), driver.DisplayStart,
             (byte[])dac.Registers.Clone(), layers.Ds.AsSpan(ListStart, ListLength).ToArray());

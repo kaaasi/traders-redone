@@ -1,0 +1,348 @@
+using Traders.Core;
+using Traders.Core.Input;
+using Traders.Core.Menus;
+using Traders.Core.Phases;
+using Traders.Core.Robots.Phase;
+using Traders.Core.State;
+using Traders.RefEmu;
+using Traders.RefEmu.Machine;
+using Traders.Tests.Robots.Purchase;
+using Traders.Tests.Startup;
+using K = Traders.Core.Ai.RobotPurchaseLayout;
+using L = Traders.Core.State.DgroupLayout;
+using S = Traders.Core.Robots.Purchase.RobotShopLayout;
+using A = Traders.Core.Ai.RobotLineupLayout;
+using X = Traders.Core.Robots.Lineup.LineupLayout;
+
+namespace Traders.Tests.Robots.Phase;
+
+/// <summary>
+/// Call 18, the robot phase 1C68:000B, frame by frame in a running game against the original (lane roboter part 2; finding
+/// docs/routines/1C68_000B_roboterphase.md). The default game (four computers) runs in the RefEmu with ROBOT BATTLE on
+/// (DS:411A = 1) and the cycle DS:08EC of the <see cref="Game"/>, with every robot phase in full (purchase, field, lineup and
+/// battle of the original), and is captured at the entry of 1C68:000B in every week (see <see cref="Games"/>). A run resumes
+/// such a snapshot with live graphics and sound; seats made human (control 4) walk straight to the exit of the shop
+/// (<see cref="ExitWalker"/>, keys written into the original's key table at the end of a retrace, the port gets the same table
+/// for its next frame). The port runs <see cref="RobotPhaseStep"/> as call 18 of a <see cref="PhaseMachine"/>, one
+/// <see cref="PhaseTick"/> per frame of the original (a retrace wait, entry into 0D73:00D3). At every retrace the port must wait
+/// its frame; the data segment outside <see cref="Owned"/>, the number of random() calls and the frame counter of the step are
+/// compared there; at the entry of every part (the far calls at 1C68:0027 … 005F) the port must begin the same part at the same
+/// frame counter. The run ends at the return of 1C68:000B into the week loop (nobody fights, or the battle from the oracle) or
+/// at the entry of the battle 0EDE:0009, where the port without a rest must have halted (machine blocked) with the same data
+/// segment. With <see cref="Script.Battle"/> the rest of the call (0EDE:0009 and 0535:06CE) is the oracle's: at its begin the
+/// data segment is compared once more, then the original runs to the return and the core takes over its data segment.
+/// Expected values come only from the RefEmu; nothing derived from T.EXE is written to disk (AGENTS.md 2.1).
+/// </summary>
+internal static class RobotPhaseFrameHarness
+{
+    private const ushort Seg1C68 = 0x1C68, SegRetrace = 0x0D73, Seg21FD = 0x21FD, Seg0EDE = 0x0EDE, Seg16D6 = 0x16D6;
+
+    /// <summary>The random call of the purchase AI in 16D6:0067 (R10K-1, #314).</summary>
+    private const ushort Draw0067 = 0x0196;
+
+    /// <summary>Data segment bytes of the output layers and the interrupt handlers (those of the purchase's harness).</summary>
+    public static readonly (int Offset, int Length, string Owner)[] Owned = RobotShopFrameHarness.Owned;
+
+    private const long MaxFrames = 40_000;
+
+    /// <summary>The far calls of 1C68:000B: call site (IP in 1C68) of each part.</summary>
+    private static readonly (ushort Site, RobotPhasePart Part)[] Sites =
+    [
+        (0x0027, RobotPhasePart.Purchase), (0x003B, RobotPhasePart.FadeOut), (0x0041, RobotPhasePart.Field),
+        (0x0046, RobotPhasePart.Preparation), (0x004B, RobotPhasePart.LineupMarks), (0x0050, RobotPhasePart.StrengthPanels),
+        (0x0055, RobotPhasePart.PanelValues), (0x005A, RobotPhasePart.Lineup), (0x005F, RobotPhasePart.Battle),
+    ];
+
+    /// <summary>A game: the robot cycle DS:08EC set at the start of week 0 (the battle switch DS:411A = 1).</summary>
+    public sealed record Game(byte Cycle);
+
+    public static readonly Game Cycle1 = new(1);
+    public static readonly Game Cycle2 = new(2);
+
+    /// <summary>The default game with ROBOT BATTLE on, every robot phase in full, snapshots at the entry of 1C68:000B per week.</summary>
+    private static class Games
+    {
+        private sealed class Run
+        {
+            public required Lazy<OriginalProgram> Program { get; init; }
+            public Dictionary<int, MachineSnapshot> Taken { get; } = [];
+        }
+
+        private static readonly object Gate = new();
+        private static readonly Dictionary<Game, Run> Runs = [];
+
+        public static MachineSnapshot At(Game game, int week)
+        {
+            Run? run;
+            lock (Gate)
+            {
+                if (!Runs.TryGetValue(game, out run))
+                {
+                    run = new Run { Program = new Lazy<OriginalProgram>(() => Start(game)) };
+                    Runs[game] = run;
+                }
+            }
+            lock (run)
+            {
+                while (!run.Taken.ContainsKey(week))
+                {
+                    var p = run.Program.Value;
+                    Assert.True(p.RunToRoutine(Seg1C68, 0x000B, 3600), $"1C68:000B not reached (week {p.Week})");
+                    Assert.True(p.Week <= week, $"call 18 of week {week} not in this game (now week {p.Week})");
+                    run.Taken[p.Week] = p.Snapshot();
+                    p.Machine.Run(1);
+                }
+                return run.Taken[week];
+            }
+        }
+
+        private static OriginalProgram Start(Game game)
+        {
+            var p = OriginalProgram.StartGame(TestGameData.DosDir);
+            Assert.True(p.RunToWeekStart(0, 600), "week 0 not reached");
+            p.WriteByte(L.RobotBattle, 1);
+            p.WriteByte(L.RobotCycle, game.Cycle);
+            return p;
+        }
+    }
+
+    /// <summary>The original's data segment at the entry of 1C68:000B in <paramref name="week"/>.</summary>
+    public static byte[] EntryState(Game game, int week) =>
+        OriginalProgram.Resume(TestGameData.DosDir, Games.At(game, week)).DataSegment()[..L.Size];
+
+    /// <summary>
+    /// A run: game and week (snapshot at the entry of 1C68:000B), human seats (control 4, straight to the exit), bytes set at
+    /// the entry (both sides), the battle from the oracle (else the port halts before it) and a counter-test.
+    /// </summary>
+    public sealed record Script(Game Game, int Week, int[] Humans, (int Offset, byte[] Bytes)[] Set, bool Battle = false,
+        Mutation Mutation = Mutation.None);
+
+    /// <summary>Counter-tests of the port: one frame processed twice.</summary>
+    public enum Mutation { None, DoubleFrame }
+
+    /// <summary>What a run saw (diagnostics and coverage).</summary>
+    public sealed record Result(int Retraces, bool ReturnedAtOnce, bool? Fights, bool Halted, bool Returned,
+        List<(RobotPhasePart Part, int Frame)> Parts, long RandomCalls, int Draws0067, int Compared);
+
+    public static Result Run(Script script)
+    {
+        var o = OriginalProgram.Resume(TestGameData.DosDir, Games.At(script.Game, script.Week));
+        var m = o.Machine;
+        Assert.True(o.IsAt(Seg1C68, 0x000B), "snapshot not at 1C68:000B");
+        foreach (int seat in script.Humans)
+        {
+            o.WriteByte((ushort)(ControlReader.IsComputer + seat), 0);
+            o.WriteByte((ushort)(ControlReader.ControlType + seat), 4);
+        }
+        foreach (var (at, bytes) in script.Set)
+            for (int i = 0; i < bytes.Length; i++) o.WriteByte((ushort)(at + i), bytes[i]);
+
+        ushort seg1C68 = o.Segment(Seg1C68), retraceCs = o.Segment(SegRetrace), battleCs = o.Segment(Seg0EDE);
+        ushort retIp = m.Mem.Read16(m.Cpu.Ss, m.Cpu.Sp), retCs = m.Mem.Read16(m.Cpu.Ss, (ushort)(m.Cpu.Sp + 2));
+        int retraces = -1; // index of the retrace the original stands at
+        long randomCalls = 0;
+        int draws0067 = 0, flips = 0;
+        var originalParts = new List<(RobotPhasePart Part, int Frame)>();
+        foreach (var (site, part) in Sites)
+            m.AddCodeHook(seg1C68, site, _ => originalParts.Add((part, retraces + 1)));
+        m.AddCodeHook(o.Segment(Seg21FD), 0x01BA, _ => randomCalls++);
+        m.AddCodeHook(o.Segment(Seg16D6), Draw0067, _ => draws0067++);
+        m.AddCodeHook(o.Segment(Seg21FD), 0x051F, mm =>
+        {
+            if (mm.Mem.Read16(mm.Cpu.Ss, (ushort)(mm.Cpu.Sp + 2)) == seg1C68) flips++;
+        });
+
+        bool At(ushort cs, ushort ip) => m.Cpu.Cs == cs && m.Cpu.IP == ip;
+        bool AtBattle() => At(battleCs, 0x0009);
+        bool AtReturn() => At(retCs, retIp);
+        // runs the original to its next retrace entry (true), or to the battle entry or the return (false)
+        bool RunOriginal()
+        {
+            m.Run(1);
+            m.Run(4_000_000_000, mm => (mm.Cpu.Cs == retraceCs && mm.Cpu.IP == 0x00D3) || (mm.Cpu.Cs == battleCs && mm.Cpu.IP == 0x0009)
+                                      || (mm.Cpu.Cs == retCs && mm.Cpu.IP == retIp));
+            Assert.False(m.Exited, "original exited");
+            if (At(retraceCs, 0x00D3))
+            {
+                retraces++;
+                return true;
+            }
+            Assert.True(AtBattle() || AtReturn(), $"original stopped at {m.Cpu.Cs - o.Segment(0):X4}:{m.Cpu.IP:X4}");
+            return false;
+        }
+        void RunToRetraceEnd()
+        {
+            m.Run(4_000_000, mm => mm.Cpu.Cs == retraceCs && mm.Cpu.IP == 0x00F7);
+            Assert.True(At(retraceCs, 0x00F7), "retrace wait did not end");
+        }
+
+        var core = new Dgroup(o.DataSegment()[..L.Size]);
+        var random = new OriginalRandom(new RecordedClock([]), core.U32(L.RandomSeed));
+        int compared = 0;
+        void Compare(string where)
+        {
+            var expected = o.DataSegment()[..L.Size];
+            foreach (var (offset, length, _) in Owned) Array.Copy(core.Bytes, offset, expected, offset, length);
+            if (!expected.AsSpan().SequenceEqual(core.Bytes))
+            {
+                var diffs = Enumerable.Range(0, expected.Length).Where(i => expected[i] != core.Bytes[i]).ToList();
+                int first = diffs[0];
+                Assert.Fail($"{where}: DS:{first:X4} original {expected[first]:X2}, port {core.Bytes[first]:X2}; " +
+                            $"differing {string.Join(" ", diffs.Take(40).Select(i => i.ToString("X4")))}");
+            }
+            // DS:10D2 is stored back by the machine after the frame; the generator itself is compared
+            Assert.True(random.Seed == BitConverter.ToUInt32(o.DataSegment(), L.RandomSeed), $"{where}: random state differs");
+            Assert.True(randomCalls == random.Calls, $"{where}: original drew {randomCalls} times, port {random.Calls}");
+            compared++;
+        }
+
+        bool battleBegun = false;
+        var battle = script.Battle ? new OracleBattle(() =>
+        {
+            Assert.True(AtBattle(), "the port begins the battle, the original is not at 0EDE:0009");
+            core.Set(L.RandomSeed, random.Seed); // the machine stores it back only after the frame
+            Compare($"entry of 0EDE:0009 after {retraces + 1} retraces (port)");
+            battleBegun = true;
+            // the rest of the call in the original (battle, follow-up), then its data segment for the core
+            m.Run(1);
+            m.Run(60_000_000_000, _ => AtReturn());
+            Assert.True(AtReturn(), "the original did not return from 1C68:000B after the battle");
+            o.DataSegment().AsSpan(0, L.Size).CopyTo(core.Bytes);
+            random.Seed = core.U32(L.RandomSeed);
+        }) : null;
+
+        var step = new RobotPhaseStep(KeyboardOnlyDevices.Instance, RobotPhaseOutputs.None, ProgramStartDifferentialTests.Files, battle);
+        IWeekStepHandler handler = script.Mutation == Mutation.DoubleFrame ? new DoubleTick(step, 200) : step;
+        var machine = new PhaseMachine(core, random, new Dictionary<int, IWeekStepHandler> { [WeekSteps.RobotCall] = handler },
+            nextStep: WeekSteps.RobotCall);
+        var walkers = script.Humans.Select(h => new ExitWalker(h)).ToList();
+
+        long frame = 0;
+        IReadOnlyCollection<byte> held = [];
+        bool waits = RunOriginal();
+        Advance();
+        while (machine.Status == PhaseStatus.Waiting)
+        {
+            Assert.True(frame < MaxFrames, $"call 18 did not end within {MaxFrames} frames (part {step.Parts[^1].Part}, humans done " +
+                $"{string.Join(",", walkers.Select(w => w.Done))}, modes {string.Join(",", Enumerable.Range(0, 4).Select(i => core.U8(L.RobotPhaseMode + i).ToString("X2")))}, " +
+                $"fights {string.Join(",", Enumerable.Range(0, 4).Select(i => core.U8(L.RobotFights + i)))})");
+            string where = $"retrace {retraces} (port frame {frame}, part {step.Parts[^1].Part})";
+            Assert.True(waits, $"{where}: the port waits a frame, the original {(AtBattle() ? "is at the battle" : "returned")}");
+            Assert.True(step.Frames == retraces + 1, $"{where}: frame counter of the port {step.Frames}, retraces {retraces + 1}");
+            Compare(where);
+            RunToRetraceEnd();
+            var ds = new Dgroup(o.DataSegment()[..L.Size]);
+            var keys = walkers.Select(w => w.Key(ds, flips, frame)).OfType<byte>().ToList();
+            for (int sc = 0; sc < KeyTable.Length; sc++) o.WriteByte((ushort)(L.KeyState + sc), (byte)(keys.Contains((byte)sc) ? 1 : 0));
+            held = keys;
+            frame++;
+            waits = RunOriginal();
+            Advance();
+        }
+
+        // the frame of the battle from the oracle runs the original's whole battle
+        void Advance() => PortTimeLimit.Run(() => machine.Advance(new PhaseTick(frame, held)), $"call 18, frame {frame}",
+            script.Battle ? TimeSpan.FromMinutes(15) : null);
+
+        string end = $"end after {retraces + 1} retraces";
+        Assert.False(waits, $"{end}: the port {(step.Halted ? "halted" : "returned")}, the original waits another retrace");
+        if (step.Halted)
+        {
+            Assert.True(AtBattle(), $"{end}: the port halted before the battle, the original is not at 0EDE:0009");
+            Assert.Equal(PhaseStatus.Blocked, machine.Status);
+            Assert.Contains(machine.Events, e => e is { Kind: PhaseEventKind.StepPending, Step: WeekSteps.RobotCall, Value: 1 });
+            Compare($"{end}: entry of 0EDE:0009");
+        }
+        else
+        {
+            Assert.True(AtReturn(), $"{end}: the port returned, the original is at the battle");
+            Assert.Equal(script.Battle && step.Fights == true, battleBegun);
+            Compare($"{end}: return of 1C68:000B");
+        }
+        Assert.Equal(step.Frames, retraces + 1);
+        Assert.True(originalParts.SequenceEqual(step.Parts),
+            $"parts original [{string.Join(", ", originalParts)}], port [{string.Join(", ", step.Parts)}]");
+        // the last one to enter the exit ends the shop loop before he sees himself there
+        foreach (var w in walkers)
+            Assert.True(w.Done || step.Parts.Count == 0 || core.U8(L.RobotShop + w.Player) == 0, $"player {w.Player}: did not leave by the exit");
+        return new Result(retraces + 1, step.Parts.Count == 0, step.Fights, step.Halted, !step.Halted, [.. step.Parts], random.Calls,
+            draws0067, compared);
+    }
+
+    /// <summary>The battle 0EDE:0009 and 0535:06CE from the oracle: one action at the begin, finished in the same frame.</summary>
+    private sealed class OracleBattle(Action run) : IWeekStepHandler
+    {
+        public StepOutcome Begin(StepContext context)
+        {
+            run();
+            return StepOutcome.Finished();
+        }
+
+        public StepOutcome Tick(StepContext context) => throw new InvalidOperationException("the oracle's battle ends at once");
+    }
+
+    /// <summary>Counter-test: the step processes frame <paramref name="at"/> twice (two of its frames in one tick).</summary>
+    private sealed class DoubleTick(IWeekStepHandler inner, int at) : IHaltingWeekStepHandler
+    {
+        private int _ticks;
+
+        public bool Halted => inner is IHaltingWeekStepHandler { Halted: true };
+
+        public StepOutcome Begin(StepContext context) => inner.Begin(context);
+
+        public StepOutcome Tick(StepContext context)
+        {
+            var outcome = inner.Tick(context);
+            if (++_ticks == at && !outcome.Done && !Halted) outcome = inner.Tick(context);
+            return outcome;
+        }
+    }
+
+    /// <summary>
+    /// A human (control 4: arrows, Ins) who buys nothing: walking (mode 0Bh) he steers to the exit counter (shop number 0, table
+    /// DS:0E85, edges DS:08B2/08B4) and presses up inside it; at another counter (mode 0Ch) he leaves it (down); keys only on
+    /// even passes of the shop loop, so each press is a new one. In the lineup (as LineupFrameHarness's human after wandering)
+    /// he moves the pointer to his start cell and fires (back to the menu, mode 0Dh), steps right to "done" and fires; keys held
+    /// for two frames, released for two.
+    /// </summary>
+    private sealed class ExitWalker(int player)
+    {
+        private const byte Right = 0x4D, Left = 0x4B, Up = 0x48, Down = 0x50, Fire = 0x52;
+
+        public int Player => player;
+
+        public bool Done { get; private set; }
+
+        public byte? Key(Dgroup d, int pass, long frame)
+        {
+            byte mode = d.U8(L.RobotPhaseMode + player);
+            if (mode is X.ModeMenu or X.ModePlacing)
+            {
+                if ((frame & 3) >= 2) return null;
+                if (mode == X.ModeMenu) return d.U8(X.Option + player) < X.OptionDone ? Right : Fire;
+                int px = d.S16(A.PointerX + 2 * player), py = d.S16(A.PointerY + 2 * player);
+                int sx = d.U8(A.StartX + player), sy = d.U8(A.StartY + player);
+                return px < sx ? Right : px > sx ? Left : py < sy ? Down : py > sy ? Up : Fire;
+            }
+            if (Done || pass % 2 == 1) return null;
+            int exit = Enumerable.Range(0, 5).First(c => d.U8(S.CounterShop + c) == 0);
+            if (mode == 0x0C)
+            {
+                if (d.U8(L.RobotShop + player) == 0)
+                {
+                    Done = true;
+                    return null;
+                }
+                return Down;
+            }
+            if (mode != 0x0B) return null;
+            short x = d.S16(L.ObjectX + player * L.ObjectStride);
+            short left = d.S16(K.ShopLeft + 4 * exit), right = d.S16(K.ShopRight + 4 * exit);
+            int margin = right - left >= 16 ? 4 : 1;
+            sbyte stepX = d.S8(L.RobotStep + player);
+            if (x >= left + margin && x <= right - margin) return Up;
+            if (x < left + margin) return stepX > 0 ? null : Right;
+            return stepX < 0 ? null : Left;
+        }
+    }
+}

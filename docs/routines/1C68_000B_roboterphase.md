@@ -93,6 +93,16 @@ Ausgabe). Bilder: je Wartezeit auf den Strahlrücklauf ein `FieldWait.Retrace` (
 Blenden `21FD:037D`/`0329` über `Planting.Fade`), Pause `21FD:0245` als `Poll`. Einen Verkauf gibt es im Kaufbildschirm nicht
 (`0681`: nur runter, links, rechts, Feuer/hoch).
 
+**Spur `roboter` (`000B`):** `src/Traders.Core/Robots/Phase/RobotPhaseStep.cs` – `ReturnsAtOnce` = `000E`–`0025` (Byte `411A`,
+`08EC` mit `cbw`, Woche mit `cwd`, Rest über `Int16Math.Mod`; Zyklus 0 bzw. Woche 8000h mit Zyklus −1 lösen wie `idiv` eine
+Ausnahme aus), danach die Teil-Handler der Spuren `kauf` (`RobotPurchaseStep`, mit `006B`), `feld` (`BattleFieldStep`,
+`RobotBattlePreparationStep`) und `aufstellung` (`LineupStep`) in der Reihenfolge der Far-Calls; zwischen zwei Far-Calls wartet
+`000B` kein Bild, der nächste Teil beginnt im Bild, in dem der vorige zurückkehrt. `21FD:037D(47h)` an `0037` als Ausgabe
+`FadeOut(47h)` mit den Rückläufen von `Planting.Fade(4)` (40 bei VGA). Der Rest `0EDE:0009`/`0535:06CE` (R11) ist ein übergebener
+Handler; ohne ihn hält der Schritt am Einsprung `0EDE:0009` (`IHaltingWeekStepHandler.Halted`), die Phasenmaschine ist dort blockiert
+(`StepPending` mit Wert 1). Bindung: `WeekScreens.RobotPhase(battle)` als `robots` von `WeekScreens.Week` (Ausgaben
+`WeekScreenOutputs.RobotPurchase`, `RobotField`, `Lineup`, `RobotShared`; Ton der Kaufausgabe über `SoundRequests.RobotPurchase`).
+
 ## Prüfung
 
 `tests/Traders.Tests/Robots/Purchase/RobotPurchaseRulesDifferentialTests.cs` (`RulesHarness`: Original über `LoadOnly`/`Call` auf
@@ -144,3 +154,18 @@ Ton ist nicht Sache der Szene. **Prüfung:** `RobotShopFrameHarness` vergleicht 
 Mensch an allen Theken (Vorrat, Typ, Teile aller drei Paare, Posten 0). Gegenproben: Tafel `10DC` ausgelassen, Typbild `0DEA`
 des nächsten Typs, Balken `1372` des Paars davor → rot.
 
+**Spur `roboter` (`000B`):** `tests/Traders.Tests/Robots/Phase/RobotPhaseConditionDifferentialTests.cs` – das Original `000B` auf
+dem geladenen Programm mit `00A5` als `retf` (Aufruf gezählt) und `006B` als `mov al,0; retf`: Schalter 0/1/2/80h/FFh × Zyklus
+1–5, 7Fh, 80h, FCh–FFh × 23 Wochen (0…13, negative, 7FFEh/7FFFh, 8000h–8003h; 8000h mit FFh ausgelassen, `idiv`-Überlauf); Kauf
+gerufen ⇔ Port `ReturnsAtOnce` falsch; bei sofortiger Rückkehr ganzes DS einschließlich `10D2` unverändert, im Port als Aufruf 18
+einer Phasenmaschine im ersten Bild fertig, kein Teil, keine Ziehung. Grenzfall R10PL-3 eigens: Woche 8001h, Zyklus 3 → Rückkehr
+(vorzeichenlos wäre der Rest 0), Woche FFFDh → Kauf. Gegenprobe (lokal): Rest vorzeichenlos → beide Tests rot.
+`RobotPhaseFrameHarness.cs`/`RobotPhaseFrameDifferentialTests.cs`: Gleichschritt Bild für Bild in echten Partien (vier Computer,
+ROBOT BATTLE an, Zyklus 1 bzw. 2, jede Roboterphase des Originals ganz einschließlich Kampf; Abzug am Einsprung `000B` je Woche):
+je Rücklauf DS außerhalb `RobotShopFrameHarness.Owned`, `10D2`, Zahl der Ziehungen und Bildzähler des Schritts; an jedem Far-Call
+`0027`…`005F` muss der Port denselben Teil beim selben Bildzähler beginnen; Ende am Einsprung `0EDE:0009` (Port hält, Maschine
+blockiert, DS gleich) oder an der Rückkehr in die Wochenschleife. Fälle: Woche 0 (Computer kaufen, niemand kämpft, Aufruf 18
+vollständig), Wochen 1–3 bis vor den Kampf, ein Mensch, der sofort zum Ausgang geht, mit Kampf aus dem Orakel (Zyklus 2, Wochen 2
+und 4), vier Menschen ohne Kampf, Zyklus 2 Woche 1 (sofort zurück), Ziehung `16D6:0067` (#314) in Woche 3 mit auf 59 gehobenen
+Teilen 2–5 (Kampfstufe 5), ein Bild doppelt → rot. Mehrrundenprobe: `MultiWeekRound7DifferentialTests` mit Aufruf 18 im Kern
+(fünf Wochen, Schalter und Zyklus je Woche am Aufrufort, Kampf aus dem Orakel über `RefEmuWeekOracle.RestOfCall`).
