@@ -176,9 +176,8 @@ Routinen ≈ 18 900 (Kauf 55 ≈ 9 000 mit 1 Aufrufstelle von `random`, Feld und
   Teil 2 (#276) fertig: `HostWholeGameContinueTests`. Teil 1 (#275): #296 war kein Portfehler (die Probe plante das Start-RETURN
   in Wanduhrzeit, das Original rechnet nach dem Einstellungsmenü länger; Befund in `docs/routines/192D_0007_menues.md`, Fixlauf #300);
   die Tasten der Probe sind jetzt in Rückläufen geplant (wie `HostSettingsNewGameDifferentialTests`), Wochen 0–9 laufen gleich zum RefEmu.
-  Die Probe hält bei Woche 10, Aufruf 4 an den Tonbefehlen von **#297** (Original `Effect 0000, int 64h 12h, EffectsReset, callback,
-  Effect 0016`, Host endet nach `Effect 0000`) und ist bis zum Fixlauf `fix/ton-woche9` (PR #303) mit `Skip` und Verweis übersprungen;
-  danach die Skip-Zeile entfernen (Ziel 10000 wird in Woche 17 erreicht).
+  Nach #297 (PR #303) ist die Skip-Zeile entfernt: die Probe läuft Bild für Bild gleich zum RefEmu über alle 19 Wochen bis zum
+  Ende (Ziel 10000 am Endcheck von Woche 18; Weltpartie ≈ 250 000 Bilder, lokal bis zu 1 h). Teil 1 (#275) fertig.
 
 ## Nachträge (Leitstelle)
 

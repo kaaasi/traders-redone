@@ -156,18 +156,18 @@ public class HostWholeGameFrameDifferentialTests
     /// (F2 four times: 20000 → 30000 → 40000 → 50000 → 10000), RETURN; the clock and the keys as in the other probes
     /// (<see cref="ProgramStartDifferentialTests.ReferenceStart"/>, seed and clock of the reference start; the menu keys by frame
     /// are <see cref="LowestTargetKeys"/>), no key in the weeks. The computers earn the target: the first wealth of 10000 or more is
-    /// reached at the end check of week 17, the game ends there; every frame of the 18 weeks (call 18 jumped over: the robot
-    /// phase is a declared stand-in, <see cref="Traders.App.Deviations.RobotPhaseSkip"/>, 18 skips), the end check, the end screens, the
+    /// reached at the end check of week 18, the game ends there; every frame of the 19 weeks (call 18 jumped over: the robot
+    /// phase is a declared stand-in, <see cref="Traders.App.Deviations.RobotPhaseSkip"/>, 19 skips), the end check, the end screens, the
     /// end music, the key, the teardown 1777:018C and the program's exit with <c>--original-ende</c> are equal to the RefEmu:
     /// week, random state DS:10D2, data segment (the target DS:08F4 unchanged at 10000), picture, sound commands.
-    /// Open: #297 (sound commands of the catastrophe message at week 10, call 4), the probe is skipped until the fix run
-    /// (PR #303) is merged; the finding of #296 (key timing in wall-clock time, no port defect) is handled by the key plan in retraces.
-    /// Time limit: <see cref="RegularMaxFrames"/> frames (about 220 000 are needed; roughly 7 minutes).
-    /// Counter-checks (local, review): the target set to 0 behind the game's back (the weeks 2 to 17 not played → the end week
-    /// is 2 and the test fails on the week), F2 pressed only three times (target 50000, the game does not end by week 17 →
+    /// #297 (sound commands of the catastrophe message at week 10, call 4) is fixed (PR #303); the finding of #296 (key timing in
+    /// wall-clock time, no port defect) is handled by the key plan in retraces.
+    /// Time limit: <see cref="RegularMaxFrames"/> frames (about 250 000 are needed; up to an hour on a slow host).
+    /// Counter-checks (local, review): the target set to 0 behind the game's back (the weeks 2 to 18 not played → the end week
+    /// is 2 and the test fails on the week), F2 pressed only three times (target 50000, the game does not end by week 18 →
     /// red), the end check's wealth comparison replaced by `&gt;` → red at the end check.
     /// </summary>
-    [Fact(Skip = "Open finding #297 (fix run fix/ton-woche9, PR #303): with the keys timed in retraces the weeks 0 to 9 are equal to the RefEmu; at week 10, call 4 (host frame 121326, sound command 43354) the original issues Effect 0000, int 64h 12h, EffectsReset, callback, Effect 0016 and the host ends after Effect 0000. Remove this Skip when #297 is fixed (needs original data like a GameDataFact, about 7 minutes).")]
+    [GameDataFact]
     public void Whole_game_to_the_lowest_regular_target_runs_frame_by_frame_to_the_teardown()
     {
         var r = Play(EndBy.Regular, endWeek: RegularEndWeek, returnToMenu: false, human: false, maxFrames: RegularMaxFrames);
@@ -187,8 +187,8 @@ public class HostWholeGameFrameDifferentialTests
         Assert.Equal(new SoundCommand(SoundCommandKind.EffectsStop), commands[^1]);
     }
 
-    /// <summary>The week of the end check that ends the game on the wealth with the lowest target (measured with the host alone; the RefEmu equal frame by frame).</summary>
-    private const int RegularEndWeek = 17;
+    /// <summary>The week of the end check that ends the game on the wealth with the lowest target (measured against the RefEmu: the original ends at the end check of week 18).</summary>
+    private const int RegularEndWeek = 18;
 
     private const int RegularMaxFrames = 300_000;
 
