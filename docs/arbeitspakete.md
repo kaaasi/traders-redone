@@ -178,10 +178,15 @@ Routinen ≈ 18 900 (Kauf 55 ≈ 9 000 mit 1 Aufrufstelle von `random`, Feld und
   #275-Probe der Spur 5:
   - `fix/einstellungen-feldguete` (PR #300, Claude Opus): #296 (Feldgüte `DS:45DA` nach Einstellungsmenü) und #75 B1; Dateigrenzen
     nach Ursache, im PR begründet. Ergebnis: Lesart „Tastenplanung der Probe in Wanduhrzeit, kein Portfehler“, `beleg-strittig`,
-    Entscheidung nach Erstreview.
-  - `fix/ton-woche9` (Claude Opus): #297 (Tonbefehle nach `Effect 0000` fehlen im Host; früherer Fall Woche 4, Aufruf 4 laut #300).
+    Entscheidung nach Erstreview: **kein Portfehler** (Review `reviews/2026-11-29-einstellungen-feldguete.md`), #296 geschlossen,
+    PR #300 gemergt 29.11.2026 (Modell laut Lauf `Traders R10 fix einstellungen-feldguete`).
+  - `fix/ton-woche9` (PR #303, Modell laut Lauf `Traders R10 fix ton-woche9`): #297 – fehlender Tastenklick `0A69:01AD` nach
+    `21FD:060D` in `Catastrophes.TypeLines`; früherer Fall Woche 4, Aufruf 4 laut Übergabe in PR #300 (29.11.2026). Gemergt 29.11.2026.
+- **29.11.2026 – Integrationsfixe ohne Befund:** Merge von `main` per Lauf (Haiku) in #292 und #302 (Doku-Konflikte);
+  #295 Namenskollision `FieldScene` (Alias `PlantingFieldScene` in `LineupScene.cs`, Sonnet, Delta-Prüfung Leitstelle).
+- **30.11.2026 – #294 (Spur 1):** Testlücke Vorratsgrenze `1C68:0812` (R10K-1, #317) per Fixlauf (Sonnet), Delta-Prüfung Leitstelle.
   - Spur 5 übernimmt danach die Tastenplanung der Probe (Rückläufe) und entfernt den Skip.
-- **29.11.2026 – #283** (Abdeckungsgrafik, Nutzerauftrag außerhalb der Runde): Fixlauf (Sonnet) für B1/B2, Delta-Prüfung Leitstelle.
+- **29.11.2026 – #283** (Abdeckungsgrafik, Nutzerauftrag außerhalb der Runde): Fixlauf (Lauf `Traders R10 fix abdeckung-grafik`, Sonnet) für B1/B2, Delta-Prüfung Leitstelle, gemergt 29.11.2026.
 - **29.11.2026 – Kampffeld 26 × 26** (Spur 3, Review `reviews/2026-11-29-r10-feld-vorab.md`, P3 #301).
 
 ## Entscheidungen des Nutzers (Runde 10, 28.11.2026)
