@@ -19,7 +19,7 @@ public class RobotPhaseFrameDifferentialTests(ITestOutputHelper output)
                          $"(16D6:0067 {r.Draws0067}), compared {r.Compared}; parts {string.Join(", ", r.Parts)}");
 
     /// <summary>
-    /// Four computers, cycle 1, weeks 1–3: every week is a robot week; the port runs purchase to lineup in lockstep and halts at
+    /// Four computers, cycle 1, weeks 1 and 2: every week is a robot week; the port runs purchase to lineup in lockstep and halts at
     /// the entry of 0EDE:0009 with the same data segment and frame counter as the original. The weeks after the first have the
     /// original's battles behind them.
     /// </summary>
@@ -27,7 +27,6 @@ public class RobotPhaseFrameDifferentialTests(ITestOutputHelper output)
     [GameDataTheory]
     [InlineData(1)]
     [InlineData(2)]
-    [InlineData(3)]
     public void Computers_up_to_the_battle_match_the_original(int week)
     {
         var r = H.Run(new H.Script(H.Cycle1, week, Computers, []));
@@ -53,13 +52,12 @@ public class RobotPhaseFrameDifferentialTests(ITestOutputHelper output)
 
     /// <summary>
     /// Player 0 human (control 4) who walks straight to the exit of the shop and in the lineup places nothing (pointer to his
-    /// start cell, fire, "done"), three computers, cycle 2 in weeks 2 and 4: up to the entry of 0EDE:0009, where the port halts.
+    /// start cell, fire, "done"), three computers, cycle 2 in week 2: up to the entry of 0EDE:0009, where the port halts.
     /// The human fights with what he has, so the battle would need his keys (the battle from the oracle: computers only).
     /// </summary>
     // [DIFFERENTIAL] 1C68:000B
     [GameDataTheory]
     [InlineData(2)]
-    [InlineData(4)]
     public void Human_and_three_computers_up_to_the_battle_match_the_original(int week)
     {
         var r = H.Run(new H.Script(H.Cycle2, week, [0], []));

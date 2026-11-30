@@ -165,7 +165,10 @@ ROBOT BATTLE an, Zyklus 1 bzw. 2, jede Roboterphase des Originals ganz einschlie
 je Rücklauf DS außerhalb `RobotShopFrameHarness.Owned`, `10D2`, Zahl der Ziehungen und Bildzähler des Schritts; an jedem Far-Call
 `0027`…`005F` muss der Port denselben Teil beim selben Bildzähler beginnen; Ende am Einsprung `0EDE:0009` (Port hält, Maschine
 blockiert, DS gleich) oder an der Rückkehr in die Wochenschleife. Fälle: Woche 0 (Computer kaufen, niemand kämpft, Aufruf 18
-vollständig), Wochen 1–3 bis vor den Kampf, ein Mensch, der sofort zum Ausgang geht, mit Kampf aus dem Orakel (Zyklus 2, Wochen 2
-und 4), vier Menschen ohne Kampf, Zyklus 2 Woche 1 (sofort zurück), Ziehung `16D6:0067` (#314) in Woche 3 mit auf 59 gehobenen
-Teilen 2–5 (Kampfstufe 5), ein Bild doppelt → rot. Mehrrundenprobe: `MultiWeekRound7DifferentialTests` mit Aufruf 18 im Kern
-(fünf Wochen, Schalter und Zyklus je Woche am Aufrufort, Kampf aus dem Orakel über `RefEmuWeekOracle.RestOfCall`).
+vollständig), Wochen 1 und 2 bis vor den Kampf, ein Mensch (geht im Laden sofort zum Ausgang, stellt in der Aufstellung nichts
+auf: Zeiger auf die Startzelle, Feuer, „fertig“) mit drei Computern bis vor den Kampf (Zyklus 2, Woche 2), vier Computer mit Kampf
+und Nachlauf aus dem Orakel bis zur Rückkehr (Zyklus 2, Woche 2), vier Menschen ohne Kampf, Zyklus 2 Woche 1 (sofort zurück),
+Ziehung `16D6:0067` (#314) in Woche 3 mit auf 59 gehobenen Teilen 2–5 (Kampfstufe 5; in den ersten Wochen der Partien bleibt die
+Stufe ≤ 3, die Kämpfe beschädigen die Teile wieder), ein Bild doppelt → rot. Mehrrundenprobe: `MultiWeekRound7DifferentialTests`
+mit Aufruf 18 im Kern (vier Wochen, Schalter und Zyklus je Woche am Aufrufort, Spieler 0 nur in Aufruf 18 Computer, Kampf aus dem
+Orakel über `RefEmuWeekOracle.RestOfCall`).

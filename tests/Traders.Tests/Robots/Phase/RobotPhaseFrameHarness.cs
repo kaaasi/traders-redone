@@ -179,6 +179,7 @@ internal static class RobotPhaseFrameHarness
         var core = new Dgroup(o.DataSegment()[..L.Size]);
         var random = new OriginalRandom(new RecordedClock([]), core.U32(L.RandomSeed));
         int compared = 0;
+        long oracleDraws = 0; // draws of the battle from the oracle (not the port's)
         void Compare(string where)
         {
             var expected = o.DataSegment()[..L.Size];
@@ -192,7 +193,7 @@ internal static class RobotPhaseFrameHarness
             }
             // DS:10D2 is stored back by the machine after the frame; the generator itself is compared
             Assert.True(random.Seed == BitConverter.ToUInt32(o.DataSegment(), L.RandomSeed), $"{where}: random state differs");
-            Assert.True(randomCalls == random.Calls, $"{where}: original drew {randomCalls} times, port {random.Calls}");
+            Assert.True(randomCalls - oracleDraws == random.Calls, $"{where}: original drew {randomCalls - oracleDraws} times, port {random.Calls}");
             compared++;
         }
 
@@ -204,8 +205,10 @@ internal static class RobotPhaseFrameHarness
             Compare($"entry of 0EDE:0009 after {retraces + 1} retraces (port)");
             battleBegun = true;
             // the rest of the call in the original (battle, follow-up), then its data segment for the core
+            long before = randomCalls;
             m.Run(1);
             m.Run(60_000_000_000, _ => AtReturn());
+            oracleDraws += randomCalls - before;
             Assert.True(AtReturn(), "the original did not return from 1C68:000B after the battle");
             o.DataSegment().AsSpan(0, L.Size).CopyTo(core.Bytes);
             random.Seed = core.U32(L.RandomSeed);
