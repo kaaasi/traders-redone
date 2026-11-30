@@ -116,12 +116,24 @@ public sealed class RobotShop
         }
     }
 
-    /// <summary>1C68:0B75 – drawn by the scene; its player loop leaves DS:37AA at 4.</summary>
-    // [ORIGINAL] 1C68:0B75 – core part only (DS:37AA = 4 after the loop); the drawing is the scene's
+    /// <summary>
+    /// 1C68:0B75 – drawn by the scene; its player loop runs DS:37AA from 0 to 4. The part levels its 0E87 reads through 0B02 for
+    /// each player (pairs 0…2) go to the scene with the event (<see cref="PurchaseEvent.Levels"/>), so the scene need not run
+    /// the loop on the data segment.
+    /// </summary>
+    // [ORIGINAL] 1C68:0B75 – core part only (DS:37AA = 0…3 for 0B02, 4 after the loop); the drawing is the scene's
     public void DrawShop()
     {
-        Emit(PurchaseCall.DrawShop);
+        var levels = new short[12];
+        for (int p = 0; p < 4; p++)
+        {
+            SetP(p);
+            for (short pair = 0; pair <= 2; pair++) levels[p * 3 + pair] = RobotHelpers.PartPairAverage(_d, pair);
+        }
         SetP(4);
+        var e = new PurchaseEvent(PurchaseCall.DrawShop) { Levels = levels };
+        _events.Add(e);
+        Output?.Invoke(e);
     }
 
     /// <summary>1C68:17FE – 21AF:0412(p, 0) for every player (core part: frame +18h = 0, active +0 = 1).</summary>

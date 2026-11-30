@@ -80,6 +80,12 @@ public enum PurchaseCall
 /// <summary>One output call with its word arguments (first argument first). <see cref="DataSegment"/> stands for DS.</summary>
 public sealed record PurchaseEvent(PurchaseCall Call, params short[] Args)
 {
+    /// <summary>
+    /// <see cref="PurchaseCall.DrawShop"/> only: the part levels 1C68:0B02(pair) of player p at index 3p + pair, as 0B75 reads
+    /// them with DS:37AA = p (not an argument of the original; left out of <see cref="ToString"/>).
+    /// </summary>
+    public short[] Levels { get; init; } = [];
+
     /// <summary>Placeholder for the data segment pushed as the segment of a far pointer.</summary>
     public const short DataSegment = unchecked((short)0xD5D5);
 

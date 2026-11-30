@@ -137,7 +137,7 @@ Zeichenroutinen als Befehlsliste `0A96` mit den Werten, die sie im Augenblick de
   |unteres Wort| (mit Vorzeichen erweitert) und bei negativem oberem Wort der Text `0F1F`.
 - **`1372(pair)`/`1422(n)`** je zwei Balken 18h × 3 Farbe 1, darüber (Teil/10)·4 bzw. (n mod 7)·4 in Farbe `0E6C[2·Paar + h]`.
 
-`0B75` läuft über `37AA`; die Szene schreibt den Kern nicht und gibt `0B02` dafür eine Kopie des DS mit dem Schleifenwert.
+`0B75` läuft über `37AA`: den Kernteil (`37AA` = 0…3 für `0B02`, danach 4) führt der Kern aus und gibt die zwölf Stufen `0B02` mit dem Ereignis an die Szene (`PurchaseEvent.Levels`); die Szene liest nur.
 Ton ist nicht Sache der Szene. **Prüfung:** `RobotShopFrameHarness` vergleicht in allen Läufen (Teil 2 und
 `tests/Traders.Tests/Presentation/Robots/PurchaseShopSceneDifferentialTests.cs`) je Strahlrücklauf und bei der Rückkehr von
 `006B` VRAM, Bildstart, DAC und die Befehlsliste mit dem Original; die Szene wartet genau die Rückläufe des Kerns. Eigener Lauf:

@@ -87,17 +87,17 @@ public sealed class PurchaseShopScene
             case PurchaseCall.Blit8: _gfx.AddBlit8(W(a[0]), W(a[1]), W(a[2]), W(a[3]), W(a[4])); break;
             // [ORIGINAL] 0A96:035F – 16-pixel blit (sx, sy, h, x, y)
             case PurchaseCall.Blit16: _gfx.AddBlit16(W(a[0]), W(a[1]), W(a[2]), W(a[3]), W(a[4])); break;
-            case PurchaseCall.DrawShop: DrawShop(); break;
+            case PurchaseCall.DrawShop: DrawShop(e.Levels); break;
             case PurchaseCall.DrawTypeFrame: DrawTypeFrame(a[0], a[1]); break;
             case PurchaseCall.DrawType: DrawType(Player, a[0], a[1], a[2]); break;
-            case PurchaseCall.DrawPart: DrawPart(_state, a[0], a[1], a[2]); break;
-            case PurchaseCall.DrawBudget: DrawBudget(_state, Player); break;
+            case PurchaseCall.DrawPart: DrawPart(RobotHelpers.PartPairAverage(_state, a[2]), a[0], a[1], a[2]); break;
+            case PurchaseCall.DrawBudget: DrawBudget(Player); break;
             case PurchaseCall.DrawStock: DrawStock(Player); break;
             case PurchaseCall.DrawTypeText: DrawTypeText(Player); break;
             case PurchaseCall.ClearPanel: ClearPanel(Player); break;
             case PurchaseCall.DrawEmptyPanel: DrawEmptyPanel(Player); break;
             case PurchaseCall.DrawItemPanel: DrawItemPanel(Player); break;
-            case PurchaseCall.DrawPartBar: DrawPartBar(_state, Player, a[0]); break;
+            case PurchaseCall.DrawPartBar: DrawPartBar(Player, a[0]); break;
             case PurchaseCall.DrawPartBars: DrawPartBars(Player, a[0]); break;
             default: throw new ArgumentOutOfRangeException(nameof(e), e.Call, "unknown purchase call");
         }
@@ -128,20 +128,18 @@ public sealed class PurchaseShopScene
     /// (x + 6, y + 3) 2Ah × 46h colour 0Bh and frame (x + 7, y + 2) colour 1; the parts 0E67 (0E87 for pairs 0…2 at (x + 8, y + 3));
     /// rectangle (x + 5Eh, y + 3) 2Ah × 29h colour 0Bh and frame (x + 5Fh, y + 2) colour 1; frame (x + 61h, y + 41h) 25h × 7 colour
     /// 0Bh and rectangle (x + 62h, y + 40h) colour 1; budget 0EF6; for k = 0…2: 0D8C(x + 35h, y + 18h·k + 7), 0DEA(x + 4Fh,
-    /// y + 18h·k + 6, k), 1372(k); list executed. Last 0A96:0C3F(DS:082E). 16-bit sums.
+    /// y + 18h·k + 6, k), 1372(k); list executed. Last 0A96:0C3F(DS:082E). 16-bit sums. The levels of 0B02 that 0E87 reads with
+    /// DS:37AA = p come from the core with the event (<see cref="PurchaseEvent.Levels"/>, index 3p + pair).
     /// </summary>
-    private void DrawShop()
+    private void DrawShop(short[] levels)
     {
         _gfx.ClearList();
         Rect(0, 0x7B, 0x140, 0x4D, 0);
         _gfx.AddBlit(0, 0xD0, 0x140, 0x30, 0, 0x4B);
         _gfx.AddBlit(0, 0x80, 0x20, 0x4B, 0x90, 0);
         _gfx.ExecuteList();
-        // the player loop runs on DS:37AA; the core's data segment stays untouched, so 0B02 reads a copy with the loop value
-        var view = new Dgroup((byte[])_state.Bytes.Clone());
         for (int p = 0; p < 4; p++)
         {
-            view.Set(L.ActivePlayer, (byte)p);
             short x = PanelX(p), y = PanelY(p);
             _gfx.ClearList();
             Frame(x, y, 0x90, 0x4B, 0x0B);
@@ -149,17 +147,17 @@ public sealed class PurchaseShopScene
             Rect(x + 6, y + 3, 0x2A, 0x46, 0x0B);
             Frame(x + 7, y + 2, 0x2A, 0x46, 1);
             // [ORIGINAL] 1C68:0E67(x, y): 0E87(x, y, pair) for pairs 0…2
-            for (short pair = 0; pair <= 2; pair++) DrawPart(view, Int16Math.S(x + 8), Int16Math.S(y + 3), pair);
+            for (short pair = 0; pair <= 2; pair++) DrawPart(levels[p * 3 + pair], Int16Math.S(x + 8), Int16Math.S(y + 3), pair);
             Rect(x + 0x5E, y + 3, 0x2A, 0x29, 0x0B);
             Frame(x + 0x5F, y + 2, 0x2A, 0x29, 1);
             Frame(x + 0x61, y + 0x41, 0x25, 7, 0x0B);
             Rect(x + 0x62, y + 0x40, 0x25, 7, 1);
-            DrawBudget(view, p);
+            DrawBudget(p);
             for (short k = 0; k <= 2; k++)
             {
                 DrawTypeFrame(Int16Math.S(x + 0x35), Int16Math.S(y + Int16Math.S(k * 0x18) + 7));
                 DrawType(p, Int16Math.S(x + 0x4F), Int16Math.S(y + Int16Math.S(k * 0x18) + 6), k);
-                DrawPartBar(view, p, k);
+                DrawPartBar(p, k);
             }
             _gfx.ExecuteList();
         }
@@ -194,13 +192,12 @@ public sealed class PurchaseShopScene
     }
 
     /// <summary>
-    /// [ORIGINAL] 1C68:0E87(x, y, pair): level = 0B02(pair) of the player DS:37AA; five 8-pixel blits 0A96:02D6 from atlas
+    /// [ORIGINAL] 1C68:0E87(x, y, pair) with level = 0B02(pair) of the player DS:37AA: five 8-pixel blits 0A96:02D6 from atlas
     /// (DS:0E74[level], DS:0E82[pair]) with height DS:0EAA[pair] at (x, y + DS:0EA7[pair]); for level 0 also 0A96:0311 from
     /// (100h, A0h) at (x + 20h, y + DS:0EA7[pair]).
     /// </summary>
-    private void DrawPart(Dgroup d, short x, short y, short pair)
+    private void DrawPart(short level, short x, short y, short pair)
     {
-        short level = RobotHelpers.PartPairAverage(d, pair);
         ushort dy = W(y + _state.U8(Int16Math.U(S.PartOffsetY + pair)));
         ushort h = _state.U8(Int16Math.U(S.PartHeight + pair));
         _gfx.AddBlit40(_state.U16(Int16Math.U(S.PartSourceX + Int16Math.S(level << 1))), _state.U8(Int16Math.U(S.PartSourceY + pair)),
@@ -209,10 +206,10 @@ public sealed class PurchaseShopScene
     }
 
     /// <summary>[ORIGINAL] 1C68:0EF6: budget DS:4BF4[p] with "$" (0A96:05FB) at (x + 63h, y + 45h), 5 digits, colour 0Bh, shadow 1.</summary>
-    private void DrawBudget(Dgroup d, int p)
+    private void DrawBudget(int p)
     {
         int at = Int16Math.U(L.RobotBudget + Int16Math.S(p << 2));
-        _gfx.AddAmount(W(PanelX(p) + 0x63), W(PanelY(p) + 0x45), d.U32(at), 5, 0x0B, 1);
+        _gfx.AddAmount(W(PanelX(p) + 0x63), W(PanelY(p) + 0x45), _state.U32(at), 5, 0x0B, 1);
     }
 
     /// <summary>
@@ -319,14 +316,14 @@ public sealed class PurchaseShopScene
     /// [ORIGINAL] 1C68:1372(pair): at x = DS:0888[p] + 36h, y = DS:0890[p] + 18h·pair + 8 for both bytes h = 0, 1 of the pair: bar
     /// 18h × 3 colour 1, then, if v = DS:43CE[6p + 2·pair + h] / 10 · 4 &gt; 0, v × 3 in colour DS:0E6C[2·pair + h]; y + 8 per byte.
     /// </summary>
-    private void DrawPartBar(Dgroup d, int p, short pair)
+    private void DrawPartBar(int p, short pair)
     {
         short x = Int16Math.S(PanelX(p) + 0x36);
         short y = Int16Math.S(PanelY(p) + Int16Math.S(pair * 0x18) + 8);
         for (int h = 0; h < 2; h++)
         {
             int bx = Int16Math.U(Int16Math.S(pair << 1) + h + Int16Math.S(p * 6));
-            short v = Int16Math.S(d.U8(Int16Math.U(L.RobotParts + bx)) / 10 << 2);
+            short v = Int16Math.S(_state.U8(Int16Math.U(L.RobotParts + bx)) / 10 << 2);
             Rect(x, y, 0x18, 3, 1);
             if (v > 0) Rect(x, y, v, 3, _state.U8(Int16Math.U(S.PartBarColour + Int16Math.S(pair << 1) + h)));
             y = Int16Math.S(y + 8);
