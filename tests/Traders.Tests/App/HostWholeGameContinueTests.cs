@@ -54,12 +54,18 @@ public class HostWholeGameContinueTests
     {
         var host = ProgramHostTests.PlayToHalt(skipRobotPhase: true);
         Assert.True(host.GameOver);
+        // independent reference for the week: the week of the end check, held by the week machine before the end screens have run
+        // (the original's own run in ProgramHostTests ends in week 1); the end screens count it once more (20B3:0071)
+        int endCheckWeek = host.Machine.WeekMachine!.Week;
+        Assert.Equal(1, endCheckWeek);
+        Assert.Equal(endCheckWeek, host.Core.S16(DgroupLayout.Week));
         Assert.NotNull(host.MenuReturn);
         var ending = Assert.IsType<EndingStep>(host.Screens.Ending!.Current);
         long f = host.LastFrame + 1;
         for (long until = f + 60_000; f < until && ending.Polls == 0; f++) host.Frame(f, []);
         Assert.True(ending.Polls > 0, "the end screens did not reach the key wait");
         var before = Snapshot.Of(host);
+        Assert.True(before.Week == endCheckWeek + 1, $"week at the key wait {before.Week}, expected {endCheckWeek + 1} (end check week + 1, 20B3:0071)");
         for (int i = 0; i < 6; i++) host.Frame(f++, [MenuKeys.Enter]);
         for (long until = f + 2000; f < until && (host.Menu.Calls < 2 || ProgramHostTests.Passes(host) < 2); f++) host.Frame(f, []);
         Assert.Equal(1, host.MenuReturn.Returns);
