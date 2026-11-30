@@ -18,6 +18,10 @@ using Traders.Presentation.Field;
 using Traders.Presentation.Harvest;
 using Traders.Presentation.Menus;
 using Traders.Presentation.Purchase;
+using Traders.Presentation.Robots;
+using Traders.Core.Robots.Phase;
+using BattleFieldScene = Traders.Presentation.Robots.FieldScene;
+using FieldScene = Traders.Presentation.Field.FieldScene;
 using Traders.Presentation.Stations;
 using Traders.Presentation.Trade;
 using Traders.Presentation.Week;
@@ -79,7 +83,13 @@ public sealed class ProgramHost
     /// <param name="clock">Clock values for random(0).</param>
     /// <param name="menuHost">Save file and calibration of the disk menu (SAVEGAME.DAT in the directory if null).</param>
     /// <param name="skipRobotPhase">
-    /// Robot switch: true (default) skips call 18 (<see cref="RobotPhaseSkip"/>), false halts there (<c>--original-roboter</c>).
+    /// Robot switch: true (default) skips call 18 (<see cref="RobotPhaseSkip"/>); false plays it in the core with
+    /// <paramref name="originalRobots"/> (<c>--original-roboter</c>), else leaves it pending (the host halts at call 18).
+    /// </param>
+    /// <param name="originalRobots">
+    /// With the robot switch off: call 18 in the core (<see cref="RobotPhaseStep"/>, decision F1 = A of R10): purchase, battle
+    /// field and lineup with their scenes, then the host halts before the battle 0EDE:0009 (R11). False keeps call 18 pending
+    /// (the host's week-0 probes halt at its call site).
     /// </param>
     /// <param name="returnToMenu">
     /// Menu switch: true (default) goes back to the main menu after the end of a game (<see cref="MenuAfterGameOver"/>), false
@@ -89,7 +99,7 @@ public sealed class ProgramHost
     /// The host's end of the sound control; null: <see cref="HostSound"/> on the original files (effect machine, music driver).
     /// </param>
     public ProgramHost(string dosDirectory, IClockInput clock, IMenuHost? menuHost = null, bool skipRobotPhase = true,
-        bool returnToMenu = true, ISoundHost? sound = null)
+        bool returnToMenu = true, ISoundHost? sound = null, bool originalRobots = false)
     {
         _dir = dosDirectory;
         var exe = Load("T.EXE");
@@ -117,9 +127,16 @@ public sealed class ProgramHost
                 // the end screens (call 19 where the game ends) and their report 0825:000A(0) on one scene
                 EndingField: Output<Core.Field.FieldEvent>(e => Ending!.Apply(e)),
                 Ending: Output<Core.Ending.EndingEvent>(e => Ending!.Apply(e)),
-                EndingReport: Output<Core.Week.WeekEvent>(e => Ending!.Apply(e))));
+                EndingReport: Output<Core.Week.WeekEvent>(e => Ending!.Apply(e)),
+                // call 18 (--original-roboter): the shop, the battle field and the lineup (with the fade-out 21FD:037D(47h))
+                RobotPurchase: Output<Core.Robots.Purchase.PurchaseEvent>(e => RobotShop!.Apply(e)),
+                RobotField: Output<IReadOnlyList<Core.Robots.Field.FieldCommand>>(c => RobotField!.Play(c)),
+                Lineup: Output<Core.Robots.Lineup.LineupEvent>(e => Lineup!.Apply(e)),
+                RobotShared: Output<Core.Field.FieldEvent>(e => Lineup!.Apply(e))));
         RobotSkip = skipRobotPhase ? new RobotPhaseSkip() : null;
-        Week = Screens.Week(Output<Core.Field.FieldEvent>(e => Field!.Apply(e)), Lengths, robots: RobotSkip);
+        Robots = !skipRobotPhase && originalRobots ? Screens.RobotPhase() : null;
+        Week = Screens.Week(Output<Core.Field.FieldEvent>(e => Field!.Apply(e)), Lengths,
+            robots: (IWeekStepHandler?)RobotSkip ?? Robots);
         var random = new OriginalRandom(clock);
         var steps = ProgramSteps.All(ProgramInitialisation.AdLib, Start, Menu, Sound);
         Machine = new ProgramMachine(Core, random, steps, Week.Handlers, sound: Sound);
@@ -150,6 +167,9 @@ public sealed class ProgramHost
         Extra = new ExtraScene(Layers, Core, pictures);
         FatMike = new FatMikeScene(Layers, Core, pictures);
         Purchase = new PurchaseScene(Layers, Core, pictures);
+        RobotShop = new PurchaseShopScene(Layers, Core, pictures);
+        RobotField = new BattleFieldScene(Layers);
+        Lineup = new LineupScene(Layers, Core);
         Ending = new EndingScene(Layers, Core, texts, pictures);
     }
 
@@ -209,6 +229,18 @@ public sealed class ProgramHost
     /// <summary>Scene of the purchase (call 29); the core's events reach it while the frame is processed.</summary>
     public PurchaseScene Purchase { get; }
 
+    /// <summary>Scene of the robot purchase 1C68:00A5 (call 18 with <c>--original-roboter</c>).</summary>
+    public PurchaseShopScene RobotShop { get; }
+
+    /// <summary>Scene of the battle field 1E7E:0004 (call 18 with <c>--original-roboter</c>).</summary>
+    public BattleFieldScene RobotField { get; }
+
+    /// <summary>Scene of the lineup 0535 and the fade-out before the battle field (call 18 with <c>--original-roboter</c>).</summary>
+    public LineupScene Lineup { get; }
+
+    /// <summary>Call 18 in the core with <c>--original-roboter</c> (halts before the battle), else null.</summary>
+    public RobotPhaseStep? Robots { get; }
+
     /// <summary>The ported call steps of the week loop.</summary>
     public WeekSteps Week { get; }
 
@@ -229,7 +261,9 @@ public sealed class ProgramHost
     /// switch) with its routine and the week.
     /// </summary>
     public string? Halt => Machine.WeekMachine is { Status: PhaseStatus.Blocked } w
-        ? $"week {w.Week}: call {WeekLoop.Step(w.NextStep)} is not ported yet - halted"
+        ? Robots is { Halted: true } && w.NextStep == WeekSteps.RobotCall
+            ? $"week {w.Week}: call {WeekLoop.Step(w.NextStep)} halted before the battle 0EDE:0009 (not ported yet, R11)"
+            : $"week {w.Week}: call {WeekLoop.Step(w.NextStep)} is not ported yet - halted"
         : null;
 
     /// <summary>The host's stand-in for the robot phase (call 18) when the robot switch is on, else null.</summary>
@@ -311,6 +345,8 @@ public sealed class ProgramHost
             Extra.NextFrame(held);
             FatMike.NextFrame(held);
             Purchase.NextFrame(held);
+            RobotShop.NextFrame(held);
+            Lineup.NextFrame(held);
             Ending.NextFrame(held);
             Report.NextFrame();
             Machine.Advance(new PhaseTick(Machine.LastFrame + 1, held, Makes(held)));

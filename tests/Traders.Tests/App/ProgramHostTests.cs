@@ -99,7 +99,7 @@ public class ProgramHostTests
 
     /// <summary>
     /// [DIFFERENTIAL] 1777:01F8 – the whole host run without a window against the original (F1 = B of R6), robot switch off
-    /// (<c>--original-roboter</c>): start, main menu (RETURN after the second pass, as in the RefEmu by the same pass), new game
+    /// and call 18 left pending (<c>originalRobots</c> false; <c>--original-roboter</c> plays it: HostRobotPhaseDifferentialTests): start, main menu (RETURN after the second pass, as in the RefEmu by the same pass), new game
     /// with four computers, then week 0 in the core with its ported screen steps – week report, guard of call 4, week planning,
     /// planting phase, week incidents, stations, harvest, each with its scene – up to the first pending call 18 (robot phase
     /// 1C68), where the host halts with a notice. There the data segment (outside the bytes of the output layers and the
@@ -281,13 +281,14 @@ public class ProgramHostTests
     /// switch the target DS:08F4 is set to 0 after the end check of week 0 (<see cref="EndTarget"/>), so the game ends at the
     /// end check of week 1.
     /// </summary>
-    internal static ProgramHost PlayToHalt(bool skipRobotPhase, Action<ProgramHost, long>? beforeFrame = null, bool returnToMenu = true)
+    internal static ProgramHost PlayToHalt(bool skipRobotPhase, Action<ProgramHost, long>? beforeFrame = null, bool returnToMenu = true,
+        bool originalRobots = false)
     {
         var start = ProgramStartDifferentialTests.ReferenceStart;
         var (clock, _, _) = ProgramStartDifferentialTests.OriginalInputs(start, ProgramStartDifferentialTests.NoExtraKeys);
         // the sound as in the RefEmu's default run (driver there, nothing playing), so the sound flags are compared too
         var host = new ProgramHost(Dir, new RecordedClock([clock]), new NoSaveFile(), skipRobotPhase, returnToMenu,
-            new Traders.Tests.Phases.StubSoundHost());
+            new Traders.Tests.Phases.StubSoundHost(), originalRobots);
         bool targetSet = false;
         void Frame(long frame, IReadOnlyCollection<byte> held)
         {
@@ -320,6 +321,8 @@ public class ProgramHostTests
         Assert.False(host.Extra.Presenting);
         Assert.False(host.FatMike.Presenting);
         Assert.False(host.Purchase.Presenting);
+        Assert.False(host.RobotShop.Presenting);
+        Assert.False(host.Lineup.Presenting);
         return host;
     }
 
@@ -335,21 +338,7 @@ public class ProgramHostTests
     /// </summary>
     private static void AssertLikeOriginal(ProgramHost host, int call, int week)
     {
-        var start = ProgramStartDifferentialTests.ReferenceStart;
-        var p = OriginalProgram.Start(Dir, ProgramStartDifferentialTests.Options(start));
-        int passes = 0;
-        ushort menu = p.Segment(0x192D);
-        foreach (ushort site in new ushort[] { 0x0345, 0x1AAD })
-            p.Machine.AddCodeHook(menu, site, m =>
-            {
-                if (++passes == 2) m.ScheduleKey(m.Seconds + 0.001, MenuKeys.Enter, 6 / 70.0);
-            });
-        // bytes the loader and the C start-up set before main (relocated far pointers, environment): the host's initial state
-        // is the unrelocated image (Dgroup.FromExe), so these are host values, not game state
-        new Traders.Tests.Phases.RefEmuProgramOracle(p).RunToCallSite(ProgramLoop.Step(1));
-        var image = ProgramSteps.InitialState(File.ReadAllBytes(TestGameData.Dos("T.EXE"))).Bytes;
-        var atMain = p.DataSegment();
-        var loaded = Enumerable.Range(0, DgroupLayout.Size).Where(i => image[i] != atMain[i]).ToHashSet();
+        var (p, loaded) = StartOriginal();
         ushort loop = p.Segment(WeekLoop.Segment), call18 = WeekLoop.Step(WeekSteps.RobotCall).Site,
             call20 = WeekLoop.Step(WeekSteps.EndCall + 1).Site,
             target = call == Teardown ? ProgramLoop.TeardownSite : WeekLoop.Step(call).Site;
@@ -379,9 +368,41 @@ public class ProgramHostTests
             }
         }
         Assert.Equal(call == Teardown ? week + 1 : week, p.Week); // 20B3:0071 counts the week of the end once more
+        AssertSame(host, p, loaded);
+    }
 
+    /// <summary>
+    /// The original with the same clock and the same key at the same menu pass as <see cref="PlayToHalt"/>, at the call site of
+    /// call 1 of main, and the bytes the loader and the C start-up set before main (host values, not game state).
+    /// </summary>
+    internal static (OriginalProgram Program, HashSet<int> Loaded) StartOriginal()
+    {
+        var start = ProgramStartDifferentialTests.ReferenceStart;
+        var p = OriginalProgram.Start(Dir, ProgramStartDifferentialTests.Options(start));
+        int passes = 0;
+        ushort menu = p.Segment(0x192D);
+        foreach (ushort site in new ushort[] { 0x0345, 0x1AAD })
+            p.Machine.AddCodeHook(menu, site, m =>
+            {
+                if (++passes == 2) m.ScheduleKey(m.Seconds + 0.001, MenuKeys.Enter, 6 / 70.0);
+            });
+        // bytes the loader and the C start-up set before main (relocated far pointers, environment): the host's initial state
+        // is the unrelocated image (Dgroup.FromExe), so these are host values, not game state
+        new Traders.Tests.Phases.RefEmuProgramOracle(p).RunToCallSite(ProgramLoop.Step(1));
+        var image = ProgramSteps.InitialState(File.ReadAllBytes(TestGameData.Dos("T.EXE"))).Bytes;
+        var atMain = p.DataSegment();
+        var loaded = Enumerable.Range(0, DgroupLayout.Size).Where(i => image[i] != atMain[i]).ToHashSet();
+        return (p, loaded);
+    }
+
+    /// <summary>
+    /// The host's data segment (outside <paramref name="loaded"/>, <see cref="Ignored"/> and <paramref name="extra"/>) and the
+    /// picture it shows equal the original's now.
+    /// </summary>
+    internal static void AssertSame(ProgramHost host, OriginalProgram p, HashSet<int> loaded, (int Offset, int Length)[]? extra = null)
+    {
         var original = p.DataSegment();
-        var ignored = Ignored;
+        (int Offset, int Length)[] ignored = [.. Ignored, .. extra ?? []];
         var differing = Enumerable.Range(0, DgroupLayout.Size)
             .Where(i => original[i] != host.Core.Bytes[i] && !loaded.Contains(i) && !ignored.Any(r => i >= r.Offset && i < r.Offset + r.Length)).ToList();
         var ranges = new List<string>();

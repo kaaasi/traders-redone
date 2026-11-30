@@ -51,8 +51,8 @@ public class HostArgumentsTests
     }
 
     /// <summary>
-    /// The program run made from the arguments: with <c>--original-roboter</c> no stand-in for call 18 is bound (the week halts
-    /// there, ProgramHostTests.Host_plays_week_0_up_to_the_robot_phase_like_the_original), with <c>--original-ende</c> no
+    /// The program run made from the arguments: with <c>--original-roboter</c> call 18 is the core's
+    /// <see cref="Traders.Core.Robots.Phase.RobotPhaseStep"/> (it halts before the battle, HostRobotPhaseDifferentialTests), with <c>--original-ende</c> no
     /// return to the menu, with both no deviation is noted; without them call 18 is the host's
     /// <see cref="Traders.App.Deviations.RobotPhaseSkip"/> and the host has its <see cref="Traders.App.Deviations.MenuAfterGameOver"/>.
     /// </summary>
@@ -64,10 +64,12 @@ public class HostArgumentsTests
         Assert.Null(off.RobotSkip);
         Assert.Null(off.MenuReturn);
         Assert.Null(off.Deviation);
-        Assert.False(off.Week.Handlers.ContainsKey(WeekSteps.RobotCall));
+        Assert.IsType<Traders.Core.Robots.Phase.RobotPhaseStep>(off.Week.Handlers[WeekSteps.RobotCall]);
+        Assert.Same(off.Robots, off.Week.Handlers[WeekSteps.RobotCall]);
 
         var robots = HostArguments.Parse([HostArguments.OriginalRobots]).CreateProgram(TestGameData.DosDir, new RecordedClock([0]));
         Assert.Null(robots.RobotSkip);
+        Assert.NotNull(robots.Robots);
         Assert.NotNull(robots.MenuReturn);
         Assert.DoesNotContain("robot", robots.Deviation);
 
