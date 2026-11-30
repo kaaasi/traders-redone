@@ -88,7 +88,7 @@ Routinen ≈ 18 900 (Kauf 55 ≈ 9 000 mit 1 Aufrufstelle von `random`, Feld und
   `div` statt `idiv` im synthetischen Grenzfall, `006B` ignoriert, Ausblenden fehlt, Aufstellung vor Feld, ein Bild doppelt → rot); Host nach F1;
   `check-architecture.py` grün.
 - **Abhängigkeiten:** Start nach Merge von 1–4.
-- **Status:** –
+- **Status:** in Arbeit (Claude, Draft-PR, Base `e747ec0`).
 
 ## 1 `kauf` – Roboterkauf `1C68` (Steuerung, Bildschirm, Mensch)
 
