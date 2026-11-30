@@ -49,6 +49,14 @@ public static class SoundRequests
         output(e);
     };
 
+    /// <summary>The robot purchase of call 18 (1C68:00A5; its 21A7:0054 calls as <see cref="Robots.Purchase.PurchaseCall.Sound"/>).</summary>
+    public static Action<Robots.Purchase.PurchaseEvent> RobotPurchase(Action<Robots.Purchase.PurchaseEvent> output, ProgramSound? sound) =>
+        sound is null ? output : e =>
+        {
+            if (e.Call == Robots.Purchase.PurchaseCall.Sound) sound.Effect(e.Args[0], e.Args[1]);
+            output(e);
+        };
+
     public static Action<EndingEvent> Ending(Action<EndingEvent> output, ProgramSound? sound) => sound is null ? output : e =>
     {
         if (e.Kind == EndingEventKind.Music) sound.Music(e.Args[0], e.Args[1]);
