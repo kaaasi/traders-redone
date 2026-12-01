@@ -146,6 +146,7 @@ Ablauf 13 ≈ 2 090 (0).
 - **Abnahme:** alle drei Läufe grün (Test-Infrastruktur); Gegenprobe im Review (M1/M2 aus #307, Klick mit falschem Zeichen, Hilfsmethode
   als Test, PulseAudio-Zeile → jeweils erkannt).
 - **Abhängigkeiten:** keine; vor Spur 0 mergen (Spur 0 erweitert `App/**`).
+- **Status:** in Arbeit (Claude Sonnet, Lauf 01.12.2026), Draft-PR `paket/sammel`; Teile 1–4 offen.
 
 ## Offene Fragen an den Nutzer (Runde 11)
 
