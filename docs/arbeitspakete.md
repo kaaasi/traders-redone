@@ -5,7 +5,7 @@ einem PR, eigenen Dateien und klarer Abnahme. Regeln: [AGENTS.md](../AGENTS.md),
 [prozess/zusammenarbeit.md](prozess/zusammenarbeit.md). Den Status pflegt jede Spur nur in ihrem eigenen Abschnitt; Plan-
 abschnitte ändert die Leitstelle. Abgeschlossene Runden stehen in [archiv/](archiv/) (Paketphase AP1–AP5: [archiv/runde-0.md](archiv/runde-0.md), Runde 1: [archiv/runde-1.md](archiv/runde-1.md), Runde 2: [archiv/runde-2.md](archiv/runde-2.md), Runde 3: [archiv/runde-3.md](archiv/runde-3.md), Runde 4: [archiv/runde-4.md](archiv/runde-4.md), Runde 5: [archiv/runde-5.md](archiv/runde-5.md), Runde 6: [archiv/runde-6.md](archiv/runde-6.md), Runde 7: [archiv/runde-7.md](archiv/runde-7.md), Runde 8: [archiv/runde-8.md](archiv/runde-8.md), Runde 9: [archiv/runde-9.md](archiv/runde-9.md), Runde 10: [archiv/runde-10.md](archiv/runde-10.md)).
 
-## Aktuelle Runde: 11 – Roboterkampf mit KI, Nachlauf, Einbindung (Plan Leitstelle 01.12.2026, Go ausstehend)
+## Aktuelle Runde: 11 – Roboterkampf mit KI, Nachlauf, Einbindung (Plan Leitstelle 01.12.2026, Go Nutzer 01.12.2026)
 
 **Ziel:** M12 vollständig. Aufruf 18 der Woche läuft im Kern originalgetreu **ganz**: Kampf `0EDE:0009` mit Kampf-KI (Rest von
 `150F`), Rest von `1E7E` und Nachlauf `0535:06CE`; danach Ende der Überspringung im Host und **Gesamtpartie mit Roboterkampf** Bild
@@ -156,6 +156,13 @@ Ablauf 12 ≈ 2 040 (0).
   über das Limit von 3? (Empfehlung: ja)
 - **F3 – Läufe:** Wie in R10 (Freigabe 29.11.2026) legt die Leitstelle alle Läufe der Runde 11 (Fortsetzungen, Fixläufe, Reviews,
   Nachschauen) selbständig an? (Empfehlung: ja)
+
+## Entscheidungen des Nutzers (Runde 11, 01.12.2026)
+
+- **G1 = Go** (nach Vorliegen des Plan-Reviews).
+- **F1 = A:** Host spielt die Roboterphase standardmäßig original; Überspringen bleibt abschaltbar (`--ohne-roboter`) (Spur 0 Teil 3).
+- **F2 = ja:** Spuren `kampf-ki` und `kampf` je bis zu zwei Fortsetzungen über das Limit von 3.
+- **F3 = ja:** Die Leitstelle legt alle Läufe der Runde 11 (Fortsetzungen, Fixläufe, Reviews, Nachschauen) selbständig an.
 
 Nicht in R11: Ton-Befunde #285–#287 und #262 → R12 (Leitstelle 28.11.2026).
 
