@@ -781,3 +781,49 @@ schreibt sie). Belege: `tests/Traders.Tests/Robots/Lineup/LineupDifferentialTest
 | `157A` | W[4] s | `Blink` | Blinkzähler des Wahlrahmens (`08ED` setzt 1) | G – `0AE1`, `08ED` |
 | `3CE6` | B u | `Placing` | Spieler noch beim Aufstellen (4, `02C1` zählt herunter) | G – `000A`, `02C1`, `012B` |
 | `43FE` / `441A` | B[4][7] u | `MarkerX` / `MarkerY` | Feldlage der Marken (Zellwert / 8 = 4), FFh leer; ohne Obergrenze geschrieben | G – `063A`, `08ED` |
+
+## Runde 11, Spur `zug` (Kampfzustand und Kampfhilfen `0EDE`)
+
+Befund [`0EDE_1D67_kampfhilfen.md`](../routines/0EDE_1D67_kampfhilfen.md); Namen in `src/Traders.Core/State/DgroupLayout.cs`
+(Abschnitt „robot battle state“). **Vorab-PR (R11PL-3):** alle Felder, die mehr als eine Kampfspur schreibt, ermittelt aus den
+Schreibbefehlen aller 115 Routinen der Hülle ab `0EDE:0009` und `0535:06CE` (`tools/callgraph.py`, Ziele direkt und indiziert
+`[bx+…]`, `[si+…]`, `[bx+si+…]`; kein `stos`/`movs` in der Hülle). Spalte „Spuren“: 0 `kampf`, 1 `kampf-ki`, 2 `zug`, 3 `treffer`
+(Schreiber laut Plan-Schnitt). Schon benannt und weiter genutzt: `37AA` `ActivePlayer` (0, 1), `43B2` `RobotPhaseMode` (0, 2),
+`302E`/`3030` `FireDelay` (0, 2), `3CD2` `Cash` (0, 3), `3CF4` `Stock` (0, 3), `45D0` `LoopWare` (0, 3), `376C` `Robot376C`
+(Munition je Waffe, 2). „vermutet“ = aus dem Code gelesen, Bestätigung durch die Spur des Schreibers offen.
+
+| Offset | Typ | Name | Bedeutung | Spuren | Beleg |
+|---|---|---|---|---|---|
+| `37C7` | B | `BattleFlags` | Schleife läuft, solange ≠ 0 (mit `3488`, `2C3E`); Bit 0 `1E7E:0BCA`/`09FD`, gelöscht von `150F:012E`; Bit 1 `136C`, gelöscht von `1D7E` | 0, 2, 3, R10 | Disassembly `0009:0034`/`00BB`, `13D0`, `1DA3`, `1E7E:0BB8` |
+| `3488` | B | `BattleAlive` | Bitmaske über `08C6[p]` der Roboter im Kampf; `0009` setzt 0Fh, `0224` löscht und setzt | 0, 2 | `0009:0029`, `0224:02F6`/`031C` |
+| `3D1A` | W | `BattleCountdown` | `0009`: 1, je Durchlauf −1, 0 → 2710h (vermutet: Takt) | 0 | `0009:006C` |
+| `40F4` | B | `BattleMoved` | `0009` löscht je Durchlauf, `0623`/`06B0`/`073E` setzen 1, `23BA` liest | 0, 2 | `0009:0091`, `0626` |
+| `3D48` | B | `BattleEscKey` | = `KeyState + 1` (Scancode 1, Esc): Ende ohne Bild bei ≠ 0 | – (nur gelesen) | `0009:004A` |
+| `2C3E` | B | `RocketsInFlight` | `0A37` +1, `0DC7` −1 (vermutet) | 0, 2, 3 | `0B4C`, `0F5F` |
+| `2EA8` | W[4] | `ShotState` | 0 kein Schuss, 1 fliegt (`0A37`), 2 explodiert | 0, 2, 3 | `0BBB`, `0D9C`, `0FFF` |
+| `3CE8` | W[4] | `LaserCooldown` | `0A37` setzt 50h bei Waffe 0, `1D26` zählt (vermutet) | 2, 3 | `0ADD`, `1D41` |
+| `2C22` | B[4] s | `RocketTarget` | Ziel der Waffe 1 (`1AAC`), FFh keins | 2 | `0B1F` |
+| `2C2E`/`2C36` | W[4] | `ShotDirX`/`ShotDirY` | Schrittweite des Schusses aus Tabellen `070F`/`071F` (vermutet) | 2, 3 | `0B37`, `0E6E` |
+| `2C3F` | B[4] | `RocketFlying` | 1 solange die Rakete fliegt | 2, 3 | `0BC7`, `117A` |
+| `2F28` | W[4] | `ShotRange` | Restschritte (`06BA[dir mod 4]` · (Teil/10 + 1)) | 2, 3 | `0AD1`, `0C99` |
+| `3424` | W[4] | `ShotSteps` | Schritte seit Abschuss | 2, 3 | `0BAD`, `0CA5` |
+| `3478` / `3748` | W[4] / B[4] | `ShotDirection` / `ShotWeapon` | Richtung beim Abschuss / Waffe 0 oder 1 | 2 | `0A95`, `0B68` |
+| `44E2`/`44EA` | W[4] s | `ShotX10`/`ShotY10` | Schusslage in Zehntelpixeln | 2, 3 | `0B82`, `0C35`, Differenztest `235F` |
+| `4BE2`/`4BEA` | W[4] s | `RobotCellX`/`RobotCellY` | Feldzelle des Roboters | 2 | Differenztest `0489`, `1AAC` |
+| `375C`/`3764` | W[4] s | `RobotX10`/`RobotY10` | Roboterlage in Zehntelpixeln | 2 | Differenztest `0489`, `2284`, `1FC3` |
+| `3D14` | B[4] | `RobotIndex` | eigene Nummer | 2 | Differenztest `0489` |
+| `43E6` | W[4] | `RobotDirection` | Blickrichtung 0…0Fh, zugleich Objektbild (vermutet) | 0, 2 | `03A9`, `0661`, Differenztest `22CF` |
+| `2C1E` | B[4] | `RobotTurn` | Bild 12h + Wert, solange ≠ 0 (vermutet) | 2 | Differenztest `1D67` |
+| `3782` | B[4] | `HitFlash` | Bild 13h − Wert, solange ≠ 0 (vermutet) | 0, 2, 3 | `03DE`, `0993`, `1BAD`, Differenztest `22CF` |
+| `37A6` | B[4] | `Robot37A6` | Zähler von Zug und Treffer (vermutet); Index 4 = `37AA` | 0, 2, 3 | `03D3`, `1851`, `110C`, Differenztest `1851` |
+| `2C26` | W[4] | `Robot2C26` | `016D` prüft, `141A` setzt 3E8h | 2, 3 | `0196`, `166F` |
+| `3C98` | D[4] | `Robot3C98` | von `1CD1` hochgezählt, `0548` und KI vergleichen | 0, 2 | `03ED`, `1CE1` |
+| `3D22` | W[4][4] | `Robot3D22` | Abstand 8, je Ware; `0388` löscht, `141A` addiert | 0, 3 | `042B`, `15D1` |
+| `4BDA` | W[4] | `Robot4BDA` | `0388` löscht, `141A` addiert, `1C2D` liest | 0, 3 | `0444`, `1663` |
+| `4BBA` | B[4] s | `Robot4BBA` | Zielzustand der KI, FFh keins | 1, 2, 3 | `08EF`, `0D18`, `1267` |
+| `43C6` / `45C0` | B[4] | `Robot43C6` / `Robot45C0` | von `073E` und `150F` geschrieben | 1, 2 | `08A0`, `08E4`, `150F:0035` |
+| `54AA`/`54AC` | W | `FieldAnimX`/`FieldAnimY` | Feldanimation `1E7E:09FD`/`0BCA` (vermutet) | 0, 2 | `1E7E:0B03`, `0C2E` |
+| `54AE`/`54AF` | B s | `FieldAnimStepX`/`StepY` | Schritt je Bild, FFh rückwärts | 2 | `1E7E:0A4A` |
+| `0F88` / `0F92` | W | `FieldAnimFrames` / `FieldAnimDelay` | Restbilder (`09FD` setzt, `0BCA` zählt) / Verzögerung (neu 0Ah) | 0, 2 | `1E7E:0BB5`, `0C7B` |
+| `3324` | W | `ObjectFrame` | `ObjectRecords + 18h`; Objekte 0–3 Schüsse, 4–7 Roboter | 2, 3 | `0DC7`, `0FA1`, Differenztest `22CF` |
+| `075E`/`076E` | B[16] u | `SparkOffset1/2` (`CombatHelpers`) | Funkenversatz je Richtung (Halbbytes x, y), Ladebild | – | Differenztest `1FC3` |
