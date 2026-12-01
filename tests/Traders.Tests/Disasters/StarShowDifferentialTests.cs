@@ -105,7 +105,7 @@ public class StarShowDifferentialTests(ITestOutputHelper output)
     }
 
     /// <summary>Records the port's events; picture loads also go to the picture table (as <see cref="CatastropheStep"/> does).</summary>
-    private sealed class PortHost(RulePage page) : IDisasterHost
+    private sealed class PortHost(RulePage page, TypewriterProbe? typewriter = null) : IDisasterHost
     {
         public List<string> Calls { get; } = [];
 
@@ -114,22 +114,16 @@ public class StarShowDifferentialTests(ITestOutputHelper output)
 
         public Dgroup? State { get; init; }
 
-        /// <summary>Characters typed by the port (0A69:0288 is a stub in the original here, each character flips the pages).</summary>
-        public int Typed { get; private set; }
+        /// <summary>The checked typewriter (0A69:0288 is a stub in the original here, each character flips the pages).</summary>
+        public TypewriterProbe? Typewriter => typewriter;
 
-        private bool _typed;
+        /// <summary>Characters typed by the port.</summary>
+        public int Typed => typewriter?.Typed ?? 0;
 
         public void Emit(DisasterEvent e)
         {
-            // the key click of a typed character (0A69:01AD) is inside the stub 0A69:0288 as well
-            bool click = _typed && e.Kind == DisasterEventKind.Sound;
-            _typed = e.Kind == DisasterEventKind.TypeCharacter;
-            if (click) return;
-            if (_typed)
-            {
-                Typed++;
-                return;
-            }
+            // the typed characters and their key clicks (0A69:01AD) are inside the stub 0A69:0288 as well; the probe checks them (#313)
+            if (typewriter is not null ? typewriter.Consume(e) : e.Kind is DisasterEventKind.TypeCharacter) return;
             Calls.Add(e.ToString());
             if (e.Kind != DisasterEventKind.LoadImage) return;
             if (State is not null) ImageTable.RecordLoad(State, e.Args[0], ProgramStartDifferentialTests.Files);
@@ -278,10 +272,11 @@ public class StarShowDifferentialTests(ITestOutputHelper output)
         var page = new RulePage(RulePage.DrawPageOf(core));
         p.Call(Seg, 0x0009);
 
-        var host = new PortHost(page) { State = core };
+        var host = new PortHost(page, new TypewriterProbe(p)) { State = core };
         foreach (var _ in Catastrophes.Run(core, random, host, page, Images, DisasterTestTexts.From(p))) { }
         core.Set(L.RandomSeed, random.Seed);
         Assert.Equal(h.Calls, host.Calls);
+        host.Typewriter!.AssertDone(c.ToString());
         Assert.Equal(h.AtStarShow is null, host.AtStarShow is null);
         if (h.AtStarShow is { } atOriginal)
         {
