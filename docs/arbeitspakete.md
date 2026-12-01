@@ -122,6 +122,7 @@ Ablauf 13 ≈ 2 090 (0).
 - **Abnahme:** alle drei Läufe grün; Gegenprobe im Review (`1FC3` Ziehungen vertauscht, Zug ohne Feldgrenze, `016D` bei Modus
   0Fh gerufen, `3488`-Bit in `0224` nicht gelöscht, Effekt `21A7:0054` fehlt → rot).
 - **Abhängigkeiten:** keine. Größe ≈ 1 360 + 3 120 Byte.
+- **Status:** Teil 1 (Vorab-PR) in Arbeit, Claude (geplanter Lauf 01.12.2026), Branch `paket/zug`.
 
 ## 3 `treffer` – Schüsse, Treffer und Explosion `0EDE`
 
