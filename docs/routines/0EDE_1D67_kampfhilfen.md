@@ -53,7 +53,7 @@ Beleg in `docs/analyse/DATENLAYOUT.md` „Runde 11, Spur `zug`“ (Schreibziele 
 | `0844`/`0848` | B[4] | u | `StartX`/`StartY` (R10) | L `0489` |
 | `4BE2`/`4BEA` | W[4] | s | `RobotCellX`/`RobotCellY` | S `0489`, L `1AAC` |
 | `375C`/`3764` | W[4] | s | `RobotX10`/`RobotY10`, Zehntelpixel | S `0489`, L `1FC3`, `2284` |
-| `3D14` | B[4] | – | `RobotIndex` = p | S `0489` |
+| `3D14` | B[4] | – | `RobotIndex`: Viertel der Roboterzelle; `0489` schreibt p (Startviertel = p), `073E` das Viertel der neuen Zelle (#351) | S `0489` |
 | `37A6` | B[4] | u | `Robot37A6` (vermutet: Zähler von Zug und Treffer) | S `1851` |
 | `43B2` | B[4] | u | `RobotPhaseMode` (0Fh wartet, 10h im Feld) | S `1851`, L `1AAC` |
 | `0840` | B[4] | u | `IsComputer` | L `1851` |

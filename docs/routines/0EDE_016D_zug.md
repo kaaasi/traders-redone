@@ -104,7 +104,7 @@ Gemeinsame Felder in `DgroupLayout.cs` (Abschnitt „robot battle state“), nur
 ## Seiteneffekte in Reihenfolge
 
 - **Zufall:** `16D2` genau 1× `random(5)` (nur nach abgelaufenem `HitFlash`); `0623`/`06B0`/`073E` je 2× über `1FC3`, wenn der
-  Zeitgeber abläuft (`073E` nur bei erlaubter Bewegung). `016D` also 0–7 Ziehungen.
+  Zeitgeber abläuft (`073E` nur bei erlaubter Bewegung). `016D` also 0–5 Ziehungen (`16D2` 1, dann `06B0` oder `0623` 2, dann `073E(1)` oder `073E(−1)` 2; #353, R11ZG-1).
 - **Grafik** nur als Befehlsliste (`CombatCommand`): Rechtecke, Rahmen, Zahlen, Text (`0A69:0090`), Teilebalken, maskierter Blit
   (`1F78`), Zellblit (`08D3`), bedingte Punkte (`1FC3`). Kein Bild wird gezeigt, kein Warten (Kampfbild: Spur 0).
 - **Ton:** `21A7:0054(0, 3Bh)` (Mine), `(0, 3Dh)` (Laser), `(2, 3Eh)` (Rakete), `(2, 3Ch)` (Feldaktion) als Befehl `Sound`; die
@@ -135,5 +135,5 @@ Zweigzähler je Test (z. B. `016D` mit 0–3+ Ziehungen, `0224` Mensch/Computer/
 Mehrrundenprobe `CombatMovesGameDifferentialTests.cs`: Standardpartie (vier Computer) mit ROBOT BATTLE ab Woche 0 wie
 `RobotFieldStates`, aber mit ihren Kämpfen gespielt; in jeder Roboterwoche Zustände am Einsprung von `016D`/`0224` (jeder 37. –
 teilerfremd zu vier Spielern je Durchlauf –, höchstens 200 je Kampf; danach Esc gehalten, `3D48` = 1, der Kampf endet wie per
-Taste), bis vier Kämpfe Züge im Feld hatten (Lauf 02.12.2026: Wochen 4–7, Wochen 1–3 ohne Kämpfer). Jeder Zustand als Computer und
+Taste), bis vier Kämpfe Züge im Feld hatten (Lauf 02.12.2026: Wochen 4, 5, 8 und 11; die Wochen 1–3, 6, 7, 9 und 10 je vier Einsprünge, keiner im Feld; #353, R11ZG-2). Jeder Zustand als Computer und
 als Mensch (`0840[p]` = 0). Alle Kämpfe in Zyklus 1 (`08EC`); Zyklus 2 nicht erreicht.
