@@ -113,6 +113,13 @@ Feldszene `1E7E`. Ton spielt die Szene nicht: `SoundRequests.Combat` gibt die `2
 die Tonsteuerung, den Fahrton `23BA` (gemeinsames `FieldEvent`) `SoundRequests.Field` (Aufgabe b). `WeekScreens.Battle()` baut den
 `BattleStep` auf den Empfängern `Combat`/`CombatShared`/`CombatPanels` (Bindung für Teil 3).
 
+**Host und Gesamtpartie** (Teil 3): `ProgramHost` spielt Aufruf 18 standardmäßig im Kern (F1 = A, `--ohne-roboter` überspringt).
+Befund der Gesamtpartie: `1E7E:0004` kopiert die Spielseite mit `0A96:0C3F([082E])`; `DS:082E` gehört den Ausgabeschichten
+(`21FD:051F`/`0665` des Kaufs laufen dort), im Kern des Hosts steht ein veralteter Wert. Mit falscher Parität kopierte der Host die
+leere Seite über das gezeichnete Feld (Woche 1, Bild 474 von Aufruf 18, ganzes Bild anders). `RobotPhaseStep` übernimmt deshalb den
+Seitenzustand (`WeekScreens.PageState`) der Ausgabe zu Beginn des Teils „Feld“ – wie die Aufrufe 4, 9 und 11 (`[APPROX]` von
+`WeekScreens.MirrorPages`, Hosteingabe). Tests mit dem Datensegment des Originals (`OutputPages` = null) bleiben unverändert.
+
 ## Prüfung
 
 - `BattleDifferentialTests` (Zustand des Kampfbeginns der Standardpartie, Zyklus 2, Woche 2, im RefEmu; je Fall eigener
@@ -135,6 +142,14 @@ die Tonsteuerung, den Fahrton `23BA` (gemeinsames `FieldEvent`) `SoundRequests.F
 - `CombatSoundRequestsTests`: Töne der Befehlslisten (Spuren `zug`, `treffer`) und der Fahrton erreichen die Tonsteuerung in
   Reihenfolge.
 - Ausnahmeliste `RobotPhaseFrameHarness.Owned` – Test: `Owned_list_leaves_the_battle_state_compared` (Liste der Spur `kauf`, unverändert übernommen)
+- Gesamtpartie (Teil 3, `HostWholeGameFrameDifferentialTests`): Host und RefEmu vom Programmstart über das Hauptmenü bis zum
+  Programmende Bild für Bild (Woche, `DS:10D2`, Datensegment, Bild, Tonbefehle an jedem Rücklauf), ROBOT BATTLE im Menü gewählt
+  (Stufe 4 über F6/F1, `192D:0592`), kein Aufruf 18 übersprungen. (1) Vier Computer, Zyklus 1, Wochen 0–3 (drei Kämpfe, Ende über
+  das Ziel nach Woche 2). (2) Zyklus 2 über die Einstellungen (F7/F6, `192D:0CE7`), Wochen 0–4; ab dem Kampf übernimmt ein Mensch
+  Spieler 1 (Pfeiltasten, beide Seiten am Ende des Rücklaufs, in dem `0009` beginnt) und fährt den vom Computer gekauften und
+  aufgestellten Roboter; die Computer finden ihn als Ziel, `150F:07C2` läuft in jedem Kampf (#350). Tasten an das Original je Bild
+  höchstens eine (der Tastaturcontroller des RefEmu hält 10 ms Abstand). Gegenproben lokal: Seitenzustand nicht übernommen → rot
+  (Woche 1, Bild); Effektnummern des Roboterkaufs `^ 1` → rot (Woche 0, Aufruf 18, Tonbefehl, #327).
 - Kampfende `37C7` und Feldanimation entstehen in den Probepartien nicht von selbst (kein Mensch trifft einen Roboter, kein
   Feldvorgang `1E7E:09FD` gelingt); sie kommen als Orakelzustand (`Script.Inject`, beide Seiten am Ende eines Rücklaufs).
   Pause `21FD:0245` (Taste P) bleibt ungeprüft.

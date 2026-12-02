@@ -551,7 +551,7 @@ internal static class RobotPhaseFrameHarness
     /// </summary>
     private const byte Esc = 0x01;
 
-    private sealed class ExitWalker(int player, Fighter? fight)
+    internal sealed class ExitWalker(int player, Fighter? fight)
     {
         private const byte Right = 0x4D, Left = 0x4B, Up = 0x48, Down = 0x50, Fire = 0x52;
         private static readonly byte?[] Drive = [Up, Up, Left, Right, Fire, Down, null];
