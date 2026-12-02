@@ -103,6 +103,16 @@ Wie im Original; keine Abweichung.
 `CombatHelpers`, `CombatMoves`, `CombatHits`, `RobotBattlePreparation` (`150F:012E`), `RobotHelpers.UpdateBattleLevel`
 (`150F:1B56`), `Lineup.WeatherColours` (`0535:0B8D`), `FieldCells.Cell` (`1E7E:0DB3`), `Planting.Flip`/`Fade`/`Pause`.
 
+**Szene** (Teil 2): `src/Traders.Presentation/Robots/Combat/CombatScene.cs` spielt die Anforderungen in Originalreihenfolge –
+gemeinsame `FieldEvent`s und die `0535`-Tafeln über die Ausgabeseite der Feldschicht (wie `LineupScene`), `FadeOut`/`FadeIn` als
+`21FD:03B4`/`0353` (Schritte der Grafikschichten, `0185(2)` bzw. `0185(1)`), `PaletteStep` als `21FD:03EB` mit dem Rücklauf
+`2295:00C5` (DAC erst nach dem Rücklauf sichtbar), die Befehlslisten der Spuren `zug`/`treffer` als Einträge der Befehlsliste
+(`0A96:04D7`/`013B`/`0311`/`0481`/`057A`/`05FB`/`0525`, `0A69:0090`, `1C68:0E87`; `23CD:06DE` liest das Pixel der Zeichenseite im
+Augenblick des Aufrufs, `0A96:03FB`), `ShowObject` (`21AF:0412`) auf die Objektkopie der Schichten und die Zellen von `0BCA` über die
+Feldszene `1E7E`. Ton spielt die Szene nicht: `SoundRequests.Combat` gibt die `21A7:0054` der Befehlslisten in Listenreihenfolge an
+die Tonsteuerung, den Fahrton `23BA` (gemeinsames `FieldEvent`) `SoundRequests.Field` (Aufgabe b). `WeekScreens.Battle()` baut den
+`BattleStep` auf den Empfängern `Combat`/`CombatShared`/`CombatPanels` (Bindung für Teil 3).
+
 ## Prüfung
 
 - `BattleDifferentialTests` (Zustand des Kampfbeginns der Standardpartie, Zyklus 2, Woche 2, im RefEmu; je Fall eigener
@@ -113,7 +123,18 @@ Wie im Original; keine Abweichung.
   gemeinsames Ziel abgewandelt; Rückläufe und Ziehungen), `00F1` (200 Fälle, Modi, Schusszustände, Abkühlung, Steuerbits).
   Verglichen: DS bis `Size` außer den Bytes der Ausgabeschichten (`RobotPhaseFrameHarness.Owned`), `DS:10D2` und Zahl der
   Ziehungen, Rückläufe, Argumente der Ausgabeaufrufe (Ton, Palette, Objekte, Zellblitze, Seitenwechsel).
-- `RobotPhaseFrameDifferentialTests.Computers_with_the_ported_battle_match_the_original`: Aufruf 18 mit dem portierten Kampf im
-  Gleichschritt Bild für Bild (DS, Zufall, Bildzähler, Teile) bis zur Rückkehr von `1C68:000B`.
+- `CombatSceneDifferentialTests.Battle_matches_the_original_picture` (Teil 2): Aufruf 18 mit dem portierten Kampf im Gleichschritt
+  Bild für Bild (DS, Zufall, Bildzähler, Teile) bis zur Rückkehr von `1C68:000B`, ab dem Einsprung `0009` zusätzlich das Bild (vier
+  VRAM-Ebenen, DAC, CRTC-Start) an jedem Rücklauf und am Ende; die Ausgabeschichten des Ports werden am Einsprung `0009` aus dem
+  Original übernommen. Fälle: vier Computer (Zyklus 2, Ende `3488`), ein Mensch fährt und schießt zufällig (Zyklus 2, Esc), zwei
+  Menschen (Zyklus 1, Treffer, Esc), Esc kurz nach dem Einstieg, zwei Menschen schießen je eine Rakete und verlassen das Feld
+  (Ende `2C3E`), ein Mensch verlässt das Feld mit Feldanimation und Blitz als Orakelzustand (Ende `37C7`, 16h Palettenschritte).
+  Die Menschen bekommen am Einsprung einen Roboter (Teile 59, Munition 100/5) und spielen mit festen Tasten
+  (`RobotPhaseFrameHarness.Fighter`). Gegenproben `Mutations_of_the_scene_are_caught`: Befehlslisten, Treffer, Zellen,
+  Palettenschritt bzw. `21FD:060D` weggelassen → rot.
+- `CombatSoundRequestsTests`: Töne der Befehlslisten (Spuren `zug`, `treffer`) und der Fahrton erreichen die Tonsteuerung in
+  Reihenfolge.
 - Ausnahmeliste `RobotPhaseFrameHarness.Owned` – Test: `Owned_list_leaves_the_battle_state_compared` (Liste der Spur `kauf`, unverändert übernommen)
-- Offen (Teil 2): Kämpfe mit Menschen, Zyklus 1 und 2, jedes Kampfende, Szene pixelgenau.
+- Kampfende `37C7` und Feldanimation entstehen in den Probepartien nicht von selbst (kein Mensch trifft einen Roboter, kein
+  Feldvorgang `1E7E:09FD` gelingt); sie kommen als Orakelzustand (`Script.Inject`, beide Seiten am Ende eines Rücklaufs).
+  Pause `21FD:0245` (Taste P) bleibt ungeprüft.

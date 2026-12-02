@@ -82,6 +82,9 @@ public sealed record WeekScreenInputs(
 /// <param name="RobotField">Drawing commands of the battle field 1E7E:0004 (call 18).</param>
 /// <param name="Lineup">The lineup's own drawing requests 0535 (call 18).</param>
 /// <param name="RobotShared">Shared requests of call 18: the fade-out 21FD:037D(47h) and those of the lineup.</param>
+/// <param name="Combat">The battle's own requests 0EDE:0009 (call 18, R11): fades, palette step, command lists.</param>
+/// <param name="CombatShared">Shared requests of the battle (lists, pages, objects, palette, move sound); null = <paramref name="RobotShared"/>.</param>
+/// <param name="CombatPanels">Requests of the 0535 panel routines the battle calls; null = <paramref name="Lineup"/>.</param>
 public sealed record WeekScreenOutputs(
     Action<DisasterEvent> Disasters,
     Action<StationEvent> Stations,
@@ -101,7 +104,10 @@ public sealed record WeekScreenOutputs(
     Action<Robots.Purchase.PurchaseEvent>? RobotPurchase = null,
     Action<IReadOnlyList<Robots.Field.FieldCommand>>? RobotField = null,
     Action<Robots.Lineup.LineupEvent>? Lineup = null,
-    Action<FieldEvent>? RobotShared = null);
+    Action<FieldEvent>? RobotShared = null,
+    Action<Robots.Combat.CombatEvent>? Combat = null,
+    Action<FieldEvent>? CombatShared = null,
+    Action<Robots.Lineup.LineupEvent>? CombatPanels = null);
 
 /// <summary>
 /// The handlers of the screen steps of round 6 for <see cref="WeekSteps"/> (lane ernte part 3): call 4 beyond its guard
@@ -194,6 +200,16 @@ public sealed class WeekScreens
         new Robots.Phase.RobotPhaseOutputs(_outputs.RobotPurchase ?? (_ => { }), _outputs.RobotField ?? (_ => { }),
             _outputs.Lineup ?? (_ => { }), _outputs.RobotShared ?? (_ => { })), _files, battle);
 
+    /// <summary>
+    /// The rest of call 18 in the core (R11 lane kampf): a new <see cref="Robots.Combat.BattleStep"/> – the battle 0EDE:0009 and
+    /// the follow-up 0535:06CE – on the receivers <see cref="WeekScreenOutputs.Combat"/>, <see cref="WeekScreenOutputs.CombatShared"/>
+    /// (else <see cref="WeekScreenOutputs.RobotShared"/>) and <see cref="WeekScreenOutputs.CombatPanels"/> (else
+    /// <see cref="WeekScreenOutputs.Lineup"/>), with the control reader 0E9E:000E on the devices of the week; to be passed as
+    /// <c>battle</c> to <see cref="RobotPhase"/>.
+    /// </summary>
+    public Robots.Combat.BattleStep Battle() => new(new Robots.Combat.CombatHost(_outputs.Combat,
+        _outputs.CombatShared ?? _outputs.RobotShared, _outputs.CombatPanels ?? _outputs.Lineup, _devices));
+
     /// <summary>The receivers with the sound requests run on <paramref name="sound"/> first (<see cref="SoundRequests"/>).</summary>
     private static WeekScreenOutputs WithSound(WeekScreenOutputs o, ProgramSound? sound)
     {
@@ -206,7 +222,7 @@ public sealed class WeekScreens
             F(o.EndingField), o.Ending is null ? null : SoundRequests.Ending(o.Ending, sound),
             o.EndingReport is null ? null : SoundRequests.Week(o.EndingReport, sound),
             o.RobotPurchase is null ? null : SoundRequests.RobotPurchase(o.RobotPurchase, sound), o.RobotField, o.Lineup,
-            F(o.RobotShared));
+            F(o.RobotShared), o.Combat is null ? null : SoundRequests.Combat(o.Combat, sound), F(o.CombatShared), o.CombatPanels);
     }
 
     /// <summary>

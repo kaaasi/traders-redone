@@ -25,6 +25,24 @@ public static class SoundRequests
         output(e);
     };
 
+    /// <summary>
+    /// The robot battle 0EDE:0009 (R11 lane kampf): the sound requests 21A7:0054 inside its command lists – of the battle helpers
+    /// and lane zug (<see cref="Robots.Combat.Helpers.CombatCommandKind.Sound"/>: first argument, effect) and of lane treffer
+    /// (<see cref="Robots.Combat.Hits.HitCommandKind.Sound"/>: channel, effect) – run in list order before the event goes on;
+    /// the move sound 0EDE:23BA comes as a shared <see cref="FieldEvent"/> (<see cref="Field"/>).
+    /// </summary>
+    public static Action<Robots.Combat.CombatEvent> Combat(Action<Robots.Combat.CombatEvent> output, ProgramSound? sound) =>
+        sound is null ? output : e =>
+        {
+            if (e.Commands is { } commands)
+                foreach (var c in commands)
+                    if (c.Kind == Robots.Combat.Helpers.CombatCommandKind.Sound) sound.Effect(c.A, c.B);
+            if (e.Hits is { } hits)
+                foreach (var h in hits)
+                    if (h.Kind == Robots.Combat.Hits.HitCommandKind.Sound) sound.Effect(h.A, h.B);
+            output(e);
+        };
+
     public static Action<DisasterEvent> Disasters(Action<DisasterEvent> output, ProgramSound? sound) => sound is null ? output : e =>
     {
         if (e.Kind == DisasterEventKind.Sound) sound.Effect(e.Args[0], e.Args[1]);
