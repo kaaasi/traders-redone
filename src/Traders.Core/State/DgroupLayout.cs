@@ -137,6 +137,55 @@ public static class DgroupLayout
     public const int ObjectX = 0x3320;         // word        ObjectRecords + 14h
     public const int ObjectY = 0x3322;         // word        ObjectRecords + 16h
     public const int RobotPhaseMode = 0x43B2;  // byte[4]     in the purchase: 0Bh walking, 0Ch at a counter; lineup 0Eh placing
+                                               //             battle (R11): 0Fh waiting/boarding, 10h on the field
+
+    // ---- robot battle state (round 11, lane "zug" advance PR; docs/routines/0EDE_1D67_kampfhilfen.md, DATENLAYOUT.md "R11 zug") ----
+    // Fields written by more than one battle lane (call hull of 0EDE:0009 and 0535:06CE, checked against the disassembly incl.
+    // indexed targets); meanings marked "tentative" are read from the code, not yet confirmed by a lane that ports the writer.
+    // Already named and reused: ActivePlayer 37AA, RobotPhaseMode 43B2, FireDelay 302E, MoveDelay 3786, Cash 3CD2, Stock 3CF4,
+    // LoopWare 45D0, Robot376C/376E (ammunition), RobotParts 43CE, ObjectRecords 330C.
+    public const int BattleFlags = 0x37C7;     // byte        loop runs while ≠ 0 (with BattleAlive, RocketsInFlight); bit 0 field
+                                               //             redraw (1E7E:0BCA, cleared by 150F:012E), bit 1 (0EDE:136C, cleared by 1D7E)
+    public const int BattleAlive = 0x3488;     // byte        bit PlayerBits 08C6[p] per robot still in the battle; 0009 sets 0Fh
+    public const int BattleCountdown = 0x3D1A; // word        0009: 1, minus 1 per loop pass, 0 → 2710h (tentative)
+    public const int BattleMoved = 0x40F4;     // byte        0009 clears it per pass; the moves 0623/06B0/073E set 1; 23BA reads it
+    public const int BattleEscKey = 0x3D48;    // byte        KeyState + 1 (scancode 1, Esc): 0009 ends without a frame when ≠ 0
+    public const int RocketsInFlight = 0x2C3E; // byte        0A37 adds 1, 0DC7 subtracts 1 (tentative)
+    public const int ShotState = 0x2EA8;       // word[4]     0 none, 1 flying (0A37), 2 exploding (0C0D/0DC7/0FA1)
+    public const int LaserCooldown = 0x3CE8;   // word[4]     0A37 sets 50h for weapon 0; 1D26 counts down (tentative)
+    public const int RocketTarget = 0x2C22;    // sbyte[4]    target player of weapon 1 (0EDE:1AAC), FFh none
+    public const int ShotDirX = 0x2C2E;        // word[4]     step of the shot, from table 070F by direction (tentative)
+    public const int ShotDirY = 0x2C36;        // word[4]     step of the shot, from table 071F by direction (tentative)
+    public const int RocketFlying = 0x2C3F;    // byte[4]     1 while the player's rocket flies (0A37 sets, 1039 clears)
+    public const int ShotRange = 0x2F28;       // word[4]     steps left (0A37: table 06BA × (part/10 + 1); 0C0D counts down)
+    public const int ShotSteps = 0x3424;       // word[4]     steps done (0A37: 0; 0C0D adds 1)
+    public const int ShotDirection = 0x3478;   // word[4]     direction of the shot at the start (RobotDirection)
+    public const int ShotWeapon = 0x3748;      // byte[4]     weapon of the shot (0 or 1)
+    public const int ShotX10 = 0x44E2;         // word[4]     shot x in tenths of a pixel
+    public const int ShotY10 = 0x44EA;         // word[4]     shot y in tenths of a pixel
+    public const int RobotCellX = 0x4BE2;      // word[4]     field cell of the robot (0489: StartX)
+    public const int RobotCellY = 0x4BEA;      // word[4]     field cell of the robot (0489: StartY)
+    public const int RobotX10 = 0x375C;        // word[4]     robot x in tenths of a pixel ((8·cell + 35h)·10 in 0489)
+    public const int RobotY10 = 0x3764;        // word[4]     robot y in tenths of a pixel ((8·cell − 4)·10 in 0489)
+    public const int RobotIndex = 0x3D14;      // byte[4]     the player's own number (0489 writes p)
+    public const int RobotDirection = 0x43E6;  // word[4]     facing 0..0Fh; also the object frame (22CF) (tentative)
+    public const int RobotTurn = 0x2C1E;       // byte[4]     pose shown as frame 12h + value when ≠ 0 (1D67) (tentative)
+    public const int HitFlash = 0x3782;        // byte[4]     frame 13h − value while ≠ 0 (set 4 by 091F, 11DA, 1B83) (tentative)
+    public const int Robot37A6 = 0x37A6;       // byte[4]     counter of the move and hit routines (1851: 0) (tentative)
+    public const int Robot2C26 = 0x2C26;       // word[4]     016D tests it, 141A sets 3E8h (tentative)
+    public const int Robot3C98 = 0x3C98;       // dword[4]    frames counted by 1CD1, compared by 0548 and the AI (tentative)
+    public const int Robot3D22 = 0x3D22;       // word[4][4]  stride 8, per ware; 0388 clears, 141A adds (tentative)
+    public const int Robot4BDA = 0x4BDA;       // word[4]     0388 clears, 141A adds, 1C2D reads (tentative)
+    public const int Robot4BBA = 0x4BBA;       // sbyte[4]    state of the AI target (FFh none; 073E, 150F, hits) (tentative)
+    public const int Robot43C6 = 0x43C6;       // sbyte[4]    073E and 150F write (FFh none) (tentative)
+    public const int Robot45C0 = 0x45C0;       // byte[4]     073E clears, 150F sets 0/1 (tentative)
+    public const int FieldAnimX = 0x54AA;      // word        field animation 1E7E:09FD/0BCA: x
+    public const int FieldAnimY = 0x54AC;      // word        field animation: y
+    public const int FieldAnimStepX = 0x54AE;  // sbyte       field animation: step x per frame, FFh = backwards
+    public const int FieldAnimStepY = 0x54AF;  // sbyte       field animation: step y per frame
+    public const int FieldAnimFrames = 0x0F88; // word        frames of the field animation left (09FD sets, 0BCA counts down)
+    public const int FieldAnimDelay = 0x0F92;  // word        delay of the field animation (0BCA, reset to 0Ah)
+    public const int ObjectFrame = 0x3324;     // word        ObjectRecords + 18h (frame of the object; objects 4..7 = robots)
 
     /// <summary>Index into the field grid arrays (x = column, y = row).</summary>
     public static int FieldIndex(int x, int y) => x * FieldRowsMax + y;
