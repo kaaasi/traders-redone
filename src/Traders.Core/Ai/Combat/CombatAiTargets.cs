@@ -27,15 +27,15 @@ public static partial class CombatAi
     // [ORIGINAL] 150F:000B
     public static void ResetOrders(Dgroup d, short p)
     {
-        d.Set(At(Order4BBA + p), None);
+        d.Set(At(DgroupLayout.Robot4BBA + p), None);
         d.Set(At(Order3480 + p), None);
         d.Set(At(Order3CCD + p), (byte)0);
         d.Set(At(Threat + p), None);
         d.Set(At(AttackTarget + p), None);
         d.Set(At(Order48E4 + p), None);
         d.Set(At(Order4BA4 + p), (byte)0);
-        d.Set(At(Order43C6 + p), None);
-        d.Set(At(Order45C0 + p), (byte)1);
+        d.Set(At(DgroupLayout.Robot43C6 + p), None);
+        d.Set(At(DgroupLayout.Robot45C0 + p), (byte)1);
         d.Set(At(Order37AB + p), (byte)0);
         d.Set(At(Order37C8 + p), None);
     }
@@ -73,7 +73,7 @@ public static partial class CombatAi
         byte cByte = d.U8(DgroupLayout.ActivePlayer);
         if (d.U8(At(Threat + q)) == cByte)
         {
-            d.Set(At(Order4BBA + q), None);
+            d.Set(At(DgroupLayout.Robot4BBA + q), None);
             return;
         }
         bool stronger = d.S8(At(BattleLevelOf(c))) > d.S8(At(BattleLevelOf(q))) + 1;
@@ -100,7 +100,7 @@ public static partial class CombatAi
             }
         }
         d.Set(At(Order3480 + q), None);
-        d.Set(At(Order45C0 + q), (byte)0);
+        d.Set(At(DgroupLayout.Robot45C0 + q), (byte)0);
         d.Set(At(Order37C8 + q), None);
         d.Set(At(Threat + q), cByte);
         d.Set(At(Alerted + q), (byte)1);
@@ -170,7 +170,7 @@ public static partial class CombatAi
                 && LongMath.Mod(d.S32(At(DgroupLayout.Cash + Int16Math.S(c << 2))), 2) != 0) continue;
             short strength = Strength(d, q);
             if (d.S8(At(BattleLevelOf(c))) < strength) continue;
-            if (d.S8(At(Aim + q)) == q && d.S8(At(BattleLevelOf(q))) > d.S8(At(BattleLevelOf(c)))) continue;
+            if (d.S8(At(DgroupLayout.RobotIndex + q)) == q && d.S8(At(BattleLevelOf(q))) > d.S8(At(BattleLevelOf(c)))) continue;
             if (CanReach(d, q) == 0) continue;
             d.Set(At(AttackTarget + c), unchecked((byte)q));
             d.Set(At(Goal + c), (byte)0);
@@ -213,7 +213,7 @@ public static partial class CombatAi
 
     /// <summary>
     /// 150F:1BFE – threat of the current player c: nothing if RobotFrame[c] = 1; else the first other player i (0…3) aimed at c
-    /// (Aim[i] = c) with BattleLevel[i] ≤ BattleLevel[c] + 1 or with Robot376E[c·4] ≠ 0 becomes Threat[c], Goal[c] = 1.
+    /// (RobotIndex[i] = c) with BattleLevel[i] ≤ BattleLevel[c] + 1 or with Robot376E[c·4] ≠ 0 becomes Threat[c], Goal[c] = 1.
     /// </summary>
     // [ORIGINAL] 150F:1BFE
     public static void ChooseThreat(Dgroup d)
@@ -224,7 +224,7 @@ public static partial class CombatAi
         for (sbyte i = 0; i <= 3; i++)
         {
             if (unchecked((byte)i) == cByte) continue;
-            if (d.U8(At(Aim + i)) != cByte) continue;
+            if (d.U8(At(DgroupLayout.RobotIndex + i)) != cByte) continue;
             if (d.S8(At(BattleLevelOf(i))) > d.S8(At(BattleLevelOf(c))) + 1
                 && d.U16(At(DgroupLayout.Robot376E + Int16Math.S(c << 2))) == 0) continue;
             d.Set(At(Threat + c), unchecked((byte)i));
