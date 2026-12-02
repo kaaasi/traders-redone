@@ -2,6 +2,7 @@ using Traders.Core.Field;
 using Traders.Core.Robots.Combat;
 using Traders.Core.Robots.Field;
 using Traders.RefEmu;
+using Traders.Tests.Robots.Phase;
 using Xunit.Abstractions;
 using L = Traders.Core.State.DgroupLayout;
 
@@ -286,5 +287,29 @@ public class BattleDifferentialTests(ITestOutputHelper output)
             sounds += h.Output.Calls.Count(c => c.StartsWith("Sound", StringComparison.Ordinal));
         }
         output.WriteLine($"sounds {sounds}");
+    }
+
+    /// <summary>
+    /// The exception list of the lockstep (<see cref="RobotPhaseFrameHarness.Owned"/>, bytes of the output layers) holds none of
+    /// the battle's state: loop fields, counters, flags, random state, field, loot and the battle lanes' shared fields.
+    /// Counter-test: adding one of them to the list makes this test fail.
+    /// </summary>
+    [Fact]
+    public void Owned_list_leaves_the_battle_state_compared()
+    {
+        int[] state =
+        [
+            L.ActivePlayer, L.BattleFlags, L.BattleAlive, L.RocketsInFlight, L.BattleCountdown, L.BattleCountdown + 1, L.BattleMoved,
+            BattleLayout.MovedBefore, BattleLayout.FlashCounter, L.RandomSeed, L.RandomSeed + 3, L.FieldAnimFrames, L.FieldAnimDelay,
+            L.FieldAnimX, L.FieldAnimY, L.FieldAnimStepX, L.FieldAnimStepY, L.LoopWare, L.RobotPhaseMode, L.ShotState,
+            L.LaserCooldown, L.RobotDirection, L.Robot3D22, L.Robot4BDA, L.Robot3016, L.Robot33DC, L.Robot40EC,
+            L.ObjectRecords + 2, L.ObjectRecords + 4 * L.ObjectStride + 2, L.ObjectFrame,
+            .. Enumerable.Range(0, 26 * 26).Select(i => BattleFieldLayout.Grid + i),
+            .. Enumerable.Range(0, 32).Select(i => L.Stock + i), .. Enumerable.Range(0, 16).Select(i => L.Cash + i),
+        ];
+        var owned = RobotPhaseFrameHarness.Owned;
+        foreach (int at in state)
+            foreach (var o in owned)
+                Assert.False(at >= o.Offset && at < o.Offset + o.Length, $"DS:{at:X4} lies in the exception list ({o.Owner})");
     }
 }

@@ -898,3 +898,19 @@ Gemeinsame Felder über die Namen der Spur `zug` (Abschnitt oben). Beleg: `tests
 | `0751` | B[4] s | `MineSlot` | Marke 0…6, auf der der Minentakt arbeitet | G – `189C` |
 | `2C16` | W[4] s | `MineTarget` | Spieler, an dem die Mine hochgeht (`1AAC`), −1 keiner | G – `189C`, `1B83` |
 | `3830` | far | `LootText` | Text über der Beutetafel (Offset, Segment) | G – `141A` |
+
+## Runde 11, Spur `kampf` (Kampfablauf `0EDE:0009`, Nachlauf `0535:06CE`)
+
+Befund [`0EDE_0009_kampf.md`](../routines/0EDE_0009_kampf.md); Namen in `src/Traders.Core/Robots/Combat/BattleLayout.cs` (nur vom
+Kampfablauf geschrieben oder gelesen). Gemeinsame Felder über die Namen der Spur `zug` (Abschnitt oben). Beleg:
+`tests/Traders.Tests/Robots/Combat/BattleDifferentialTests.cs` (G = Differenztest auf dem Zustand eines echten Kampfbeginns) und
+`RobotPhaseFrameDifferentialTests` (Gleichschritt Bild für Bild).
+
+| Offset | Typ | Name | Bedeutung | Beleg |
+|---|---|---|---|---|
+| `075D` | B s | `FlashCounter` | Zähler des Blitzes `1D7E`: Stufe = Wert / 3, je Durchlauf −1, unter 0 wieder 15h und Bit 1 von `37C7` gelöscht | G – `0362`, `1D7E` |
+| `077E` | B | `MovedBefore` | `40F4` des vorigen Durchlaufs: `23BA` vergleicht und kopiert danach `40F4` hinein (Ende von `23BA` ab `23F1`, jenseits der Segmentgröße des Listings) | G – `23BA` |
+| `0F94` / `0FA4` / `0FB4` | B[] | `AnimSourceX` / `AnimSourceY` / `AnimValue` | Quellkachel und Feldwert / 8 der Feldanimation, Index 4·Reihe + Stück (Ladebild) | G – `0BCA`, `0C87` |
+| `0FB7` | B[] | `AnimRow` | Reihe je Stück (12 je Stück) und Feldwert / 8 (Ladebild) | G – `0C87` |
+| `3016` / `33DC` / `40EC` | W[4] | `Robot3016` / `Robot33DC` / `Robot40EC` | `0535:06CE` zählt nach dem Kampf die Teile im Viertel: Markierung (Wert/8 = 4), Block (3), Teil (7…0Ch, + Wert − 6) | G – `06CE` |
+| `3376` / `330E` | W | – | Ebene (+2) der Objekte p + 4 (Roboter) und p (Schuss) = 9 (`20AC`) | G – `20AC` |
