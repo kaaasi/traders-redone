@@ -35,16 +35,21 @@ public static class CombatHelpers
     /// <summary>
     /// 0EDE:0489 – start of the player's robot: <c>RobotCellX/Y[p]</c> = <c>StartX/StartY[p]</c> (bytes, unsigned);
     /// <c>RobotX10[p]</c> = (8·cellX + 35h)·10, <c>RobotY10[p]</c> = (8·cellY − 4)·10 (cells read back from the words just
-    /// written, low words of the 16-bit imul); <c>RobotIndex[p]</c> = p.
+    /// written, low words of the 16-bit imul); <c>RobotIndex[p]</c> = p. As in the original, p = DS:37AA is read again for
+    /// every index (#346): a write that lands on DS:37AA itself (RobotX10[p] for p = 27h) changes the player of the rest.
     /// </summary>
     // [ORIGINAL] 0EDE:0489
     public static void PlaceAtStart(Dgroup d)
     {
+        int target = Word(L.RobotCellX, P(d));
+        d.Set(target, (ushort)d.U8(At(BattleFieldLayout.StartX, P(d))));
+        target = Word(L.RobotCellY, P(d));
+        d.Set(target, (ushort)d.U8(At(BattleFieldLayout.StartY, P(d))));
+        short x10 = Int16Math.S(Int16Math.S((d.S16(Word(L.RobotCellX, P(d))) << 3) + 0x35) * 10);
+        d.Set(Word(L.RobotX10, P(d)), x10);
+        short y10 = Int16Math.S(Int16Math.S((d.S16(Word(L.RobotCellY, P(d))) << 3) - 4) * 10);
+        d.Set(Word(L.RobotY10, P(d)), y10);
         short p = P(d);
-        d.Set(Word(L.RobotCellX, p), (ushort)d.U8(At(BattleFieldLayout.StartX, p)));
-        d.Set(Word(L.RobotCellY, p), (ushort)d.U8(At(BattleFieldLayout.StartY, p)));
-        d.Set(Word(L.RobotX10, p), Int16Math.S(Int16Math.S((d.S16(Word(L.RobotCellX, p)) << 3) + 0x35) * 10));
-        d.Set(Word(L.RobotY10, p), Int16Math.S(Int16Math.S((d.S16(Word(L.RobotCellY, p)) << 3) - 4) * 10));
         d.Set(At(L.RobotIndex, p), unchecked((byte)p));
     }
 
