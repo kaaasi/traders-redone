@@ -827,3 +827,21 @@ Schreibbefehlen aller 115 Routinen der Hülle ab `0EDE:0009` und `0535:06CE` (`t
 | `0F88` / `0F92` | W | `FieldAnimFrames` / `FieldAnimDelay` | Restbilder (`09FD` setzt, `0BCA` zählt) / Verzögerung (neu 0Ah) | 0, 2 | `1E7E:0BB5`, `0C7B` |
 | `3324` | W | `ObjectFrame` | `ObjectRecords + 18h`; Objekte 0–3 Schüsse, 4–7 Roboter | 2, 3 | `0DC7`, `0FA1`, Differenztest `22CF` |
 | `075E`/`076E` | B[16] u | `SparkOffset1/2` (`CombatHelpers`) | Funkenversatz je Richtung (Halbbytes x, y), Ladebild | – | Differenztest `1FC3` |
+
+## Runde 11, Spur `kampf-ki` (Kampf-KI `150F`)
+
+Befund [`150F_0000_kampf_ki.md`](../routines/150F_0000_kampf_ki.md); Namen (vorläufig) in
+`src/Traders.Core/Ai/Combat/CombatAiLayout.cs`. Felder, die auch der Kampf `0EDE` schreibt (`4BBA`, `43C6`, `45C0` u. a.), legt
+Spur `zug` im gemeinsamen Kampfzustand an; die Namen hier sind nur lokal. Beleg:
+`tests/Traders.Tests/Ai/Combat/CombatAiTargetsDifferentialTests.cs`.
+
+| Offset | Typ | Name | Bedeutung (vermutet) | Beleg |
+|---|---|---|---|---|
+| `3CE2` | B[4] | `AttackTarget` | Angriffsziel, FFh keins | G – `150F:18F1`, `1774`, `000B` |
+| `3DC7` | B[4] | `Threat` | Spieler, dem geantwortet wird, FFh keiner | G – `150F:1BFE`, `1774`, `000B` |
+| `455C` | B[4] | `Goal` | 0 Angriff, 1 Antwort, 2 keins | G – `150F:18A0`, `18F1`, `1BFE` |
+| `3D14` | B[4] s | `Aim` | auf wen der Roboter zielt | G – `150F:18F1`, `1BFE` (gelesen) |
+| `2DD4` | B | `CommonTarget` | gemeinsames Ziel zu Kampfbeginn, FFh keins | G – `150F:004C`, `18F1` |
+| `4BBA`, `3480`, `48E4`, `43C6`, `37C8` | B[4] | `Order…` | Auftragsfächer, FFh leer (Verteiler `150F:07C2`) | G – `150F:000B`, `1774` |
+| `3CCD`, `4BA4`, `37AB`, `45C0` | B[4] | `Order…` | Auftragszustand, `000B` setzt 0, 0, 0, 1 | G – `150F:000B` |
+| `0800` | B[4] | `Alerted` | 1 nach Übernahme einer Bedrohung (`1774`) | G – `150F:1774` |

@@ -108,6 +108,8 @@ Ablauf 13 ≈ 2 090 (0).
 - **Abnahme:** alle drei Läufe grün; Gegenprobe im Review (Ziehung ausgelassen, Vergleich vorzeichenlos statt mit Vorzeichen,
   Spielerschleife ab 1 statt 0, Feldgrenze 25 statt 26 → rot).
 - **Abhängigkeiten:** keine. Größe ≈ 5 650 Byte (größte Spur, siehe F2).
+- **Status:** Teil 1 (Vorab-PR #334) fertig zum Review: Befund `150F_0000_kampf_ki.md`, `CombatAi` (`000B`, `1736`, `1774`,
+  `18A0`, `18F1`, `1A8E`, `1AD8`, `1BFE`) mit Differenztests. Teile 2–3 offen (Fortsetzung auf `paket/kampf-ki-2`).
 
 ## 2 `zug` – gemeinsame Kampfhilfen und Zug `0EDE`
 
