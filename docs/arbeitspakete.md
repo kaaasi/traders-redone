@@ -94,6 +94,7 @@ Ablauf 13 ≈ 2 090 (0).
   Roboterkampf gleich dem RefEmu; Gegenprobe im Review (`3D1A` ohne Umlauf auf 2710h, `0E9E` vor `06E4`, `1E7E:0BCA` fehlt in
   einem Bild, Seitenwechsel in `051C` fehlt, Nachlauf übersprungen, ein Bild doppelt → rot); Host nach F1; `check-architecture.py` grün.
 - **Abhängigkeiten:** Start nach Merge von 1–3. Größe ≈ 2 090 Byte plus Einbindung und Gesamtpartie.
+- **Status:** begonnen (Claude Opus, geplanter Lauf 02.12.2026), Branch `paket/kampf`, Base `5b175ff`; Teil 1 in Arbeit.
 
 ## 1 `kampf-ki` – Kampf-KI `150F` (Rest)
 
