@@ -1,6 +1,7 @@
 using Traders.Core;
 using Traders.Core.Ai;
 using Traders.Core.Ai.Combat;
+using Traders.Core.Input;
 using Traders.Core.Menus;
 using Traders.Core.Robots.Field;
 using Traders.Core.Robots.Lineup;
@@ -59,10 +60,10 @@ public class CombatAiMovesDifferentialTests
         for (int i = 0; i < 4; i++)
         {
             d.Set(AttackTarget + i, r.Next(3) == 0 ? (byte)0xFF : (byte)r.Next(4));
-            d.Set(Control + i, (byte)r.Next(256));
+            d.Set(ControlReader.Bits + i, (byte)r.Next(256));
             d.Set(DgroupLayout.RobotPhaseMode + i, (byte)(r.Next(3) switch { 0 => 0x0F, 1 => 0x10, _ => r.Next(256) }));
             d.Set(DgroupLayout.RobotFights + i, (byte)r.Next(2));
-            d.Set(Order43C6 + i, r.Next(3) == 0 ? OrderSlot(r) : (byte)0xFF);
+            d.Set(DgroupLayout.Robot43C6 + i, r.Next(3) == 0 ? OrderSlot(r) : (byte)0xFF);
             d.Set(Order43CA + i, Cell(r));
             d.Set(Order37C8 + i, r.Next(3) == 0 ? (byte)(r.Next(4) == 0 ? r.Next(256) : r.Next(16)) : (byte)0xFF);
             d.Set(Order3480 + i, r.Next(3) == 0 ? OrderSlot(r) : (byte)0xFF);
@@ -70,22 +71,22 @@ public class CombatAiMovesDifferentialTests
             d.Set(Order48E4 + i, r.Next(3) == 0 ? OrderSlot(r) : (byte)0xFF);
             d.Set(Order48E8 + i, Cell(r));
             d.Set(Order37AB + i, (byte)(r.Next(5) == 0 ? r.Next(256) : r.Next(2)));
-            d.Set(Order45C0 + i, (byte)(r.Next(5) == 0 ? r.Next(256) : r.Next(2)));
+            d.Set(DgroupLayout.Robot45C0 + i, (byte)(r.Next(5) == 0 ? r.Next(256) : r.Next(2)));
             d.Set(Order3CCD + i, (byte)r.Next(3));
             d.Set(Order4BA4 + i, (byte)r.Next(3));
-            d.Set(Order4BBA + i, (byte)(r.Next(3) switch { 0 => 0xFF, 1 => 0, _ => r.Next(256) }));
+            d.Set(DgroupLayout.Robot4BBA + i, (byte)(r.Next(3) switch { 0 => 0xFF, 1 => 0, _ => r.Next(256) }));
             d.Set(Alerted + i, (byte)(r.Next(5) == 0 ? r.Next(256) : r.Next(12)));
             d.Set(ThreatFire + i, (byte)r.Next(2));
             d.Set(ThreatMove + i, (byte)r.Next(2));
             byte cx = Cell(r), cy = Cell(r);
-            d.Set(RobotCellX + 2 * i, (ushort)cx);
-            d.Set(RobotCellY + 2 * i, (ushort)cy);
-            d.Set(RobotX10 + 2 * i, Pixel(r, (ushort)((8 * cx + 0x35) * 10)));
-            d.Set(RobotY10 + 2 * i, Pixel(r, (ushort)((8 * cy - 4) * 10)));
-            d.Set(RobotDirection + 2 * i, (ushort)(r.Next(6) switch { 0 => r.Next(-20, 0), 1 => r.Next(16, 40), _ => r.Next(16) }));
-            d.Set(ShotState + 2 * i, (ushort)(r.Next(3) == 0 ? r.Next(3) : 0));
-            d.Set(LaserCooldown + 2 * i, (ushort)(r.Next(3) == 0 ? r.Next(0x10000) : 0));
-            d.Set(Robot3C98 + 4 * i, Frames(r));
+            d.Set(DgroupLayout.RobotCellX + 2 * i, (ushort)cx);
+            d.Set(DgroupLayout.RobotCellY + 2 * i, (ushort)cy);
+            d.Set(DgroupLayout.RobotX10 + 2 * i, Pixel(r, (ushort)((8 * cx + 0x35) * 10)));
+            d.Set(DgroupLayout.RobotY10 + 2 * i, Pixel(r, (ushort)((8 * cy - 4) * 10)));
+            d.Set(DgroupLayout.RobotDirection + 2 * i, (ushort)(r.Next(6) switch { 0 => r.Next(-20, 0), 1 => r.Next(16, 40), _ => r.Next(16) }));
+            d.Set(DgroupLayout.ShotState + 2 * i, (ushort)(r.Next(3) == 0 ? r.Next(3) : 0));
+            d.Set(DgroupLayout.LaserCooldown + 2 * i, (ushort)(r.Next(3) == 0 ? r.Next(0x10000) : 0));
+            d.Set(DgroupLayout.Robot3C98 + 4 * i, Frames(r));
             d.Set(BattleFieldLayout.StartX + i, r.Next(3) == 0 ? cx : Cell(r));
             d.Set(BattleFieldLayout.StartY + i, r.Next(3) == 0 ? cy : Cell(r));
             d.Set(CornerCellX + 2 * i, (ushort)(r.Next(3) == 0 ? cx : Cell(r)));
@@ -103,8 +104,8 @@ public class CombatAiMovesDifferentialTests
             for (int k = 0; k < 4; k++) word |= (r.Next(3) == 0 ? 8 : r.Next(8)) << (4 * k);
             d.Set(RobotBattlePreparation.PathMap + 2 * i, (ushort)word);
         }
-        d.Set(BattleAlive, (byte)r.Next(256));
-        d.Set(BattleCountdown, (ushort)(r.Next(3) == 0 ? 50 * r.Next(-3, 200) : r.Next(0x10000)));
+        d.Set(DgroupLayout.BattleAlive, (byte)r.Next(256));
+        d.Set(DgroupLayout.BattleCountdown, (ushort)(r.Next(3) == 0 ? 50 * r.Next(-3, 200) : r.Next(0x10000)));
         return d;
     }
 
@@ -190,7 +191,7 @@ public class CombatAiMovesDifferentialTests
         {
             // thin out the order slots so that the later branches of the dispatcher are reached too
             short c = d.S8(DgroupLayout.ActivePlayer);
-            foreach (int slot in new[] { Order43C6, Order37C8, Order3480, Threat, Order48E4 })
+            foreach (int slot in new[] { DgroupLayout.Robot43C6, Order37C8, Order3480, Threat, Order48E4 })
                 if (r.Next(2) == 0) d.Set(slot + c, (byte)0xFF);
         });
         AtLeast(calls, 50, 0x0844, 0x0964, 0x09CA, 0x0C60, 0x0AB4, 0x0FD4, 0x100B);
@@ -202,7 +203,7 @@ public class CombatAiMovesDifferentialTests
     public void FollowOrder43C6_matches_the_original()
     {
         var calls = Run(0x0844, 2000, (x, _) => { CombatAi.FollowOrder43C6(x); return null; },
-            tweak: (r, d) => d.Set(Order43C6 + d.S8(DgroupLayout.ActivePlayer), Cell(r)));
+            tweak: (r, d) => d.Set(DgroupLayout.Robot43C6 + d.S8(DgroupLayout.ActivePlayer), Cell(r)));
         AtLeast(calls, 300, 0x15F2);
     }
 
@@ -212,7 +213,7 @@ public class CombatAiMovesDifferentialTests
         Run(0x0964, 2000, (x, _) => { CombatAi.Turn(x); return null; }, tweak: (r, d) =>
         {
             short c = d.S8(DgroupLayout.ActivePlayer);
-            if (r.Next(4) == 0) d.Set(Order37C8 + c, d.U8(RobotDirection + 2 * c));
+            if (r.Next(4) == 0) d.Set(Order37C8 + c, d.U8(DgroupLayout.RobotDirection + 2 * c));
             else if (r.Next(3) == 0) d.Set(Order37C8 + c, (byte)r.Next(0x70, 0x100)); // byte differences beyond ±127
         });
 
@@ -229,8 +230,8 @@ public class CombatAiMovesDifferentialTests
             d.Set(Order3480 + c, Cell(r));
             if (r.Next(3) == 0)
             {
-                d.Set(Order3480 + c, d.U8(RobotCellX + 2 * c));
-                d.Set(Order3484 + c, d.U8(RobotCellY + 2 * c));
+                d.Set(Order3480 + c, d.U8(DgroupLayout.RobotCellX + 2 * c));
+                d.Set(Order3484 + c, d.U8(DgroupLayout.RobotCellY + 2 * c));
             }
         });
         AtLeast(calls, 100, 0x0BB6, 0x1629, 0x12CF);
@@ -247,8 +248,8 @@ public class CombatAiMovesDifferentialTests
             d.Set(Order48E4 + c, Cell(r));
             if (r.Next(3) == 0)
             {
-                d.Set(Order48E4 + c, d.U8(RobotCellX + 2 * c));
-                d.Set(Order48E8 + c, d.U8(RobotCellY + 2 * c));
+                d.Set(Order48E4 + c, d.U8(DgroupLayout.RobotCellX + 2 * c));
+                d.Set(Order48E8 + c, d.U8(DgroupLayout.RobotCellY + 2 * c));
             }
         });
         AtLeast(calls, 100, 0x0BB6, 0x15E2, 0x12CF);
@@ -280,7 +281,7 @@ public class CombatAiMovesDifferentialTests
             if (r.Next(4) != 0) d.Set(Threat + c, (byte)r.Next(4));
             if (r.Next(2) == 0) d.Set(Goal + c, (byte)1);
             if (r.Next(2) == 0) d.Set(Alerted + c, (byte)r.Next(0, 2));
-            if (r.Next(2) == 0) d.Set(Aim + d.S8(Threat + c), (byte)c);
+            if (r.Next(2) == 0) d.Set(DgroupLayout.RobotIndex + d.S8(Threat + c), (byte)c);
         });
         AtLeast(calls, 100, 0x0C7E, 0x0DEC, 0x0DCC, 0x0FA3, 0x0C0B, 0x0BB6, 0x1644, 0x12CF);
     }
@@ -298,13 +299,13 @@ public class CombatAiMovesDifferentialTests
             short c = d.S8(DgroupLayout.ActivePlayer);
             // cells 1…24 keep the plan cell (cell − 1) / 3 within 0…7, as in the game; corners often
             int Edge() => r.Next(3) switch { 0 => r.Next(1, 7), 1 => r.Next(19, 25), _ => r.Next(1, 25) };
-            d.Set(RobotCellX + 2 * c, (ushort)Edge());
-            d.Set(RobotCellY + 2 * c, (ushort)Edge());
+            d.Set(DgroupLayout.RobotCellX + 2 * c, (ushort)Edge());
+            d.Set(DgroupLayout.RobotCellY + 2 * c, (ushort)Edge());
             if (r.Next(3) == 0) d.Set(Goal + c, (byte)2);
             if (r.Next(4) == 0)
             {
-                d.Set(BattleFieldLayout.StartX + c, d.U8(RobotCellX + 2 * c));
-                d.Set(BattleFieldLayout.StartY + c, d.U8(RobotCellY + 2 * c));
+                d.Set(BattleFieldLayout.StartX + c, d.U8(DgroupLayout.RobotCellX + 2 * c));
+                d.Set(BattleFieldLayout.StartY + c, d.U8(DgroupLayout.RobotCellY + 2 * c));
             }
         });
         AtLeast(calls, 50, 0x13C6, 0x140E, 0x11E9, 0x15AB, 0x000B, 0x18A0);
@@ -321,8 +322,8 @@ public class CombatAiMovesDifferentialTests
             var r = new Random(0x11E9 + n);
             var d = Arrange(h, r);
             short c = d.S8(DgroupLayout.ActivePlayer);
-            d.Set(RobotCellX + 2 * c, (ushort)r.Next(-3, 28));
-            d.Set(RobotCellY + 2 * c, (ushort)r.Next(-3, 28));
+            d.Set(DgroupLayout.RobotCellX + 2 * c, (ushort)r.Next(-3, 28));
+            d.Set(DgroupLayout.RobotCellY + 2 * c, (ushort)r.Next(-3, 28));
             byte x = (byte)r.Next(-1, 9), y = (byte)r.Next(-1, 9), s = (byte)(r.Next(4) == 0 ? 8 : r.Next(-1, 9));
             h.Compare($"11E9({x}, {y}, {s}) case {n}", d, 0x11E9, [Junk(r, x), Junk(r, y), Junk(r, s)], (z, rnd) =>
             {
@@ -390,7 +391,7 @@ public class CombatAiMovesDifferentialTests
             d.Set(AttackTarget + c, (byte)a);
             if (r.Next(3) == 0)
                 for (int k = 0; k < LineupLayout.MarkerSlots; k++) d.Set(LineupLayout.MarkerX + 7 * a + k, (byte)0xFF);
-            if (r.Next(4) == 0) d.Set(RobotCellX + 2 * c, (ushort)r.Next(0x80, 0x100)); // byte distances above 127
+            if (r.Next(4) == 0) d.Set(DgroupLayout.RobotCellX + 2 * c, (ushort)r.Next(0x80, 0x100)); // byte distances above 127
         });
         Assert.True(ones > 500 && ones < 2900, $"{ones} of 3000 returned 1");
         AtLeast(calls, 500, 0x15AB);
@@ -427,7 +428,7 @@ public class CombatAiMovesDifferentialTests
             var r = new Random(0x1644 + n);
             var d = Arrange(h, r);
             short c = d.S8(DgroupLayout.ActivePlayer);
-            short x0 = d.S16(RobotX10 + 2 * c), y0 = d.S16(RobotY10 + 2 * c);
+            short x0 = d.S16(DgroupLayout.RobotX10 + 2 * c), y0 = d.S16(DgroupLayout.RobotY10 + 2 * c);
             int reach = r.Next(2) == 0 ? 80 : 600;
             short x = r.Next(5) == 0 ? x0 : (short)(x0 + r.Next(-reach, reach + 1));
             short y = r.Next(5) == 0 ? y0 : (short)(y0 + r.Next(-reach, reach + 1));

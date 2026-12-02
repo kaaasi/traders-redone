@@ -139,10 +139,10 @@ public class CombatAiGameDifferentialTests
             for (int p = 0; p < 4; p++)
             {
                 int x = p % 2 == 0 ? 1 : 24, y = p < 2 ? 1 : 24;
-                d.Set(RobotCellX + 2 * p, (ushort)x);
-                d.Set(RobotCellY + 2 * p, (ushort)y);
-                d.Set(RobotX10 + 2 * p, (ushort)((8 * x + 0x35) * 10));
-                d.Set(RobotY10 + 2 * p, (ushort)((8 * y - 4) * 10));
+                d.Set(DgroupLayout.RobotCellX + 2 * p, (ushort)x);
+                d.Set(DgroupLayout.RobotCellY + 2 * p, (ushort)y);
+                d.Set(DgroupLayout.RobotX10 + 2 * p, (ushort)((8 * x + 0x35) * 10));
+                d.Set(DgroupLayout.RobotY10 + 2 * p, (ushort)((8 * y - 4) * 10));
             }
         });
     }

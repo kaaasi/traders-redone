@@ -1,3 +1,4 @@
+using Traders.Core.Input;
 using Traders.Core.Menus;
 using Traders.Core.Robots.Field;
 using Traders.Core.Robots.Lineup;
@@ -24,7 +25,7 @@ public static partial class CombatAi
 
     private static uint Dword(Dgroup d, int offset, short player) => d.U32(At(offset + Int16Math.S(player << 2)));
 
-    private static void OrControl(Dgroup d, short c, byte bits) => SetByte(d, Control, c, (byte)(Byte(d, Control, c) | bits));
+    private static void OrControl(Dgroup d, short c, byte bits) => SetByte(d, ControlReader.Bits, c, (byte)(Byte(d, ControlReader.Bits, c) | bits));
 
     /// <summary>Grid value at field cell (x, y) as 48F4[26·x + y] with byte coordinates sign-extended.</summary>
     private static byte GridAt(Dgroup d, byte x, byte y) =>
@@ -80,20 +81,20 @@ public static partial class CombatAi
         {
             short c = Current(d);
             if (Byte(d, DgroupLayout.IsComputer, c) != 1) continue;
-            SetByte(d, Control, c, 0);
+            SetByte(d, ControlReader.Bits, c, 0);
             if (Byte(d, DgroupLayout.RobotPhaseMode, c) != 0x0F)
             {
                 Dispatch(d, random);
                 continue;
             }
-            bool inBattle = (Byte(d, TradeLayout.PlayerBits, c) & d.U8(BattleAlive)) != 0;
+            bool inBattle = (Byte(d, TradeLayout.PlayerBits, c) & d.U8(DgroupLayout.BattleAlive)) != 0;
             if (Byte(d, Goal, c) != 2)
             {
                 if (Byte(d, DgroupLayout.RobotFights, c) == 0) SetByte(d, Goal, c, 2);
-                else SetByte(d, Control, c, inBattle ? (byte)0x10 : (byte)0x08);
+                else SetByte(d, ControlReader.Bits, c, inBattle ? (byte)0x10 : (byte)0x08);
             }
-            else if (inBattle) SetByte(d, Control, c, 0x04);
-            else if (Int16Math.Mod(d.S16(BattleCountdown), 50) == 0 && Byte(d, DgroupLayout.RobotFights, c) != 0)
+            else if (inBattle) SetByte(d, ControlReader.Bits, c, 0x04);
+            else if (Int16Math.Mod(d.S16(DgroupLayout.BattleCountdown), 50) == 0 && Byte(d, DgroupLayout.RobotFights, c) != 0)
                 ChooseTarget(d, random);
         }
     }
@@ -106,7 +107,7 @@ public static partial class CombatAi
     public static void Dispatch(Dgroup d, OriginalRandom random)
     {
         short c = Current(d);
-        if (Byte(d, Order43C6, c) != None) FollowOrder43C6(d);
+        if (Byte(d, DgroupLayout.Robot43C6, c) != None) FollowOrder43C6(d);
         else if (Byte(d, Order37C8, c) != None) Turn(d);
         else if (Byte(d, Order3480, c) != None) FollowOrder3480(d);
         else if (Byte(d, Threat, c) != None) AnswerThreat(d, random);
@@ -125,17 +126,17 @@ public static partial class CombatAi
     public static void FollowOrder43C6(Dgroup d)
     {
         short c = Current(d);
-        byte x = Byte(d, Order43C6, c), y = Byte(d, Order43CA, c);
+        byte x = Byte(d, DgroupLayout.Robot43C6, c), y = Byte(d, Order43CA, c);
         if ((GridAt(d, x, y) & 1) != 0) SetOrder3480(d, x, y, 1);
         else if (Byte(d, Goal, c) != 1)
         {
-            byte dir = unchecked((byte)(Int16Math.Div(Word(d, RobotDirection, c), 4) << 1));
+            byte dir = unchecked((byte)(Int16Math.Div(Word(d, DgroupLayout.RobotDirection, c), 4) << 1));
             byte nx, ny;
             sbyte tries = 0;
             while (true)
             {
-                nx = unchecked((byte)(d.U8(At(RobotCellX + Int16Math.S(c << 1))) + Byte(d, RobotBattlePreparation.DirectionX, unchecked((sbyte)dir))));
-                ny = unchecked((byte)(d.U8(At(RobotCellY + Int16Math.S(c << 1))) + Byte(d, RobotBattlePreparation.DirectionY, unchecked((sbyte)dir))));
+                nx = unchecked((byte)(d.U8(At(DgroupLayout.RobotCellX + Int16Math.S(c << 1))) + Byte(d, RobotBattlePreparation.DirectionX, unchecked((sbyte)dir))));
+                ny = unchecked((byte)(d.U8(At(DgroupLayout.RobotCellY + Int16Math.S(c << 1))) + Byte(d, RobotBattlePreparation.DirectionY, unchecked((sbyte)dir))));
                 byte kind = (byte)(GridAt(d, nx, ny) / 8);
                 if (kind != 6 && kind < 0x0D) break;
                 dir = unchecked((byte)(dir + 2));
@@ -145,7 +146,7 @@ public static partial class CombatAi
             }
             SetOrder3480(d, nx, ny, 0);
         }
-        SetByte(d, Order43C6, c, None);
+        SetByte(d, DgroupLayout.Robot43C6, c, None);
     }
 
     /// <summary>
@@ -156,14 +157,14 @@ public static partial class CombatAi
     public static void Turn(Dgroup d)
     {
         short c = Current(d);
-        if (Word(d, RobotDirection, c) == unchecked((sbyte)Byte(d, Order37C8, c)))
+        if (Word(d, DgroupLayout.RobotDirection, c) == unchecked((sbyte)Byte(d, Order37C8, c)))
         {
             SetByte(d, Order37C8, c, None);
             return;
         }
-        byte diff = unchecked((byte)(d.U8(At(RobotDirection + Int16Math.S(c << 1))) - Byte(d, Order37C8, c)));
+        byte diff = unchecked((byte)(d.U8(At(DgroupLayout.RobotDirection + Int16Math.S(c << 1))) - Byte(d, Order37C8, c)));
         if (unchecked((sbyte)diff) < 0) diff = unchecked((byte)(diff + 0x10));
-        SetByte(d, Control, c, unchecked((sbyte)diff) < 8 ? (byte)2 : (byte)1);
+        SetByte(d, ControlReader.Bits, c, unchecked((sbyte)diff) < 8 ? (byte)2 : (byte)1);
     }
 
     /// <summary>
@@ -176,9 +177,9 @@ public static partial class CombatAi
     {
         short c = Current(d);
         byte x = Byte(d, Order3480, c), y = Byte(d, Order3484, c);
-        if (Byte(d, Order45C0, c) != 1)
+        if (Byte(d, DgroupLayout.Robot45C0, c) != 1)
         {
-            SetByte(d, Order37C8, c, Heading(d, Word(d, RobotCellX, c), Word(d, RobotCellY, c), unchecked((sbyte)x), unchecked((sbyte)y)));
+            SetByte(d, Order37C8, c, Heading(d, Word(d, DgroupLayout.RobotCellX, c), Word(d, DgroupLayout.RobotCellY, c), unchecked((sbyte)x), unchecked((sbyte)y)));
             return;
         }
         if (Byte(d, Order3CCD, c) == 1)
@@ -186,7 +187,7 @@ public static partial class CombatAi
             if (GridAt(d, x, y) / 8 != 0) FireIfReady(d);
             else ClearOrder3480(d);
         }
-        else if (Word(d, RobotCellX, c) != unchecked((sbyte)x) || Word(d, RobotCellY, c) != unchecked((sbyte)y)) OrControl(d, c, 0x04);
+        else if (Word(d, DgroupLayout.RobotCellX, c) != unchecked((sbyte)x) || Word(d, DgroupLayout.RobotCellY, c) != unchecked((sbyte)y)) OrControl(d, c, 0x04);
         else ClearOrder3480(d);
     }
 
@@ -200,9 +201,9 @@ public static partial class CombatAi
     {
         short c = Current(d);
         byte x = Byte(d, Order48E4, c), y = Byte(d, Order48E8, c);
-        if (Byte(d, Order45C0, c) != 1)
+        if (Byte(d, DgroupLayout.Robot45C0, c) != 1)
         {
-            SetByte(d, Order37C8, c, Heading(d, Word(d, RobotCellX, c), Word(d, RobotCellY, c), unchecked((sbyte)x), unchecked((sbyte)y)));
+            SetByte(d, Order37C8, c, Heading(d, Word(d, DgroupLayout.RobotCellX, c), Word(d, DgroupLayout.RobotCellY, c), unchecked((sbyte)x), unchecked((sbyte)y)));
             return;
         }
         if (Byte(d, Order4BA4, c) == 1)
@@ -214,7 +215,7 @@ public static partial class CombatAi
             }
             else ClearOrder48E4(d);
         }
-        else if (Word(d, RobotCellX, c) != unchecked((sbyte)x) || Word(d, RobotCellY, c) != unchecked((sbyte)y)) OrControl(d, c, 0x04);
+        else if (Word(d, DgroupLayout.RobotCellX, c) != unchecked((sbyte)x) || Word(d, DgroupLayout.RobotCellY, c) != unchecked((sbyte)y)) OrControl(d, c, 0x04);
         else ClearOrder48E4(d);
     }
 
@@ -223,7 +224,7 @@ public static partial class CombatAi
     public static void FireIfReady(Dgroup d)
     {
         short c = Current(d);
-        if (Word(d, ShotState, c) == 0 && Word(d, LaserCooldown, c) == 0 && Dword(d, Robot3C98, c) < 1) OrControl(d, c, 0x10);
+        if (Word(d, DgroupLayout.ShotState, c) == 0 && Word(d, DgroupLayout.LaserCooldown, c) == 0 && Dword(d, DgroupLayout.Robot3C98, c) < 1) OrControl(d, c, 0x10);
     }
 
     /// <summary>150F:0C0B – Control |= 10h when ShotState and LaserCooldown are 0 and the dword Robot3C98 is below 25 (unsigned).</summary>
@@ -231,7 +232,7 @@ public static partial class CombatAi
     public static void FireIfClose(Dgroup d)
     {
         short c = Current(d);
-        if (Word(d, ShotState, c) == 0 && Word(d, LaserCooldown, c) == 0 && Dword(d, Robot3C98, c) < 0x19) OrControl(d, c, 0x10);
+        if (Word(d, DgroupLayout.ShotState, c) == 0 && Word(d, DgroupLayout.LaserCooldown, c) == 0 && Dword(d, DgroupLayout.Robot3C98, c) < 0x19) OrControl(d, c, 0x10);
     }
 
     /// <summary>150F:0C60 – answer to the threat: Goal = 1 → 0DEC, else 0C7E.</summary>
@@ -274,8 +275,8 @@ public static partial class CombatAi
             FireIfReady(d);
             return;
         }
-        byte order = Byte(d, Order4BBA, c);
-        SetByte(d, Order4BBA, c, None);
+        byte order = Byte(d, DgroupLayout.Robot4BBA, c);
+        SetByte(d, DgroupLayout.Robot4BBA, c, None);
         if ((order == 0 && random.Next(2) == 0) || Byte(d, DgroupLayout.RobotPhaseMode, tq) == 0x0F)
         {
             GiveUpThreat(d);
@@ -287,8 +288,8 @@ public static partial class CombatAi
     }
 
     private static byte HeadingToPlayer(Dgroup d, short c, short t) =>
-        Heading(d, Int16Math.Div(Word(d, RobotX10, c), 10), Int16Math.Div(Word(d, RobotY10, c), 10),
-            Int16Math.Div(Word(d, RobotX10, t), 10), Int16Math.Div(Word(d, RobotY10, t), 10));
+        Heading(d, Int16Math.Div(Word(d, DgroupLayout.RobotX10, c), 10), Int16Math.Div(Word(d, DgroupLayout.RobotY10, c), 10),
+            Int16Math.Div(Word(d, DgroupLayout.RobotX10, t), 10), Int16Math.Div(Word(d, DgroupLayout.RobotY10, t), 10));
 
     /// <summary>150F:0DCC – give up the threat: 1629, then 37C8 = FFh and Threat = FFh.</summary>
     // [ORIGINAL] 150F:0DCC
@@ -301,7 +302,7 @@ public static partial class CombatAi
     }
 
     /// <summary>
-    /// 150F:0DEC – chase of the threat t with the goal "answer": t not aimed at c (Aim[t] ≠ DS:37AA) → 0FA3 first (the rest
+    /// 150F:0DEC – chase of the threat t with the goal "answer": t not aimed at c (RobotIndex[t] ≠ DS:37AA) → 0FA3 first (the rest
     /// still uses t). t much stronger → 0C0B with ammunition, else 0FA3. Rank[c] = 0 with ammunition → 0C0B. Otherwise the
     /// counter Alerted[c] drops by 1; still positive: ThreatFire → 0BB6, ThreatMove → Control |= 4. At 0 or below: ThreatFire =
     /// (1644 at t's pixel position = 1 and 4BBA[c] ≠ 0), ThreatMove = not ThreatFire, 37C8 = heading 12CF from c to t, Alerted
@@ -314,7 +315,7 @@ public static partial class CombatAi
         byte t = Byte(d, Threat, c);
         short tq = unchecked((sbyte)t);
         ushort ammunition = d.U16(At(DgroupLayout.Robot376E + Int16Math.S(c << 2)));
-        if (Byte(d, Aim, tq) != d.U8(DgroupLayout.ActivePlayer)) DropGoal(d);
+        if (Byte(d, DgroupLayout.RobotIndex, tq) != d.U8(DgroupLayout.ActivePlayer)) DropGoal(d);
         if (d.S8(At(BattleLevelOf(tq))) > d.S8(At(BattleLevelOf(c))) + 1)
         {
             if (ammunition != 0) FireIfClose(d);
@@ -334,7 +335,7 @@ public static partial class CombatAi
             if (Byte(d, ThreatMove, c) != 0) OrControl(d, c, 0x04);
             return;
         }
-        bool fire = InRange(d, Word(d, RobotX10, tq), Word(d, RobotY10, tq)) == 1 && Byte(d, Order4BBA, c) != 0;
+        bool fire = InRange(d, Word(d, DgroupLayout.RobotX10, tq), Word(d, DgroupLayout.RobotY10, tq)) == 1 && Byte(d, DgroupLayout.Robot4BBA, c) != 0;
         SetByte(d, ThreatFire, c, fire ? (byte)1 : (byte)0);
         SetByte(d, ThreatMove, c, Byte(d, ThreatFire, c) == 0 ? (byte)1 : (byte)0);
         SetByte(d, Order37C8, c, HeadingToPlayer(d, c, tq));
@@ -349,7 +350,7 @@ public static partial class CombatAi
         SetByte(d, Goal, c, 0);
         SetByte(d, AttackTarget, c, None);
         SetByte(d, Threat, c, None);
-        SetByte(d, Order4BBA, c, None);
+        SetByte(d, DgroupLayout.Robot4BBA, c, None);
     }
 
     /// <summary>150F:0FD4 – order 37AB: dword Robot3C98 below 50 (unsigned) → Control = 10h, else 37AB = 0.</summary>
@@ -357,7 +358,7 @@ public static partial class CombatAi
     public static void WaitToFire(Dgroup d)
     {
         short c = Current(d);
-        if (Dword(d, Robot3C98, c) < 0x32) SetByte(d, Control, c, 0x10);
+        if (Dword(d, DgroupLayout.Robot3C98, c) < 0x32) SetByte(d, ControlReader.Bits, c, 0x10);
         else SetByte(d, Order37AB, c, 0);
     }
 
@@ -373,8 +374,8 @@ public static partial class CombatAi
     public static void NewOrder(Dgroup d, OriginalRandom random)
     {
         short c = Current(d);
-        byte x = unchecked((byte)Int16Math.Div(Int16Math.S(Word(d, RobotCellX, c) - 1), 3));
-        byte y = unchecked((byte)Int16Math.Div(Int16Math.S(Word(d, RobotCellY, c) - 1), 3));
+        byte x = unchecked((byte)Int16Math.Div(Int16Math.S(Word(d, DgroupLayout.RobotCellX, c) - 1), 3));
+        byte y = unchecked((byte)Int16Math.Div(Int16Math.S(Word(d, DgroupLayout.RobotCellY, c) - 1), 3));
         byte corner = Corner(x, y);
         byte target = Byte(d, AttackTarget, c);
         byte steps;
@@ -385,9 +386,9 @@ public static partial class CombatAi
                 if (Byte(d, Goal, c) == 2)
                 {
                     byte sx = Byte(d, BattleFieldLayout.StartX, c), sy = Byte(d, BattleFieldLayout.StartY, c);
-                    if (Word(d, RobotCellX, c) == sx && Word(d, RobotCellY, c) == sy)
+                    if (Word(d, DgroupLayout.RobotCellX, c) == sx && Word(d, DgroupLayout.RobotCellY, c) == sy)
                     {
-                        if (Dword(d, Robot3C98, c) < 0x32) SetByte(d, Control, c, 0x10);
+                        if (Dword(d, DgroupLayout.Robot3C98, c) < 0x32) SetByte(d, ControlReader.Bits, c, 0x10);
                     }
                     else SetOrder48E4(d, sx, sy, 0);
                 }
@@ -428,8 +429,8 @@ public static partial class CombatAi
         short c = Current(d);
         if (s == 8)
         {
-            short rx = Int16Math.Mod(Int16Math.S(Word(d, RobotCellX, c) - 1), 3);
-            short ry = Int16Math.Mod(Int16Math.S(Word(d, RobotCellY, c) - 1), 3);
+            short rx = Int16Math.Mod(Int16Math.S(Word(d, DgroupLayout.RobotCellX, c) - 1), 3);
+            short ry = Int16Math.Mod(Int16Math.S(Word(d, DgroupLayout.RobotCellY, c) - 1), 3);
             byte k = unchecked((byte)(rx + ry * 3));
             if (unchecked((sbyte)k) > 4) k--;
             return Byte(d, CellDirection, unchecked((sbyte)k));
@@ -455,7 +456,7 @@ public static partial class CombatAi
     public static byte Heading(Dgroup d, short x0, short y0, short x1, short y1)
     {
         short c = Current(d);
-        SetByte(d, Order45C0, c, 1);
+        SetByte(d, DgroupLayout.Robot45C0, c, 1);
         if (x1 == x0 && y1 == y0) return None;
         short dx, dy;
         int octant;
@@ -475,7 +476,7 @@ public static partial class CombatAi
         if (slope > 0xFA) dir = Int16Math.S(dir + step);
         if (slope > 0x2EE) dir = Int16Math.S(dir + step);
         if (dir == 0x10) dir = 0;
-        if (Word(d, RobotDirection, c) == dir) return None;
+        if (Word(d, DgroupLayout.RobotDirection, c) == dir) return None;
         return unchecked((byte)dir);
     }
 
@@ -501,7 +502,7 @@ public static partial class CombatAi
         short c = Current(d);
         sbyte best = 100, bestMarker = -1;
         short a = unchecked((sbyte)Byte(d, AttackTarget, c));
-        byte cx = d.U8(At(RobotCellX + Int16Math.S(c << 1))), cy = d.U8(At(RobotCellY + Int16Math.S(c << 1)));
+        byte cx = d.U8(At(DgroupLayout.RobotCellX + Int16Math.S(c << 1))), cy = d.U8(At(DgroupLayout.RobotCellY + Int16Math.S(c << 1)));
         int a7 = Int16Math.S(a * 7);
         for (sbyte i = 0; i < 7; i++)
         {
@@ -542,7 +543,7 @@ public static partial class CombatAi
         short c = Current(d);
         SetByte(d, Order48E4, c, x);
         SetByte(d, Order48E8, c, y);
-        SetByte(d, Order45C0, c, 0);
+        SetByte(d, DgroupLayout.Robot45C0, c, 0);
         SetByte(d, Order4BA4, c, flag);
     }
 
@@ -557,7 +558,7 @@ public static partial class CombatAi
         short c = Current(d);
         SetByte(d, Order3480, c, x);
         SetByte(d, Order3484, c, y);
-        SetByte(d, Order45C0, c, 0);
+        SetByte(d, DgroupLayout.Robot45C0, c, 0);
         SetByte(d, Order3CCD, c, flag);
     }
 
@@ -567,7 +568,7 @@ public static partial class CombatAi
     {
         short c = Current(d);
         SetByte(d, Order3480, c, None);
-        SetByte(d, Order45C0, c, 0);
+        SetByte(d, DgroupLayout.Robot45C0, c, 0);
     }
 
     /// <summary>
@@ -580,8 +581,8 @@ public static partial class CombatAi
     public static byte InRange(Dgroup d, short x, short y)
     {
         short c = Current(d);
-        short x0 = Word(d, RobotX10, c), y0 = Word(d, RobotY10, c);
-        sbyte facing = d.S8(At(RobotDirection + Int16Math.S(c << 1)));
+        short x0 = Word(d, DgroupLayout.RobotX10, c), y0 = Word(d, DgroupLayout.RobotY10, c);
+        sbyte facing = d.S8(At(DgroupLayout.RobotDirection + Int16Math.S(c << 1)));
         short range = Byte(d, RangeByDirection, Int16Math.Mod(facing, 4));
         short part = Int16Math.S(d.U8(At(DgroupLayout.RobotParts + 3 + Int16Math.S(c * 6))) / 10 + 1);
         sbyte reach = unchecked((sbyte)(range * part));

@@ -57,7 +57,7 @@ public class CombatAiTargetsDifferentialTests
             d.Set(AttackTarget + i, Slot(r));
             d.Set(Threat + i, Slot(r));
             d.Set(Goal + i, (byte)(r.Next(10) == 0 ? r.Next(256) : r.Next(3)));
-            d.Set(Aim + i, Slot(r));
+            d.Set(DgroupLayout.RobotIndex + i, Slot(r));
             d.Set(RobotSharedLayout.BattleLevel + i, Small(r, 8));
             d.Set(DgroupLayout.Rank + i, Small(r, 3));
             d.Set(BattleFieldLayout.RobotFrame + i, (byte)(r.Next(8) == 0 ? r.Next(256) : r.Next(2)));

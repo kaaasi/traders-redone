@@ -129,7 +129,7 @@ Aufrufe nach außen in Teil 2: `0825:06CB` (`004C`, portiert `Ranking.Apply`), `
 | `3CE2` | B[4] | – | `AttackTarget`: Angriffsziel, FFh keins | L/S |
 | `3DC7` | B[4] | – | `Threat`: Spieler, dem geantwortet wird, FFh keiner | L/S |
 | `455C` | B[4] | – | `Goal`: 0 Angriff, 1 Antwort, 2 keins | L/S |
-| `3D14` | B[4] | s | `Aim`: auf wen der Roboter zielt (nur gelesen) | L |
+| `3D14` | B[4] | s | `RobotIndex` (Spur `zug`): auf wen der Roboter zielt (nur gelesen) | L |
 | `2DD4` | B | – | `CommonTarget`: gemeinsames Ziel aus `004C`, FFh keins | L |
 | `4BBA`, `3480`, `48E4`, `43C6`, `37C8` | B[4] | – | Auftragsfächer, FFh leer (Verteiler `07C2`) | S |
 | `3CCD`, `4BA4`, `37AB`, `45C0` | B[4] | – | Auftragszustand (`000B`: 0, 0, 0, 1) | S |
@@ -175,14 +175,14 @@ Nur die genannten Schreibzugriffe; Zufall: `18F1` höchstens ein `random(3)` vor
 
 `src/Traders.Core/Ai/Combat/CombatAiTargets.cs` (`CombatAi`, `public static`, ohne Bild): `ResetOrders` (`000B`),
 `DropTarget` (`1736`), `React` (`1774`), `ChooseTarget` (`18A0`), `ChooseAttackTarget` (`18F1`), `CanReach` (`1A8E`),
-`Strength` (`1AD8`), `ChooseThreat` (`1BFE`); Felder in `CombatAiLayout.cs` (vorläufige Namen; die Felder, die auch `0EDE`
-schreibt, benennt Spur `zug` im gemeinsamen Kampfzustand). Teil 2 in `CombatAiMoves.cs`: `StartBattle` (`004C`), `ChooseMoves`
+`Strength` (`1AD8`), `ChooseThreat` (`1BFE`); Felder der KI in `CombatAiLayout.cs`, Felder des gemeinsamen Kampfzustands unter
+den Namen der Spur `zug` in `DgroupLayout.cs` (#333; `RobotIndex`, `Robot4BBA`, `Robot43C6`, `Robot45C0`, …), `37C3` als
+`ControlReader.Bits`. Teil 2 in `CombatAiMoves.cs`: `StartBattle` (`004C`), `ChooseMoves`
 (`06E4`), `Dispatch` (`07C2`), `FollowOrder43C6` (`0844`), `Turn` (`0964`), `FollowOrder3480` (`09CA`), `FollowOrder48E4`
 (`0AB4`), `FireIfReady` (`0BB6`), `FireIfClose` (`0C0B`), `AnswerThreat` (`0C60`), `Retaliate` (`0C7E`), `GiveUpThreat` (`0DCC`),
 `ChaseThreat` (`0DEC`), `DropGoal` (`0FA3`), `WaitToFire` (`0FD4`), `NewOrder` (`100B`), `Step` (`11E9`), `Heading` (`12CF`),
 `Corner` (`13C6`), `ApproachTarget` (`140E`), `SetOrder48E4` (`15AB`), `ClearOrder48E4` (`15E2`), `SetOrder3480` (`15F2`),
-`ClearOrder3480` (`1629`), `InRange` (`1644`); neue Felder vorläufig in `CombatAiLayout.cs` (Namen wie im Vorab-PR der Spur
-`zug`, #333, bis zu dessen Merge lokal).
+`ClearOrder3480` (`1629`), `InRange` (`1644`).
 
 ## Prüfung
 
@@ -211,6 +211,6 @@ springt der Lauf wie `RobotFieldStates` (R10) an `1C68:0069`, die Woche läuft w
 Datensegment des Originals bei der Rückkehr im laufenden Spiel (ganzes DGROUP außer den Bytes der Zeitgeber- und Tastaturroutine,
 mit `10D2`), ebenso `004C`; (b) `004C` direkt gerufen auf jedem Kampfbeginn mit IQ −1…3 und `4581` = 0/1; (c) `06E4` und `07C2`
 je Computer direkt gerufen auf jedem 20. Bild, so wie festgehalten und abgewandelt (Kampfstufen ±2, Roboter beschädigt ohne
-Munition, Roboter am Feldrand). Im echten Spiel erreicht die KI `09CA` nicht (Auftrag `43C6` setzt außer `000B` nur `0EDE:073E`, laut Vorab-PR `zug`); den Zweig
+Munition, Roboter am Feldrand). Im echten Spiel erreicht die KI `09CA` nicht (Auftrag `43C6` setzt außer `000B` nur `0EDE:073E`, laut Spur `zug`); den Zweig
 decken die Zufallszustände. Gegenproben: Ziehung in `11E9` ausgelassen → (a) und (c) rot; Schwelle 750 in `12CF` als ≥ bleibt
 hier grün (Steigung genau 750/1000 kommt in den sieben Kämpfen nicht vor) und ist nur in den Zufallszuständen rot.
