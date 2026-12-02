@@ -148,6 +148,7 @@ Ablauf 13 ≈ 2 090 (0).
 - **Abnahme:** alle drei Läufe grün (Test-Infrastruktur); Gegenprobe im Review (M1/M2 aus #307, Klick mit falschem Zeichen, Hilfsmethode
   als Test, PulseAudio-Zeile → jeweils erkannt).
 - **Abhängigkeiten:** keine; vor Spur 0 mergen (Spur 0 erweitert `App/**`).
+- **Status:** Teile 1–4 fertig (Claude Sonnet, Lauf 01.12.2026), PR #335, alle drei Läufe grün auf `4b3a2aa`; wartet auf Erstreview. #307: Rücklaufzahl je Hauptmenü-Durchlauf exakt, Wartebild ohne Rücklauf und ohne Taste verboten (M1/M2 rot); #313: `TypewriterProbe` prüft Zeichen und Klick `Sound(1, 16h)`; #321: `TEST_METHOD` in `abdeckung.py`; #328: `--stand` zählt nur Ergebniszeilen.
 
 ## Offene Fragen an den Nutzer (Runde 11)
 
