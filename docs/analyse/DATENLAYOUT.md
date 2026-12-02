@@ -858,3 +858,24 @@ Teil 2 (`004C`, `06E4` mit Verteiler `07C2`; Beleg zusätzlich `CombatAiMovesDif
 | `081C`, `0824` | W[4] | `CornerCellX`, `CornerCellY` | Feldzelle der Ecke des Spielers (Lowbyte gelesen) | G – `150F:140E` |
 | `06BA` | B[4] | `RangeByDirection` | Reichweite nach Richtung mod 4 | G – `150F:1644` |
 | `06DC`, `06EC` | B[16] s | `DirectionStepX`, `DirectionStepY` | Schritt der 16 Richtungen | G – `150F:1644` |
+
+## Runde 11, Spur `treffer` (Schüsse, Treffer und Explosion `0EDE`)
+
+Befund [`0EDE_0BEF_treffer.md`](../routines/0EDE_0BEF_treffer.md); Namen in
+`src/Traders.Core/Robots/Combat/Hits/HitsLayout.cs` (nur von dieser Spur geschrieben, dazu gelesene Tabellen des Ladebilds).
+Gemeinsame Felder über die Namen der Spur `zug` (Abschnitt oben). Beleg: `tests/Traders.Tests/Robots/Combat/Hits/`
+(G = Differenztest gegen den RefEmu, auch auf Zuständen aus echten Kämpfen).
+
+| Offset | Typ | Name | Bedeutung | Beleg |
+|---|---|---|---|---|
+| `06DC` / `06EC` | B[16] s | `StepX` / `StepY` | Schritt des geraden Schusses je Richtung (Ladebild ±5/±10) | G – `0C0D` |
+| `06BA` | B[4] u | `ReachFactor` | Reichweitenfaktor je Richtung mod 4 (Ladebild 10, 9, 7, 9) | G – `1039` |
+| `073F` | W[5] | `MineTicks` | Minentakt je Robotertyp + 1 (Ladebild 25, 18, 15, 12, 9) | G – `189C` |
+| `072F` / `2C12` | B[4] s | `LastCellX` / `LastCellY` | zuletzt geprüfte Zelle des geraden Schusses, FFh keine | G – `0C0D` |
+| `0733` | B[4] | `RocketStep` | Schrittteiler der Rakete (zählt auf 0, dann 2) | G – `0DC7` |
+| `0737` / `073B` | B[4] | `RocketImageTimer` / `RocketImage` | Raketenbild wechselt alle 10 Schritte, Objektbild 4 + Wert | G – `0DC7` |
+| `45C4` | W[4] s | `ExplosionFrame` | Explosionsbild 0…4 des Schussobjekts | G – `0C0D`, `0DC7`, `0FA1` |
+| `0749` | W[4] s | `MineTimer` | Minentakt, je `189C` −1, neu aus `MineTicks` | G – `189C` |
+| `0751` | B[4] s | `MineSlot` | Marke 0…6, auf der der Minentakt arbeitet | G – `189C` |
+| `2C16` | W[4] s | `MineTarget` | Spieler, an dem die Mine hochgeht (`1AAC`), −1 keiner | G – `189C`, `1B83` |
+| `3830` | far | `LootText` | Text über der Beutetafel (Offset, Segment) | G – `141A` |
