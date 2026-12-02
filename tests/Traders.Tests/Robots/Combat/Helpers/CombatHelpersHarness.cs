@@ -11,7 +11,7 @@ namespace Traders.Tests.Robots.Combat.Helpers;
 /// <see cref="Replay"/> – a second machine that holds the port's data segment and the same VRAM – by calling the original
 /// drawing routines (0A96:04D7/013B/0311/03FB, 23CD:06DE, 1C68:0E87) with the command's arguments. Afterwards the data
 /// segments (0..DgroupLayout.Size: game state, command list, random state DS:10D2) must be equal, and the number of
-/// random draws (code hook on 21FD:01BA) must match the port's.
+/// random draws (code hook on 21FD:01BA) and the sound effects 21A7:0054 (code hook, arguments) must match the port's.
 /// </summary>
 internal sealed class CombatHelpersHarness
 {
@@ -21,6 +21,7 @@ internal sealed class CombatHelpersHarness
     public OriginalProgram Replay { get; }
     private readonly byte[] _initial;
     private int _draws;
+    private readonly List<(ushort A, ushort Effect)> _sounds = [];
 
     public byte[] Port { get; private set; } = [];
     public Dgroup D { get; private set; } = null!;
@@ -32,6 +33,8 @@ internal sealed class CombatHelpersHarness
         Original = Prepare();
         Replay = Prepare();
         Original.Machine.AddCodeHook(Original.Segment(0x21FD), 0x01BA, _ => _draws++);
+        Original.Machine.AddCodeHook(Original.Segment(0x21A7), 0x0054,
+            _ => _sounds.Add((Original.StackArgument(0), Original.StackArgument(1))));
         _initial = Original.DataSegment();
     }
 
@@ -64,6 +67,7 @@ internal sealed class CombatHelpersHarness
         Random = new OriginalRandom(new RecordedClock([]), D.U32(DgroupLayout.RandomSeed));
         Commands.Clear();
         _draws = 0;
+        _sounds.Clear();
     }
 
     /// <summary>Port's data segment into <see cref="Replay"/>, its commands replayed there, then both machines compared.</summary>
@@ -77,6 +81,10 @@ internal sealed class CombatHelpersHarness
         for (int i = 0; i < DgroupLayout.Size; i++)
             if (original[i] != replayed[i])
                 Assert.Fail($"{label}: DS:{i:X4} original {original[i]:X2}, port {replayed[i]:X2}; commands {commands}");
+        // 21A7:0054 changes the data segment only with music playing; the calls themselves are compared here.
+        string sounds = string.Join(", ", _sounds), ported = string.Join(", ",
+            Commands.Where(c => c.Kind == CombatCommandKind.Sound).Select(c => (c.A, c.B)));
+        Assert.True(sounds == ported, $"{label}: original sounds {sounds}, port {ported}");
         Assert.True(_draws == Random.Calls, $"{label}: original drew {_draws} random numbers, port {Random.Calls}");
         if (expectedDraws is int expected) Assert.True(_draws == expected, $"{label}: {_draws} random draws, expected {expected}");
         return _draws;
