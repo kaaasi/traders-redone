@@ -21,6 +21,7 @@ using Traders.Presentation.Purchase;
 using Traders.Presentation.Robots;
 using Traders.Core.Robots.Phase;
 using BattleFieldScene = Traders.Presentation.Robots.FieldScene;
+using CombatScene = Traders.Presentation.Robots.Combat.CombatScene;
 using FieldScene = Traders.Presentation.Field.FieldScene;
 using Traders.Presentation.Stations;
 using Traders.Presentation.Trade;
@@ -84,12 +85,13 @@ public sealed class ProgramHost
     /// <param name="menuHost">Save file and calibration of the disk menu (SAVEGAME.DAT in the directory if null).</param>
     /// <param name="skipRobotPhase">
     /// Robot switch: true (default) skips call 18 (<see cref="RobotPhaseSkip"/>); false plays it in the core with
-    /// <paramref name="originalRobots"/> (<c>--original-roboter</c>), else leaves it pending (the host halts at call 18).
+    /// <paramref name="originalRobots"/> (the host's default since R11, F1 = A; <c>--ohne-roboter</c> skips), else leaves it
+    /// pending (the host halts at call 18).
     /// </param>
     /// <param name="originalRobots">
-    /// With the robot switch off: call 18 in the core (<see cref="RobotPhaseStep"/>, decision F1 = A of R10): purchase, battle
-    /// field and lineup with their scenes, then the host halts before the battle 0EDE:0009 (R11). False keeps call 18 pending
-    /// (the host's week-0 probes halt at its call site).
+    /// With the robot switch off: call 18 in the core (<see cref="RobotPhaseStep"/> with the battle
+    /// <see cref="WeekScreens.Battle"/>, decision F1 = A of R10 and R11): purchase, battle field, lineup and battle with their
+    /// scenes. False keeps call 18 pending (the host's week-0 probes halt at its call site).
     /// </param>
     /// <param name="returnToMenu">
     /// Menu switch: true (default) goes back to the main menu after the end of a game (<see cref="MenuAfterGameOver"/>), false
@@ -128,13 +130,17 @@ public sealed class ProgramHost
                 EndingField: Output<Core.Field.FieldEvent>(e => Ending!.Apply(e)),
                 Ending: Output<Core.Ending.EndingEvent>(e => Ending!.Apply(e)),
                 EndingReport: Output<Core.Week.WeekEvent>(e => Ending!.Apply(e)),
-                // call 18 (--original-roboter): the shop, the battle field and the lineup (with the fade-out 21FD:037D(47h))
+                // call 18 (played): the shop, the battle field and the lineup (with the fade-out 21FD:037D(47h))
                 RobotPurchase: Output<Core.Robots.Purchase.PurchaseEvent>(e => RobotShop!.Apply(e)),
                 RobotField: Output<IReadOnlyList<Core.Robots.Field.FieldCommand>>(c => RobotField!.Play(c)),
                 Lineup: Output<Core.Robots.Lineup.LineupEvent>(e => Lineup!.Apply(e)),
-                RobotShared: Output<Core.Field.FieldEvent>(e => Lineup!.Apply(e))));
+                RobotShared: Output<Core.Field.FieldEvent>(e => Lineup!.Apply(e)),
+                // the battle 0EDE:0009 (R11): its requests, the shared ones and the 0535 panels on the battle scene
+                Combat: Output<Core.Robots.Combat.CombatEvent>(e => Combat!.Apply(e)),
+                CombatShared: Output<Core.Field.FieldEvent>(e => Combat!.Apply(e)),
+                CombatPanels: Output<Core.Robots.Lineup.LineupEvent>(e => Combat!.Apply(e))));
         RobotSkip = skipRobotPhase ? new RobotPhaseSkip() : null;
-        Robots = !skipRobotPhase && originalRobots ? Screens.RobotPhase() : null;
+        Robots = !skipRobotPhase && originalRobots ? Screens.RobotPhase(Screens.Battle()) : null;
         Week = Screens.Week(Output<Core.Field.FieldEvent>(e => Field!.Apply(e)), Lengths,
             robots: (IWeekStepHandler?)RobotSkip ?? Robots);
         var random = new OriginalRandom(clock);
@@ -170,6 +176,7 @@ public sealed class ProgramHost
         RobotShop = new PurchaseShopScene(Layers, Core, pictures);
         RobotField = new BattleFieldScene(Layers);
         Lineup = new LineupScene(Layers, Core);
+        Combat = new CombatScene(Layers, Core);
         Ending = new EndingScene(Layers, Core, texts, pictures);
     }
 
@@ -229,16 +236,19 @@ public sealed class ProgramHost
     /// <summary>Scene of the purchase (call 29); the core's events reach it while the frame is processed.</summary>
     public PurchaseScene Purchase { get; }
 
-    /// <summary>Scene of the robot purchase 1C68:00A5 (call 18 with <c>--original-roboter</c>).</summary>
+    /// <summary>Scene of the robot purchase 1C68:00A5 (call 18 played).</summary>
     public PurchaseShopScene RobotShop { get; }
 
-    /// <summary>Scene of the battle field 1E7E:0004 (call 18 with <c>--original-roboter</c>).</summary>
+    /// <summary>Scene of the battle field 1E7E:0004 (call 18 played).</summary>
     public BattleFieldScene RobotField { get; }
 
-    /// <summary>Scene of the lineup 0535 and the fade-out before the battle field (call 18 with <c>--original-roboter</c>).</summary>
+    /// <summary>Scene of the lineup 0535 and the fade-out before the battle field (call 18 played).</summary>
     public LineupScene Lineup { get; }
 
-    /// <summary>Call 18 in the core with <c>--original-roboter</c> (halts before the battle), else null.</summary>
+    /// <summary>Scene of the battle 0EDE:0009 (call 18 with the robot phase played, R11).</summary>
+    public CombatScene Combat { get; }
+
+    /// <summary>Call 18 in the core with the battle (robot switch off, <c>originalRobots</c>), else null.</summary>
     public RobotPhaseStep? Robots { get; }
 
     /// <summary>The ported call steps of the week loop.</summary>
@@ -262,7 +272,7 @@ public sealed class ProgramHost
     /// </summary>
     public string? Halt => Machine.WeekMachine is { Status: PhaseStatus.Blocked } w
         ? Robots is { Halted: true } && w.NextStep == WeekSteps.RobotCall
-            ? $"week {w.Week}: call {WeekLoop.Step(w.NextStep)} halted before the battle 0EDE:0009 (not ported yet, R11)"
+            ? $"week {w.Week}: call {WeekLoop.Step(w.NextStep)} halted before the battle 0EDE:0009"
             : $"week {w.Week}: call {WeekLoop.Step(w.NextStep)} is not ported yet - halted"
         : null;
 
@@ -294,9 +304,9 @@ public sealed class ProgramHost
     public string? Deviation => (RobotSkip, MenuReturn) switch
     {
         (null, null) => null,
-        (not null, null) => "robot phase skipped (deviation, --original-roboter turns it off)",
+        (not null, null) => "robot phase skipped (deviation --ohne-roboter)",
         (null, not null) => "back to the menu after the end (deviation, --original-ende turns it off)",
-        _ => "robot phase skipped, back to the menu after the end (deviations, --original-roboter, --original-ende)",
+        _ => "robot phase skipped, back to the menu after the end (deviations --ohne-roboter; --original-ende turns the menu off)",
     };
 
     public Dgroup Core { get; }
@@ -347,6 +357,7 @@ public sealed class ProgramHost
             Purchase.NextFrame(held);
             RobotShop.NextFrame(held);
             Lineup.NextFrame(held);
+            Combat.NextFrame(held);
             Ending.NextFrame(held);
             Report.NextFrame();
             Machine.Advance(new PhaseTick(Machine.LastFrame + 1, held, Makes(held)));
