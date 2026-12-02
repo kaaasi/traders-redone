@@ -2,6 +2,7 @@ using Traders.Core;
 using Traders.Core.Input;
 using Traders.Core.Menus;
 using Traders.Core.Phases;
+using Traders.Core.Robots.Combat;
 using Traders.Core.Robots.Phase;
 using Traders.Core.State;
 using Traders.RefEmu;
@@ -106,6 +107,14 @@ internal static class RobotPhaseFrameHarness
         }
     }
 
+    /// <summary>The original stopped at the entry of the battle 0EDE:0009 of call 18 in <paramref name="week"/> (lane kampf).</summary>
+    public static MachineSnapshot BattleEntry(Game game, int week)
+    {
+        var p = OriginalProgram.Resume(TestGameData.DosDir, Games.At(game, week));
+        Assert.True(p.RunToRoutine(Seg0EDE, 0x0009, 600), $"0EDE:0009 not reached in week {week}");
+        return p.Snapshot();
+    }
+
     /// <summary>The original's data segment at the entry of 1C68:000B in <paramref name="week"/>.</summary>
     public static byte[] EntryState(Game game, int week) =>
         OriginalProgram.Resume(TestGameData.DosDir, Games.At(game, week)).DataSegment()[..L.Size];
@@ -115,7 +124,7 @@ internal static class RobotPhaseFrameHarness
     /// the entry (both sides), the battle from the oracle (else the port halts before it) and a counter-test.
     /// </summary>
     public sealed record Script(Game Game, int Week, int[] Humans, (int Offset, byte[] Bytes)[] Set, bool Battle = false,
-        Mutation Mutation = Mutation.None);
+        Mutation Mutation = Mutation.None, bool PortBattle = false);
 
     /// <summary>Counter-tests of the port: one frame processed twice.</summary>
     public enum Mutation { None, DoubleFrame }
@@ -159,7 +168,8 @@ internal static class RobotPhaseFrameHarness
         bool RunOriginal()
         {
             m.Run(1);
-            m.Run(4_000_000_000, mm => (mm.Cpu.Cs == retraceCs && mm.Cpu.IP == 0x00D3) || (mm.Cpu.Cs == battleCs && mm.Cpu.IP == 0x0009)
+            m.Run(4_000_000_000, mm => (mm.Cpu.Cs == retraceCs && mm.Cpu.IP == 0x00D3)
+                                      || (!script.PortBattle && mm.Cpu.Cs == battleCs && mm.Cpu.IP == 0x0009)
                                       || (mm.Cpu.Cs == retCs && mm.Cpu.IP == retIp));
             Assert.False(m.Exited, "original exited");
             if (At(retraceCs, 0x00D3))
@@ -214,7 +224,9 @@ internal static class RobotPhaseFrameHarness
             random.Seed = core.U32(L.RandomSeed);
         }) : null;
 
-        var step = new RobotPhaseStep(KeyboardOnlyDevices.Instance, RobotPhaseOutputs.None, ProgramStartDifferentialTests.Files, battle);
+        IWeekStepHandler? rest = battle;
+        if (script.PortBattle) rest = new BattleStep(new CombatHost(null, null));
+        var step = new RobotPhaseStep(KeyboardOnlyDevices.Instance, RobotPhaseOutputs.None, ProgramStartDifferentialTests.Files, rest);
         IWeekStepHandler handler = script.Mutation == Mutation.DoubleFrame ? new DoubleTick(step, 200) : step;
         var machine = new PhaseMachine(core, random, new Dictionary<int, IWeekStepHandler> { [WeekSteps.RobotCall] = handler },
             nextStep: WeekSteps.RobotCall);

@@ -1,0 +1,474 @@
+using Traders.Core.Ai;
+using Traders.Core.Ai.Combat;
+using Traders.Core.Field;
+using Traders.Core.Robots.Combat.Helpers;
+using Traders.Core.Robots.Combat.Hits;
+using Traders.Core.Robots.Combat.Moves;
+using Traders.Core.Robots.Field;
+using Traders.Core.Robots.Shared;
+using Traders.Core.State;
+using static Traders.Core.Robots.Combat.BattleLayout;
+using L = Traders.Core.State.DgroupLayout;
+
+namespace Traders.Core.Robots.Combat;
+
+/// <summary>
+/// The robot battle 0EDE:0009 with its flow routines and the follow-up 0535:06CE (R11 lane kampf; finding
+/// docs/routines/0EDE_0009_kampf.md). The head fades out, sets up the objects (20AC), starts the battle AI (150F:004C), puts every
+/// robot at its start with its panel (0388, four page flips in 051C), sets the battle state and fades in; then one pass of the
+/// loop per frame (flip, restore, list, pause, flags 0362, the AI's moves 150F:06E4, the controls, per player move and hits 00F1,
+/// the move sound 23BA, the field animation 1E7E:0BCA, list, objects) while a robot is in the battle, a flag is set or a rocket
+/// flies; Esc ends the loop without a frame. The end flips once more (21FD:0665) and per player hides robot and shot and pays the
+/// loot (1C2D); 0535:06CE counts the pieces left on the field. Works on the data segment like the original (player loops on
+/// DS:37AA, re-read at every access); drawing and sound go to the <see cref="ICombatOutput"/> in the original's order, every
+/// yielded <see cref="FieldWait"/> is one frame. The routines of lanes kampf-ki, zug and treffer are called, not rebuilt.
+/// </summary>
+public static class Battle
+{
+    private static short P(Dgroup d) => d.S8(L.ActivePlayer);
+
+    private static int At(int table, int index) => Int16Math.U(table + Int16Math.S(index));
+
+    private static int Byte4(int table, short p) => At(table, p);
+
+    private static int Word4(int table, short p) => At(table, Int16Math.S(p << 1));
+
+    private static int Dword4(int table, short p) => At(table, Int16Math.S(p << 2));
+
+    private static int Object(short obj, int field) => At(L.ObjectRecords + field, Int16Math.S(obj * L.ObjectStride));
+
+    private static short Add(short a, int b) => Int16Math.S(a + b);
+
+    private static void Emit(ICombatOutput o, FieldEventKind k, params short[] args) => o.Emit(new FieldEvent(k, args));
+
+    private static void Emit(ICombatOutput o, CombatEventKind k, params short[] args) => o.Emit(new CombatEvent(k, args));
+
+    private static void Emit(ICombatOutput o, List<CombatCommand> commands)
+    {
+        if (commands.Count > 0) o.Emit(new CombatEvent(CombatEventKind.Commands, [], Commands: [.. commands]));
+        commands.Clear();
+    }
+
+    private static void Emit(ICombatOutput o, List<HitCommand> hits)
+    {
+        if (hits.Count > 0) o.Emit(new CombatEvent(CombatEventKind.Hits, [], Hits: [.. hits]));
+        hits.Clear();
+    }
+
+    /// <summary>Player loop on DS:37AA from 0 while the signed byte is below 4, re-read after every body.</summary>
+    private static void ForPlayers(Dgroup d, Action body)
+    {
+        for (d.Set(L.ActivePlayer, (sbyte)0); d.S8(L.ActivePlayer) < 4;
+             d.Set(L.ActivePlayer, unchecked((sbyte)(d.S8(L.ActivePlayer) + 1))))
+            body();
+    }
+
+    private static IEnumerable<FieldWait> ForPlayers(Dgroup d, Func<IEnumerable<FieldWait>> body)
+    {
+        for (d.Set(L.ActivePlayer, (sbyte)0); d.S8(L.ActivePlayer) < 4;
+             d.Set(L.ActivePlayer, unchecked((sbyte)(d.S8(L.ActivePlayer) + 1))))
+            foreach (var w in body()) yield return w;
+    }
+
+    // ---------------------------------------------------------------- 0EDE:0009
+
+    /// <summary>
+    /// 0EDE:0009 – the battle: fade-out 21FD:03B4(0), objects 20AC, battle AI 150F:004C, start 0388; BattleFlags = 0,
+    /// BattleAlive = 0Fh, BattleCountdown = 1, RocketsInFlight = 0; palette 1CBB, fade-in 21FD:0353, an empty list; the loop
+    /// (tested first) while BattleAlive, BattleFlags or RocketsInFlight ≠ 0, left without a frame when Esc (DS:3D48) is held;
+    /// the last frame 21FD:0665; per player 2333, 23AA and 1C2D.
+    /// </summary>
+    // [ORIGINAL] 0EDE:0009
+    // [ORIGINAL] 21FD:0665 – 21FD:051F, 23CD:071C, 0A96:06A8, 23CD:06E9
+    public static IEnumerable<FieldWait> Run(Dgroup d, OriginalRandom random, ICombatHost host)
+    {
+        foreach (var w in FadeOut(d, host, 0)) yield return w;
+        Objects(d, host);
+        CombatAi.StartBattle(d, random);
+        foreach (var w in Start(d, random, host)) yield return w;
+        d.Set(L.BattleFlags, (byte)0);
+        d.Set(L.BattleAlive, (byte)0x0F);
+        d.Set(L.BattleCountdown, (short)1);
+        d.Set(L.RocketsInFlight, (byte)0);
+        Palette(d, host);
+        foreach (var w in FadeIn(d, host)) yield return w;
+        Emit(host, FieldEventKind.ClearList);
+        while (Running(d))
+        {
+            if (d.U8(L.BattleEscKey) != 0) break;
+            foreach (var w in PassFrames(d, random, host)) yield return w;
+        }
+        Emit(host, FieldEventKind.LastFrame);
+        foreach (var w in Planting.Flip(d)) yield return w;
+        ForPlayers(d, () =>
+        {
+            CombatHelpers.HideRobot(d);
+            CombatHelpers.HideShot(d);
+            Payout(d);
+        });
+    }
+
+    /// <summary>True while the battle loop runs another pass: BattleAlive, BattleFlags or RocketsInFlight ≠ 0 (0EDE:00B4).</summary>
+    public static bool Running(Dgroup d) =>
+        d.U8(L.BattleAlive) != 0 || d.U8(L.BattleFlags) != 0 || d.U8(L.RocketsInFlight) != 0;
+
+    /// <summary>21FD:03B4(rgb12) – fade-out: eight stages of 03EB and 0185(2) (<see cref="Planting.Fade"/>).</summary>
+    // [ORIGINAL] 21FD:03B4 – frames only; the palette work is the output layers'
+    private static IEnumerable<FieldWait> FadeOut(Dgroup d, ICombatOutput o, short rgb12)
+    {
+        Emit(o, CombatEventKind.FadeOut, rgb12);
+        return Planting.Fade(d, 2);
+    }
+
+    /// <summary>21FD:0353 – fade-in: eight stages of 03EB and 0185(1) (<see cref="Planting.Fade"/>).</summary>
+    // [ORIGINAL] 21FD:0353 – frames only
+    private static IEnumerable<FieldWait> FadeIn(Dgroup d, ICombatOutput o)
+    {
+        Emit(o, CombatEventKind.FadeIn);
+        return Planting.Fade(d, 1);
+    }
+
+    /// <summary>21FD:060D – list executed, page flip 21FD:051F (its frames), list executed.</summary>
+    // [ORIGINAL] 21FD:060D – 0A96:06A8, 21FD:051F, 0A96:06A8
+    private static IEnumerable<FieldWait> BothPages(Dgroup d, ICombatOutput o)
+    {
+        Emit(o, FieldEventKind.ListOnBothPages);
+        return Planting.Flip(d);
+    }
+
+    /// <summary>One pass of the loop of 0EDE:0009 with its frames drained (see <see cref="PassFrames"/>).</summary>
+    public static void Pass(Dgroup d, OriginalRandom random, ICombatHost host)
+    {
+        foreach (var _ in PassFrames(d, random, host)) { }
+    }
+
+    /// <summary>
+    /// One pass of the loop of 0EDE:0009 (0053–00B3): flip 21FD:051F, restore 23CD:071C, list, empty list; BattleCountdown − 1
+    /// (0 → 2710h); pause 21FD:0245; flags 0362; the AI's moves 150F:06E4; controls 0E9E:000E; BattleMoved = 0; moves and hits
+    /// 00F1; move sound 23BA; field animation 1E7E:0BCA; list; objects 23CD:06E9.
+    /// </summary>
+    public static IEnumerable<FieldWait> PassFrames(Dgroup d, OriginalRandom random, ICombatHost host)
+    {
+        Emit(host, FieldEventKind.FlipPages);
+        foreach (var w in Planting.Flip(d)) yield return w;
+        Emit(host, FieldEventKind.RestoreObjects);
+        Emit(host, FieldEventKind.RunList);
+        Emit(host, FieldEventKind.ClearList);
+        short countdown = Int16Math.S(d.S16(L.BattleCountdown) - 1);
+        d.Set(L.BattleCountdown, countdown);
+        if (countdown == 0) d.Set(L.BattleCountdown, CountdownWrap);
+        foreach (var w in host.PauseCheck(d)) yield return w;
+        foreach (var w in Flags(d, host)) yield return w;
+        CombatAi.ChooseMoves(d, random);
+        host.ReadControls(d);
+        d.Set(L.BattleMoved, (byte)0);
+        MovesAndHits(d, random, host);
+        MoveSound(d, host);
+        FieldAnimation(d, host);
+        Emit(host, FieldEventKind.RunList);
+        Emit(host, FieldEventKind.DrawObjects);
+    }
+
+    // ---------------------------------------------------------------- head: 20AC, 0388, 051C, 1CBB
+
+    /// <summary>
+    /// 0EDE:20AC – per player p (DS:37AA): the robot object p + 4 with layer (+2) 9, save buffers 21AF:022B(p + 4, 20h·p, D0h,
+    /// 20h·p, D9h) and the frames 21AF:00CA(p + 4, i, 10h·i + 40h, 9p + 7Ch, 10h·i, 5Fh) for i = 0..0Fh, (p + 4, i + 10h,
+    /// 10h·i + 90h, 0, 10h·i, 3Fh) for i = 0..2, (p + 4, i + 13h, 10h·p + 80h, 9i + 1Dh, 10h·i + 100h, 5Fh) for i = 0..1; the
+    /// shot object p with layer 9, save buffers (p, 20h·p, E2h, 20h·p, EBh) and the frames (p, i, 10h·i + 90h, 9, 10h·i, 48h)
+    /// for i = 0..3, (p, i + 4, 10h·i + C0h, 0, 10h·i + 30h, 3Fh) for i = 0..1.
+    /// </summary>
+    // [ORIGINAL] 0EDE:20AC
+    public static void Objects(Dgroup d, ICombatOutput o)
+    {
+        ForPlayers(d, () =>
+        {
+            d.Set(Object(Add(P(d), 4), 2), (short)9);
+            short p = P(d), robot = Add(p, 4), x = Int16Math.S(p << 5);
+            Emit(o, FieldEventKind.ObjectBuffers, robot, x, 0xD0, x, 0xD9);
+            for (short i = 0; i < 0x10; i++)
+                Emit(o, FieldEventKind.ObjectImage, Add(P(d), 4), i, Add(Int16Math.S(i << 4), 0x40),
+                    Add(Int16Math.S(P(d) * 9), 0x7C), Int16Math.S(i << 4), 0x5F);
+            for (short i = 0; i < 3; i++)
+                Emit(o, FieldEventKind.ObjectImage, Add(P(d), 4), Add(i, 0x10), Add(Int16Math.S(i << 4), 0x90), 0,
+                    Int16Math.S(i << 4), 0x3F);
+            for (short i = 0; i < 2; i++)
+                Emit(o, FieldEventKind.ObjectImage, Add(P(d), 4), Add(i, 0x13), Add(Int16Math.S(P(d) << 4), 0x80),
+                    Add(Int16Math.S(i * 9), 0x1D), Add(Int16Math.S(i << 4), 0x100), 0x5F);
+            d.Set(Object(P(d), 2), (short)9);
+            x = Int16Math.S(P(d) << 5);
+            Emit(o, FieldEventKind.ObjectBuffers, P(d), x, 0xE2, x, 0xEB);
+            for (short i = 0; i < 4; i++)
+                Emit(o, FieldEventKind.ObjectImage, P(d), i, Add(Int16Math.S(i << 4), 0x90), 9, Int16Math.S(i << 4), 0x48);
+            for (short i = 0; i < 2; i++)
+                Emit(o, FieldEventKind.ObjectImage, P(d), Add(i, 4), Add(Int16Math.S(i << 4), 0xC0), 0,
+                    Add(Int16Math.S(i << 4), 0x30), 0x3F);
+        });
+    }
+
+    /// <summary>
+    /// 0EDE:0388 – per player: pose 1D67(0), start cell 0489, RobotDirection = 0, panel 051C (one page flip), mode 0Fh,
+    /// ShotState = 0, Robot37A6 = 0, HitFlash = 0, Robot3C98 (dword) = 0, FireDelay (dword) = 0, Robot3D22[0..3] = 0 (loop
+    /// on DS:45D0, left at 4), Robot4BDA = 0. Then per computer (DS:0840 = 1) its orders 150F:000B(p) and target 150F:18A0.
+    /// </summary>
+    // [ORIGINAL] 0EDE:0388
+    public static IEnumerable<FieldWait> Start(Dgroup d, OriginalRandom random, ICombatOutput o)
+    {
+        foreach (var w in ForPlayers(d, () => StartPlayer(d, o))) yield return w;
+        ForPlayers(d, () =>
+        {
+            if (d.U8(Byte4(L.IsComputer, P(d))) != 1) return;
+            CombatAi.ResetOrders(d, P(d));
+            CombatAi.ChooseTarget(d, random);
+        });
+    }
+
+    private static IEnumerable<FieldWait> StartPlayer(Dgroup d, ICombatOutput o)
+    {
+        CombatHelpers.SetTurn(d, 0);
+        CombatHelpers.PlaceAtStart(d);
+        d.Set(Word4(L.RobotDirection, P(d)), (short)0);
+        foreach (var w in Panel(d, o)) yield return w;
+        d.Set(Byte4(L.RobotPhaseMode, P(d)), (byte)0x0F);
+        d.Set(Word4(L.ShotState, P(d)), (short)0);
+        d.Set(Byte4(L.Robot37A6, P(d)), (byte)0);
+        d.Set(Byte4(L.HitFlash, P(d)), (byte)0);
+        int at = Dword4(L.Robot3C98, P(d));
+        d.Set(at, (short)0);
+        d.Set(At(at, 2), (short)0);
+        at = Dword4(L.FireDelay, P(d));
+        d.Set(at, (short)0);
+        d.Set(At(at, 2), (short)0);
+        for (d.Set(L.LoopWare, (short)0); d.S16(L.LoopWare) <= 3; d.Set(L.LoopWare, Add(d.S16(L.LoopWare), 1)))
+            d.Set(Ware(L.Robot3D22, d), (short)0);
+        d.Set(Word4(L.Robot4BDA, P(d)), (short)0);
+    }
+
+    /// <summary>Address <c>table + 8·p + 2·DS:45D0</c> (16-bit sums, as 0388 and 1C2D compute it).</summary>
+    private static int Ware(int table, Dgroup d) =>
+        At(table, Int16Math.S(Int16Math.S(P(d) << 3) + Int16Math.S(d.S16(L.LoopWare) << 1)));
+
+    /// <summary>
+    /// 0EDE:051C – the panel of DS:37AA: an empty list, the panel with its part bars (1DB2), the damage marks 1DFF(0..5), the
+    /// battle level 150F:1B56, then 21FD:060D (list on both pages, one page flip).
+    /// </summary>
+    // [ORIGINAL] 0EDE:051C
+    public static IEnumerable<FieldWait> Panel(Dgroup d, ICombatOutput o)
+    {
+        Emit(o, FieldEventKind.ClearList);
+        var commands = new List<CombatCommand>();
+        CombatHelpers.DrawPanel(d, commands);
+        for (short si = 0; si <= 5; si++) CombatHelpers.DrawPartMark(d, si, commands);
+        Emit(o, commands);
+        RobotHelpers.UpdateBattleLevel(d);
+        return BothPages(d, o);
+    }
+
+    /// <summary>0EDE:1CBB – base palette 21FD:026C(DS:0E4C), then the weather colours 0535:0B8D.</summary>
+    // [ORIGINAL] 0EDE:1CBB
+    public static void Palette(Dgroup d, ICombatOutput o)
+    {
+        Emit(o, FieldEventKind.BasePalette, Lineup.LineupLayout.Palette);
+        Lineup.Lineup.WeatherColours(d, o);
+    }
+
+    // ---------------------------------------------------------------- the pass: 0362, 1D7E, 00F1, 23BA, 1E7E:0BCA
+
+    /// <summary>
+    /// 0EDE:0362 – nothing while BattleFlags = 0; bit 0 → the computers' battle preparation 150F:012E (R10, clears the bit),
+    /// bit 1 → the flash 1D7E (its frame).
+    /// </summary>
+    // [ORIGINAL] 0EDE:0362
+    public static IEnumerable<FieldWait> Flags(Dgroup d, ICombatOutput o)
+    {
+        if (d.U8(L.BattleFlags) == 0) yield break;
+        if ((d.U8(L.BattleFlags) & 1) != 0) RobotBattlePreparation.Prepare(d);
+        if ((d.U8(L.BattleFlags) & 2) != 0)
+            foreach (var w in Flash(d, o)) yield return w;
+    }
+
+    /// <summary>
+    /// 0EDE:1D7E – one palette step 21FD:03EB(777h, FlashCounter / 3) (signed; one retrace on VGA, DS:090E = 1), then
+    /// FlashCounter − 1; below 0 (signed byte) bit 1 of BattleFlags is cleared and FlashCounter = 15h.
+    /// </summary>
+    // [ORIGINAL] 0EDE:1D7E
+    // [ORIGINAL] 21FD:03EB – 2295:00C5 (one retrace) only when DS:090E = 1; the palette work is the output layers'
+    public static IEnumerable<FieldWait> Flash(Dgroup d, ICombatOutput o)
+    {
+        Emit(o, CombatEventKind.PaletteStep, FlashColour, Int16Math.Div(d.S8(FlashCounter), 3));
+        if (d.S16(Planting.CardMode) == 1) yield return FieldWait.Retrace;
+        sbyte counter = unchecked((sbyte)(d.S8(FlashCounter) - 1));
+        d.Set(FlashCounter, counter);
+        if (counter >= 0) yield break;
+        d.Set(L.BattleFlags, (byte)(d.U8(L.BattleFlags) & 0xFD));
+        d.Set(FlashCounter, FlashStart);
+    }
+
+    /// <summary>
+    /// 0EDE:00F1 – per player (DS:37AA), mode 0Fh → 0224, 10h → 016D; ShotState 1 → 0BEF, 2 → 0FA1; LaserCooldown ≠ 0 → 1D26;
+    /// then 189C. The command lists go out after each routine.
+    /// </summary>
+    // [ORIGINAL] 0EDE:00F1
+    public static void MovesAndHits(Dgroup d, OriginalRandom random, ICombatOutput o)
+    {
+        var commands = new List<CombatCommand>();
+        var hits = new List<HitCommand>();
+        ForPlayers(d, () =>
+        {
+            switch (d.U8(Byte4(L.RobotPhaseMode, P(d))))
+            {
+                case 0x0F:
+                    CombatMoves.WaitMove(d, commands);
+                    break;
+                case 0x10:
+                    CombatMoves.FieldMove(d, random, commands);
+                    break;
+            }
+            Emit(o, commands);
+            switch (d.S16(Word4(L.ShotState, P(d))))
+            {
+                case 1:
+                    CombatHits.Fly(d, random, hits);
+                    break;
+                case 2:
+                    CombatHits.FadeExplosion(d);
+                    break;
+            }
+            Emit(o, hits);
+            if (d.S16(Word4(L.LaserCooldown, P(d))) != 0) CombatHits.CountDownCooldown(d);
+            CombatHits.Mines(d, random, hits);
+            Emit(o, hits);
+        });
+    }
+
+    /// <summary>
+    /// 0EDE:23BA – move sound on channel 1: with BattleMoved = 0 and MovedBefore = 1 21A7:0054(1, 0) (off); with BattleMoved ≠ 0
+    /// and MovedBefore = 0 21A7:0054(1, 47h); then MovedBefore = BattleMoved (the tail at 23F1, past the segment size of the
+    /// listing).
+    /// </summary>
+    // [ORIGINAL] 0EDE:23BA
+    public static void MoveSound(Dgroup d, ICombatOutput o)
+    {
+        if (d.U8(L.BattleMoved) == 0)
+        {
+            if (d.U8(MovedBefore) == 1) Emit(o, FieldEventKind.Sound, 1, 0);
+        }
+        else if (d.U8(MovedBefore) == 0)
+            Emit(o, FieldEventKind.Sound, 1, BattleLayout.MoveSound);
+        d.Set(MovedBefore, d.U8(L.BattleMoved));
+    }
+
+    /// <summary>
+    /// 1E7E:0BCA – one step of the field animation while FieldAnimFrames ≠ 0, every 0Ah frames (FieldAnimDelay − 1, nothing
+    /// while not 0): with step y = 0 the pieces 0C87(x, y, 0), (x, y + 1, 4), (x, y + 2, 1) and x + step x; otherwise (x, y, 2),
+    /// (x + 1, y, 5), (x + 2, y, 3) and y + step y (signed bytes); then FieldAnimFrames − 1 and FieldAnimDelay = 0Ah.
+    /// </summary>
+    // [ORIGINAL] 1E7E:0BCA
+    public static void FieldAnimation(Dgroup d, ICombatOutput o)
+    {
+        if (d.S16(L.FieldAnimFrames) == 0) return;
+        short delay = Int16Math.S(d.S16(L.FieldAnimDelay) - 1);
+        d.Set(L.FieldAnimDelay, delay);
+        if (delay != 0) return;
+        var cells = new List<FieldCommand>();
+        if (d.U8(L.FieldAnimStepY) == 0)
+        {
+            AnimationPiece(d, d.S16(L.FieldAnimX), d.S16(L.FieldAnimY), 0, cells);
+            AnimationPiece(d, d.S16(L.FieldAnimX), Add(d.S16(L.FieldAnimY), 1), 4, cells);
+            AnimationPiece(d, d.S16(L.FieldAnimX), Add(d.S16(L.FieldAnimY), 2), 1, cells);
+            d.Set(L.FieldAnimX, Add(d.S16(L.FieldAnimX), d.S8(L.FieldAnimStepX)));
+        }
+        else
+        {
+            AnimationPiece(d, d.S16(L.FieldAnimX), d.S16(L.FieldAnimY), 2, cells);
+            AnimationPiece(d, Add(d.S16(L.FieldAnimX), 1), d.S16(L.FieldAnimY), 5, cells);
+            AnimationPiece(d, Add(d.S16(L.FieldAnimX), 2), d.S16(L.FieldAnimY), 3, cells);
+            d.Set(L.FieldAnimY, Add(d.S16(L.FieldAnimY), d.S8(L.FieldAnimStepY)));
+        }
+        d.Set(L.FieldAnimFrames, Int16Math.S(d.S16(L.FieldAnimFrames) - 1));
+        d.Set(L.FieldAnimDelay, AnimDelay);
+        if (cells.Count > 0) o.Emit(new CombatEvent(CombatEventKind.Cells, [], Cells: cells));
+    }
+
+    /// <summary>
+    /// 1E7E:0C87(x, y, piece) – one piece of the field animation on cell (x, y): v = grid[26x + y] / 8; nothing for v = 2, 3, 4
+    /// or 7..0Ch; piece 4 → cell 1E7E:0DB3(50h, 10h, x, y, 0), piece 5 → (68h, 10h, x, y, 0); otherwise the row k = 3 (v = 0),
+    /// 0 (v = 6) or AnimRow[12·piece + v], and the cell (AnimSourceX[4k + piece], AnimSourceY[4k + piece], x, y,
+    /// AnimValue[4k + piece]·8).
+    /// </summary>
+    // [ORIGINAL] 1E7E:0C87
+    public static void AnimationPiece(Dgroup d, short x, short y, short piece, IList<FieldCommand> cells)
+    {
+        int grid = At(BattleFieldLayout.Grid + y, Int16Math.S(x * BattleFieldLayout.Stride));
+        byte v = (byte)(d.U8(grid) / 8);
+        if (v is 4 or 3) return;
+        if (v >= 7 && v <= 0x0C) return;
+        if (v == 2) return;
+        ushort ux = Int16Math.U(x), uy = Int16Math.U(y);
+        if (piece == 4)
+        {
+            FieldCells.Cell(d, 0x50, 0x10, ux, uy, 0, cells);
+            return;
+        }
+        if (piece == 5)
+        {
+            FieldCells.Cell(d, 0x68, 0x10, ux, uy, 0, cells);
+            return;
+        }
+        byte k = v switch
+        {
+            0 => 3,
+            6 => 0,
+            _ => d.U8(At(AnimRow, Int16Math.S(Int16Math.S(piece * AnimRowStride) + (byte)(d.U8(grid) / 8)))),
+        };
+        int row = Int16Math.S((k << 2) + piece);
+        byte value = unchecked((byte)(d.U8(At(AnimValue, row)) << 3));
+        FieldCells.Cell(d, d.U8(At(AnimSourceX, row)), d.U8(At(AnimSourceY, row)), ux, uy, value, cells);
+    }
+
+    // ---------------------------------------------------------------- end: 1C2D, 0535:06CE
+
+    /// <summary>
+    /// 0EDE:1C2D – the loot of DS:37AA: for DS:45D0 = 0..3 (left at 4) Stock[p][w] + Robot3D22[p][w], at most 3E7h (signed);
+    /// then Cash[p] (dword) + Robot4BDA[p] (sign-extended).
+    /// </summary>
+    // [ORIGINAL] 0EDE:1C2D
+    public static void Payout(Dgroup d)
+    {
+        for (d.Set(L.LoopWare, (short)0); d.S16(L.LoopWare) <= 3; d.Set(L.LoopWare, Add(d.S16(L.LoopWare), 1)))
+        {
+            short loot = d.S16(Ware(L.Robot3D22, d));
+            int stock = Ware(L.Stock, d);
+            d.Set(stock, Int16Math.S(d.S16(stock) + loot));
+            if (d.S16(stock) > StockLimit) d.Set(Ware(L.Stock, d), StockLimit);
+        }
+        int money = d.S16(Word4(L.Robot4BDA, P(d)));
+        int cash = Dword4(L.Cash, P(d));
+        d.Set(cash, (uint)(d.U32(cash) + money));
+    }
+
+    /// <summary>
+    /// 0535:06CE – the pieces on the field after the battle: for every cell (x inner, y outer, 0..19h) v = grid[26x + y] / 8,
+    /// DS:37AA = quadrant 0EDE:09C3(x, y); v = 4 → Robot3016[q] + 1, v = 3 → Robot33DC[q] + 1, v = 7..0Ch → Robot40EC[q]
+    /// + v − 6 (words).
+    /// </summary>
+    // [ORIGINAL] 0535:06CE
+    public static void CountPieces(Dgroup d)
+    {
+        for (byte y = 0; y <= 0x19; y++)
+            for (byte x = 0; x <= 0x19; x++)
+            {
+                byte v = (byte)(d.U8(At(BattleFieldLayout.Grid, x * BattleFieldLayout.Stride + y)) / 8);
+                d.Set(L.ActivePlayer, CombatHelpers.Quadrant(x, y));
+                if (v == 4) Increment(d, L.Robot3016, 1);
+                else if (v == 3) Increment(d, L.Robot33DC, 1);
+                else if (v >= 7 && v <= 0x0C) Increment(d, L.Robot40EC, v - 6);
+            }
+    }
+
+    private static void Increment(Dgroup d, int table, int by)
+    {
+        int at = Word4(table, P(d));
+        d.Set(at, Int16Math.S(d.S16(at) + by));
+    }
+}

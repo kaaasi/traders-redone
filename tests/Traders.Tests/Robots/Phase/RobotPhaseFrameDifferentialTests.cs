@@ -80,6 +80,21 @@ public class RobotPhaseFrameDifferentialTests(ITestOutputHelper output)
         Assert.Equal(RobotPhasePart.Battle, r.Parts[^1].Part);
     }
 
+    /// <summary>
+    /// Four computers, cycle 2, week 2, with the port's battle 0EDE:0009 and follow-up 0535:06CE (lane kampf): call 18 in lockstep
+    /// with the original to its return.
+    /// </summary>
+    // [DIFFERENTIAL] 0EDE:0009
+    // [DIFFERENTIAL] 0535:06CE
+    [GameDataFact]
+    public void Computers_with_the_ported_battle_match_the_original()
+    {
+        var r = H.Run(new H.Script(H.Cycle2, 2, Computers, [], PortBattle: true));
+        Log("week 2, port", r);
+        Assert.True(r.Fights == true && r.Returned, "nobody fights or the call did not return");
+        Assert.Equal(RobotPhasePart.Battle, r.Parts[^1].Part);
+    }
+
     /// <summary>Cycle 2, week 1: 1C68:000B returns at once (1 mod 2 ≠ 0), no frame, no part.</summary>
     // [DIFFERENTIAL] 1C68:000B
     [GameDataFact]
