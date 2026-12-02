@@ -413,4 +413,34 @@ public class CombatMovesDifferentialTests
             h.AssertSame($"225F case {n} {who}", 0);
         }
     }
+
+    /// <summary>
+    /// #354 (R11ZG-3): 21AF:0412 on the data segment for the players 0…3 of a real battle, with the restore records DS:33E4…3423
+    /// filled (in a running battle they hold the saved backgrounds of the last frame; the random states above leave them 0):
+    /// the core must clear both records of the object, so leaving out either clearing turns this test red for p = 0…3 too.
+    /// </summary>
+    // [DIFFERENTIAL] 0EDE:225F
+    // [DIFFERENTIAL] 0EDE:2346
+    [GameDataFact]
+    public void Show_objects_clear_the_restore_records_of_players_0_to_3()
+    {
+        var h = new CombatHelpersHarness();
+        for (int n = 0; n < 80; n++)
+        {
+            Begin(h, 0x0412 + n, (p, r) =>
+            {
+                p.WriteByte(L.ActivePlayer, (byte)(n % 4));
+                for (int i = 0; i < 0x40; i++) p.WriteByte((ushort)(M.ObjectRestoreRecords + i), (byte)r.Next(1, 256));
+            });
+            string who = Who(h);
+            bool robot = n % 8 < 4;
+            if (robot) CombatMoves.ShowRobot(h.D, h.Commands);
+            else CombatMoves.ShowShot(h.D, h.Commands);
+            h.Original.CallWithBudget(Budget, Seg, robot ? (ushort)0x225F : (ushort)0x2346);
+            h.AssertSame($"{(robot ? "225F" : "2346")} #354 case {n} {who}", 0);
+            int obj = robot ? n % 4 + 4 : n % 4;
+            for (int i = 0; i < 8; i++)
+                Assert.Equal(0, h.D.U8(M.ObjectRestoreRecords + 8 * obj + i));
+        }
+    }
 }

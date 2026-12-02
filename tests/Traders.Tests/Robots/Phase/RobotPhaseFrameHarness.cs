@@ -124,7 +124,15 @@ internal static class RobotPhaseFrameHarness
     /// the entry (both sides), the battle from the oracle (else the port halts before it) and a counter-test.
     /// </summary>
     public sealed record Script(Game Game, int Week, int[] Humans, (int Offset, byte[] Bytes)[] Set, bool Battle = false,
-        Mutation Mutation = Mutation.None, bool PortBattle = false);
+        Mutation Mutation = Mutation.None, bool PortBattle = false, Fighter? Fight = null);
+
+    /// <summary>
+    /// How the human seats play the battle (lane kampf): <paramref name="Frames"/> frames after the battle's first pass the
+    /// human leaves (up while waiting) – before that he enters with fire and drives with keys drawn from
+    /// <paramref name="Seed"/> (held four frames each); Esc is held from frame <paramref name="EscAt"/> of the battle on
+    /// (null: never), which ends the loop without a frame.
+    /// </summary>
+    public sealed record Fighter(int Frames, int Seed, int? EscAt = null);
 
     /// <summary>Counter-tests of the port: one frame processed twice.</summary>
     public enum Mutation { None, DoubleFrame }
@@ -230,7 +238,8 @@ internal static class RobotPhaseFrameHarness
         IWeekStepHandler handler = script.Mutation == Mutation.DoubleFrame ? new DoubleTick(step, 200) : step;
         var machine = new PhaseMachine(core, random, new Dictionary<int, IWeekStepHandler> { [WeekSteps.RobotCall] = handler },
             nextStep: WeekSteps.RobotCall);
-        var walkers = script.Humans.Select(h => new ExitWalker(h)).ToList();
+        var walkers = script.Humans.Select(h => new ExitWalker(h, script.Fight)).ToList();
+        int battleFrame = -1; // frames since the battle's first pass (port's step in the part Battle)
 
         long frame = 0;
         IReadOnlyCollection<byte> held = [];
@@ -247,7 +256,9 @@ internal static class RobotPhaseFrameHarness
             Compare(where);
             RunToRetraceEnd();
             var ds = new Dgroup(o.DataSegment()[..L.Size]);
-            var keys = walkers.Select(w => w.Key(ds, flips, frame)).OfType<byte>().ToList();
+            if (step.Parts.Count > 0 && step.Parts[^1].Part == RobotPhasePart.Battle) battleFrame++;
+            var keys = walkers.Select(w => w.Key(ds, flips, frame, battleFrame)).OfType<byte>().ToList();
+            if (script.Fight?.EscAt is int esc && battleFrame >= esc) keys.Add(Esc);
             for (int sc = 0; sc < KeyTable.Length; sc++) o.WriteByte((ushort)(L.KeyState + sc), (byte)(keys.Contains((byte)sc) ? 1 : 0));
             held = keys;
             frame++;
@@ -320,17 +331,27 @@ internal static class RobotPhaseFrameHarness
     /// he moves the pointer to his start cell and fires (back to the menu, mode 0Dh), steps right to "done" and fires; keys held
     /// for two frames, released for two.
     /// </summary>
-    private sealed class ExitWalker(int player)
+    private const byte Esc = 0x01;
+
+    private sealed class ExitWalker(int player, Fighter? fight)
     {
         private const byte Right = 0x4D, Left = 0x4B, Up = 0x48, Down = 0x50, Fire = 0x52;
+        private static readonly byte?[] Drive = [Up, Up, Left, Right, Fire, Down, null];
 
         public int Player => player;
 
         public bool Done { get; private set; }
 
-        public byte? Key(Dgroup d, int pass, long frame)
+        public byte? Key(Dgroup d, int pass, long frame, int battleFrame)
         {
             byte mode = d.U8(L.RobotPhaseMode + player);
+            if (mode is 0x0F or 0x10 && battleFrame >= 0)
+            {
+                if (fight is null || (frame & 3) >= 2) return null;
+                if (mode == 0x0F) return battleFrame < fight.Frames ? Fire : Up;
+                int slot = battleFrame / 4;
+                return Drive[new Random(fight.Seed * 7919 + player * 104729 + slot).Next(Drive.Length)];
+            }
             if (mode is X.ModeMenu or X.ModePlacing)
             {
                 if ((frame & 3) >= 2) return null;

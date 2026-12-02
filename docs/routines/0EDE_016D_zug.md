@@ -59,7 +59,9 @@ Indexrechnung immer 16 Bit (`cbw`, `shl`, `imul`); jede Teilroutine liest `37AA`
 - **`225F`:** `2284`, `21AF:0412(p + 4, dir)`. **`2346`:** `235F`, `21AF:0412(p, 0)`.
 - **`21AF:0412(o, f)`** (Objektsystem, hier im Kern auf dem Datensegment): `+18h` = f, Rücksetzsätze `33E8` und `33E4 + 8o` (je
   Doppelwort) = 0, `+0` = 1. Für p außerhalb 0…3 überlappen die Sätze andere Objekte; deshalb macht der Kern die Reihenfolge
-  selbst (anders als die R10-Ports, die nur `+0`/`+18h` setzen).
+  selbst (anders als die R10-Ports, die nur `+0`/`+18h` setzen). Auch für p = 0…3 nötig: im laufenden Kampf halten die Sätze die
+  Hintergründe des letzten Bildes, ohne das Löschen weicht die Mehrrundenprobe bei `DS:33F4` ab (#354, R11ZG-3, Gegenprobe g8);
+  Test `Show_objects_clear_the_restore_records_of_players_0_to_3` (Sätze gefüllt, p = 0…3).
 
 ## Zustand
 

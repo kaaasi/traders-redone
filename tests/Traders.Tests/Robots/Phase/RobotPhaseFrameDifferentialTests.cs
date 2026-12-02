@@ -95,6 +95,35 @@ public class RobotPhaseFrameDifferentialTests(ITestOutputHelper output)
         Assert.Equal(RobotPhasePart.Battle, r.Parts[^1].Part);
     }
 
+    /// <summary>
+    /// The ported battle with humans (lane kampf part 2), frame by frame against the original to the return of 1C68:000B:
+    /// human seats enter the field, drive and fire with seeded keys and leave after a number of frames (or Esc ends the loop),
+    /// computers play by the AI. Cycle 1 and 2, one and two humans, end by everybody leaving and by Esc.
+    /// </summary>
+    // [DIFFERENTIAL] 0EDE:0009
+    // [DIFFERENTIAL] 0EDE:00F1
+    // [DIFFERENTIAL] 150F:06E4
+    [GameDataTheory]
+    [InlineData(2, 2, new[] { 0 }, 300, 1, 4000)]
+    [InlineData(1, 1, new[] { 0, 2 }, 500, 2, 4000)]
+    [InlineData(2, 2, new[] { 1 }, 100000, 3, 400)]
+    public void Humans_in_the_ported_battle_match_the_original(int cycle, int week, int[] humans, int frames, int seed, int esc)
+    {
+        // the humans buy nothing (straight to the exit), so they get a robot at the entry: parts 59 (level 5), 100 shots of
+        // weapon 0 and 5 rockets – the shop's own state for a bought robot
+        (int, byte[])[] robots = [.. humans.SelectMany(p => new (int, byte[])[]
+        {
+            (Traders.Core.State.DgroupLayout.RobotParts + 6 * p, [59, 59, 59, 59, 59, 59]),
+            (Traders.Core.State.DgroupLayout.Robot376C + 4 * p, [100, 0, 0, 0]),
+            (Traders.Core.State.DgroupLayout.Robot376E + 4 * p, [5, 0, 0, 0]),
+        })];
+        var r = H.Run(new H.Script(cycle == 1 ? H.Cycle1 : H.Cycle2, week, humans, robots, PortBattle: true,
+            Fight: new H.Fighter(frames, seed, esc)));
+        Log($"cycle {cycle}, week {week}, humans {string.Join(",", humans)}", r);
+        Assert.True(r.Fights == true && r.Returned, "nobody fights or the call did not return");
+        Assert.Equal(RobotPhasePart.Battle, r.Parts[^1].Part);
+    }
+
     /// <summary>Cycle 2, week 1: 1C68:000B returns at once (1 mod 2 ≠ 0), no frame, no part.</summary>
     // [DIFFERENTIAL] 1C68:000B
     [GameDataFact]
