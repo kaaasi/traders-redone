@@ -137,6 +137,8 @@ Ablauf 13 ≈ 2 090 (0).
 - **Abnahme:** alle drei Läufe grün; Gegenprobe im Review (Schaden ohne Untergrenze, `189C` vor `1D26`, Ziehung in `1B83` ausgelassen,
   Kampfende-Merker nicht gesetzt → rot).
 - **Abhängigkeiten:** Teil 2 nach Merge von Spur 1 Teil 1 und Spur 2 Teil 1. Größe ≈ 3 580 Byte.
+- **Status:** Teil 1 (Befund) und Teil 2 (Port `CombatHits` mit Differenztests je Routine und Mehrrundenprobe über vier
+  echte Kämpfe, auch mit Menschen) fertig, PR #336 (Fortsetzung 1, 02.12.2026).
 
 ## 4 `sammel` – P3 und Werkzeuge
 
