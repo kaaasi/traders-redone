@@ -124,7 +124,10 @@ Tabellen und eigene Felder `CombatMovesLayout.cs`; neue Befehle `Frame`, `Number
 `tests/Traders.Tests/Robots/Combat/Moves/CombatMovesDifferentialTests.cs` mit `CombatHelpersHarness` (Teil 1, erweitert: Nachspielen
 von `0A96:0481`/`057A`, `0A69:0090`, `21A7:0054`; Teilebalken mit der Stufe des Befehls, weil `16D2` Teile nach dem Balken weiter
 ändert): je Routine 200–1500 Fälle mit eigenem Startwert, Spieler −4…7, Zustände um alle gelesenen Felder; verglichen werden
-Datensegment bis `DgroupLayout.Size` (Spielzustand, Befehlsliste, `DS:10D2`), Zahl der Ziehungen und AL (`091F`, `09FD`).
+Datensegment bis `DgroupLayout.Size` (Spielzustand, Befehlsliste, `DS:10D2`), Zahl der Ziehungen, Tonaufrufe `21A7:0054` mit
+Argumenten (Haken im Original; ohne Musik ändert der Aufruf das Datensegment nicht) und AL (`091F`, `09FD`).
+Gegenprobe (lokal, je rot): Ton `3Bh` in `091F` fehlt, `3488`-Bit in `0224` nicht gelöscht, Zellwechsel nur bei neuem x in `073E`,
+`random(4)` statt `random(5)` in `16D2`.
 Zweigzähler je Test (z. B. `016D` mit 0–3+ Ziehungen, `0224` Mensch/Computer/verlassen/zurück, `16D2` Wrack/Balken,
 `0548` Laser/Rakete/verlassen/Feldaktion, `09FD` Reihen der Länge 1–3+ und Abweisung). Aufrufe des Originals mit Befehlsbudget,
 `09FD` im Port mit `PortTimeLimit` (Schleife endet nur über den Plan).
