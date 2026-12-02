@@ -94,7 +94,7 @@ Ablauf 13 ≈ 2 090 (0).
   Roboterkampf gleich dem RefEmu; Gegenprobe im Review (`3D1A` ohne Umlauf auf 2710h, `0E9E` vor `06E4`, `1E7E:0BCA` fehlt in
   einem Bild, Seitenwechsel in `051C` fehlt, Nachlauf übersprungen, ein Bild doppelt → rot); Host nach F1; `check-architecture.py` grün.
 - **Abhängigkeiten:** Start nach Merge von 1–3. Größe ≈ 2 090 Byte plus Einbindung und Gesamtpartie.
-- **Status:** begonnen (Claude Opus, geplanter Lauf 02.12.2026), Branch `paket/kampf`, Base `5b175ff`; Teil 1 in Arbeit.
+- **Status:** PR #355 (`paket/kampf`, Lauf 1 von 5, 02.12.2026): **Teil 1 fertig** – `Battle` (`0009`, `00F1`, `20AC`, `0388`, `051C`, `1CBB`, `0362`, `1D7E`, `23BA`, `1C2D`, `1E7E:0BCA`/`0C87`, `0535:06CE`) und `BattleStep` als Rest von Aufruf 18, Differenztests je Routine, Gleichschritt Aufruf 18 mit portiertem Kampf (vier Computer; Menschen in drei Kämpfen, Zyklus 1 und 2). Mitnahmen (a) #346, (c) Ursache Kampfende unter Computern (Befund), (e) #349/#351/#353, #354 erledigt. Offen: Teil 2 (Szene, Kampfende über `37C7`/`2C3E`, Feldanimation im Kampf), Teil 3 (Host F1 = A, Gesamtpartie, #327, #350), (b) Anbindung der Befehlsarten.
 
 ## 1 `kampf-ki` – Kampf-KI `150F` (Rest)
 
