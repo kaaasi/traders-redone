@@ -122,7 +122,7 @@ public static class CombatHelpers
     // [ORIGINAL] 0EDE:1DB2
     public static void DrawPanel(Dgroup d, IList<CombatCommand> commands)
     {
-        Lineup.Lineup.ClearPanel(d, new PanelOutput(commands));
+        Lineup.Lineup.ClearPanel(d, new PanelCommands(commands));
         for (short si = 0; si <= 2; si++) DrawPartBar(d, si, commands);
     }
 
@@ -249,20 +249,31 @@ public static class CombatHelpers
         ushort s = Int16Math.U(random.Next(1) << 3);
         commands.Add(new CombatCommand(CombatCommandKind.MaskedBlit, s, 0x20, Int16Math.U(s + 0x60), 0x3F, 8, 8, x, y));
     }
+}
 
-    /// <summary>Takes the rectangle of 0535:095C (R10 port) into the battle's command list.</summary>
-    private sealed class PanelOutput(IList<CombatCommand> commands) : ILineupOutput
+/// <summary>
+/// Takes the requests of the R10 panel routines (0535:095C/0AE1/0B3F, 0EDE:1EA8/1F3F) into the battle's command list:
+/// filled rectangles, outlines and numbers. Any other request is an error.
+/// </summary>
+public sealed class PanelCommands(IList<CombatCommand> commands) : ILineupOutput
+{
+    public void Emit(LineupEvent e)
     {
-        public void Emit(LineupEvent e)
+        var a = e.Args;
+        CombatCommand c = (e.Kind, a.Length) switch
         {
-            if (e.Kind != LineupEventKind.FillRect || e.Args.Length != 5)
-                throw new InvalidOperationException($"0535:095C emitted {e}, expected one filled rectangle.");
-            commands.Add(new CombatCommand(CombatCommandKind.FillRect, Int16Math.U(e.Args[0]), Int16Math.U(e.Args[1]),
-                Int16Math.U(e.Args[2]), Int16Math.U(e.Args[3]), Int16Math.U(e.Args[4])));
-        }
-
-        public void Emit(FieldEvent e) => throw new InvalidOperationException($"0535:095C emitted {e}.");
-
-        public void ComputerTurn(Dgroup d, short x, short y) => throw new InvalidOperationException("Not used by 0535:095C.");
+            (LineupEventKind.FillRect, 5) => new(CombatCommandKind.FillRect, U(a[0]), U(a[1]), U(a[2]), U(a[3]), U(a[4])),
+            (LineupEventKind.Frame, 5) => new(CombatCommandKind.Frame, U(a[0]), U(a[1]), U(a[2]), U(a[3]), U(a[4])),
+            (LineupEventKind.Number, 7) => new(CombatCommandKind.Number, U(a[0]), U(a[1]), U(a[2]), U(a[3]), U(a[4]), U(a[5]),
+                U(a[6])),
+            _ => throw new InvalidOperationException($"Panel routine emitted {e}, not a rectangle, frame or number."),
+        };
+        commands.Add(c);
     }
+
+    private static ushort U(short v) => Int16Math.U(v);
+
+    public void Emit(FieldEvent e) => throw new InvalidOperationException($"Panel routine emitted {e}.");
+
+    public void ComputerTurn(Dgroup d, short x, short y) => throw new InvalidOperationException("Not used by the panel routines.");
 }

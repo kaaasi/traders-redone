@@ -35,6 +35,33 @@ public enum CombatCommandKind
     /// C = pair; D = its level 1C68:0B02(pair) of the player DS:37AA at the call, for the scene's convenience.
     /// </summary>
     PartBar,
+
+    /// <summary>0A96:0481 – rectangle outline: <see cref="CombatCommand.A"/> = x, B = y, C = width, D = height, E = colour.</summary>
+    Frame,
+
+    /// <summary>
+    /// 0A96:057A – number: <see cref="CombatCommand.A"/> = x, B = y, C = low word, D = high word, E = digits, F = colour,
+    /// G = shadow (the panel values 0EDE:1EA8).
+    /// </summary>
+    Number,
+
+    /// <summary>
+    /// 0A69:0090 – text centred in a width: <see cref="CombatCommand.A"/> = x, B = y, C = width, D = text offset, E = text
+    /// segment (the far pointer DS:382C at the call), F = colour, G = shadow.
+    /// </summary>
+    Text,
+
+    /// <summary>
+    /// 21A7:0054 – sound effect: <see cref="CombatCommand.A"/> = first argument (not read by the original), B = effect. The
+    /// caller hands it to the sound control (SoundControl.PlayEffect).
+    /// </summary>
+    Sound,
+
+    /// <summary>
+    /// 21AF:0412 – object shown: <see cref="CombatCommand.A"/> = object, B = frame. The core has already done the routine's
+    /// part on the data segment (frame +18h, restore records, active +0); the scene updates its own copy of the objects.
+    /// </summary>
+    ShowObject,
 }
 
 /// <summary>One drawing request of a battle helper with the original's arguments in call order.</summary>
@@ -46,6 +73,8 @@ public readonly record struct CombatCommand(
     {
         CombatCommandKind.MaskedBlit => $"{Kind}({A:X4}, {B:X4}, {C:X4}, {D:X4}, {E:X4}, {F:X4}, {G:X4}, {H:X4})",
         CombatCommandKind.PixelIfColour or CombatCommandKind.PartBar => $"{Kind}({A:X4}, {B:X4}, {C:X4}, {D:X4})",
+        CombatCommandKind.Number or CombatCommandKind.Text => $"{Kind}({A:X4}, {B:X4}, {C:X4}, {D:X4}, {E:X4}, {F:X4}, {G:X4})",
+        CombatCommandKind.Sound or CombatCommandKind.ShowObject => $"{Kind}({A:X4}, {B:X4})",
         _ => $"{Kind}({A:X4}, {B:X4}, {C:X4}, {D:X4}, {E:X4})",
     };
 }

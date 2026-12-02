@@ -794,7 +794,7 @@ Schreibbefehlen aller 115 Routinen der Hülle ab `0EDE:0009` und `0535:06CE` (`t
 
 | Offset | Typ | Name | Bedeutung | Spuren | Beleg |
 |---|---|---|---|---|---|
-| `37C7` | B | `BattleFlags` | Schleife läuft, solange ≠ 0 (mit `3488`, `2C3E`); Bit 0 `1E7E:0BCA`/`09FD`, gelöscht von `150F:012E`; Bit 1 `136C`, gelöscht von `1D7E` | 0, 2, 3, R10 | Disassembly `0009:0034`/`00BB`, `13D0`, `1DA3`, `1E7E:0BB8` |
+| `37C7` | B | `BattleFlags` | Schleife läuft, solange ≠ 0 (mit `3488`, `2C3E`); Bit 0 `1E7E:0BCA`/`09FD`, gelöscht von `150F:012E`; Bit 1 `136C`, gelöscht von `1D7E`. Zweiter Name: `Flags` (`Ai/RobotBattlePreparation.cs`, Runde 10 Spur `kampf-ki`) | 0, 2, 3, R10 | Disassembly `0009:0024`/`00BB`, `13D0`, `1DA3`, `1E7E:0BB8` |
 | `3488` | B | `BattleAlive` | Bitmaske über `08C6[p]` der Roboter im Kampf; `0009` setzt 0Fh, `0224` löscht und setzt | 0, 2 | `0009:0029`, `0224:02F6`/`031C` |
 | `3D1A` | W | `BattleCountdown` | `0009`: 1, je Durchlauf −1, 0 → 2710h (vermutet: Takt) | 0 | `0009:006C` |
 | `40F4` | B | `BattleMoved` | `0009` löscht je Durchlauf, `0623`/`06B0`/`073E` setzen 1, `23BA` liest | 0, 2 | `0009:0091`, `0626` |
@@ -811,7 +811,7 @@ Schreibbefehlen aller 115 Routinen der Hülle ab `0EDE:0009` und `0535:06CE` (`t
 | `44E2`/`44EA` | W[4] s | `ShotX10`/`ShotY10` | Schusslage in Zehntelpixeln | 2, 3 | `0B82`, `0C35`, Differenztest `235F` |
 | `4BE2`/`4BEA` | W[4] s | `RobotCellX`/`RobotCellY` | Feldzelle des Roboters | 2 | Differenztest `0489`, `1AAC` |
 | `375C`/`3764` | W[4] s | `RobotX10`/`RobotY10` | Roboterlage in Zehntelpixeln | 2 | Differenztest `0489`, `2284`, `1FC3` |
-| `3D14` | B[4] | `RobotIndex` | eigene Nummer | 2 | Differenztest `0489` |
+| `3D14` | B[4] | `RobotIndex` | Viertel der Roboterzelle (`09C3`); `0489` schreibt p (Startviertel = p), `073E` das Viertel der neuen Zelle | 2 | Differenztest `0489`, `073E` |
 | `43E6` | W[4] | `RobotDirection` | Blickrichtung 0…0Fh, zugleich Objektbild (vermutet) | 0, 2 | `03A9`, `0661`, Differenztest `22CF` |
 | `2C1E` | B[4] | `RobotTurn` | Bild 12h + Wert, solange ≠ 0 (vermutet) | 2 | Differenztest `1D67` |
 | `3782` | B[4] | `HitFlash` | Bild 13h − Wert, solange ≠ 0 (vermutet) | 0, 2, 3 | `03DE`, `0993`, `1BAD`, Differenztest `22CF` |
@@ -824,9 +824,28 @@ Schreibbefehlen aller 115 Routinen der Hülle ab `0EDE:0009` und `0535:06CE` (`t
 | `43C6` / `45C0` | B[4] | `Robot43C6` / `Robot45C0` | von `073E` und `150F` geschrieben | 1, 2 | `08A0`, `08E4`, `150F:0035` |
 | `54AA`/`54AC` | W | `FieldAnimX`/`FieldAnimY` | Feldanimation `1E7E:09FD`/`0BCA` (vermutet) | 0, 2 | `1E7E:0B03`, `0C2E` |
 | `54AE`/`54AF` | B s | `FieldAnimStepX`/`StepY` | Schritt je Bild, FFh rückwärts | 2 | `1E7E:0A4A` |
-| `0F88` / `0F92` | W | `FieldAnimFrames` / `FieldAnimDelay` | Restbilder (`09FD` setzt, `0BCA` zählt) / Verzögerung (neu 0Ah) | 0, 2 | `1E7E:0BB5`, `0C7B` |
-| `3324` | W | `ObjectFrame` | `ObjectRecords + 18h`; Objekte 0–3 Schüsse, 4–7 Roboter | 2, 3 | `0DC7`, `0FA1`, Differenztest `22CF` |
+| `0F88` | W | `FieldAnimFrames` | Restbilder (`09FD` setzt, `0BCA` zählt) | 0, 2 | `1E7E:0BB5`, `0C7B` |
+| `0F92` | W | `FieldAnimDelay` | Verzögerung der Feldanimation (`0BCA`, neu 0Ah) | 0 | `1E7E:0BD7`/`0BDB` |
+| `3324` | W | `ObjectFrame` | `ObjectRecords + 18h`; Objekte 0–3 Schüsse, 4–7 Roboter. Zweiter Name: `SpriteFrame` (`Field/FieldCursor.cs`, Runde 4/5 oben) | 2, 3 | `0DC7`, `0FA1`, Differenztest `22CF` |
 | `075E`/`076E` | B[16] u | `SparkOffset1/2` (`CombatHelpers`) | Funkenversatz je Richtung (Halbbytes x, y), Ladebild | – | Differenztest `1FC3` |
+
+**Teil 2** (Zug `0EDE:016D`/`0224`, Befund [`0EDE_016D_zug.md`](../routines/0EDE_016D_zug.md)): nur von dieser Spur geschriebene
+Felder und gelesene Tabellen in `src/Traders.Core/Robots/Combat/Moves/CombatMovesLayout.cs`; Beleg jeweils
+`CombatMovesDifferentialTests.cs` (Differenztest der genannten Routine). Ladebildwerte in Klammern.
+
+| Offset | Typ | Name | Bedeutung | Spuren | Beleg |
+|---|---|---|---|---|---|
+| `06BA` | B[4] u | `LaserRangeFactor` | Laserreichweite je dir mod 4 (10, 9, 7, 9) | – (gelesen) | `0A37:0AA3` |
+| `06BE` | W[7] | `TurnDelays` | Drehpause je Zehntel von Teil 4 (20, 11, 9, 7, 6, 5, 4) | – (gelesen) | `0623:069C`, `06B0:072A` |
+| `06CC` / `06D4` | W[4] s | `TurnLeftTimer` / `TurnRightTimer` | Bilder bis zur nächsten Drehung (1) | 2 | `0623:0642`/`06AA`, `06B0:06CF`/`0738` |
+| `06DC` / `06EC` | B[16] s | `StepX` / `StepY` | Schritt in Zehntelpixeln je Richtung | – (gelesen) | `073E:07EB`, `080D` |
+| `06FC` / `0700` | B[4] / B[7] u | `MoveFactor` / `MoveSpeed` | Fahrpause: Faktor je dir mod 4 (2, 2, 3, 2) · Wert je Zehntel von Teil 5 (5, 4, 4, 3, 3, 2, 2) | – (gelesen) | `073E:0783`, `07A3` |
+| `0707` | W[4] s | `MoveTimer` | Bilder bis zum nächsten Schritt (1); `0700` liest bei Teil 5 ≥ 70 hinein | 2 | `073E:0762`, `07B8`, `07DA` |
+| `070F` / `071F` | B[16] s | `RocketStepX` / `RocketStepY` | Raketenschritt je Richtung | – (gelesen) | `0A37:0B31`, `0B42` |
+| `0F8A` / `0F8E` | B[4] s | `FieldAnimStepXTable` / `…YTable` | Schritt der Feldanimation je dir/4 (0, 1, 0, −1 / −1, 0, 1, 0) | – (gelesen) | `1E7E:0A46`, `0A50` |
+| `43CA` | B[4] | `Robot43CA` | Zeile der verweigerten Zelle (Spalte `43C6`); `150F:085D` liest | 2 | `073E:08AD` |
+| `33E4` | D[8][2] | `ObjectRestoreRecords` | Rücksetzsätze der Objekte; `21AF:0412` löscht `33E8 + 8o` und `33E4 + 8o` (im Kern dieser Spur, Szene der R10-Ports) | 2 | `21AF:0435`/`0445`, Differenztest `225F` |
+| `382C` | D | `LeaveText` | Fernzeiger auf den Text der Option „verlassen“ (Ladebild 0, zur Laufzeit gesetzt) | – (gelesen) | `0224:02B6` |
 
 ## Runde 11, Spur `kampf-ki` (Kampf-KI `150F`)
 

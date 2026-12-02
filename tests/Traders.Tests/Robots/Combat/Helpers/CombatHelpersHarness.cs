@@ -67,7 +67,7 @@ internal sealed class CombatHelpersHarness
     }
 
     /// <summary>Port's data segment into <see cref="Replay"/>, its commands replayed there, then both machines compared.</summary>
-    public void AssertSame(string label, int expectedDraws)
+    public int AssertSame(string label, int? expectedDraws = null)
     {
         D.Set(DgroupLayout.RandomSeed, Random.Seed);
         Replay.Machine.Mem.WriteBlock(Traders.RefEmu.Cpu.Memory.Linear(Replay.Dgroup, 0), Port);
@@ -78,7 +78,8 @@ internal sealed class CombatHelpersHarness
             if (original[i] != replayed[i])
                 Assert.Fail($"{label}: DS:{i:X4} original {original[i]:X2}, port {replayed[i]:X2}; commands {commands}");
         Assert.True(_draws == Random.Calls, $"{label}: original drew {_draws} random numbers, port {Random.Calls}");
-        Assert.True(_draws == expectedDraws, $"{label}: {_draws} random draws, expected {expectedDraws}");
+        if (expectedDraws is int expected) Assert.True(_draws == expected, $"{label}: {_draws} random draws, expected {expected}");
+        return _draws;
     }
 
     private void ReplayCommand(string label, CombatCommand c)
@@ -98,12 +99,43 @@ internal sealed class CombatHelpersHarness
                 if (Replay.Call(Driver, 0x06DE, c.A, c.B).Ax == c.C) Replay.Call(List, 0x03FB, c.A, c.B, c.D);
                 break;
             case CombatCommandKind.PartBar:
-                Assert.True(Replay.Call(0x1C68, 0x0B02, c.C).Ax == c.D, $"{label}: level of {c} differs from 1C68:0B02");
-                Replay.Call(0x1C68, 0x0E87, c.A, c.B, c.C);
+                ReplayPartBar(c);
+                break;
+            case CombatCommandKind.Frame:
+                Replay.Call(List, 0x0481, c.A, c.B, c.C, c.D, c.E);
+                break;
+            case CombatCommandKind.Number:
+                Replay.Call(List, 0x057A, c.A, c.B, c.C, c.D, c.E, c.F, c.G);
+                break;
+            case CombatCommandKind.Text:
+                Replay.Call(0x0A69, 0x0090, c.A, c.B, c.C, c.D, c.E, c.F, c.G);
+                break;
+            case CombatCommandKind.Sound:
+                Replay.Call(0x21A7, 0x0054, c.A, c.B);
+                break;
+            case CombatCommandKind.ShowObject: // 21AF:0412 works on the data segment only; the port has done it there
                 break;
             default:
                 throw new InvalidOperationException($"{label}: unknown command {c}");
         }
+    }
+
+    /// <summary>
+    /// 1C68:0E87 draws from the level 1C68:0B02(pair) of the player DS:37AA at the call; the port's command carries that level
+    /// (D). A routine may change the parts after the bar (0EDE:16D2 draws a bar per changed part), so the replay sets both
+    /// parts of the pair of the current player to D·10 for the call and restores them: what 0E87 adds to the command list
+    /// then depends on D alone, and the comparison of the data segments checks D against the original's drawing.
+    /// </summary>
+    private void ReplayPartBar(CombatCommand c)
+    {
+        int p = (sbyte)Replay.ReadByte(DgroupLayout.ActivePlayer);
+        ushort first = (ushort)(DgroupLayout.RobotParts + (short)(p * 6) + 2 * (short)c.C);
+        byte a = Replay.ReadByte(first), b = Replay.ReadByte((ushort)(first + 1));
+        Replay.WriteByte(first, (byte)(c.D * 10));
+        Replay.WriteByte((ushort)(first + 1), (byte)(c.D * 10));
+        Replay.Call(0x1C68, 0x0E87, c.A, c.B, c.C);
+        Replay.WriteByte(first, a);
+        Replay.WriteByte((ushort)(first + 1), b);
     }
 
     /// <summary>Reads back how many pixels of colour 6 the last spark commands hit (on the replay machine's unchanged VRAM).</summary>
