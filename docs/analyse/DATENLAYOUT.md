@@ -799,3 +799,18 @@ Spur `zug` im gemeinsamen Kampfzustand an; die Namen hier sind nur lokal. Beleg:
 | `4BBA`, `3480`, `48E4`, `43C6`, `37C8` | B[4] | `Order…` | Auftragsfächer, FFh leer (Verteiler `150F:07C2`) | G – `150F:000B`, `1774` |
 | `3CCD`, `4BA4`, `37AB`, `45C0` | B[4] | `Order…` | Auftragszustand, `000B` setzt 0, 0, 0, 1 | G – `150F:000B` |
 | `0800` | B[4] | `Alerted` | 1 nach Übernahme einer Bedrohung (`1774`) | G – `150F:1774` |
+
+Teil 2 (`004C`, `06E4` mit Verteiler `07C2`; Beleg zusätzlich `CombatAiMovesDifferentialTests.cs`,
+`CombatAiGameDifferentialTests.cs`). Die Felder des Roboters (`4BE2`/`4BEA`, `375C`/`3764`, `43E6`, `2EA8`, `3CE8`, `3C98`,
+`3488`, `3D1A`) liest die KI nur; Namen wie im Vorab-PR der Spur `zug` (#333), bis zu dessen Merge lokal in `CombatAiLayout.cs`.
+
+| Offset | Typ | Name | Bedeutung (vermutet) | Beleg |
+|---|---|---|---|---|
+| `37C3` | B[4] | `Control` | Steuerbits des Computers je Kampfbild (1/2 drehen, 4 gehen, 8 einsteigen, 10h feuern) | G – `150F:06E4`, `0964`, `0BB6`, `0FD4` |
+| `43CA`, `3484`, `48E8` | B[4] | `Order43CA`, `Order3484`, `Order48E8` | y zu den Auftragsfächern `43C6`, `3480`, `48E4` | G – `150F:0844`, `15F2`, `15AB` |
+| `2DD0`, `2DCC` | B[4] | `ThreatFire`, `ThreatMove` | `0DEC`: feuern bzw. gehen, solange `0800` zählt | G – `150F:0DEC` |
+| `0804` | B[8] | `CellDirection` | Richtung zur Mitte der Planzelle nach Lage des Roboters darin (Ladebild) | G – `150F:11E9` |
+| `080C`, `0814` | B[8] s | `HeadingBase`, `HeadingStep` | Grundrichtung und Schritt je Oktant (Ladebild) | G – `150F:12CF` |
+| `081C`, `0824` | W[4] | `CornerCellX`, `CornerCellY` | Feldzelle der Ecke des Spielers (Lowbyte gelesen) | G – `150F:140E` |
+| `06BA` | B[4] | `RangeByDirection` | Reichweite nach Richtung mod 4 | G – `150F:1644` |
+| `06DC`, `06EC` | B[16] s | `DirectionStepX`, `DirectionStepY` | Schritt der 16 Richtungen | G – `150F:1644` |
