@@ -132,5 +132,8 @@ Zweigzähler je Test (z. B. `016D` mit 0–3+ Ziehungen, `0224` Mensch/Computer/
 `0548` Laser/Rakete/verlassen/Feldaktion, `09FD` Reihen der Länge 1–3+ und Abweisung). Aufrufe des Originals mit Befehlsbudget,
 `09FD` im Port mit `PortTimeLimit` (Schleife endet nur über den Plan).
 
-Mehrrundenprobe `CombatMovesGameDifferentialTests.cs`: Zustände am Einsprung von `016D`/`0224` aus den Kämpfen der vier Roboterwochen
-von `RobotFieldStates` (Standardpartie, vier Computer), je als Computer und als Mensch (`0840[p]` = 0).
+Mehrrundenprobe `CombatMovesGameDifferentialTests.cs`: Standardpartie (vier Computer) mit ROBOT BATTLE ab Woche 0 wie
+`RobotFieldStates`, aber mit ihren Kämpfen gespielt; in jeder Roboterwoche Zustände am Einsprung von `016D`/`0224` (jeder 37. –
+teilerfremd zu vier Spielern je Durchlauf –, höchstens 200 je Kampf; danach Esc gehalten, `3D48` = 1, der Kampf endet wie per
+Taste), bis vier Kämpfe Züge im Feld hatten (Lauf 02.12.2026: Wochen 4–7, Wochen 1–3 ohne Kämpfer). Jeder Zustand als Computer und
+als Mensch (`0840[p]` = 0). Alle Kämpfe in Zyklus 1 (`08EC`); Zyklus 2 nicht erreicht.
