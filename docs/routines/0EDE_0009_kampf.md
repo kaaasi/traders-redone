@@ -147,8 +147,9 @@ Seitenzustand (`WeekScreens.PageState`) der Ausgabe zu Beginn des Teils „Feld�
   (Stufe 4 über F6/F1, `192D:0592`), kein Aufruf 18 übersprungen. (1) Vier Computer, Zyklus 1, Wochen 0–3 (drei Kämpfe, Ende über
   das Ziel nach Woche 2). (2) Zyklus 2 über die Einstellungen (F7/F6, `192D:0CE7`), Wochen 0–4; ab dem Kampf übernimmt ein Mensch
   Spieler 1 (Pfeiltasten, beide Seiten am Ende des Rücklaufs, in dem `0009` beginnt) und fährt den vom Computer gekauften und
-  aufgestellten Roboter; die Computer finden ihn als Ziel, `150F:07C2` läuft in jedem Kampf (#350). Tasten an das Original je Bild
-  höchstens eine (der Tastaturcontroller des RefEmu hält 10 ms Abstand). Gegenproben lokal: Seitenzustand nicht übernommen → rot
+  aufgestellten Roboter; im Kampf von Woche 4 nehmen ihn die Computer als Ziel, `150F:07C2` läuft dort 1476-mal (#350; Woche 2:
+  kein Ziel). Tasten der Roboterphase schreibt die Probe wie der Tastaturhandler `27C6:0043` am Ende des Rücklaufs (Tabelle,
+  `1158`, `115D`), je Bild höchstens eine; Esc ab Kampfbild 1500 bis zum Schleifenende `0EDE:00C9`. Gegenproben lokal: Seitenzustand nicht übernommen → rot
   (Woche 1, Bild); Effektnummern des Roboterkaufs `^ 1` → rot (Woche 0, Aufruf 18, Tonbefehl, #327).
 - Kampfende `37C7` und Feldanimation entstehen in den Probepartien nicht von selbst (kein Mensch trifft einen Roboter, kein
   Feldvorgang `1E7E:09FD` gelingt); sie kommen als Orakelzustand (`Script.Inject`, beide Seiten am Ende eines Rücklaufs).

@@ -234,9 +234,10 @@ public class HostWholeGameFrameDifferentialTests
     /// <see cref="Whole_game_with_the_robot_battle_runs_frame_by_frame_to_the_teardown"/>, then F7 opens the settings and F6
     /// raises the robot cycle to 2 (192D:0CE7; call 18 in weeks 0, 2 and 4). From the battle of each call 18 to its end player 1
     /// is a human (cursor keys, <c>TakeOver</c>) in the robot his computer bought and placed: he enters with fire,
-    /// drives with keys drawn from a fixed seed (<see cref="RobotPhaseFrameHarness.Fighter"/>) and presses Esc for
-    /// one frame at battle frame 1500 (one key event per frame). The computers find him as a target, so the move choice 150F:07C2 runs under 06E4 in every battle with him. Every
-    /// frame of weeks 0 to 4 up to the teardown and the program's exit is equal to the RefEmu as in the first probe.
+    /// drives with keys drawn from a fixed seed (<see cref="RobotPhaseFrameHarness.Fighter"/>) and holds Esc from
+    /// battle frame 1500 until the loop has ended (one key event per frame). In the battle of week 4 the computers take him
+    /// as a target, and the move choice 150F:07C2 runs under 06E4 in most of its frames (#350). Every frame of weeks 0 to 4
+    /// up to the teardown and the program's exit is equal to the RefEmu as in the first probe (about 13 minutes).
     /// </summary>
     [GameDataFact]
     public void Whole_game_with_a_fighting_human_in_cycle_2_runs_frame_by_frame_to_the_teardown()
@@ -251,7 +252,8 @@ public class HostWholeGameFrameDifferentialTests
         _out.WriteLine($"battles {r.Battles}, calls of 150F:07C2 per battle {string.Join(", ", r.Moves!)}, take-overs {r.TakeOvers}");
         Assert.True(r.TakeOvers >= 2, $"the human took over {r.TakeOvers} times");
         Assert.Equal(r.TakeOvers, r.Battles);
-        Assert.All(r.Moves!, n => Assert.True(n > 0, "a battle with the human without a move choice 150F:07C2"));
+        // measured against the RefEmu: week 2 0 calls (no computer takes him as a target), week 4 1476
+        Assert.True(r.Moves!.Max() > 1000, "no battle with the move choice 150F:07C2 in most of its frames");
     }
 
     /// <summary>Main menu keys of cycle 2: as <see cref="RobotMenuKeys"/>, then settings (F7), robot cycle + 1 (F6), RETURN, RETURN.</summary>
@@ -399,7 +401,7 @@ public class HostWholeGameFrameDifferentialTests
         byte? held = null;
         // the robot phase (RobotGame): the human walks with RobotPhaseFrameHarness.ExitWalker; pages flipped by 1C68 (its pass)
         int flips = 0, battleFrame = -1, played = 0, battles = 0, takeOvers = 0;
-        bool escSent = false;
+        bool loopEnded = false;
         (byte IsComputer, byte Control)? taken = null;
         var moves = new List<int>(); // calls of the move choice 150F:07C2 per battle (#350)
         void SetBoth(int offset, byte value)
@@ -422,6 +424,7 @@ public class HostWholeGameFrameDifferentialTests
                 moves.Add(0);
             });
             m.AddCodeHook(p.Segment(0x150F), 0x07C2, _ => moves[^1]++);
+            m.AddCodeHook(p.Segment(0x0EDE), 0x00C9, _ => loopEnded = true);
         }
         bool targetSet = false, f10Down = false, f10Up = false, ended = false, keyWait = false;
         int lastWeek = 0, lastStep = WeekSteps.ReportCall;
@@ -525,7 +528,7 @@ public class HostWholeGameFrameDifferentialTests
                 {
                     played = phase.Played;
                     battleFrame = -1;
-                    escSent = false;
+                    loopEnded = false;
                     walker = new RobotPhaseFrameHarness.ExitWalker(0, robots.Fight);
                 }
                 if (phase.Parts.Count > 0 && phase.Parts[^1].Part == Traders.Core.Robots.Phase.RobotPhasePart.Battle) battleFrame++;
@@ -557,13 +560,12 @@ public class HostWholeGameFrameDifferentialTests
                     held = null;
                 }
                 var ds = new Dgroup(p.DataSegment()[..DgroupLayout.Size]);
-                // Esc from frame EscAt of the battle on instead of the other keys, for one frame only (the pass that reads it ends
-                // the loop), so that no key is down when call 18 returns (the end screens of call 19 may take a key late)
-                if (robotDown.Contains(EscKey)) escSent = true;
+                // Esc from frame EscAt of the battle on instead of the other keys, until the loop has ended (0EDE:00C9, the last
+                // frame 21FD:0665 follows), so that no key is down when call 18 returns
                 var want = new HashSet<byte>();
                 if (robots.Fight?.EscAt is int esc && battleFrame >= esc)
                 {
-                    if (!escSent) want.Add(EscKey);
+                    if (!loopEnded) want.Add(EscKey);
                 }
                 else if (walker.Key(ds, flips, frame, battleFrame) is { } wk) want.Add(wk);
                 // one key event per frame (the host counts at most one make per frame as the original's last make DS:1158)
