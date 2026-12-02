@@ -176,7 +176,7 @@ Original wird `37AA` vor jedem Zugriff neu gelesen und jeder Index 16-bittig geb
   `1B83`: 0, 1 und 4 Ziehungen; `189C`: Explosion, Marke neu, Suche, Mine gelegt).
 - `CombatHitsGameDifferentialTests.cs` (Mehrrundenprobe): Zustände am Einsprung von `0BEF`, `0FA1`, `1D26`, `189C`, `11DA`, `12E8`,
   `136C`, `141A`, `1B83` aus einer echten Partie (`CombatHitsGame`: Standardpartie, Roboterkampf eingeschaltet, Zyklus 2/1 im
-  Wechsel, vier Kämpfe in den Wochen 1–4, je Routine und Woche höchstens 60 Zustände als Stichprobe) im Gleichschritt mit dem
+  Wechsel, Kampf für Kampf bis mindestens vier Kämpfe mit Schüssen in beiden Zyklen vorliegen – in der Standardpartie enden die Kämpfe der Wochen 1–3 nach einem Durchlauf ohne Schuss –, je Routine und Woche höchstens 60 Zustände als Stichprobe) im Gleichschritt mit dem
   Original; dieselben Zustände auch mit dem Schützen bzw. allen vier Spielern als Mensch (`IsComputer` = 0).
 - Gegenproben (lokal, Mutation des Ports → rot): ohne Mindestanteil 20 % in `141A`, ausgelassene y-Ziehung in `1B83`,
   `37C7` Bit 1 nicht gesetzt in `136C`, Schrittgrenze `> 16` als `≥ 16` in `11DA`. Die Reihenfolge `1D26` vor `189C` je Spieler

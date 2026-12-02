@@ -7,7 +7,8 @@ namespace Traders.Tests.Robots.Combat.Hits;
 
 /// <summary>
 /// Multi-round probe of lane treffer (finding docs/routines/0EDE_0BEF_treffer.md): the hit routines on data segments from a
-/// real game recorded by <see cref="CombatHitsGame"/> (four battles in weeks 1..4, cycles 1 and 2, all players computers).
+/// real game recorded by <see cref="CombatHitsGame"/> (at least four battles with shots, cycles 1 and 2, all players
+/// computers).
 /// Each state is replayed with <see cref="CombatHitsHarness"/>: the original routine (direct far call with the recorded
 /// arguments) and the port run on it; data segment, DS:10D2, draws, AL and the sound and drawing calls must match. The human
 /// probe replays the same states with players switched to human (IsComputer = 0): one with the shooter p human, one with all
@@ -54,16 +55,15 @@ public class CombatHitsGameDifferentialTests(ITestOutputHelper output)
         var captures = CombatHitsGame.Recorded.Value;
         foreach (var c in captures) Replay(h, c, Label(c));
 
-        // Coverage: four battles (weeks 1..4) with the mine clock of every player and shots in each, both cycles, the
-        // explosion's fade-out (a battle may end before an explosion fades, so not required per week).
+        // Coverage: at least four battles with shots, both cycles, the mine clock of every player in each of them, and the
+        // explosion's fade-out (a battle may end before an explosion fades, so not required per battle).
         string summary = string.Join(", ", captures.GroupBy(c => (c.Entry, c.Week)).OrderBy(g => g.Key)
             .Select(g => $"{g.Key.Entry:X4}/w{g.Key.Week}:{g.Count()}"));
-        for (int w = 1; w <= CombatHitsGame.LastWeek; w++)
-        {
-            Assert.True(captures.Any(c => c.Entry == 0x0BEF && c.Week == w), $"no shot in week {w}: {summary}");
+        var battles = captures.Where(c => c.Entry == 0x0BEF).Select(c => c.Week).Distinct().ToList();
+        Assert.True(battles.Count >= CombatHitsGame.Battles, $"battles with shots {battles.Count}: {summary}");
+        foreach (int w in battles)
             for (int pl = 0; pl < 4; pl++)
                 Assert.True(captures.Any(c => c.Entry == 0x189C && c.Week == w && c.Player == pl), $"no 189C of {pl} in week {w}: {summary}");
-        }
         Assert.True(captures.Any(c => c.Entry == 0x0FA1), $"fade-out: {summary}");
         Assert.True(captures.Any(c => c.Entry == 0x0BEF && c.Cycle == 1), $"cycle 1: {summary}");
         Assert.True(captures.Any(c => c.Entry == 0x0BEF && c.Cycle == 2), $"cycle 2: {summary}");
