@@ -152,17 +152,35 @@ haben schon einen Namen; nur hier geschrieben sind `072F`, `2C12`, `0733`, `0737
 
 ## C#-Umsetzung
 
-Teil 2: `src/Traders.Core/Robots/Combat/Hits/` (Namensraum `Traders.Core.Robots.Combat.Hits`), `public static` auf `Dgroup`
-(+ `OriginalRandom` für `1B83`, `12E8`, `1039`), Zeichen- und Tonanteile als Befehlsliste an den Aufrufer; `[ORIGINAL]` je Routine.
+`src/Traders.Core/Robots/Combat/Hits/` (Namensraum `Traders.Core.Robots.Combat.Hits`): `CombatHits` mit je einer
+`public static`-Methode auf `Dgroup` und `[ORIGINAL]`-Marker je Routine – `Fly` (`0BEF`), `StraightShot` (`0C0D`), `Rocket`
+(`0DC7`), `FadeExplosion` (`0FA1`), `Bounds` (`1007`), `Proximity` (`1039`), `CellHit` (`11DA`), `Reach` (`12E8`), `RobotHit`
+(`136C`), `Loot` (`141A`), `RemoveMarker` (`167B`), `CountDownCooldown` (`1D26`), `Mines` (`189C`), `Explode` (`1B83`), `MineCell`
+(`1E7E:08B5`). `OriginalRandom` nehmen die Routinen, die (auch über Gerufene) ziehen. Ton und Zeichnen gehen als `HitCommand`-Liste
+(Arten `Sound`, `FillRect`, `Blit8`, `MaskedBlit`, `Text`, `CellText`, `Number`, `Money`, Argumente in der Reihenfolge des
+Originals) an den Aufrufer; Befehle der gerufenen Hilfen (`CombatCommand`, `FieldCommand`, `LineupEvent`) werden in diese Liste
+übernommen. Gerufen, nicht nachgebaut: `CombatHelpers` (`235F`, `1851`, `09C3`, `1AAC`, `1D67`, `23AA`, `1E7E:08D3`/`0E21`),
+`CombatAi.React`/`DropTarget` (`150F:1774`/`1736`), `FieldCells` (`1E7E:083F`/`088D`/`08F1`/`0DB3`), `Lineup.ClearPanel`
+(`0535:095C`), `LongMath` (LXMUL/LDIV). Neue Felder in `HitsLayout.cs` und `DATENLAYOUT.md` („Runde 11, Spur `treffer`“). Wie im
+Original wird `37AA` vor jedem Zugriff neu gelesen und jeder Index 16-bittig gebildet.
 
 ## Prüfung
 
-Teil 2: `[DIFFERENTIAL]`-Test je Routine gegen den RefEmu (`OriginalProgram.Call`), Datensegment, `DS:10D2` und Befehlsliste
-gleich; Orakelzustände aus echten Partien (mindestens vier Kämpfe, Mensch und Computer, Zyklus 1 und 2) und gezielte Fälle:
-Treffer (Nähe, Zelle Art 5), Fehlschuss, Reichweite 0 mit freier und belegter Zelle, Rand (x 25/26, y 0/1/24/25), Rakete
-(Wende bei ±10, `3424` = 400, letzte Rakete), Marke Art 4, Hindernis Art ≥ 8 und Art 7, Beute mit kleinem Anteil (Mindestwerte
-20/4) und negativem Vorrat, Mine in allen drei Takten, `1B83` mit beiden Zufallszweigen. Gegenproben des Plans: Schaden ohne
-Untergrenze, `189C` vor `1D26`, Ziehung in `1B83` ausgelassen, `37C7` Bit 1 nicht gesetzt → rot.
+- `tests/Traders.Tests/Robots/Combat/Hits/CombatHitsDifferentialTests.cs`: `[DIFFERENTIAL]` je Routine gegen den RefEmu
+  (`CombatHitsHarness`: `LoadOnly`, direkter Far-Call; Ton `21A7:0054` und die Zeichenroutinen `0A96:04D7`/`0311`/`013B`/`0525`/
+  `057A`/`05FB`, `0A69:0090` durch `retf` ersetzt und mit Argumenten aufgezeichnet, alle gerufenen Routinen der anderen Spuren
+  laufen im Original). Verglichen: Datensegment `0`…`DgroupLayout.Size` mit `DS:10D2`, Zahl der Ziehungen (`21FD:01BA`), AL und
+  die Ton- und Zeichenaufrufe. Ein Bild (`21FD:051F`, `0D73:00D3`, `0A96:06A8`) würde als Aufruf „Frame“ den Vergleich brechen –
+  keine Routine wartet auf ein Bild (belegt). Zufällige Kampfzustände je Fall (`new Random(seed + n)`) mit den Fällen oben; jeder
+  Test prüft, dass seine Zweige erreicht wurden (z. B. `11DA`: Halt, Roboterzelle mit Beute, Marke, Hindernis, leere Zelle;
+  `1B83`: 0, 1 und 4 Ziehungen; `189C`: Explosion, Marke neu, Suche, Mine gelegt).
+- `CombatHitsGameDifferentialTests.cs` (Mehrrundenprobe): Zustände am Einsprung von `0BEF`, `0FA1`, `1D26`, `189C`, `11DA`, `12E8`,
+  `136C`, `141A`, `1B83` aus einer echten Partie (`CombatHitsGame`: Standardpartie, Roboterkampf eingeschaltet, Zyklus 2/1 im
+  Wechsel, vier Kämpfe in den Wochen 1–4, je Routine und Woche höchstens 60 Zustände als Stichprobe) im Gleichschritt mit dem
+  Original; dieselben Zustände auch mit dem Schützen bzw. allen vier Spielern als Mensch (`IsComputer` = 0).
+- Gegenproben (lokal, Mutation des Ports → rot): ohne Mindestanteil 20 % in `141A`, ausgelassene y-Ziehung in `1B83`,
+  `37C7` Bit 1 nicht gesetzt in `136C`, Schrittgrenze `> 16` als `≥ 16` in `11DA`. Die Reihenfolge `1D26` vor `189C` je Spieler
+  prüft Spur 0 im Kampfbild (`00F1`).
 
 **Grenzfälle für den Port:** Divisionen runden gegen 0 (negative Lagen in `0C0D`); `1007` lässt x = 0 und 25 zu, y nur 1…24;
 `1039`-Ergebnis in `0C0D` verworfen, in `0DC7` genutzt; `0C0D` liest die Richtung als Byte, `1039` als Wort (Rest mit Vorzeichen,
