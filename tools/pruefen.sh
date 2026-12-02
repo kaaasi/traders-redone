@@ -50,7 +50,9 @@ if [ "$QUERY" -eq 1 ]; then
   protokolle=$(grep -m1 -E '^Protokolle: ' "$STAND/lauf.log" | sed 's/^Protokolle: //')
   if [ -n "$protokolle" ] && ls "$protokolle"/test-*.txt >/dev/null 2>&1; then
     for t in "$protokolle"/test-*.txt; do
-      echo "  $(basename "$t" .txt): $(grep -c -E '^\s*Passed ' "$t") bestanden, $(grep -c -E '^\s*Failed ' "$t") fehlgeschlagen bisher"
+      # Result lines only ("Passed <name> [<time>]", "Failed <name> [<time>]"); other console lines that start with "Failed " (a
+      # PulseAudio message without an audio device, #328) are no failed tests. The final table reads the TRX files.
+      echo "  $(basename "$t" .txt): $(grep -c -E '^\s*Passed .*\[[^]]*\]$' "$t") bestanden, $(grep -c -E '^\s*Failed .*\[[^]]*\]$' "$t") fehlgeschlagen bisher"
     done
   fi
   if [ -n "$ende" ]; then
@@ -158,7 +160,7 @@ PY
   elif [ "$soll" -eq 1 ]; then
     [ "$rc" -ne 0 ] || fehler "$name lief grün – Originaldaten-Tests laufen ohne Daten still leer"
   else
-    [ "$rc" -eq 0 ] || { grep -E -A1 "^\s*Failed [A-Za-z]" "$log" | head -30; fehler "$name"; }
+    [ "$rc" -eq 0 ] || { grep -E -A1 "^\s*Failed .*\[[^]]*\]$" "$log" | head -30; fehler "$name"; }
   fi
   local marke=""; [ "$abgebrochen" -eq 1 ] && marke=" – **abgebrochen**"
   ZEILEN_TAB+=("| $name$marke | $np | $nf | $ns |")

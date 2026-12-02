@@ -52,12 +52,19 @@ public sealed class HostSettingsNewGameDifferentialTests
 
     private static Press[] Keys(string scenario) => scenario == "lowest-target" ? LowestTarget : SettingsOnly;
 
-    /// <summary>What a side leaves at call 3 of week 0.</summary>
-    private sealed record Outcome(byte[] Ds, uint SeedAtNewGame, uint Seed, int PassesAfterAnchor);
+    /// <summary>
+    /// What a side leaves at call 3 of week 0. <c>PassRetraces</c>: for every main menu pass from the second on, the retrace
+    /// waits since the second pass (the pass's random(1) at 192D:0345 comes before the next wait, so the host frame that makes
+    /// it starts at the same count), i.e. the retrace beat of the settings menu, its redraw and the passes after it
+    /// exactly (#307: the pass count alone leaves up to two retraces unseen).
+    /// </summary>
+    private sealed record Outcome(byte[] Ds, uint SeedAtNewGame, uint Seed, int PassesAfterAnchor, int[] PassRetraces);
 
     /// <summary>
     /// [DIFFERENTIAL] 192D:0A05 – keys timed in retraces: passes, random state before 0E31:0003, land quality and the data
-    /// segment at the week report equal (before #296 was traced, the probe saw DS:45DE original 00, host 02 here).
+    /// segment at the week report equal (before #296 was traced, the probe saw DS:45DE original 00, host 02 here). The retrace
+    /// beat is exact: the retraces at every main menu pass are the original's, so a retrace more or less in the settings menu
+    /// or its redraw shows (#307; a pass lasts two retraces, so the pass count alone did not).
     /// </summary>
     [GameDataTheory]
     [MemberData(nameof(Scenarios))]
@@ -67,6 +74,9 @@ public sealed class HostSettingsNewGameDifferentialTests
         var (original, compared) = RunOriginal(presses, wallClock: false);
         var host = RunHost(presses);
         Assert.Equal(original.PassesAfterAnchor, host.PassesAfterAnchor);
+        Assert.True(original.PassRetraces.SequenceEqual(host.PassRetraces),
+            $"{scenario}: retraces at the main menu passes since pass 2: original [{string.Join(", ", original.PassRetraces)}], " +
+            $"host [{string.Join(", ", host.PassRetraces)}]");
         Assert.True(original.SeedAtNewGame == host.SeedAtNewGame,
             $"{scenario}: DS:10D2 at 0E31:0003 original {original.SeedAtNewGame:X8}, host {host.SeedAtNewGame:X8}");
         Assert.True(original.Ds.AsSpan(DgroupLayout.FieldQuality, 54).SequenceEqual(host.Ds.AsSpan(DgroupLayout.FieldQuality, 54)),
@@ -111,6 +121,7 @@ public sealed class HostSettingsNewGameDifferentialTests
         var p = OriginalProgram.Start(Dir, ProgramStartDifferentialTests.Options(ProgramStartDifferentialTests.ReferenceStart));
         var m = p.Machine;
         int passes = 0, retraces = 0, anchor = -1, anchorPasses = 0;
+        var passRetraces = new List<int>();
         uint seedAtNewGame = 0;
         var down = new Dictionary<byte, int>();
         void SetKey(byte sc, byte v) => p.WriteByte((ushort)(DgroupLayout.KeyState + sc), v);
@@ -118,9 +129,15 @@ public sealed class HostSettingsNewGameDifferentialTests
         m.AddCodeHook(menu, 0x0345, mm =>
         {
             passes++;
-            if (passes != 2) return;
+            if (passes < 2) return;
+            if (passes > 2)
+            {
+                passRetraces.Add(retraces - anchor);
+                return;
+            }
             anchorPasses = passes;
             anchor = retraces;
+            passRetraces.Add(0);
             if (wallClock)
                 foreach (var press in presses) mm.ScheduleKey(mm.Seconds + 0.001 + press.At / 70.0, press.Key, Hold / 70.0);
         });
@@ -166,7 +183,7 @@ public sealed class HostSettingsNewGameDifferentialTests
         m.Run(1);
         m.Run(8_000_000_000, mm => mm.Cpu.Cs == p.Segment(SegRetrace) && mm.Cpu.IP == RetraceEntry);
         Assert.True(m.Cpu.Cs == p.Segment(SegRetrace) && m.Cpu.IP == RetraceEntry, "original: no retrace in the week report");
-        return (new Outcome(p.DataSegment(), seedAtNewGame, p.RandomState, passes - anchorPasses), compared);
+        return (new Outcome(p.DataSegment(), seedAtNewGame, p.RandomState, passes - anchorPasses, [.. passRetraces]), compared);
     }
 
     /// <summary>The host up to its week report of week 0; keys from the second pass on by its retraces (one frame each).</summary>
@@ -179,6 +196,7 @@ public sealed class HostSettingsNewGameDifferentialTests
         int Passes() => host.Menu.Menu?.RandomCalls.Count(c => c.Argument == 1) ?? 0;
         var held = new Dictionary<byte, int>();
         int anchor = -1, passesAtAnchor = 0, passesAtStart = -1;
+        var passRetraces = new List<int>();
         uint seedAtNewGame = 0;
         long f = 0;
         for (; ; f++)
@@ -189,6 +207,8 @@ public sealed class HostSettingsNewGameDifferentialTests
             var menuBefore = host.Menu.Menu;
             int callsBefore = menuBefore?.RandomCalls.Count ?? 0;
             host.Frame(f, held.Keys.ToArray());
+            // the passes started in this frame (the second sets the anchor below): the retraces made before the frame
+            while (anchor >= 0 && passRetraces.Count < Passes() - 1) passRetraces.Add(before - anchor);
             // the frame in which the menu (step 8) ends and the new game (step 9) runs: the seed before 0E31:0003 is the seed
             // before the frame advanced by the menu's random calls of this frame (every random(n), n ≠ 0, is one step of 21FD:01BA)
             if (passesAtStart < 0 && step <= NewGameStep && host.Machine.NextStep > NewGameStep)
@@ -202,11 +222,19 @@ public sealed class HostSettingsNewGameDifferentialTests
             }
             if (host.Machine.WeekMachine is { NextStep: WeekSteps.ReportCall, Status: PhaseStatus.Waiting }) break;
             int made = host.Retraces.Count - before;
-            if (anchor < 0 && Passes() >= 2) { anchor = before; passesAtAnchor = 2; }
+            if (anchor < 0 && Passes() >= 2)
+            {
+                anchor = before;
+                passesAtAnchor = 2;
+                passRetraces.Add(0);
+            }
             if (anchor < 0) continue;
             if (made == 0)
             {
-                held.Clear(); // a poll frame: the menu waits for the release of a handled key
+                // a poll frame: the menu waits for the release of a handled key; without a key held a core wait that the scene
+                // does not answer with a retrace (a retrace the original does not have) would pass here unseen (#307, M1)
+                Assert.True(held.Count > 0, $"host frame {f}: a wait without a retrace and without a key held");
+                held.Clear();
                 continue;
             }
             int r = host.Retraces.Count - 1 - anchor;
@@ -216,7 +244,8 @@ public sealed class HostSettingsNewGameDifferentialTests
         }
         Assert.True(host.Machine.WeekMachine is { NextStep: WeekSteps.ReportCall, Status: PhaseStatus.Waiting, Week: 0 }, "host did not reach the week report");
         host.Frame(f + 1, []); // the first frame of the week report
-        return new Outcome(host.Core.Bytes.ToArray(), seedAtNewGame, host.Core.U32(DgroupLayout.RandomSeed), passesAtStart - passesAtAnchor);
+        return new Outcome(host.Core.Bytes.ToArray(), seedAtNewGame, host.Core.U32(DgroupLayout.RandomSeed), passesAtStart - passesAtAnchor,
+            [.. passRetraces]);
     }
 
     /// <summary>Data segment ranges compared: all but the loader's bytes and <see cref="ProgramHostTests.Ignored"/>.</summary>
