@@ -831,8 +831,8 @@ Schreibbefehlen aller 115 Routinen der Hülle ab `0EDE:0009` und `0535:06CE` (`t
 ## Runde 11, Spur `kampf-ki` (Kampf-KI `150F`)
 
 Befund [`150F_0000_kampf_ki.md`](../routines/150F_0000_kampf_ki.md); Namen (vorläufig) in
-`src/Traders.Core/Ai/Combat/CombatAiLayout.cs`. Felder, die auch der Kampf `0EDE` schreibt (`4BBA`, `43C6`, `45C0` u. a.), legt
-Spur `zug` im gemeinsamen Kampfzustand an; die Namen hier sind nur lokal. Beleg:
+`src/Traders.Core/Ai/Combat/CombatAiLayout.cs`. Felder des gemeinsamen Kampfzustands (Spur `zug`, #333: `3D14` `RobotIndex`,
+`4BBA` `Robot4BBA`, `43C6` `Robot43C6`, `45C0` `Robot45C0`) nutzt die KI unter diesen Namen. Beleg:
 `tests/Traders.Tests/Ai/Combat/CombatAiTargetsDifferentialTests.cs`.
 
 | Offset | Typ | Name | Bedeutung (vermutet) | Beleg |
@@ -840,11 +840,24 @@ Spur `zug` im gemeinsamen Kampfzustand an; die Namen hier sind nur lokal. Beleg:
 | `3CE2` | B[4] | `AttackTarget` | Angriffsziel, FFh keins | G – `150F:18F1`, `1774`, `000B` |
 | `3DC7` | B[4] | `Threat` | Spieler, dem geantwortet wird, FFh keiner | G – `150F:1BFE`, `1774`, `000B` |
 | `455C` | B[4] | `Goal` | 0 Angriff, 1 Antwort, 2 keins | G – `150F:18A0`, `18F1`, `1BFE` |
-| `3D14` | B[4] s | `Aim` | auf wen der Roboter zielt | G – `150F:18F1`, `1BFE` (gelesen) |
 | `2DD4` | B | `CommonTarget` | gemeinsames Ziel zu Kampfbeginn, FFh keins | G – `150F:004C`, `18F1` |
-| `4BBA`, `3480`, `48E4`, `43C6`, `37C8` | B[4] | `Order…` | Auftragsfächer, FFh leer (Verteiler `150F:07C2`) | G – `150F:000B`, `1774` |
-| `3CCD`, `4BA4`, `37AB`, `45C0` | B[4] | `Order…` | Auftragszustand, `000B` setzt 0, 0, 0, 1 | G – `150F:000B` |
+| `3480`, `48E4`, `37C8` | B[4] | `Order…` | Auftragsfächer, FFh leer (Verteiler `150F:07C2`) | G – `150F:000B`, `1774` |
+| `3CCD`, `4BA4`, `37AB` | B[4] | `Order…` | Auftragszustand, `000B` setzt 0, 0, 0, 1 | G – `150F:000B` |
 | `0800` | B[4] | `Alerted` | 1 nach Übernahme einer Bedrohung (`1774`) | G – `150F:1774` |
+
+Teil 2 (`004C`, `06E4` mit Verteiler `07C2`; Beleg zusätzlich `CombatAiMovesDifferentialTests.cs`,
+`CombatAiGameDifferentialTests.cs`). Die Felder des Roboters (`4BE2`/`4BEA`, `375C`/`3764`, `43E6`, `2EA8`, `3CE8`, `3C98`,
+`3488`, `3D1A`) liest die KI nur, unter den Namen der Spur `zug` in `DgroupLayout.cs`; `37C3` unter `ControlReader.Bits`.
+
+| Offset | Typ | Name | Bedeutung (vermutet) | Beleg |
+|---|---|---|---|---|
+| `43CA`, `3484`, `48E8` | B[4] | `Order43CA`, `Order3484`, `Order48E8` | y zu den Auftragsfächern `43C6`, `3480`, `48E4` | G – `150F:0844`, `15F2`, `15AB` |
+| `2DD0`, `2DCC` | B[4] | `ThreatFire`, `ThreatMove` | `0DEC`: feuern bzw. gehen, solange `0800` zählt | G – `150F:0DEC` |
+| `0804` | B[8] | `CellDirection` | Richtung zur Mitte der Planzelle nach Lage des Roboters darin (Ladebild) | G – `150F:11E9` |
+| `080C`, `0814` | B[8] s | `HeadingBase`, `HeadingStep` | Grundrichtung und Schritt je Oktant (Ladebild) | G – `150F:12CF` |
+| `081C`, `0824` | W[4] | `CornerCellX`, `CornerCellY` | Feldzelle der Ecke des Spielers (Lowbyte gelesen) | G – `150F:140E` |
+| `06BA` | B[4] | `RangeByDirection` | Reichweite nach Richtung mod 4 | G – `150F:1644` |
+| `06DC`, `06EC` | B[16] s | `DirectionStepX`, `DirectionStepY` | Schritt der 16 Richtungen | G – `150F:1644` |
 
 ## Runde 11, Spur `treffer` (Schüsse, Treffer und Explosion `0EDE`)
 
