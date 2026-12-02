@@ -95,6 +95,17 @@ def findings():
 
 EXCEPTION_LIST = re.compile(r"Ausnahmeliste", re.IGNORECASE)
 EXCEPTION_TEST = re.compile(r"Test:\s*`([A-Za-z_][A-Za-z0-9_]*)`")
+# A test method: a [Fact]/[Theory]/[GameDataFact]/[GameDataTheory] attribute line, further attribute or comment lines, then the
+# declaration (helpers without such an attribute are no tests, #321).
+ATTRIBUTE = r"\[[^\]\n]*\]"
+TEST_METHOD = re.compile(
+    r"\[(?:Fact|Theory|GameDataFact|GameDataTheory)\b[^\]\n]*\](?:\s*" + ATTRIBUTE + r"|\s*//[^\n]*)*"
+    r"\s*(?:\w+\s+)*?(?:void|Task)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(")
+
+
+def test_method_names(text):
+    """Names of the test methods in C# source text (see TEST_METHOD)."""
+    return set(TEST_METHOD.findall(text))
 
 
 def exception_list_warnings(lines_by_file=None, test_names=None):
@@ -103,8 +114,9 @@ def exception_list_warnings(lines_by_file=None, test_names=None):
         lines_by_file = {f.name: f.read_text(encoding="utf-8").splitlines()
                          for f in sorted((ROOT / "docs/routines").glob("*.md")) if not f.name.startswith("_")}
     if test_names is None:
-        text = "\n".join(f.read_text(encoding="utf-8", errors="replace") for f in (ROOT / "tests").rglob("*.cs"))
-        test_names = set(re.findall(r"\b(?:void|Task)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", text))
+        text = "\n".join(f.read_text(encoding="utf-8", errors="replace") for f in (ROOT / "tests").rglob("*.cs")
+                         if "bin" not in f.parts and "obj" not in f.parts)
+        test_names = test_method_names(text)
     warnings = []
     for name, lines in lines_by_file.items():
         for n, line in enumerate(lines, 1):
@@ -126,6 +138,13 @@ def exception_list_self_check(errors):
     if [w.split(": ", 1)[1].split(" ")[0] for w in got] != ["Ausnahmeliste", "Ausnahmeliste"] or len(got) != 2 \
             or ":1:" not in got[0] or ":2:" not in got[1]:
         errors.append(f"Selbsttest der Ausnahmelisten-Prüfung: unerwartetes Ergebnis {got}")
+    # only attributed methods count as tests: a helper with the same shape does not (#321)
+    source = ("public class T {\n  [Fact]\n  public void A() {}\n  [GameDataTheory]\n  [MemberData(nameof(X))]\n"
+              "  // note\n  public async Task B(int i) {}\n  [Theory, MemberData(nameof(X))] public void C(int i) {}\n"
+              "  private static void Helper() {}\n  public Task Other(int x) { return null; }\n}\n")
+    names = test_method_names(source)
+    if names != {"A", "B", "C"}:
+        errors.append(f"Selbsttest der Testnamensuche: erwartet A, B, C, erhalten {sorted(names)}")
 
 
 def scan(tag: str, pattern: re.Pattern, files, errors):
