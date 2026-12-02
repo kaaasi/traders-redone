@@ -52,4 +52,72 @@ public static class CombatAiLayout
 
     /// <summary>byte[4], set to 1 by 1774 when p takes up the threat of the current player.</summary>
     public const int Alerted = 0x0800;
+
+    // ---- part 2 (150F:004C, 06E4 and the dispatcher 07C2 with its callees) ----
+
+    /// <summary>byte[4], control bits of the computer for this battle frame (06E4 clears them): 1, 2 turn, 4 move, 8 board, 10h fire (tentative).</summary>
+    public const int Control = 0x37C3;
+
+    /// <summary>byte[4], y of the order slot <see cref="Order43C6"/> (x).</summary>
+    public const int Order43CA = 0x43CA;
+
+    /// <summary>byte[4], y of the order slot <see cref="Order3480"/> (x); written by 15F2.</summary>
+    public const int Order3484 = 0x3484;
+
+    /// <summary>byte[4], y of the order slot <see cref="Order48E4"/> (x); written by 15AB.</summary>
+    public const int Order48E8 = 0x48E8;
+
+    /// <summary>byte[4], 0DEC: the threat is in range and 4BBA[p] ≠ 0 (fire while the counter <see cref="Alerted"/> runs).</summary>
+    public const int ThreatFire = 0x2DD0;
+
+    /// <summary>byte[4], 0DEC: 1 when <see cref="ThreatFire"/> is 0 (move while the counter <see cref="Alerted"/> runs).</summary>
+    public const int ThreatMove = 0x2DCC;
+
+    /// <summary>word[4], field cell x of the robot (same offset as the shared battle state of lane zug).</summary>
+    public const int RobotCellX = 0x4BE2;
+
+    /// <summary>word[4], field cell y of the robot.</summary>
+    public const int RobotCellY = 0x4BEA;
+
+    /// <summary>word[4], robot x in tenths of a pixel.</summary>
+    public const int RobotX10 = 0x375C;
+
+    /// <summary>word[4], robot y in tenths of a pixel.</summary>
+    public const int RobotY10 = 0x3764;
+
+    /// <summary>word[4], facing of the robot 0…0Fh.</summary>
+    public const int RobotDirection = 0x43E6;
+
+    /// <summary>word[4], shot state (0 none).</summary>
+    public const int ShotState = 0x2EA8;
+
+    /// <summary>word[4], laser cooldown (0 ready).</summary>
+    public const int LaserCooldown = 0x3CE8;
+
+    /// <summary>dword[4], frame counter of the robot (compared with 1, 25 and 50 here).</summary>
+    public const int Robot3C98 = 0x3C98;
+
+    /// <summary>byte, bit PlayerBits[p] per robot still in the battle.</summary>
+    public const int BattleAlive = 0x3488;
+
+    /// <summary>word, counter of the battle loop (06E4: new target choice when divisible by 50).</summary>
+    public const int BattleCountdown = 0x3D1A;
+
+    /// <summary>byte[8], direction towards the centre of a plan cell by the position (x mod 3 + 3·(y mod 3), centre left out) of the robot in it (11E9).</summary>
+    public const int CellDirection = 0x0804;
+
+    /// <summary>sbyte[8], base direction of the octant (12CF).</summary>
+    public const int HeadingBase = 0x080C;
+
+    /// <summary>sbyte[8], direction step of the octant for slopes above 250/1000 and 750/1000 (12CF).</summary>
+    public const int HeadingStep = 0x0814;
+
+    /// <summary>word[4] (low byte read), field cells x and y of the player's corner (140E).</summary>
+    public const int CornerCellX = 0x081C, CornerCellY = 0x0824;
+
+    /// <summary>byte[4], range of the weapon by direction mod 4 (1644).</summary>
+    public const int RangeByDirection = 0x06BA;
+
+    /// <summary>sbyte[16], step x and y of the 16 directions (1644).</summary>
+    public const int DirectionStepX = 0x06DC, DirectionStepY = 0x06EC;
 }
