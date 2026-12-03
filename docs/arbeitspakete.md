@@ -24,7 +24,7 @@ Erstreviews und Plan-Review Opus; Fixläufe nach Befund. **Nachschau** (Erfahrun
 | Abschnitt | Inhalt | Start |
 |---|---|---|
 | A | Spuren 0 `ton`, 1 `kampfbild`, 2 `auslieferung` parallel | nach Go; 0 und 2 sofort, 1 eine Stunde später (Nutzungslimit) |
-| B | Abschlussprüfung in fünf Prüfteilen P1–P5 (Reviews, kein Code) | P2, P3, P5 nach Go auf dem dann aktuellen `main` (zeitversetzt nach A); P1 nach Merge von Spur 0 und 2, P4 nach Merge von Spur 1 |
+| B | Abschlussprüfung in fünf Prüfteilen P1–P5 (Reviews, kein Code) | P2, P3 nach Go auf dem dann aktuellen `main` (zeitversetzt nach A); P1 und P5 nach Merge von Spur 0 und 2 (Orakel, Werkzeuge, R12P-7), P4 nach Merge von Spur 1 |
 | C | Fixläufe `fix/<thema>` für die Befunde aus A und B (P0–P2 je Befund bzw. je Thema, P3 gesammelt) | sobald Befunde vorliegen |
 | D | Gesamtreview Codex auf dem letzten Code-Head (`anhang.md` C, D); Auslieferung v0.9 als GitHub-Release mit Tag `v0.9` (F2 = B, Workflow aus Spur 2), Rundenabschluss; Hörvergleich H1–H7 im v0.9-Test des Nutzers (F3 = B) | nach C |
 
@@ -37,15 +37,18 @@ Erstreviews und Plan-Review Opus; Fixläufe nach Befund. **Nachschau** (Erfahrun
   Leitstelle (Nutzer 24.11.2026).
 - **`STATUS.md`:** den erzeugten Block nur schreiben, wenn `tools/abdeckung.py --check` sonst scheitert (Erfahrung R11: Doku-Konflikte
   je Merge); die Leitstelle erzeugt ihn beim Rundenabschluss neu.
-- Nur VGA. Keine neuen NuGet-Pakete. Keine abgeleiteten Daten (WAV-Mitschnitte, Bildabzüge, Spurdateien aus dem Original) in
+- **CI-Laufzeit** (R12P-3): Job `linux` braucht mit drei Läufen ≈ 47 min bei `timeout-minutes: 60` (`build.yml`). Jede Spur misst den
+  Zuwachs ihrer neuen Tests im CI-Lauf; Summe aller Spuren ≤ 5 min. Mehr nur nach Rücksprache mit der Leitstelle.
+- Nur VGA. Keine neuen NuGet-Pakete (Runtime- und Host-Packs für `dotnet publish -r …` gelten nicht als neue Pakete, R12P-9). Keine abgeleiteten Daten (WAV-Mitschnitte, Bildabzüge, Spurdateien aus dem Original) in
   dieses Repo; Hörproben und Messdateien nur lokal bzw. per PR im Referenz-Repo (`daten/<thema>`, nur Leitstelle/Nutzer).
 
 **Schnittstellen zwischen den Spuren:**
 
 | Was | Festlegung | zuständig |
 |---|---|---|
-| Versionsnummer | `0.9.0` als `<Version>` in `Directory.Build.props` (gemeinsame Datei, Begründung im PR); Anzeige im Host über `--version` und im Fenstertitel; Quelle nur die Assembly-Version | Spur 2 |
-| Host-Dateien | `src/Traders.App/Audio/**`, `src/Traders.App/Sound/**` nur Spur 0; `Program.cs`, `ProgramHost.cs`, `HostArguments.cs`, `HostGame.cs` (Titel) nur Spur 2. Braucht Spur 0 eine Änderung in `HostGame.cs` (Tonanbindung), nennt sie sie im PR; Integrationsfolge 2 → 0 | Spur 0/2 |
+| Versionsnummer | `0.9.0` als `<Version>` in `Directory.Build.props` (gemeinsame Datei, Begründung im PR); Anzeige im Host über `--version` und im Fenstertitel; Quelle nur die Assembly-Version. Release-Tag ausdrücklich `v0.9` (Workflow-Eingabe `tag`, nicht aus `<Version>` abgeleitet, R12P-2) | Spur 2 |
+| Host-Dateien | `src/Traders.App/Audio/**`, `src/Traders.App/Sound/**`, `src/Traders.App/Timing/**` und in `HostGame.cs` der Ton- und Taktteil (`Update`: Ticks, `MaxStep`, `_audio.Update()`) nur Spur 0; `Program.cs`, `ProgramHost.cs`, `HostArguments.cs` und in `HostGame.cs` nur der Fenstertitel Spur 2 (R12P-4). Integrationsfolge 2 → 0 | Spur 0/2 |
+| Host-Tontests | `tests/Traders.Tests/App/HostSoundTests.cs`, `HostSoundDifferentialTests.cs`, `HostSoundOplDifferentialTests.cs`, `TypewriterClicksTests.cs` nur Spur 0; übrige `tests/Traders.Tests/App/**` Spur 2 | Spur 0/2 |
 | Kampfbefund `docs/routines/0EDE_0009_kampf.md` | nur Spur 1 (#357, #359, Testverweise zu #360) | Spur 1 |
 | `docs/vorlagen/hoervergleich.md` | nur Spur 0 (Startbefehl und Standard „Roboterphase übersprungen“ veraltet seit R11 F1 = A; Prüfung offline vorbereiten) | Spur 0 |
 
@@ -57,22 +60,31 @@ Erstreviews und Plan-Review Opus; Fixläufe nach Befund. **Nachschau** (Erfahrun
 
 - **Teile:** (1) **Diagnose mit Beleg** (Schicht für Schicht, ohne Fix): die OPL-Folge des RefEmu vom Programmstart bis 110 s im
   Hauptmenü (ohne Eingabe, wie die Aufnahme) mit `traders-tools opl-wav` rendern und gegen die DOSBox-Aufnahme
-  `audio/dosbox-0.74-3/2026-11-28-programmstart-opl2.wav` (Referenz-Repo, `fetch-reference.sh` ggf. um `audio` ergänzen) messen –
+  `audio/dosbox-0.74-3/2026-11-28-programmstart-opl2.wav` (Referenz-Repo, `fetch-reference.sh` um `audio` ergänzen) messen –
   Verfahren wie im Hörvergleich (Einsatzzeit, Blöcke/Pausen, Raster 0,22/0,44 s, Tiefbereich unter 100 Hz und 100–300 Hz); dasselbe
   für die Schreibfolge des **Ports** (Kern-Effektmaschine/Treiber ohne Host) und für den **Host-Pfad** (`OplScheduler`, Zeitstempel
   je Schreibung, Rückstand/Neuverankerung) offline als WAV. Ergebnis je Befund HV-1–HV-3: zuständige Schicht (RefEmu-Takt/PIT und
   `int 08`/`int 64h`-Rate, `FxMusicDriver`/Effektmaschine/Stückwahl `0DFD:000D`/`218B:0094`, `Opl2` inkl. Rhythmusmodus `BDh`,
-  Host-Takt/Puffer) mit ausführbarer Probe; Messskript als Werkzeug unter `tools/` (Python, nur Standardbibliothek oder vorhandene
+  Host-Takt/Puffer, **übersprungene Code-Abfrage „INSERT COIN!“** (R4 F1 = B: Vorspann Stück 0 läuft im Original über Laden und
+  Code-Abfrage, `0DFD:02FE` → `218B:0094(0,0)`, danach Menü-Stück 1, `1777:015C`; R12P-5)) mit ausführbarer Probe; für den Host
+  zusätzlich eine Echtzeit-Logprobe (Leerlauf des Geräts, Neuverankerungen, Korrekturen, längstes Update-Intervall; R12P-6); Messskript als Werkzeug unter `tools/` (Python, nur Standardbibliothek oder vorhandene
   Pakete). Stimmt schon der gerenderte RefEmu nicht mit DOSBox, ist der RefEmu als Orakel für Ton zu prüfen (z. B. Zeitgeberrate) –
   Beleg aus `T.EXE`/`FXDRIVER` (Programmierung von PIT und Timer-Interrupt). (2) **Fix** je Schicht mit rotem Regressionstest
   vorher (Differenztest gegen den korrigierten RefEmu, Synthese-Test gegen Datenblattwerte, Scheduler-Test mit festen Zeitstempeln).
-  (3) **Abnahme-Messung:** Host-Pfad offline gerendert gegen DOSBox mit Grenzen im Befund (Einsatz ±0,5 s, keine Pause > 0,5 s ohne
-  Eingabe, Tiefbereich unter 100 Hz innerhalb 6 dB des Originals, Raster-Korrelation ≥ 0,7); als Werkzeugaufruf dokumentiert, nicht
+  (3) **Abnahme-Messung:** Host-Pfad offline gerendert gegen DOSBox mit Grenzen im Befund; alle Zeiten **relativ zu einem Marker**
+  (erster Key-on von Menü-Stück 1 bzw. Eintritt ins Hauptmenü), nicht ab Programmstart – die Zeitachsen von DOSBox (Eingabe von
+  Hand), RefEmu (geplante Eingabe) und Port (keine Code-Abfrage) haben keinen gemeinsamen Nullpunkt; Eingabezeit der Code-Abfrage im
+  RefEmu-Lauf dokumentieren (R12P-5). Grenzen: Einsatz von Stück 1 ±0,5 s nach dem Marker, keine Pause > 0,5 s ohne
+  Eingabe, Tiefbereich unter 100 Hz innerhalb 6 dB des Originals, Raster-Korrelation ≥ 0,7). Liegt eine Ursache in der Abweichung der
+  Code-Abfrage (R4 F1 = B), legt Spur 0 die Lösungen vor (Label `spur-wartet`); die Leitstelle entscheidet nach „wie im Original“
+  oder legt dem Nutzer vor (F5). Messung als Werkzeugaufruf dokumentiert, nicht
   als CI-Test (Aufnahme nicht im Repo). `docs/vorlagen/hoervergleich.md` aktualisieren (Startbefehl, Standards seit R11).
 - **Dateigrenzen:** `src/Traders.Audio/**`, `src/Traders.App/Audio/**`, `src/Traders.App/Sound/**`, `src/Traders.Core/Sound/**` und
   Tonbuchungen im Kern nur mit Beleg (Begründung im PR), `src/Traders.RefEmu/**` nur Zeitgeber/Ton mit Beleg, `src/Traders.Tools/**`
   (Hörprobe), `tests/Traders.Tests/Audio/**`, `tests/Traders.Tests/Sound/**`, `tools/ton*.py`, `docs/routines/218B_21A7_ton.md`,
-  `docs/routines/0000_0750_effekte.md`, `src/Traders.Audio/README.md`, `docs/vorlagen/hoervergleich.md`.
+  `docs/routines/0000_0750_effekte.md`, `src/Traders.Audio/README.md`, `docs/vorlagen/hoervergleich.md`; dazu (R12P-4)
+  `src/Traders.App/Timing/**`, Ton-/Taktteil von `HostGame.cs`, die vier Host-Tontests unter `tests/Traders.Tests/App/` (Tabelle oben),
+  `docs/analyse/TON.md`, `docs/analyse/FXDRIVER.md`, `tools/claude/fetch-reference.sh` (Teil `audio`).
 - **Abnahme:** je HV-Befund Beleg der Ursache und roter → grüner Test; Messung Teil 3 innerhalb der Grenzen; Ganzspielprobe (Tonbefehle
   und OPL-Folge gleich dem RefEmu) weiter grün; alle drei Läufe von `tools/pruefen.sh` (RefEmu ist Test-Infrastruktur). Hörurteil
   des Nutzers erst im v0.9-Test (F3 = B); die Messung Teil 3 ist deshalb Pflicht für den Merge.
@@ -95,25 +107,29 @@ Erstreviews und Plan-Review Opus; Fixläufe nach Befund. **Nachschau** (Erfahrun
 
 ## 2 `auslieferung` – Paket v0.9, Meldeweg, P3 der Werkzeuge (#341, #342)
 
-- **Teile:** (1) **Version** `0.9.0` (Schnittstelle oben), `--version`, Fenstertitel „Traders Redone 0.9“. (2) **Workflow**
-  `.github/workflows/auslieferung.yml`, nur `workflow_dispatch` (Eingabe `ref`): auf `ubuntu-24.04` `dotnet publish` von
-  `src/Traders.App` self-contained für `win-x64` (und `linux-x64`), ohne Originaldateien und ohne RefEmu/Tests; ZIP mit
-  `LIESMICH.txt`, `THIRD_PARTY.md`, Lizenzhinweisen; Prüfschritt, dass kein Originalinhalt im Paket liegt (Hashliste
-  `tools/originale/SHA256SUMS.*` gegen alle Paketdateien, Namen `*.PP`, `T.EXE`); Ablage als GitHub-Release mit Tag (F2 = B):
-  Eingaben `ref` und `version`, legt Tag `v<version>` auf `ref` an und lädt die ZIPs als Release-Assets hoch (Rechte `contents: write`
-  nur in diesem Workflow); Probelauf mit Vorabversion (`prerelease`, Tag `v0.9-probe<n>`), die das Review danach wieder löscht. Windows-Start bleibt Handprobe des
-  Nutzers. (3) **`LIESMICH.txt`** (Deutsch): Entpacken, Originaldateien angeben (Pfad-Argument), Optionen (`--ohne-roboter`,
-  `--original-ende`, `--scale`, `--aspect`, `--version`), bewusste Abweichungen vom Original, Speicherort `SAVEGAME.DAT`, Fehler
-  melden. (4) **Meldeweg:** Issue-Vorlage `.github/ISSUE_TEMPLATE/testbefund-v09.md` (Version, Woche/Phase, Schritte, erwartet/
-  tatsächlich, Spielstand anhängbar), Label `v0.9-test`. (5) **#341:** Wartebild ohne Rücklauf bei gehaltener Taste in
-  `HostSettingsNewGameDifferentialTests` erkennen (Mutation aus dem Review rot). (6) **#342:** `TEST_METHOD` in `tools/abdeckung.py`
-  erkennt Tests mit `[]` in Attributen.
-- **Dateigrenzen:** `Directory.Build.props`, `.github/**`, `AGENTS.md` §6 (Ausnahme `v<version>` bei „Keine Tags“, F2 = B), `src/Traders.App/Program.cs`, `ProgramHost.cs`, `HostArguments.cs`,
-  `HostGame.cs` (nur Titel), `packaging/**` (neu: `LIESMICH.txt`), `README.md` (Abschnitt Auslieferung), `tests/Traders.Tests/App/**`,
-  `tools/abdeckung.py`.
-- **Abnahme:** Workflow-Lauf auf dem PR-Head (per `workflow_dispatch` durch die Leitstelle, Vorabversion) erzeugt Release mit beiden ZIPs, Prüfschritt grün und
-  mit eingeschleuster Originaldatei rot (Gegenprobe im Review); entpackter `linux-x64`-Build startet mit `--version` in der Sitzung;
-  alle drei Läufe (`.github/` berührt); Gegenproben #341/#342 rot.
+- **Teile:** (1) **Version** `0.9.0` (Schnittstelle oben), `--version`, Fenstertitel „Traders Redone 0.9“. (2) **Paketprüfung**
+  `tools/paket-pruefen.sh <zip|verzeichnis>` (lokal und im Workflow): kein Originalinhalt im Paket (Hashliste
+  `tools/originale/SHA256SUMS.*` gegen alle Paketdateien, Namen `*.PP`, `T.EXE`), Pflichtdateien vorhanden (R12P-2). (3) **Workflow**
+  `.github/workflows/auslieferung.yml` auf `ubuntu-24.04`: `dotnet publish` von `src/Traders.App` self-contained für `win-x64` und
+  `linux-x64`, ohne Originaldateien und ohne RefEmu/Tests, Restore für Publish ohne `--locked-mode` bzw. mit `RuntimeIdentifiers` in
+  der Lockdatei (R12P-9); ZIPs mit `LIESMICH.txt`, `THIRD_PARTY.md`, Lizenzhinweisen; danach `tools/paket-pruefen.sh`. Auslöser
+  `pull_request` (Pfadfilter: Workflow-Datei, `packaging/**`, `tools/paket-pruefen.sh`) = nur Bauen und Prüfen, ZIPs als Artefakt;
+  `workflow_dispatch` (nur von `main`, Eingaben `ref`, `tag`, `prerelease`, `loeschen`) = zusätzlich GitHub-Release mit Tag `tag` und
+  den ZIPs als Assets bzw. mit `loeschen` Release und Tag entfernen (Claude-Sitzungen können Refs nicht löschen); Rechte
+  `contents: write` nur im Release-Job. (4) **`LIESMICH.txt`** (Deutsch): Entpacken, Originaldateien angeben (Pfad-Argument), Optionen
+  (`--ohne-roboter`, `--original-ende`, `--scale`, `--aspect`, `--version`), bewusste Abweichungen vom Original, Speicherort
+  `SAVEGAME.DAT`, Fehler melden. (5) **Meldeweg:** Issue-Vorlage `.github/ISSUE_TEMPLATE/testbefund-v09.md` (Version, Woche/Phase,
+  Schritte, erwartet/tatsächlich, Spielstand anhängbar), Label `v0.9-test`. (6) **#341:** Wartebild ohne Rücklauf bei gehaltener
+  Taste in `HostSettingsNewGameDifferentialTests` erkennen (Mutation aus dem Review rot). (7) **#342:** `TEST_METHOD` in
+  `tools/abdeckung.py` erkennt Tests mit `[]` in Attributen. (8) `AGENTS.md` §6: Ausnahme „Keine Tags“ für `v0.9` und Probe-Tags
+  `v*-probe*` (F2 = B).
+- **Dateigrenzen:** `Directory.Build.props`, `.github/**`, `AGENTS.md` §6 (nur die Tag-Ausnahme), `src/Traders.App/Program.cs`,
+  `ProgramHost.cs`, `HostArguments.cs`, `HostGame.cs` (nur Titel), `packaging/**` (neu: `LIESMICH.txt`), `README.md` (Abschnitt
+  Auslieferung), `tests/Traders.Tests/App/**` ohne die vier Host-Tontests (Spur 0), `tools/abdeckung.py`, `tools/paket-pruefen.sh`.
+- **Abnahme:** `pull_request`-Lauf des Workflows auf dem PR-Head grün mit beiden ZIPs als Artefakt; `tools/paket-pruefen.sh` grün und
+  mit eingeschleuster Originaldatei rot (Gegenprobe lokal im Review); entpackter `linux-x64`-Build startet mit `--version` in der
+  Sitzung; alle drei Läufe (`.github/` berührt); Gegenproben #341/#342 rot. **Nach dem Merge** (Leitstelle): Probe-Release per
+  `workflow_dispatch` (`tag` = `v0.9-probe1`, `prerelease`), Assets prüfen, dann mit `loeschen` entfernen; Fehler → Fixlauf.
 - **Abhängigkeiten:** keine; zuerst mergen. **Modell:** Sonnet.
 
 ## Abschlussprüfung P1–P5 (Abschnitt B)
@@ -124,7 +140,8 @@ Je Prüfteil ein Review als geplanter Lauf (Opus, frische Sitzung) gegen einen f
 mit Originaldaten. **Je Teil prüfen:**
 
 1. **Routinen:** jede Routine des Bereichs (Liste aus `STATUS.md` und `tools/abdeckung.py`) hat Befund, gültige `[ORIGINAL]`-Marker und
-   `[DIFFERENTIAL]`-Test mit Erwartung aus dem RefEmu; Stichproben (mindestens je Segment eine Routine) Befund gegen `T.EXE` gelesen,
+   `[DIFFERENTIAL]`-Test mit Erwartung aus dem RefEmu; nicht portierte Far-Einsprünge stuft der Bericht je Einsprung ein: „ersetzt
+   durch Host/`[APPROX]`“, „unerreichbar (Beleg)“ oder „Lücke“ – nur Lücken sind Befunde (R12P-8); Stichproben (mindestens je Segment eine Routine) Befund gegen `T.EXE` gelesen,
    inkl. Grenzfälle und `DS:10D2` danach.
 2. **`[APPROX]` und Abweichungen** des Bereichs: Begründung noch gültig? Für den Spieler sicht- oder hörbar? Sichtbar und nicht vom
    Nutzer entschieden → Befund.
@@ -137,14 +154,15 @@ mit Originaldaten. **Je Teil prüfen:**
 
 | Teil | Bereich | Segmente |
 |---|---|---|
-| P1 | Start, Menüs, Spielstand, Host, Eingabe, Abweichungen (`src/Traders.App/Deviations/`), Ton-Anbindung im Host | `1777`, `0DFD`, `186C`, `192D`, `0E31`, `21FD:0687`, `0E9E`, `218B`, `21A7`, App |
+| P1 | Start, Menüs, Spielstand, Host, Eingabe, Abweichungen (`src/Traders.App/Deviations/`), Ton: Steuerung, Effektmaschine, Musiktreiber, Synthese und Anbindung im Host (R12P-1) | `1777`, `0DFD`, `186C`, `192D`, `0E31`, `21FD:0687`, `0E9E`, `218B`, `21A7`, `0000:06FE`–`15B1` (Effekte), `FXDRIVER` (`[ORIGINAL-FX]`), App |
 | P2 | Woche: Phasenmaschine, Anbau, Planung, Bilanz, Produktion, Wetter, Katastrophen, Ereignisse | `0609`, `135D`, `11A3`, `0825`, `22A3`, `21FD:021F`, `111D`, `17CB`, `1777` (Wochenschritte) |
 | P3 | Handel, Zusatzphase, Stationen/Rakete/Piraten, Fat Mike/Wettbewerb, Einkauf, Ende/Abend/Rang | `0B9F`, `0C29`, `141D`, `1DEF`, `1B03`, `1F63`, `08CF`, `20B3` |
 | P4 | Roboterphase und Kampf | `1C68`, `16D6`, `1E7E`, `150F`, `12C8`, `0535`, `0EDE` |
-| P5 | Fundament: `OriginalRandom`, `Int16Math`, Spielzustand/Spielstand, Grafik und VGA, Assets, RefEmu, Architekturregeln, Werkzeuge (`pruefen.sh`, `abdeckung.py`, `check-architecture.py`) | `23CD`, `0A96`, `0A69`, `0B67`, `21AF`, `21FD` (Rest), `2295`, `2336`, `27C6` |
+| P5 | Fundament: `OriginalRandom`, `Int16Math`, Spielzustand/Spielstand, Grafik und VGA, Assets, RefEmu, Architekturregeln, Werkzeuge (`pruefen.sh`, `abdeckung.py`, `check-architecture.py`) | `23CD`, `0A96`, `0A69`, `0B67`, `21AF`, `21FD` (Rest), `2295`, `2336`, `27C6`, `0000` (Laufzeithilfen: Long-Arithmetik, `time()`), `2821` (PP20), `0D73` |
 
 Befunde als Issues (`befund`, `P0`–`P3`, zusätzlich `abschluss`); die Leitstelle bündelt sie nach Dateigrenzen zu Fixläufen
-(Abschnitt C, Nachtrag im Plan). Ton selbst prüft Spur 0 mit Erstreview und der Hörvergleich (F3), nicht P1.
+(Abschnitt C, Nachtrag im Plan). Ton: P1 nach Merge von Spur 0; Hörurteil im v0.9-Test (F3 = B). P5 prüft ausdrücklich die von
+ Spur 0 (RefEmu-Zeitgeber) und Spur 2 (`abdeckung.py`, `.github/**`) geänderten Dateien mit.
 
 ## Offene Fragen an den Nutzer (Runde 12)
 
@@ -159,6 +177,14 @@ Befunde als Issues (`befund`, `P0`–`P3`, zusätzlich `abschluss`); die Leitste
 - **F4 – Fortsetzungen:** Spur 0 `ton` bis zu zwei Fortsetzungen über das Limit von 3 (Ursachen unbekannt)? (Empfehlung: ja)
 - **F5 – Läufe:** Die Leitstelle legt alle Läufe der Runde 12 (Spuren, Prüfteile, Fortsetzungen, Fixläufe, Reviews, Nachschauen,
   Auslieferungs-Workflow) selbständig an und entscheidet offene Punkte nach „wie im Original“ (wie R11)? (Empfehlung: ja)
+## Plan-Review
+
+[reviews/2026-12-03-r12-plan.md](../reviews/2026-12-03-r12-plan.md) („Nein“ auf `8d0eb03`, nur P2/P3): R12P-1–9 eingearbeitet
+(Segmente `0000`, `FXDRIVER`, `0D73`, `2821` in P1/P5; Paketprüfung als Skript, `pull_request`-Auslöser, Probe-Release nach dem Merge
+mit `loeschen`, Tag `v0.9`; CI-Budget ≤ 5 min; Dateigrenzen Spur 0 um Takt und Host-Tontests; Messung relativ zum Marker und
+Code-Abfrage als Kandidat; Echtzeit-Logprobe; P5 nach Spur 0/2; Einstufung nicht portierter Einsprünge; Runtime-Packs).
+Delta-Prüfung Leitstelle (nur Plantext). Actions-Kontingent: Nutzer prüft (R12P-3).
+
 ## Entscheidungen des Nutzers (Runde 12, 03.12.2026)
 
 - **G1 = Go** (nach Vorliegen des Plan-Reviews).
