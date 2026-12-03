@@ -13,7 +13,8 @@ namespace Traders.Tests.Robots.Combat.Frames;
 /// natural order: AI answers to hits (150F:1774, 0C7E), target search without a common target (18F1), damage (0EDE:16D2),
 /// mines and explosions (189C, 1B83), sparks (1FC3), the end of a laser's range (12E8 → 1E7E:0E21). Together the cases reach
 /// all 14 random call sites of the R11 battle routines. Further cases: the pause 21FD:0245 (key P, busy loops without a retrace)
-/// and a field action 1E7E:09FD with its animation 1E7E:0BCA in regular play. Expected values come only from the RefEmu.
+/// a field action 1E7E:09FD with its animation 1E7E:0BCA and the end of the battle by the flash 0EDE:1D7E in regular
+/// play. Expected values come only from the RefEmu.
 /// </summary>
 public class BattleFrameDifferentialTests(ITestOutputHelper output)
 {
@@ -43,6 +44,9 @@ public class BattleFrameDifferentialTests(ITestOutputHelper output)
 
     private static readonly string[] CommonTarget = ["150F:00DA"];
 
+    /// <summary>0EDE:13D0 – a laser hit a base (136C sets bit 1 of DS:37C7); 0EDE:1872 – a robot without shots back at its start.</summary>
+    private const string FlashSet = "0EDE:13D0", BackToStart = "0EDE:1872";
+
     private static B.Case Case(string plan) => plan switch
     {
         // seat 1 hunts and flees after each shot; no common target (004C ends after random(4) at 00CC): all sites but 00DA
@@ -59,6 +63,18 @@ public class BattleFrameDifferentialTests(ITestOutputHelper output)
         "field" => new(H.Cycle2, 3, [(0, 4)], [.. Robot(0, 0), (FieldActions, [3])],
             [new Driver(0, 4, [Driver.Enter, Driver.FaceAxis(0, 1), Driver.DriveUntil((_, y) => y >= 5), Driver.Hold(null, 4),
                 .. Driver.Fire(110), Driver.Hold(null, 60)])], EscAt: 600, Watch: ["1E7E:0BB5"]),
+        // seat 0 with its last laser shot drives down to the start cell (3, 22) of seat 3 until x + y = 248 px, faces down left
+        // and fires: the shot runs along the cell corners (3, 22) → (2, 23) into the base of seat 3 (cell value 5) within 16
+        // steps (0EDE:11DA → 136C sets bit 1 of DS:37C7, the flash 1D7E); without shots left 0C0D sends the robot to its start
+        // (1851, mode 0Fh), where it leaves (up). Seat 3 is a second human who leaves at once: a computer owner of the base would
+        // answer the intruder in its quarter (150F:06E4 every 50 passes, 18A0 → 1BFE: DS:40E7 is 0 with five shots or fewer)
+        // and stay in the field. The computers leave in the first pass (no target in week 2 of cycle 2), so the flash outlasts
+        // DS:3488.
+        "flash" => new(H.Cycle2, 2, [(0, 4), (3, 3)], [(L.RobotParts, [59, 59, 59, 59, 59, 59]), (L.Robot376C, [1, 0, 0, 0])],
+            [new Driver(0, 4, [Driver.Enter, Driver.Face(8), Driver.DriveTo((x, y) => x / 10 + y / 10 >= 248), Driver.Hold(null, 2),
+                Driver.Face(10), Driver.Hold(null, 2), .. Driver.Fire(3), Driver.Leave, Driver.Hold(null, 60)]),
+             new Driver(3, 3, Driver.WaitUntil(d => (d.U8(L.BattleAlive) & 8) != 0), Driver.Leave)],
+            EscAt: 2500, Watch: [FlashSet, BackToStart]),
         _ => throw new ArgumentOutOfRangeException(nameof(plan)),
     };
 
@@ -116,6 +132,22 @@ public class BattleFrameDifferentialTests(ITestOutputHelper output)
         Log("field", r);
         Assert.Equal("3D48", r.EndedBy);
         Assert.Equal(1, r.Watched["1E7E:0BB5"]);
+    }
+
+    /// <summary>
+    /// The battle ended by the flash 0EDE:1D7E in regular play (not an oracle state): a human's last laser shot hits a base,
+    /// the robot returns to its start and leaves, and the loop of 0009 runs on only for bit 1 of DS:37C7.
+    /// </summary>
+    // [DIFFERENTIAL] 0EDE:136C
+    // [DIFFERENTIAL] 0EDE:1D7E
+    [GameDataFact]
+    public void Flash_end_matches_the_original()
+    {
+        var r = B.Run(Case("flash"));
+        Log("flash", r);
+        Assert.Equal("37C7", r.EndedBy);
+        Assert.Equal(1, r.Watched[FlashSet]);
+        Assert.Equal(1, r.Watched[BackToStart]);
     }
 
     /// <summary>

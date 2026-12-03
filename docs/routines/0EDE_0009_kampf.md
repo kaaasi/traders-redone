@@ -175,7 +175,13 @@ Seitenzustand (`WeekScreens.PageState`) der Ausgabe zu Beginn des Teils „Feld�
   (0, 1), blickt nach unten und hält Feuer 55 Durchläufe; `1E7E:09FD` füllt die Löcher (0, 2…4), `37C7` Bit 0, Feldanimation `0BCA`.
   Gegenproben `Mutations_are_caught`: die beiden Ziehungen von `1B83` vertauscht verwendet (Original) → Bild rot (Bild 364); Pause
   ohne Wirkung (Port) → Bildzähler rot.
-- Kampfende über `37C7` (Blitz `1D7E` überdauert alle Roboter) bleibt Orakelzustand („flash“): Bit 1 setzt nur `136C` (Laser trifft
-  eine Roboterzelle, ohne dass die Nähe `1039` greift), und der Schütze muss den Kampf verlassen haben, bevor der Blitz (22 Schritte)
-  endet – Verlassen braucht 50 Durchläufe Feuer auf der Startzelle, der Laser fliegt höchstens `2F28` Schritte. In Woche 2 von
-  Zyklus 2 hält ein Hindernis in Zeile 3 den Laser nach 35 Schritten auf; die Machbarkeit in anderen Partien ist offen (Teil 2).
+- `Flash_end_matches_the_original`: Kampfende über `37C7` im regulären Spiel (Zyklus 2, Woche 2). Bit 1 setzt nur `136C`: ein
+  Laser tritt innerhalb von 16 Schritten (`3424` ≤ 10h, sonst hält `11DA` an jeder belegten Zelle) in eine Basiszelle (Wert 5)
+  eines anderen Spielers. Der Schütze verlässt den Kampf vor Ende des Blitzes (22 Durchläufe), weil sein letzter Schuss ihn
+  zurückschickt: `0C0D` ruft bei Halt ohne Laserschuss (`376C` = 0) `1851` (Roboter auf die Startzelle, Modus 0Fh), danach
+  „hoch“ in `0224` (ohne 50 Durchläufe Feuer). Fall: Spieler 0 mit einem Schuss (Orakelzustand am Einsprung, wie die
+  Munition der übrigen Fälle) fährt auf die Startzelle (3, 22) von Spieler 3 bis x + y = 248 Pixel und schießt nach links
+  unten; der Schuss läuft über die Zellecke (3, 22) → (2, 23) in dessen Basis (Schritt 4). Spieler 3 ist ein zweiter Mensch,
+  der sofort geht – ein Computer als Besitzer antwortet auf den Eindringling in seinem Viertel (`150F:06E4` alle 50 Durchläufe,
+  `18A0` → `1BFE`; `40E7` ist bei höchstens fünf Schuss 0) und bleibt im Feld. Die Computer gehen im ersten Durchlauf (kein
+  Ziel). `3488` wird im Blitz 0, die Schleife endet über `37C7` (1482 Rückläufe).
