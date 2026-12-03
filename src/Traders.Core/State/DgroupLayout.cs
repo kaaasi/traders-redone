@@ -167,7 +167,7 @@ public static class DgroupLayout
     public const int RobotCellY = 0x4BEA;      // word[4]     field cell of the robot (0489: StartY)
     public const int RobotX10 = 0x375C;        // word[4]     robot x in tenths of a pixel ((8·cell + 35h)·10 in 0489)
     public const int RobotY10 = 0x3764;        // word[4]     robot y in tenths of a pixel ((8·cell − 4)·10 in 0489)
-    public const int RobotIndex = 0x3D14;      // byte[4]     the player's own number (0489 writes p)
+    public const int RobotIndex = 0x3D14;      // byte[4]     quadrant of the robot's cell (09C3): 0489 writes p (start quadrant), 073E the new cell's (#351)
     public const int RobotDirection = 0x43E6;  // word[4]     facing 0..0Fh; also the object frame (22CF) (tentative)
     public const int RobotTurn = 0x2C1E;       // byte[4]     pose shown as frame 12h + value when ≠ 0 (1D67) (tentative)
     public const int HitFlash = 0x3782;        // byte[4]     frame 13h − value while ≠ 0 (set 4 by 091F, 11DA, 1B83) (tentative)

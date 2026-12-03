@@ -35,8 +35,8 @@ namespace Traders.Core.Phases;
 /// holds the output's page state (a test that takes over the original's data segment at the call site). The page state – page
 /// indices DS:082E/0830, page numbers DS:40DE…40E5 and the draw page number DS:4516 – belongs to the output layers (21FD:051F,
 /// 0590); the rule pages of calls 4 and 11 start on the draw page it names (R6P-1), so it is an input like the key table and
-/// the core mirrors it into its data segment at the start of calls 4, 9 and 11 (the harvest, call 16, the trade, call 23,
-/// and the extra phase, call 24, read none of it).
+/// the core mirrors it into its data segment at the start of calls 4, 9 and 11 and at the battle field 1E7E:0004 of call 18
+/// (its page copy 0A96:0C3F([082E])); the harvest, call 16, the trade, call 23, and the extra phase, call 24, read none of it.
 /// </param>
 /// <param name="ExtraFrame">
 /// Stack frame of 1DEF:000C when call 24 starts (its far pointers into the stack arrays are stored in DS:547C…5480); null =
@@ -82,6 +82,9 @@ public sealed record WeekScreenInputs(
 /// <param name="RobotField">Drawing commands of the battle field 1E7E:0004 (call 18).</param>
 /// <param name="Lineup">The lineup's own drawing requests 0535 (call 18).</param>
 /// <param name="RobotShared">Shared requests of call 18: the fade-out 21FD:037D(47h) and those of the lineup.</param>
+/// <param name="Combat">The battle's own requests 0EDE:0009 (call 18, R11): fades, palette step, command lists.</param>
+/// <param name="CombatShared">Shared requests of the battle (lists, pages, objects, palette, move sound); null = <paramref name="RobotShared"/>.</param>
+/// <param name="CombatPanels">Requests of the 0535 panel routines the battle calls; null = <paramref name="Lineup"/>.</param>
 public sealed record WeekScreenOutputs(
     Action<DisasterEvent> Disasters,
     Action<StationEvent> Stations,
@@ -101,7 +104,10 @@ public sealed record WeekScreenOutputs(
     Action<Robots.Purchase.PurchaseEvent>? RobotPurchase = null,
     Action<IReadOnlyList<Robots.Field.FieldCommand>>? RobotField = null,
     Action<Robots.Lineup.LineupEvent>? Lineup = null,
-    Action<FieldEvent>? RobotShared = null);
+    Action<FieldEvent>? RobotShared = null,
+    Action<Robots.Combat.CombatEvent>? Combat = null,
+    Action<FieldEvent>? CombatShared = null,
+    Action<Robots.Lineup.LineupEvent>? CombatPanels = null);
 
 /// <summary>
 /// The handlers of the screen steps of round 6 for <see cref="WeekSteps"/> (lane ernte part 3): call 4 beyond its guard
@@ -126,6 +132,7 @@ public sealed class WeekScreens
         _outputs = outputs;
         _devices = devices;
         _files = inputs.Files;
+        _outputPages = inputs.OutputPages;
         byte[] Texts() => inputs.TextBuffer() ?? throw new InvalidOperationException("Text buffer used before the program start.");
         StepContext Pages(StepContext c)
         {
@@ -181,6 +188,7 @@ public sealed class WeekScreens
     private readonly WeekScreenOutputs _outputs;
     private readonly IControlDevices _devices;
     private readonly Func<int, ImageFileLengths> _files;
+    private readonly Func<ReadOnlyMemory<byte>>? _outputPages;
 
     /// <summary>
     /// Call 18 in the core, the robot phase 1C68:000B (R10 lane roboter): a new <see cref="Robots.Phase.RobotPhaseStep"/> on the
@@ -192,7 +200,17 @@ public sealed class WeekScreens
     /// <param name="battle">The rest 0EDE:0009 and 0535:06CE (R11, or the RefEmu oracle of a test); null = pending.</param>
     public Robots.Phase.RobotPhaseStep RobotPhase(IWeekStepHandler? battle = null) => new(_devices,
         new Robots.Phase.RobotPhaseOutputs(_outputs.RobotPurchase ?? (_ => { }), _outputs.RobotField ?? (_ => { }),
-            _outputs.Lineup ?? (_ => { }), _outputs.RobotShared ?? (_ => { })), _files, battle);
+            _outputs.Lineup ?? (_ => { }), _outputs.RobotShared ?? (_ => { })), _files, battle, _outputPages);
+
+    /// <summary>
+    /// The rest of call 18 in the core (R11 lane kampf): a new <see cref="Robots.Combat.BattleStep"/> – the battle 0EDE:0009 and
+    /// the follow-up 0535:06CE – on the receivers <see cref="WeekScreenOutputs.Combat"/>, <see cref="WeekScreenOutputs.CombatShared"/>
+    /// (else <see cref="WeekScreenOutputs.RobotShared"/>) and <see cref="WeekScreenOutputs.CombatPanels"/> (else
+    /// <see cref="WeekScreenOutputs.Lineup"/>), with the control reader 0E9E:000E on the devices of the week; to be passed as
+    /// <c>battle</c> to <see cref="RobotPhase"/>.
+    /// </summary>
+    public Robots.Combat.BattleStep Battle() => new(new Robots.Combat.CombatHost(_outputs.Combat,
+        _outputs.CombatShared ?? _outputs.RobotShared, _outputs.CombatPanels ?? _outputs.Lineup, _devices));
 
     /// <summary>The receivers with the sound requests run on <paramref name="sound"/> first (<see cref="SoundRequests"/>).</summary>
     private static WeekScreenOutputs WithSound(WeekScreenOutputs o, ProgramSound? sound)
@@ -206,7 +224,7 @@ public sealed class WeekScreens
             F(o.EndingField), o.Ending is null ? null : SoundRequests.Ending(o.Ending, sound),
             o.EndingReport is null ? null : SoundRequests.Week(o.EndingReport, sound),
             o.RobotPurchase is null ? null : SoundRequests.RobotPurchase(o.RobotPurchase, sound), o.RobotField, o.Lineup,
-            F(o.RobotShared));
+            F(o.RobotShared), o.Combat is null ? null : SoundRequests.Combat(o.Combat, sound), F(o.CombatShared), o.CombatPanels);
     }
 
     /// <summary>
@@ -289,7 +307,7 @@ public sealed class WeekScreens
 
     /// <summary>Copies the output's page state (<see cref="PageState"/>) into the core's data segment.</summary>
     // [APPROX] Host input: the page state is the output layers' (21FD:051F/0590 run in Traders.Vga); the core takes it at the
-    // start of calls 4, 9 and 11 instead of following every flip of the earlier steps itself.
+    // start of calls 4, 9 and 11 and at the battle field of call 18 instead of following every flip of the earlier steps itself.
     public static void MirrorPages(Dgroup d, ReadOnlySpan<byte> output)
     {
         foreach (var (offset, length) in PageState)

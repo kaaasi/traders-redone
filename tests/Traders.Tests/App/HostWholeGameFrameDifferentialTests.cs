@@ -1,12 +1,15 @@
 using Traders.App;
+using Traders.App.Input;
 using Traders.Core;
 using Traders.Core.Ending;
+using Traders.Core.Input;
 using Traders.Core.Menus;
 using Traders.Core.Phases;
 using Traders.Core.Sound;
 using Traders.Core.State;
 using Traders.RefEmu;
 using Traders.Tests.Phases;
+using Traders.Tests.Robots.Phase;
 using Traders.Tests.Startup;
 using Xunit.Abstractions;
 
@@ -82,7 +85,19 @@ public class HostWholeGameFrameDifferentialTests
     private const int SettingsStartDelay = 260;
 
     private sealed record Outcome(ProgramHost Host, OriginalProgram Original, Dictionary<(int Week, int Call), int> Frames,
-        int Clicks, int Commands);
+        int Clicks, int Commands, int Battles = 0, List<int>? Moves = null, int TakeOvers = 0);
+
+    /// <summary>
+    /// A game with ROBOT BATTLE chosen in the menus (lane kampf part 3): the keys of the main menu in retraces after its second
+    /// pass (as <see cref="LowestTargetKeys"/>, the RETURN that starts the game included), the cycle they choose and how the
+    /// human seat (player 1) fights. With <c>TakeOver</c> that computer seat is made human (control 4, cursor keys) on both sides
+    /// at the end of the retrace in which the battle 0EDE:0009 begins, and made a computer again after call 18: it fights the
+    /// robot its computer bought and placed (as the battles of CombatAiStates, made human at 0009). Neither side skips call 18.
+    /// </summary>
+    private sealed record RobotGame((int Delay, byte Key)[] MenuKeys, byte Cycle, RobotPhaseFrameHarness.Fighter? Fight = null,
+        int? TakeOver = null);
+
+    private const byte EscKey = 0x01;
 
     /// <summary>
     /// Probe 1777:000C, 1777:01F8, 20B3:0005, 21A7:0054, 218B:0094 – the whole game to the
@@ -187,6 +202,69 @@ public class HostWholeGameFrameDifferentialTests
         Assert.Equal(new SoundCommand(SoundCommandKind.EffectsStop), commands[^1]);
     }
 
+    /// <summary>
+    /// Lane kampf part 3 (M12): the whole game with the robot battle, as a player chooses it. Probe 1777:000C, 1C68:000B,
+    /// 0EDE:0009, 0535:06CE, 20B3:0005 – four computers; in the main menu F6 opens the level menu, F1 raises the level to 4
+    /// (192D:0592 copies ROBOT BATTLE on from the level table DS:0B9C), RETURN leaves it, RETURN starts the game (cycle 1:
+    /// call 18 in every week). Clock and keys as in the other probes (<see cref="RobotMenuKeys"/> in retraces after the second
+    /// main menu pass). Every frame of weeks 0 to 3 – the robot phase with purchase, field, lineup and battle of the host's
+    /// core and scenes included, nothing skipped on either side – the end check of week 3 (target 0 since the end check of
+    /// week 2), the end screens, the key, the teardown 1777:018C and the program's exit with <c>--original-ende</c> are equal
+    /// to the RefEmu: week, random state DS:10D2, data segment, picture, sound commands (the robot shop's effects at the
+    /// sound host included, #327).
+    /// </summary>
+    [GameDataFact]
+    public void Whole_game_with_the_robot_battle_runs_frame_by_frame_to_the_teardown()
+    {
+        var r = Play(EndBy.Target, endWeek: 3, returnToMenu: false, human: false, robots: new RobotGame(RobotMenuKeys, Cycle: 1));
+        var host = r.Host;
+        Assert.Equal(ProgramStatus.Ended, host.Machine.Status);
+        Assert.True(r.Original.Machine.Exited, "original did not exit");
+        Assert.Null(host.RobotSkip);
+        Assert.Equal(4, host.Robots!.Played);
+        AssertWeeks(r, lastWeek: 3);
+        Assert.All(Enumerable.Range(0, 4), w => Assert.True(r.Frames.GetValueOrDefault((w, WeekSteps.RobotCall)) > 100, $"week {w}: too few frames of the robot phase"));
+        _out.WriteLine($"battles {r.Battles}");
+        Assert.True(r.Battles >= 3, $"only {r.Battles} battles");
+    }
+
+    /// <summary>
+    /// Lane kampf part 3 (M12), #350: the whole game with the robot battle in cycle 2 and a human fighting. Probe 1777:000C,
+    /// 1C68:000B, 0EDE:0009, 150F:06E4, 0535:06CE, 20B3:0005 – four computers, level 4 as in
+    /// <see cref="Whole_game_with_the_robot_battle_runs_frame_by_frame_to_the_teardown"/>, then F7 opens the settings and F6
+    /// raises the robot cycle to 2 (192D:0CE7; call 18 in weeks 0, 2 and 4). From the battle of each call 18 to its end player 1
+    /// is a human (cursor keys, <c>TakeOver</c>) in the robot his computer bought and placed: he enters with fire,
+    /// drives with keys drawn from a fixed seed (<see cref="RobotPhaseFrameHarness.Fighter"/>) and holds Esc from
+    /// battle frame 1500 until the loop has ended (one key event per frame). In the battle of week 4 the computers take him
+    /// as a target, and the move choice 150F:07C2 runs under 06E4 in most of its frames (#350). Every frame of weeks 0 to 4
+    /// up to the teardown and the program's exit is equal to the RefEmu as in the first probe (about 13 minutes).
+    /// </summary>
+    [GameDataFact]
+    public void Whole_game_with_a_fighting_human_in_cycle_2_runs_frame_by_frame_to_the_teardown()
+    {
+        var r = Play(EndBy.Target, endWeek: 4, returnToMenu: false, human: false,
+            robots: new RobotGame(RobotCycle2Keys, Cycle: 2, new RobotPhaseFrameHarness.Fighter(300, 1, EscAt: 1500), TakeOver: 0));
+        var host = r.Host;
+        Assert.Equal(ProgramStatus.Ended, host.Machine.Status);
+        Assert.True(r.Original.Machine.Exited, "original did not exit");
+        Assert.Equal(3, host.Robots!.Played);
+        AssertWeeks(r, lastWeek: 4);
+        _out.WriteLine($"battles {r.Battles}, calls of 150F:07C2 per battle {string.Join(", ", r.Moves!)}, take-overs {r.TakeOvers}");
+        Assert.True(r.TakeOvers >= 2, $"the human took over {r.TakeOvers} times");
+        Assert.Equal(r.TakeOvers, r.Battles);
+        // measured against the RefEmu: week 2 0 calls (no computer takes him as a target), week 4 1476
+        Assert.True(r.Moves!.Max() > 1000, "no battle with the move choice 150F:07C2 in most of its frames");
+    }
+
+    /// <summary>Main menu keys of cycle 2: as <see cref="RobotMenuKeys"/>, then settings (F7), robot cycle + 1 (F6), RETURN, RETURN.</summary>
+    private static readonly (int Delay, byte Key)[] RobotCycle2Keys =
+        [(0, MenuKeys.F6), (80, MenuKeys.F1), (120, MenuKeys.Enter), (200, MenuKeys.F7), (280, MenuKeys.F6), (320, MenuKeys.Enter),
+            (400, MenuKeys.Enter)];
+
+    /// <summary>Main menu keys of the robot games: level menu (F6), level + 1 → 4 (F1), RETURN, RETURN starts the game.</summary>
+    private static readonly (int Delay, byte Key)[] RobotMenuKeys =
+        [(0, MenuKeys.F6), (80, MenuKeys.F1), (120, MenuKeys.Enter), (200, MenuKeys.Enter)];
+
     /// <summary>The week of the end check that ends the game on the wealth with the lowest target (measured against the RefEmu: the original ends at the end check of week 18).</summary>
     private const int RegularEndWeek = 18;
 
@@ -208,18 +286,19 @@ public class HostWholeGameFrameDifferentialTests
         Assert.Equal(0, Frames(lastWeek, WeekSteps.TradeCall)); // the week of the end has no trade
     }
 
-    private Outcome Play(EndBy endBy, int endWeek, bool returnToMenu, bool human, int maxFrames = MaxFrames)
+    private Outcome Play(EndBy endBy, int endWeek, bool returnToMenu, bool human, int maxFrames = MaxFrames, RobotGame? robots = null)
     {
         var start = ProgramStartDifferentialTests.ReferenceStart;
         var (clock, _, _) = ProgramStartDifferentialTests.OriginalInputs(start, ProgramStartDifferentialTests.NoExtraKeys);
         var p = OriginalProgram.Start(Dir, ProgramStartDifferentialTests.Options(start));
         var sound = new OriginalSoundRecorder(p);
-        var plan = human ? HumanMenuPlan : ComputerMenuPlan;
-        bool settings = endBy == EndBy.Regular;
+        bool settings = endBy == EndBy.Regular || robots is not null;
+        // a menu plan in retraces (settings or robot battle) replaces the plan by passes: it starts the game itself
+        var plan = settings ? [] : human ? HumanMenuPlan : ComputerMenuPlan;
         int emuPasses = 0, emuRetraces = 0, emuAnchor = -1;
         bool keyPlan = settings;
         var emuDown = new Dictionary<byte, int>();
-        var settingsKeys = LowestTargetKeys.Append((SettingsStartDelay, MenuKeys.Enter)).ToArray();
+        var settingsKeys = robots?.MenuKeys ?? [.. LowestTargetKeys, (SettingsStartDelay, MenuKeys.Enter)];
         ushort menu = p.Segment(0x192D);
         foreach (ushort site in new ushort[] { 0x0345, 0x1AAD })
             p.Machine.AddCodeHook(menu, site, m =>
@@ -273,7 +352,8 @@ public class HostWholeGameFrameDifferentialTests
         keyPlan = false;
 
         var stub = new StubSoundHost();
-        var host = new ProgramHost(Dir, new RecordedClock([clock]), new NoSaveFile(), skipRobotPhase: true, returnToMenu, stub);
+        var host = new ProgramHost(Dir, new RecordedClock([clock]), new NoSaveFile(), skipRobotPhase: robots is null, returnToMenu, stub,
+            originalRobots: robots is not null);
         var holds = new List<(long From, long To, byte Key)>();
         var settingsHeld = new Dictionary<byte, int>(); // settings keys by retrace of the host: key -> retrace of its release
         int hostAnchor = -1;
@@ -305,12 +385,47 @@ public class HostWholeGameFrameDifferentialTests
         }
         Assert.True(host.Machine.WeekMachine is { NextStep: WeekSteps.ReportCall, Status: PhaseStatus.Waiting, Week: 0 }, "host did not reach the week report");
         Assert.Equal(human ? 0 : 1, host.Core.U8(DgroupLayout.IsComputer));
+        if (robots is not null)
+        {
+            // chosen in the menus on both sides: ROBOT BATTLE on (level 4, 192D:0592) and the cycle
+            Assert.Equal(1, host.Core.U8(DgroupLayout.RobotBattle));
+            Assert.Equal(robots.Cycle, host.Core.U8(DgroupLayout.RobotCycle));
+            Assert.Equal(1, p.ReadByte(DgroupLayout.RobotBattle));
+            Assert.Equal(robots.Cycle, p.ReadByte(DgroupLayout.RobotCycle));
+        }
         int checkedCommands = CompareSound(sound, stub, 0, "week 0, call 3");
 
         ushort retrace = p.Segment(RetraceSegment), waitKey = p.Segment(WaitKeySegment);
         var m = p.Machine;
         var frames = new Dictionary<(int Week, int Call), int>();
         byte? held = null;
+        // the robot phase (RobotGame): the human walks with RobotPhaseFrameHarness.ExitWalker; pages flipped by 1C68 (its pass)
+        int flips = 0, battleFrame = -1, played = 0, battles = 0, takeOvers = 0;
+        bool loopEnded = false;
+        (byte IsComputer, byte Control)? taken = null;
+        var moves = new List<int>(); // calls of the move choice 150F:07C2 per battle (#350)
+        void SetBoth(int offset, byte value)
+        {
+            p.WriteByte((ushort)offset, value);
+            host.Core.Set(offset, value);
+        }
+        var robotDown = new HashSet<byte>();
+        RobotPhaseFrameHarness.ExitWalker? walker = null;
+        if (robots is not null)
+        {
+            ushort seg1C68 = p.Segment(0x1C68);
+            m.AddCodeHook(p.Segment(0x21FD), 0x051F, mm =>
+            {
+                if (mm.Mem.Read16(mm.Cpu.Ss, (ushort)(mm.Cpu.Sp + 2)) == seg1C68) flips++;
+            });
+            m.AddCodeHook(p.Segment(0x0EDE), 0x0009, _ =>
+            {
+                battles++;
+                moves.Add(0);
+            });
+            m.AddCodeHook(p.Segment(0x150F), 0x07C2, _ => moves[^1]++);
+            m.AddCodeHook(p.Segment(0x0EDE), 0x00C9, _ => loopEnded = true);
+        }
         bool targetSet = false, f10Down = false, f10Up = false, ended = false, keyWait = false;
         int lastWeek = 0, lastStep = WeekSteps.ReportCall;
         for (int frame = 0; ; frame++)
@@ -318,10 +433,10 @@ public class HostWholeGameFrameDifferentialTests
             Assert.True(frame < maxFrames, $"the game did not end within {maxFrames} frames");
             bool hostDone = host.Machine.Status == ProgramStatus.Ended || (host.MenuReturn?.Returns ?? 0) > 0;
             m.Run(1);
-            m.Run(8_000_000_000, mm => (mm.Cpu.Cs == retrace && mm.Cpu.IP == RetraceEntry) || (mm.Cpu.Cs == loop && mm.Cpu.IP == call18)
+            m.Run(8_000_000_000, mm => (mm.Cpu.Cs == retrace && mm.Cpu.IP == RetraceEntry) || (robots is null && mm.Cpu.Cs == loop && mm.Cpu.IP == call18)
                 || (mm.Cpu.Cs == main && mm.Cpu.IP == ProgramLoop.TeardownSite) || (mm.Cpu.Cs == waitKey && mm.Cpu.IP == WaitKeyEntry));
             Assert.False(m.Exited, "original exited");
-            if (m.Cpu.Cs == loop && m.Cpu.IP == call18)
+            if (robots is null && m.Cpu.Cs == loop && m.Cpu.IP == call18)
             {
                 m.Cpu.IP = (ushort)(call18 + 5); // over the far call 1C68:000B as the host's stand-in skips it
                 frame--;
@@ -363,9 +478,13 @@ public class HostWholeGameFrameDifferentialTests
             where = $"frame {frame} (host frame {f}, week {lastWeek}, call {lastStep}, its frame {frames.GetValueOrDefault((lastWeek, lastStep))})";
             Assert.True(host.Halt is null, $"{where}: the host halted ({host.Halt})");
             Assert.True(lastWeek == p.Week, $"{where}: week of the original {p.Week}");
-            Assert.True(p.RandomState == host.Core.U32(DgroupLayout.RandomSeed),
-                $"{where}: random state original {p.RandomState:X8}, host {host.Core.U32(DgroupLayout.RandomSeed):X8}");
+            if (p.RandomState != host.Core.U32(DgroupLayout.RandomSeed))
+                Assert.Fail($"{where}{(lastStep == WeekSteps.RobotCall ? $", battle frame {battleFrame}" : "")}: random state original {p.RandomState:X8}, " +
+                    $"host {host.Core.U32(DgroupLayout.RandomSeed):X8}; data segment differs at {Differing(p, host, compared)}");
             CompareDataSegment(p, host, compared, where);
+            if (lastStep == WeekSteps.RobotCall && host.Robots is { Parts.Count: > 0 } rp)
+                where += $", robot part {rp.Parts[^1].Part} from its frame {rp.Parts[^1].Frame} (step frame {rp.Frames}), parts " +
+                    string.Join(" ", rp.Parts.Select(x => $"{x.Part}@{x.Frame}"));
             if (host.Screens.Ending?.Current is EndingStep ending && lastStep == EndCheckStep.Call)
                 where += $", end screens: retraces {ending.Retraces}, polls {ending.Polls}";
             if (lastStep is not (WeekSteps.ReportCall or WeekSteps.IncidentsCall)) HostPictures.Compare(p, host, where);
@@ -398,9 +517,75 @@ public class HostWholeGameFrameDifferentialTests
                 f10Up = true;
             }
             // the human: one key every KeyEvery frames, held KeyHold frames; none pressed while the end screens run up to their
-            // key wait (as in EndingFrameHarness), the next one ends them
+            // key wait (as in EndingFrameHarness), the next one ends them; in a robot game of computers only none at all (its
+            // taken-over seat plays only in call 18)
             bool endScreens = host.GameOver && host.Screens.Ending?.Current is EndingStep { Polls: 0 };
-            if (frame % KeyEvery == 0 && !endScreens)
+            var phase = host.Robots;
+            if (robots is not null && phase is not null && lastStep == WeekSteps.RobotCall && phase.Played > 0)
+            {
+                // the frames of the battle part counted from its first (as RobotPhaseFrameHarness), a new walker per phase
+                if (phase.Played != played)
+                {
+                    played = phase.Played;
+                    battleFrame = -1;
+                    loopEnded = false;
+                    walker = new RobotPhaseFrameHarness.ExitWalker(0, robots.Fight);
+                }
+                if (phase.Parts.Count > 0 && phase.Parts[^1].Part == Traders.Core.Robots.Phase.RobotPhasePart.Battle) battleFrame++;
+            }
+            if (robots?.TakeOver is int seat && phase is not null)
+            {
+                // the seat taken over from the battle to the end of call 18 on both sides (robot bought and placed by the computer)
+                if (taken is null && lastStep == WeekSteps.RobotCall && phase.Parts is [.., (Traders.Core.Robots.Phase.RobotPhasePart.Battle, _)])
+                {
+                    taken = (p.ReadByte((ushort)(ControlReader.IsComputer + seat)), p.ReadByte((ushort)(ControlReader.ControlType + seat)));
+                    SetBoth(ControlReader.IsComputer + seat, 0);
+                    SetBoth(ControlReader.ControlType + seat, 4);
+                    walker = new RobotPhaseFrameHarness.ExitWalker(seat, robots.Fight);
+                    takeOvers++;
+                }
+                else if (taken is { } was && lastStep != WeekSteps.RobotCall)
+                {
+                    SetBoth(ControlReader.IsComputer + seat, was.IsComputer);
+                    SetBoth(ControlReader.ControlType + seat, was.Control);
+                    taken = null;
+                }
+            }
+            if ((human || taken is not null) && robots is not null && lastStep == WeekSteps.RobotCall && walker is not null)
+            {
+                // the human in the robot phase: to the exit of the shop, the lineup, the battle as robots.Fight
+                if (held is { } h)
+                {
+                    Key(p, (byte)(h | 0x80), where);
+                    held = null;
+                }
+                var ds = new Dgroup(p.DataSegment()[..DgroupLayout.Size]);
+                // Esc from frame EscAt of the battle on instead of the other keys, until the loop has ended (0EDE:00C9, the last
+                // frame 21FD:0665 follows), so that no key is down when call 18 returns
+                var want = new HashSet<byte>();
+                if (robots.Fight?.EscAt is int esc && battleFrame >= esc)
+                {
+                    if (!loopEnded) want.Add(EscKey);
+                }
+                else if (walker.Key(ds, flips, frame, battleFrame) is { } wk) want.Add(wk);
+                // one key event per frame (the host counts at most one make per frame as the original's last make DS:1158)
+                if (robotDown.Except(want).FirstOrDefault() is var up and not 0)
+                {
+                    KeyAtRetrace(p, (byte)(up | 0x80));
+                    robotDown.Remove(up);
+                }
+                else if (want.Except(robotDown).FirstOrDefault() is var down and not 0)
+                {
+                    KeyAtRetrace(p, down);
+                    robotDown.Add(down);
+                }
+            }
+            else if (robotDown.Count > 0)
+            {
+                foreach (byte k in robotDown) KeyAtRetrace(p, (byte)(k | 0x80));
+                robotDown.Clear();
+            }
+            else if (frame % KeyEvery == 0 && !endScreens && (human || robots is null))
             {
                 held = HumanCycle[frame / KeyEvery % HumanCycle.Length];
                 Key(p, held.Value, where);
@@ -434,7 +619,7 @@ public class HostWholeGameFrameDifferentialTests
         var port = stub.Executed.Select(c => OriginalSoundRecorder.Comparable(c, 0)).ToList();
         Assert.True(original.SequenceEqual(port), $"sound commands at the exit: original {original.Count}, host {port.Count}; " +
             $"original tail {string.Join(", ", original.TakeLast(6))} | host tail {string.Join(", ", port.TakeLast(6))}");
-        return new Outcome(host, p, frames, host.Clicks.Count, original.Count);
+        return new Outcome(host, p, frames, host.Clicks.Count, original.Count, battles, moves, takeOvers);
     }
 
     /// <summary>The commands issued since <paramref name="done"/> are equal on both sides; returns the number compared.</summary>
@@ -475,6 +660,14 @@ public class HostWholeGameFrameDifferentialTests
         return [.. ranges];
     }
 
+    /// <summary>Diagnostics: the first compared data segment bytes that differ (offset original/host).</summary>
+    private static string Differing(OriginalProgram p, ProgramHost host, (int Offset, int Length)[] compared)
+    {
+        var original = p.Machine.Mem.ReadBlock(p.Dgroup, 0, DgroupLayout.Size);
+        var diffs = compared.SelectMany(r => Enumerable.Range(r.Offset, r.Length)).Where(i => original[i] != host.Core.Bytes[i]).Take(40);
+        return string.Join(" ", diffs.Select(i => $"{i:X4}:{original[i]:X2}/{host.Core.Bytes[i]:X2}"));
+    }
+
     private static void CompareDataSegment(OriginalProgram p, ProgramHost host, (int Offset, int Length)[] compared, string where)
     {
         var original = p.Machine.Mem.ReadBlock(p.Dgroup, 0, DgroupLayout.Size);
@@ -494,14 +687,34 @@ public class HostWholeGameFrameDifferentialTests
     /// A key event in the original at the end of its retrace wait (0D73:00F7), where the host takes the key table for its next
     /// frame: the keyboard interrupt runs before the game goes on, so both sides read the new state from the same frame on.
     /// </summary>
+    /// <summary>
+    /// A key event in the original as its keyboard handler 27C6:0043 makes it (make: DS:1158 = scancode, DS:115D + 1, table entry 1;
+    /// break: table entry 0), written at the end of its retrace wait. Used for the keys of the robot phase, which change every
+    /// few frames: a scancode through the RefEmu's keyboard controller (10 ms apart, IRQ 1) can reach the original only after the
+    /// battle's Esc check 0EDE:004A of the frame or after its next retrace.
+    /// </summary>
+    private static void KeyAtRetrace(OriginalProgram p, byte scancode)
+    {
+        byte sc = (byte)(scancode & 0x7F);
+        if ((scancode & 0x80) != 0)
+        {
+            p.WriteByte((ushort)(DgroupLayout.KeyState + sc), 0);
+            return;
+        }
+        p.WriteByte(KeyStateTable.LastMakeOffset, sc);
+        p.WriteByte(KeyStateTable.MakeCountOffset, (byte)(p.ReadByte(KeyStateTable.MakeCountOffset) + 1));
+        p.WriteByte((ushort)(DgroupLayout.KeyState + sc), 1);
+    }
+
     private static void Key(OriginalProgram p, byte scancode, string where)
     {
         var m = p.Machine;
         ushort at = (ushort)(DgroupLayout.KeyState + (scancode & 0x7F));
         byte want = (byte)((scancode & 0x80) == 0 ? 1 : 0);
+        ushort retrace = p.Segment(RetraceSegment);
         m.ScheduleScancode(m.Seconds, scancode);
-        m.Run(200_000, mm => (mm.Mem.Read8(p.Dgroup, at) != 0 ? 1 : 0) == want);
-        Assert.True((m.Mem.Read8(p.Dgroup, at) != 0 ? 1 : 0) == want, $"{where}: key {scancode:X2} not taken by the keyboard handler");
+        m.Run(200_000, mm => (mm.Mem.Read8(p.Dgroup, at) != 0 ? 1 : 0) == want || (mm.Cpu.Cs == retrace && mm.Cpu.IP == RetraceEntry));
+        Assert.True((m.Mem.Read8(p.Dgroup, at) != 0 ? 1 : 0) == want, $"{where}: key {scancode:X2} not taken by the keyboard handler before the next retrace");
     }
 
     private sealed class NoSaveFile : IMenuHost

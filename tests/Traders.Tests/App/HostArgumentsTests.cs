@@ -5,19 +5,23 @@ using Traders.Core.Phases;
 namespace Traders.Tests.App;
 
 /// <summary>
-/// The host's command line (<see cref="HostArguments"/>, P3 #194 of review r7-ende-host): the robot switch is on unless
-/// <c>--original-roboter</c> is given (decision F3 = A of R7), the menu switch unless <c>--original-ende</c> is given (decision
-/// F3 = B of R9), and the program run made from the arguments follows them.
+/// The host's command line (<see cref="HostArguments"/>, P3 #194 of review r7-ende-host): the robot switch is off unless
+/// <c>--ohne-roboter</c> is given (decision F1 = A of R11; <c>--original-roboter</c> is the default's synonym, the last of the
+/// two counts), the menu switch on unless <c>--original-ende</c> is given (decision F3 = B of R9), and the program run made from
+/// the arguments follows them.
 /// </summary>
 public class HostArgumentsTests
 {
-    /// <summary>Counter-check: the option ignored (switch always on) or the default off → red.</summary>
+    /// <summary>Counter-check: the option ignored (switch always off) or the default on → red.</summary>
     [Theory]
-    [InlineData(new string[0], true)]
+    [InlineData(new string[0], false)]
     [InlineData(new[] { "--original-roboter" }, false)]
-    [InlineData(new[] { "dos", "--scale", "2", "--original-roboter", "--aspect" }, false)]
-    [InlineData(new[] { "--scale", "2", "dos" }, true)]
-    public void The_robot_switch_is_on_unless_original_robots_is_given(string[] args, bool skip)
+    [InlineData(new[] { "--ohne-roboter" }, true)]
+    [InlineData(new[] { "dos", "--scale", "2", "--ohne-roboter", "--aspect" }, true)]
+    [InlineData(new[] { "--ohne-roboter", "--original-roboter" }, false)]
+    [InlineData(new[] { "--original-roboter", "--ohne-roboter" }, true)]
+    [InlineData(new[] { "--scale", "2", "dos" }, false)]
+    public void The_robot_switch_is_on_only_with_ohne_roboter(string[] args, bool skip)
     {
         var a = HostArguments.Parse(args);
         Assert.Equal(skip, a.SkipRobotPhase);
@@ -25,10 +29,10 @@ public class HostArgumentsTests
 
     /// <summary>Counter-check: the option ignored (switch always on) or the default off → red.</summary>
     [Theory]
-    [InlineData(new string[0], true, true)]
-    [InlineData(new[] { "--original-ende" }, false, true)]
-    [InlineData(new[] { "dos", "--original-ende", "--original-roboter" }, false, false)]
-    [InlineData(new[] { "--original-roboter", "dos" }, true, false)]
+    [InlineData(new string[0], true, false)]
+    [InlineData(new[] { "--original-ende" }, false, false)]
+    [InlineData(new[] { "dos", "--original-ende", "--ohne-roboter" }, false, true)]
+    [InlineData(new[] { "--ohne-roboter", "dos" }, true, true)]
     public void The_menu_switch_is_on_unless_original_end_is_given(string[] args, bool menu, bool skip)
     {
         var a = HostArguments.Parse(args);
@@ -51,10 +55,11 @@ public class HostArgumentsTests
     }
 
     /// <summary>
-    /// The program run made from the arguments: with <c>--original-roboter</c> call 18 is the core's
-    /// <see cref="Traders.Core.Robots.Phase.RobotPhaseStep"/> (it halts before the battle, HostRobotPhaseDifferentialTests), with <c>--original-ende</c> no
-    /// return to the menu, with both no deviation is noted; without them call 18 is the host's
-    /// <see cref="Traders.App.Deviations.RobotPhaseSkip"/> and the host has its <see cref="Traders.App.Deviations.MenuAfterGameOver"/>.
+    /// The program run made from the arguments: by default (and with <c>--original-roboter</c>) call 18 is the core's
+    /// <see cref="Traders.Core.Robots.Phase.RobotPhaseStep"/> with the battle (HostRobotPhaseDifferentialTests), with
+    /// <c>--original-ende</c> no return to the menu, with both no deviation is noted; with <c>--ohne-roboter</c> call 18 is the
+    /// host's <see cref="Traders.App.Deviations.RobotPhaseSkip"/>; without <c>--original-ende</c> the host has its
+    /// <see cref="Traders.App.Deviations.MenuAfterGameOver"/>.
     /// </summary>
     [GameDataFact]
     public void The_program_run_follows_the_switches()
@@ -77,7 +82,12 @@ public class HostArgumentsTests
         Assert.Null(end.MenuReturn);
         Assert.DoesNotContain("menu", end.Deviation);
 
-        var on = HostArguments.Parse([]).CreateProgram(TestGameData.DosDir, new RecordedClock([0]));
+        var played = HostArguments.Parse([]).CreateProgram(TestGameData.DosDir, new RecordedClock([0]));
+        Assert.Null(played.RobotSkip);
+        Assert.IsType<Traders.Core.Robots.Phase.RobotPhaseStep>(played.Week.Handlers[WeekSteps.RobotCall]);
+        Assert.DoesNotContain("robot", played.Deviation);
+
+        var on = HostArguments.Parse([HostArguments.WithoutRobots]).CreateProgram(TestGameData.DosDir, new RecordedClock([0]));
         Assert.Contains("robot", on.Deviation);
         Assert.Contains("menu", on.Deviation);
         Assert.Same(on.RobotSkip, on.Week.Handlers[WeekSteps.RobotCall]);

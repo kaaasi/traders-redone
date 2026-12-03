@@ -92,6 +92,50 @@ public class CombatHelpersDifferentialTests
         }
     }
 
+    /// <summary>
+    /// #346: players 23h and 27h, whose RobotY10 resp. RobotX10 word lies on DS:37AA – the original reads DS:37AA again for
+    /// every index, so the rest of 0489 works on the player just written there (start cells varied so the new player differs).
+    /// Counter-test: reading DS:37AA once (the port before #346) leaves RobotIndex and the later words at the old player.
+    /// </summary>
+    // [DIFFERENTIAL] 0EDE:0489
+    [GameDataFact]
+    public void PlaceAtStart_reads_the_player_again_after_a_write_onto_it()
+    {
+        var h = new CombatHelpersHarness();
+        int changed = 0;
+        for (int n = 0; n < 60; n++)
+        {
+            sbyte player = n % 2 == 0 ? (sbyte)0x23 : (sbyte)0x27;
+            h.Begin(new Random(0x346 + n), (o, r) =>
+            {
+                Arrange(o, r);
+                o.WriteByte(L.ActivePlayer, (byte)player);
+            });
+            var once = (byte[])h.Port.Clone();
+            CombatHelpers.PlaceAtStart(h.D);
+            h.Original.Call(Seg, 0x0489);
+            h.AssertSame($"0489 #346 case {n} player {player}", 0);
+            if (h.D.S8(L.ActivePlayer) != player)
+            {
+                changed++;
+                PlaceAtStartReadingOnce(new Traders.Core.State.Dgroup(once), player);
+                Assert.False(once.AsSpan(0, L.Size).SequenceEqual(h.Port.AsSpan(0, L.Size)), $"case {n}: reading 37AA once gives the same state");
+            }
+        }
+        Assert.True(changed > 40, $"the write onto 37AA changed the player in {changed} cases");
+    }
+
+    /// <summary>The port before #346 (counter-test): DS:37AA read once.</summary>
+    private static void PlaceAtStartReadingOnce(Traders.Core.State.Dgroup d, short p)
+    {
+        int Word(int table) => (ushort)(table + (short)(p << 1));
+        d.Set(Word(L.RobotCellX), (ushort)d.U8((ushort)(BattleFieldLayout.StartX + p)));
+        d.Set(Word(L.RobotCellY), (ushort)d.U8((ushort)(BattleFieldLayout.StartY + p)));
+        d.Set(Word(L.RobotX10), (short)(((d.S16(Word(L.RobotCellX)) << 3) + 0x35) * 10));
+        d.Set(Word(L.RobotY10), (short)(((d.S16(Word(L.RobotCellY)) << 3) - 4) * 10));
+        d.Set((ushort)(L.RobotIndex + p), unchecked((byte)p));
+    }
+
     // [DIFFERENTIAL] 0EDE:09C3
     [GameDataFact]
     public void Quadrant_matches_the_original()

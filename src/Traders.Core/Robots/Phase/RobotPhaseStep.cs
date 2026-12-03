@@ -82,6 +82,7 @@ public sealed class RobotPhaseStep : IHaltingWeekStepHandler
     private readonly IWeekStepHandler? _battle;
     private readonly RobotPurchaseStep _purchase;
     private readonly LineupHost _lineupHost;
+    private readonly Func<ReadOnlyMemory<byte>>? _outputPages;
     private IWeekStepHandler? _current;
     private RobotPhasePart _part;
 
@@ -89,11 +90,16 @@ public sealed class RobotPhaseStep : IHaltingWeekStepHandler
     /// <param name="outputs">Receivers of the output (scenes, sound).</param>
     /// <param name="files">Lengths of the picture files (picture table of 186C:0002 in the purchase).</param>
     /// <param name="battle">The rest 0EDE:0009 and 0535:06CE (R11); null = pending, the step halts at its entry.</param>
+    /// <param name="outputPages">
+    /// The output's data segment image when the battle field begins (<see cref="WeekScreenInputs.OutputPages"/>), or null when the
+    /// core's data segment already holds the output's page state (a test that takes over the original's data segment).
+    /// </param>
     public RobotPhaseStep(IControlDevices devices, RobotPhaseOutputs outputs, Func<int, ImageFileLengths> files,
-        IWeekStepHandler? battle = null)
+        IWeekStepHandler? battle = null, Func<ReadOnlyMemory<byte>>? outputPages = null)
     {
         _outputs = outputs;
         _battle = battle;
+        _outputPages = outputPages;
         _purchase = new RobotPurchaseStep(devices, outputs.Purchase, files);
         _lineupHost = new LineupHost(outputs.Lineup, outputs.Shared, devices);
     }
@@ -157,6 +163,9 @@ public sealed class RobotPhaseStep : IHaltingWeekStepHandler
     {
         _part = part;
         Parts.Add((part, Frames));
+        // 1E7E:0004 copies the game page by DS:082E (0A96:0C3F([082E])), which the output's flips of the purchase and the
+        // fade-out set (21FD:051F/0665 run in the output layers): the page state is an input here, as at calls 4, 9 and 11
+        if (part == RobotPhasePart.Field && _outputPages?.Invoke() is { } output) WeekScreens.MirrorPages(context.State, output.Span);
         _current = Handler(part);
         if (_current is null)
         {

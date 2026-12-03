@@ -4,20 +4,22 @@ using Traders.Core.Menus;
 namespace Traders.App;
 
 /// <summary>
-/// The host's command line: <c>traders [path-to-gamedata/dos] [--scale n] [--aspect] [--frames n] [--original-roboter]
-/// [--original-ende]</c>. The host skips the robot phase (call 18) unless <c>--original-roboter</c> is given (decision F3 = A of
-/// R7; with it the core plays purchase, battle field and lineup and the host halts before the battle, F1 = A of R10) and goes back to the main menu after the end of a game unless <c>--original-ende</c> is given (decision F3 = B of R9).
+/// The host's command line: <c>traders [path-to-gamedata/dos] [--scale n] [--aspect] [--frames n] [--ohne-roboter]
+/// [--original-roboter] [--original-ende]</c>. The host plays the robot phase (call 18: purchase, battle field, lineup, battle)
+/// in the core unless <c>--ohne-roboter</c> is given, which skips it as a deviation (decision F1 = A of R11; until R11 skipping
+/// was the default, F3 = A of R7; <c>--original-roboter</c> stays as a synonym of the default, the last of the two counts), and
+/// goes back to the main menu after the end of a game unless <c>--original-ende</c> is given (decision F3 = B of R9).
 /// </summary>
 /// <param name="Directory">Directory of the original files as given (null: searched by the caller).</param>
 /// <param name="Options">Window options.</param>
-/// <param name="SkipRobotPhase">Robot switch: true unless <c>--original-roboter</c> was given.</param>
+/// <param name="SkipRobotPhase">Robot switch: true only with <c>--ohne-roboter</c>.</param>
 /// <param name="ReturnToMenu">Menu switch: true unless <c>--original-ende</c> was given.</param>
 public sealed record HostArguments(string? Directory, HostOptions Options, bool SkipRobotPhase, bool ReturnToMenu = true)
 {
-    /// <summary>
-    /// Option that turns the robot switch off: call 18 runs in the core (purchase, battle field, lineup) and the week halts
-    /// before the battle 0EDE:0009, which is not ported yet (F1 = A of R10).
-    /// </summary>
+    /// <summary>Option that turns the robot switch on: call 18 is skipped (deviation, F1 = A of R11).</summary>
+    public const string WithoutRobots = "--ohne-roboter";
+
+    /// <summary>Option that turns the robot switch off (the default since R11): call 18 runs in the core with the battle.</summary>
     public const string OriginalRobots = "--original-roboter";
 
     /// <summary>Option that turns the menu switch off: the program ends after the end of a game as in the original.</summary>
@@ -27,7 +29,7 @@ public sealed record HostArguments(string? Directory, HostOptions Options, bool 
     public static HostArguments Parse(IReadOnlyList<string> args)
     {
         string? dir = null;
-        bool skipRobotPhase = true, returnToMenu = true;
+        bool skipRobotPhase = false, returnToMenu = true;
         var options = new HostOptions();
         for (int i = 0; i < args.Count; i++)
         {
@@ -36,6 +38,7 @@ public sealed record HostArguments(string? Directory, HostOptions Options, bool 
                 case "--scale" when i + 1 < args.Count: options = options with { Scale = Math.Clamp(int.Parse(args[++i]), 1, 8) }; break;
                 case "--aspect": options = options with { AspectCorrection = true }; break;
                 case OriginalRobots: skipRobotPhase = false; break;
+                case WithoutRobots: skipRobotPhase = true; break;
                 case OriginalEnd: returnToMenu = false; break;
                 case "--frames" when i + 1 < args.Count: options = options with { MaxFrames = long.Parse(args[++i]) }; break;
                 default: dir = args[i]; break;

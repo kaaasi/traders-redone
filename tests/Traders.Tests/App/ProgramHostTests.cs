@@ -278,11 +278,11 @@ public class ProgramHostTests
 
     /// <summary>
     /// Start, main menu with RETURN after the second pass, the week loop until the host halts; common checks. With the robot
-    /// switch the target DS:08F4 is set to 0 after the end check of week 0 (<see cref="EndTarget"/>), so the game ends at the
-    /// end check of week 1.
+    /// switch (or <paramref name="endInWeek1"/>) the target DS:08F4 is set to 0 after the end check of week 0
+    /// (<see cref="EndTarget"/>), so the game ends at the end check of week 1.
     /// </summary>
     internal static ProgramHost PlayToHalt(bool skipRobotPhase, Action<ProgramHost, long>? beforeFrame = null, bool returnToMenu = true,
-        bool originalRobots = false)
+        bool originalRobots = false, bool endInWeek1 = false)
     {
         var start = ProgramStartDifferentialTests.ReferenceStart;
         var (clock, _, _) = ProgramStartDifferentialTests.OriginalInputs(start, ProgramStartDifferentialTests.NoExtraKeys);
@@ -295,7 +295,7 @@ public class ProgramHostTests
             beforeFrame?.Invoke(host, frame);
             host.Frame(frame, held);
             // the end check of week 0 has run: nothing reads the target before the week report of week 1
-            if (skipRobotPhase && !targetSet && host.Machine.WeekMachine is { Week: 0, NextStep: > WeekSteps.EndCall })
+            if ((skipRobotPhase || endInWeek1) && !targetSet && host.Machine.WeekMachine is { Week: 0, NextStep: > WeekSteps.EndCall })
             {
                 host.Core.Set(DgroupLayout.Target, EndTarget);
                 targetSet = true;
@@ -307,9 +307,10 @@ public class ProgramHostTests
         for (long until = f + 300_000; f < until && host.Halt is null && !host.GameOver; f++) Frame(f, []);
 
         Assert.Equal(ProgramStatus.InWeek, host.Machine.Status);
-        Assert.Equal(!skipRobotPhase, host.Machine.IsBlocked);
-        Assert.Equal(skipRobotPhase, host.GameOver);
-        Assert.Equal(skipRobotPhase, targetSet);
+        bool ends = skipRobotPhase || endInWeek1;
+        Assert.Equal(!ends, host.Machine.IsBlocked);
+        Assert.Equal(ends, host.GameOver);
+        Assert.Equal(ends, targetSet);
         Assert.Equal(1, host.Core.U8(ProgramLoop.GameRunning));
         Assert.Equal(new byte[] { 1, 1, 1, 1 }, Enumerable.Range(0, 4).Select(i => host.Core.U8(DgroupLayout.IsComputer + i)));
         Assert.NotSame(host.Core.Bytes, host.Layers.Ds);
@@ -323,11 +324,12 @@ public class ProgramHostTests
         Assert.False(host.Purchase.Presenting);
         Assert.False(host.RobotShop.Presenting);
         Assert.False(host.Lineup.Presenting);
+        Assert.False(host.Combat.Presenting);
         return host;
     }
 
     /// <summary>Target DS:08F4 from week 1 on in the runs with the robot switch: every wealth reaches it.</summary>
-    private const uint EndTarget = 0;
+    internal const uint EndTarget = 0;
 
     /// <summary>
     /// The original with the same clock and the same key at the same menu pass, to the call site of <paramref name="call"/> in

@@ -80,6 +80,9 @@ public class RobotPhaseFrameDifferentialTests(ITestOutputHelper output)
         Assert.Equal(RobotPhasePart.Battle, r.Parts[^1].Part);
     }
 
+    // The ported battle 0EDE:0009 and 0535:06CE in this lockstep (computers and humans, every end) runs with the picture in
+    // CombatSceneDifferentialTests (lane kampf part 2).
+
     /// <summary>Cycle 2, week 1: 1C68:000B returns at once (1 mod 2 ≠ 0), no frame, no part.</summary>
     // [DIFFERENTIAL] 1C68:000B
     [GameDataFact]

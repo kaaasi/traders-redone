@@ -456,8 +456,10 @@ public static class CombatMoves
     /// <summary>
     /// 21AF:0412(object, frame) on the data segment, in the original's order: frame (+18h), the object's two restore records
     /// (dwords DS:33E8 and DS:33E4 + 8·object) cleared, active (+0 = 1). The request goes to the scene as well, which keeps
-    /// its own copy of the objects. (Unlike the R10 ports the core clears the restore records itself: for players outside
-    /// 0…3 the records overlap other objects' fields, so the order matters.)
+    /// its own copy of the objects. (Unlike the R10 ports the core clears the restore records itself: they are data segment
+    /// state that later frames read – in a running battle the records of players 0…3 hold the last frame's backgrounds, and
+    /// without the clearing the lockstep of real battles differs at DS:33F4 (#354, review R11ZG-3, counter-test g8); for players
+    /// outside 0…3 the records overlap other objects' fields, so the order matters as well.)
     /// </summary>
     // [ORIGINAL] 21AF:0412
     private static void ShowObject(Dgroup d, short obj, short frame, IList<CombatCommand> commands)

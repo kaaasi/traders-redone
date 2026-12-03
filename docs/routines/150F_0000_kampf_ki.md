@@ -129,7 +129,7 @@ Aufrufe nach außen in Teil 2: `0825:06CB` (`004C`, portiert `Ranking.Apply`), `
 | `3CE2` | B[4] | – | `AttackTarget`: Angriffsziel, FFh keins | L/S |
 | `3DC7` | B[4] | – | `Threat`: Spieler, dem geantwortet wird, FFh keiner | L/S |
 | `455C` | B[4] | – | `Goal`: 0 Angriff, 1 Antwort, 2 keins | L/S |
-| `3D14` | B[4] | s | `RobotIndex` (Spur `zug`): auf wen der Roboter zielt (nur gelesen) | L |
+| `3D14` | B[4] | s | `RobotIndex` (Spur `zug`): Viertel der Roboterzelle (`09C3`; `0489` schreibt p, `073E` das Viertel der neuen Zelle); `3D14[q]` = q heißt „im eigenen Viertel“, `3D14[i]` = c „im Viertel von c“ (#351) | L |
 | `2DD4` | B | – | `CommonTarget`: gemeinsames Ziel aus `004C`, FFh keins | L |
 | `4BBA`, `3480`, `48E4`, `43C6`, `37C8` | B[4] | – | Auftragsfächer, FFh leer (Verteiler `07C2`) | S |
 | `3CCD`, `4BA4`, `37AB`, `45C0` | B[4] | – | Auftragszustand (`000B`: 0, 0, 0, 1) | S |
@@ -211,6 +211,6 @@ springt der Lauf wie `RobotFieldStates` (R10) an `1C68:0069`, die Woche läuft w
 Datensegment des Originals bei der Rückkehr im laufenden Spiel (ganzes DGROUP außer den Bytes der Zeitgeber- und Tastaturroutine,
 mit `10D2`), ebenso `004C`; (b) `004C` direkt gerufen auf jedem Kampfbeginn mit IQ −1…3 und `4581` = 0/1; (c) `06E4` und `07C2`
 je Computer direkt gerufen auf jedem 20. Bild, so wie festgehalten und abgewandelt (Kampfstufen ±2, Roboter beschädigt ohne
-Munition, Roboter am Feldrand). Im echten Spiel erreicht die KI `09CA` nicht (Auftrag `43C6` setzt außer `000B` nur `0EDE:073E`, laut Spur `zug`); den Zweig
-decken die Zufallszustände. Gegenproben: Ziehung in `11E9` ausgelassen → (a) und (c) rot; Schwelle 750 in `12CF` als ≥ bleibt
+Munition, Roboter am Feldrand). `09CA` wird auch im echten Spiel erreicht (#349, Review R11K-1: `0844` → `15F2` setzt Auftrag
+`3480`, in Partie 2, Kampf 1 zwölfmal); den Zweig decken die festgehaltenen Kämpfe und die Zufallszustände. Gegenproben: Ziehung in `11E9` ausgelassen → (a) und (c) rot; Schwelle 750 in `12CF` als ≥ bleibt
 hier grün (Steigung genau 750/1000 kommt in den sieben Kämpfen nicht vor) und ist nur in den Zufallszuständen rot.
