@@ -193,7 +193,8 @@ public static class ToneProbe
     /// <summary>
     /// The writes of <paramref name="run"/> (timer ticks) rendered with <paramref name="spacing"/> PIT clocks between the writes of
     /// one tick, as the original's driver and effect machine space them by their I/O waits (about 35 µs in the RefEmu), instead
-    /// of all on the tick's sample; the last write of a tick stays inside the tick.
+    /// of all on the tick's sample; the last write of a tick stays inside the tick. The counter-check of part 1 (before
+    /// OplStream gave the chip one write per sample, the unspaced render lost the strokes; since then both sound alike).
     /// </summary>
     public static Run Spaced(Run run, int spacing = 42)
     {

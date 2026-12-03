@@ -19,15 +19,21 @@ dass die Synthese bitgleich zu ymfm rechnet (F1 = B). Ob das Ergebnis **klingt**
    - Vergleichsquelle: bevorzugt DOSBox mit AdLib (Sound Blaster/OPL2), `TRADERS.BAT` aus `original/dos/` des Referenz-Repos, Ton im
      Menü an; sonst ein Video mit Ton (Hinweis: Videos zeigen teils die Fassung von 1991).
    - Port auf dem Rechner des Nutzers mit Tongerät: `dotnet run --project src/Traders.App -c Release -- <pfad>/original/dos`
-     (Standard: Roboterphase übersprungen, nach dem Ende zurück ins Hauptmenü). Ohne Tongerät läuft der Port stumm – dann melden.
-   - Optional ohne Spiel: `OPL_WAV_OUT=<verzeichnis> TR_REQUIRE_GAMEDATA=1 dotnet test tests/Traders.Tests -c Release --filter OplTraceTests`
-     → `opl-menu.wav` (Menümusik aus der RefEmu-Folge); `traders-tools opl-wav <trace.txt[.gz]> <out.wav> [rate]` rendert weitere Folgen.
+     (Standard seit R11: Roboterphase gespielt – `--ohne-roboter` überspringt sie –, nach dem Ende zurück ins Hauptmenü –
+     `--original-ende` beendet wie das Original). Der Port zeigt keine Code-Abfrage (R4 F1 = B): das Hauptmenü erscheint sofort,
+     der Vorspann läuft wie im Original weiter. Ohne Tongerät läuft der Port stumm – dann melden. Mit `TRADERS_TON_LOG=1` schreibt
+     der Port alle 10 s Leerlauf des Tongeräts, Neuverankerungen und längstes Update in die Konsole (bei Aussetzern mitschicken).
+   - **Vorab offline** (ohne Spiel, ohne Tongerät; `docs/analyse/TON.md` §6): `TON_PROBE_OUT=<ordner> TR_REQUIRE_GAMEDATA=1 dotnet
+     test tests/Traders.Tests -c Release --filter ToneProbeRuns` → `refemu.wav`, `port.wav`, `host.wav` (Start bis 110 s nach dem
+     Menü); `python3 tools/ton_messung.py vergleich <dosbox.wav> <ordner>/host.wav --dauer 100` misst relativ zum ersten Ton
+     (Einsatz, Pausen, Raster, Tiefbereich) mit den Grenzen der Abnahme. `traders-tools opl-wav <trace.txt[.gz]> <out.wav> [rate]`
+     rendert weitere Folgen.
 3. **Hörstellen** nacheinander, je Stelle erst das Original, dann der Port (gleiche Lautstärke):
 
    | Nr. | Stelle | So erreichen | Quelle im Port |
    |---|---|---|---|
-   | H1 | Vorspann `TRADINTR` | Programmstart | `FxMusicDriver`, Stück 0 |
-   | H2 | Menümusik `TRADMENU` (Wiederholung) | Hauptmenü, ≥ 1 Durchlauf | Stück 1, Merker 2 |
+   | H1 | Vorspann `TRADINTR` | Programmstart (im Original durch Laden und Code-Abfrage, im Port gleich im Menü) | `FxMusicDriver`, Stück 0 |
+   | H2 | Menümusik `TRADMENU` (Wiederholung) | erst nach dem Ende einer Partie im Hauptmenü (`1777:013B` startet sie nur, wenn keine Musik läuft; der Vorspann dauert über 2 min) | Stück 1, Merker 2 |
    | H3 | Erster Effekt beendet die Menümusik | Neue Partie starten | `21A7:0054` → `218B:0153` |
    | H4 | Tastenklick beim Schreibmaschinentext | Wochenbericht, Feldhinweis, Stationen | Effekt 16h (`TypewriterClicks`, #262) |
    | H5 | Effekte der Woche | Anbau, Ernte, Wetter, Handel, Rakete, Piraten, Fat Mike, Einkauf | Effektmaschine `0000:06FE`–`15B1` |

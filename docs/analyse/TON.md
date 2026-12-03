@@ -147,6 +147,20 @@ Menü), `port.wav` (Kern, Effektmaschine und Treiber, Schreibungen am Tick geren
   Neuverankerungen, Korrekturen, Wartende und längstes Update (`SoundLog`); in der Arbeitsumgebung ohne Tongerät **nicht
   ausgeführt** – Probe beim Nutzer bzw. auf einem Rechner mit Tongerät.
 
-**Fix (Teil 2):** Schreibungen eines Ticks nicht auf eine Samplestelle legen, sondern wie im Original zeitlich nacheinander
-(mindestens ein Chipsample Abstand) – in `OplRenderer` und `OplScheduler` bzw. `OplStream`; roter Test vorher (Neuanschlag
-innerhalb eines Ticks, Datenblatt: Key-on wirkt je Sample).
+**Fix (Teil 2):** `OplStream` gibt Schreibungen **eine je Chipsample** an den Chip (Warteschlange; YM3812-Handbuch: nach einer
+Datenschreibung 84 Takte = 23 µs warten, länger als ein Sample von 72 Takten), damit wirkt es für `OplRenderer` und den Host
+(`OplScheduler`) gleich. `[APPROX]`: 20,1 µs je Schreibung statt der echten Wartezeiten des Treibers (RefEmu ≈ 35 µs); ein Tick hat
+meist < 50 Schreibungen (< 1 ms), der Start 1497 (30 ms). `Opl2` bleibt bitgleich zu ymfm (`OplReferenceTests`). Rote Tests vorher:
+`OplStreamTests.Back_to_back_key_off_and_on_retrigger_the_note`, `…Renderer_retriggers_a_note_keyed_off_and_on_in_the_same_tick`,
+`OplHostAudioTests.Key_off_and_on_in_one_tick_retrigger_the_note`, `OplTraceTests.Intro_of_the_port_sounds_like_the_originals_for_ten_seconds`
+(Port-Vorspann gegen RefEmu-Render, 10 s: vorher „port silent from 0.5 s“).
+
+**Abnahme-Messung (Teil 3, nach dem Fix, gleicher Aufruf wie oben, 100 s ab Marker):**
+
+| Lauf gegen DOSBox | Hüllkurve | Einsatz (ausgerichtet) | längste Pause | < 100 Hz | Raster 0,22 s · 0,44 s |
+|---|---|---|---|---|---|
+| Port | 0,98 bei 0,00 s | +0,00 s | – | −0,1 dB (Δ +0,2 dB) | 0,80 · 0,71 |
+| Host (offline, simuliertes Gerät) | 0,98 bei 0,00 s | +0,00 s | – | −0,1 dB (Δ +0,2 dB) | 0,82 · 0,72 |
+
+Grenzen (Plan Spur 0 Teil 3) alle erfüllt. Einsatz nach dem Start des Vorspanns (Fn 01): Port +0,10 s, RefEmu +0,10 s. Die
+Echtzeit-Logprobe und das Hörurteil (F3 = B, v0.9-Test) stehen aus.
