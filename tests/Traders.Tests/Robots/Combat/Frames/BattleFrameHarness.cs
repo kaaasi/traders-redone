@@ -46,25 +46,31 @@ internal static class BattleFrameHarness
         "0EDE:1B99", "0EDE:1BF3", "0EDE:1C0B", // explosion 1B83
     ];
 
-    /// <summary>Keys of a human seat at the end of a retrace: from the original's data segment, the battle frame and the frame.</summary>
+    /// <summary>Keys of a human seat for the next frame: from the original's data segment at the end of the frame and its number.</summary>
     public interface IPilot
     {
         IEnumerable<byte> Keys(Dgroup d, int battleFrame);
     }
 
-    /// <summary>A counter-test on the oracle's side: the original's two draws at 0EDE:1BF3 and 1C0B used the other way round.</summary>
+    /// <summary>
+    /// Counter-tests: the original's two draws at 0EDE:1BF3 and 1C0B used the other way round (oracle side), or a port whose
+    /// pause 21FD:0245 does nothing (host of the port).
+    /// </summary>
     public enum Mutation { None, SwapExplosionDraws, NoPause }
 
     /// <summary>
     /// A battle: game and week (the original at the entry of 0EDE:0009), seats made human with their control type, bytes set at
-    /// the entry (both sides), oracle states given to both sides at the end of a retrace (battle frame), the human pilots, Esc
-    /// from a battle frame on, the picture comparison and a counter-test.
+    /// the entry (both sides), the human pilots, oracle states given to both sides at the end of a frame, Esc from a frame on,
+    /// the picture comparison, a counter-test and code addresses of the original whose entries are counted (diagnostics).
     /// </summary>
     public sealed record Case(H.Game Game, int Week, (int Seat, byte Control)[] Humans, (int Offset, byte[] Bytes)[] Set,
         IPilot[] Pilots, (int Frame, int Offset, byte[] Bytes)[]? Inject = null, int? EscAt = null, bool Picture = true,
         Mutation Mutate = Mutation.None, string[]? Watch = null);
 
-    /// <summary>What a run saw: retraces, random calls by site (original), the order of the sites drawn, pictures compared.</summary>
+    /// <summary>
+    /// What a run saw: retraces and busy-loop frames, random calls in all and by call site of the original with the first frame
+    /// of each, pictures compared (distinct), the loop condition last to become zero (or Esc) and the counted entries.
+    /// </summary>
     public sealed record Result(int Retraces, int Polls, long Draws, Dictionary<string, int> BySite, Dictionary<string, int> FirstFrame,
         int Pictures, int Distinct, string EndedBy, Dictionary<string, int> Watched);
 
