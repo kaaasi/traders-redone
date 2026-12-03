@@ -5,7 +5,7 @@ einem PR, eigenen Dateien und klarer Abnahme. Regeln: [AGENTS.md](../AGENTS.md),
 [prozess/zusammenarbeit.md](prozess/zusammenarbeit.md). Den Status pflegt jede Spur nur in ihrem eigenen Abschnitt; Plan-
 abschnitte ändert die Leitstelle. Abgeschlossene Runden stehen in [archiv/](archiv/) (Paketphase AP1–AP5: [archiv/runde-0.md](archiv/runde-0.md), Runde 1: [archiv/runde-1.md](archiv/runde-1.md), Runde 2: [archiv/runde-2.md](archiv/runde-2.md), Runde 3: [archiv/runde-3.md](archiv/runde-3.md), Runde 4: [archiv/runde-4.md](archiv/runde-4.md), Runde 5: [archiv/runde-5.md](archiv/runde-5.md), Runde 6: [archiv/runde-6.md](archiv/runde-6.md), Runde 7: [archiv/runde-7.md](archiv/runde-7.md), Runde 8: [archiv/runde-8.md](archiv/runde-8.md), Runde 9: [archiv/runde-9.md](archiv/runde-9.md), Runde 10: [archiv/runde-10.md](archiv/runde-10.md), Runde 11: [archiv/runde-11.md](archiv/runde-11.md)).
 
-## Aktuelle Runde: Runde 12 – v0.9 zum Nutzertest (Plan Leitstelle 03.12.2026, Go offen)
+## Aktuelle Runde: Runde 12 – v0.9 zum Nutzertest (Plan Leitstelle 03.12.2026, Go Nutzer 03.12.2026 nach Plan-Review)
 
 **Ziel: Version 0.9 zum Test durch den Nutzer** (Nutzer 03.12.2026), nach heutigem Wissen fehlerfrei. Dazu (1) alle bekannten
 Fehler lösen: Ton #285–#287 (Hörvergleich M14 H1 „deutlich anders“), Testlücke #360, P3 #341, #342, #357, #359; (2) die
@@ -25,8 +25,8 @@ Erstreviews und Plan-Review Opus; Fixläufe nach Befund. **Nachschau** (Erfahrun
 |---|---|---|
 | A | Spuren 0 `ton`, 1 `kampfbild`, 2 `auslieferung` parallel | nach Go; 0 und 2 sofort, 1 eine Stunde später (Nutzungslimit) |
 | B | Abschlussprüfung in fünf Prüfteilen P1–P5 (Reviews, kein Code) | P2, P3, P5 nach Go auf dem dann aktuellen `main` (zeitversetzt nach A); P1 nach Merge von Spur 0 und 2, P4 nach Merge von Spur 1 |
-| C | Fixläufe `fix/<thema>` für die Befunde aus A und B (P0–P2 je Befund bzw. je Thema, P3 gesammelt); Hörvergleich H1–H7 durch den Nutzer (F3) | sobald Befunde vorliegen |
-| D | Gesamtreview Codex auf dem letzten Code-Head (`anhang.md` C, D); Auslieferung v0.9 (Workflow aus Spur 2), Rundenabschluss | nach C |
+| C | Fixläufe `fix/<thema>` für die Befunde aus A und B (P0–P2 je Befund bzw. je Thema, P3 gesammelt) | sobald Befunde vorliegen |
+| D | Gesamtreview Codex auf dem letzten Code-Head (`anhang.md` C, D); Auslieferung v0.9 als GitHub-Release mit Tag `v0.9` (F2 = B, Workflow aus Spur 2), Rundenabschluss; Hörvergleich H1–H7 im v0.9-Test des Nutzers (F3 = B) | nach C |
 
 **Gemeinsame Vorgaben:**
 
@@ -75,8 +75,8 @@ Erstreviews und Plan-Review Opus; Fixläufe nach Befund. **Nachschau** (Erfahrun
   `docs/routines/0000_0750_effekte.md`, `src/Traders.Audio/README.md`, `docs/vorlagen/hoervergleich.md`.
 - **Abnahme:** je HV-Befund Beleg der Ursache und roter → grüner Test; Messung Teil 3 innerhalb der Grenzen; Ganzspielprobe (Tonbefehle
   und OPL-Folge gleich dem RefEmu) weiter grün; alle drei Läufe von `tools/pruefen.sh` (RefEmu ist Test-Infrastruktur). Hörurteil
-  des Nutzers: F3.
-- **Abhängigkeiten:** keine; nach Spur 2 mergen (Host-Dateien). **Modell:** Opus. **Fortsetzungen:** F4.
+  des Nutzers erst im v0.9-Test (F3 = B); die Messung Teil 3 ist deshalb Pflicht für den Merge.
+- **Abhängigkeiten:** keine; nach Spur 2 mergen (Host-Dateien). **Modell:** Opus. **Fortsetzungen:** bis zu zwei über das Limit von 3 (F4 = ja).
 
 ## 1 `kampfbild` – Zufallsreihenfolge im ganzen Kampfbild (#360), Kampfbefund (#357, #359)
 
@@ -99,17 +99,19 @@ Erstreviews und Plan-Review Opus; Fixläufe nach Befund. **Nachschau** (Erfahrun
   `.github/workflows/auslieferung.yml`, nur `workflow_dispatch` (Eingabe `ref`): auf `ubuntu-24.04` `dotnet publish` von
   `src/Traders.App` self-contained für `win-x64` (und `linux-x64`), ohne Originaldateien und ohne RefEmu/Tests; ZIP mit
   `LIESMICH.txt`, `THIRD_PARTY.md`, Lizenzhinweisen; Prüfschritt, dass kein Originalinhalt im Paket liegt (Hashliste
-  `tools/originale/SHA256SUMS.*` gegen alle Paketdateien, Namen `*.PP`, `T.EXE`); Ablage nach F2. Windows-Start bleibt Handprobe des
+  `tools/originale/SHA256SUMS.*` gegen alle Paketdateien, Namen `*.PP`, `T.EXE`); Ablage als GitHub-Release mit Tag (F2 = B):
+  Eingaben `ref` und `version`, legt Tag `v<version>` auf `ref` an und lädt die ZIPs als Release-Assets hoch (Rechte `contents: write`
+  nur in diesem Workflow); Probelauf mit Vorabversion (`prerelease`, Tag `v0.9-probe<n>`), die das Review danach wieder löscht. Windows-Start bleibt Handprobe des
   Nutzers. (3) **`LIESMICH.txt`** (Deutsch): Entpacken, Originaldateien angeben (Pfad-Argument), Optionen (`--ohne-roboter`,
   `--original-ende`, `--scale`, `--aspect`, `--version`), bewusste Abweichungen vom Original, Speicherort `SAVEGAME.DAT`, Fehler
   melden. (4) **Meldeweg:** Issue-Vorlage `.github/ISSUE_TEMPLATE/testbefund-v09.md` (Version, Woche/Phase, Schritte, erwartet/
   tatsächlich, Spielstand anhängbar), Label `v0.9-test`. (5) **#341:** Wartebild ohne Rücklauf bei gehaltener Taste in
   `HostSettingsNewGameDifferentialTests` erkennen (Mutation aus dem Review rot). (6) **#342:** `TEST_METHOD` in `tools/abdeckung.py`
   erkennt Tests mit `[]` in Attributen.
-- **Dateigrenzen:** `Directory.Build.props`, `.github/**`, `src/Traders.App/Program.cs`, `ProgramHost.cs`, `HostArguments.cs`,
+- **Dateigrenzen:** `Directory.Build.props`, `.github/**`, `AGENTS.md` §6 (Ausnahme `v<version>` bei „Keine Tags“, F2 = B), `src/Traders.App/Program.cs`, `ProgramHost.cs`, `HostArguments.cs`,
   `HostGame.cs` (nur Titel), `packaging/**` (neu: `LIESMICH.txt`), `README.md` (Abschnitt Auslieferung), `tests/Traders.Tests/App/**`,
   `tools/abdeckung.py`.
-- **Abnahme:** Workflow-Lauf auf dem PR-Head (per `workflow_dispatch` durch die Leitstelle) erzeugt beide ZIPs, Prüfschritt grün und
+- **Abnahme:** Workflow-Lauf auf dem PR-Head (per `workflow_dispatch` durch die Leitstelle, Vorabversion) erzeugt Release mit beiden ZIPs, Prüfschritt grün und
   mit eingeschleuster Originaldatei rot (Gegenprobe im Review); entpackter `linux-x64`-Build startet mit `--version` in der Sitzung;
   alle drei Läufe (`.github/` berührt); Gegenproben #341/#342 rot.
 - **Abhängigkeiten:** keine; zuerst mergen. **Modell:** Sonnet.
@@ -157,6 +159,14 @@ Befunde als Issues (`befund`, `P0`–`P3`, zusätzlich `abschluss`); die Leitste
 - **F4 – Fortsetzungen:** Spur 0 `ton` bis zu zwei Fortsetzungen über das Limit von 3 (Ursachen unbekannt)? (Empfehlung: ja)
 - **F5 – Läufe:** Die Leitstelle legt alle Läufe der Runde 12 (Spuren, Prüfteile, Fortsetzungen, Fixläufe, Reviews, Nachschauen,
   Auslieferungs-Workflow) selbständig an und entscheidet offene Punkte nach „wie im Original“ (wie R11)? (Empfehlung: ja)
+## Entscheidungen des Nutzers (Runde 12, 03.12.2026)
+
+- **G1 = Go** (nach Vorliegen des Plan-Reviews).
+- **F1 = A:** Abschlussprüfung als fünf Claude-Opus-Läufe P1–P5, danach Gesamtreview Codex.
+- **F2 = B:** Auslieferung als GitHub-Release „v0.9“ mit Tag `v0.9` (Ausnahme von „keine Tags“, Spur 2 trägt sie in `AGENTS.md` §6 ein).
+- **F3 = B:** Der Nutzer beurteilt den Ton erst im v0.9-Test; kein Hörvergleich vor der Auslieferung.
+- **F4 = ja:** Spur `ton` bis zu zwei Fortsetzungen über das Limit von 3.
+- **F5 = ja:** Die Leitstelle legt alle Läufe der Runde 12 selbständig an und entscheidet offene Punkte nach „wie im Original“.
 
 ## Fahrplan
 
