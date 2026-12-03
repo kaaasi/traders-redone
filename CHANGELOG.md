@@ -1,5 +1,16 @@
 # Zwischenstände
 
+## Runde 11 – Roboterkampf mit KI, Nachlauf, Einbindung (01.–03.12.2026) · letzter Code `5c83d91`, Abschluss nach Gesamtreview „Ja“
+
+- Prozess: Plan (PR #331, Plan-Review „Nein“ R11PL-1–6 eingearbeitet).
+- Spur 1 `kampf-ki` (PR #334 vorab, #344): Kampf-KI `150F` (Rest, 33 Routinen, 7 Aufrufstellen von `random`).
+- Spur 2 `zug` (PR #333 vorab, #345): Kampfzustand und Kampfhilfen, Zug `0EDE:0224`/`016D`.
+- Spur 3 `treffer` (PR #336): Schüsse, Treffer, Explosion (15 Routinen).
+- Spur 4 `sammel` (PR #335): #307, #313, #321, #328.
+- Spur 0 `kampf` (PR #355): Kampf `0EDE:0009` mit Nachlauf `0535:06CE`, Szene pixelgenau, Aufruf 18 vollständig; Host spielt die
+  Roboterphase standardmäßig original (`--ohne-roboter` schaltet ab); Gesamtpartie mit Roboterkampf; #327, #346, #349–#351, #353, #354.
+- Gesamtreview (Codex) „Ja“: Partie bis zum regulären Ziel mit 17 Kämpfen gleich dem Original; P3 → #359, Testlücke #360. **M12 ✅.**
+
 ## Runde 10 – Roboterphase bis vor den Kampf (28.–30.11.2026) · letzter Code `0596d83`, Abschluss nach Gesamtreview „Ja“
 
 - Prozess: Plan (PR #288, Plan-Review „Nein“ R10PL-1–6 eingearbeitet), Nachträge (PR #304).
