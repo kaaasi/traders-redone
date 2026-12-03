@@ -89,8 +89,9 @@ Erstreviews und Plan-Review Opus; Fixläufe nach Befund. **Nachschau** (Erfahrun
   und OPL-Folge gleich dem RefEmu) weiter grün; alle drei Läufe von `tools/pruefen.sh` (RefEmu ist Test-Infrastruktur). Hörurteil
   des Nutzers erst im v0.9-Test (F3 = B); die Messung Teil 3 ist deshalb Pflicht für den Merge.
 - **Abhängigkeiten:** keine; nach Spur 2 mergen (Host-Dateien). **Modell:** Opus. **Fortsetzungen:** bis zu zwei über das Limit von 3 (F4 = ja).
-- **Status:** Teil 1 (Diagnose) fertig: eine Ursache für HV-1–3 – Schreibungen eines Timerticks auf einer Samplestelle verlieren
-  Neuanschläge (`analyse/TON.md` §6); Code-Abfrage keine Ursache. Teil 2 (Fix) in Arbeit, Claude, PR #365.
+- **Status:** Teile 1–3 fertig, PR #365 (Claude) zum Review. Eine Ursache für HV-1–3: Schreibungen eines Timerticks auf einer
+  Samplestelle verloren Neuanschläge; Fix `OplStream` (eine Schreibung je Chipsample), Messung Teil 3 in den Grenzen
+  (`analyse/TON.md` §6). Code-Abfrage keine Ursache. Offen: Echtzeit-Logprobe auf einem Gerät mit Ton, Hörurteil v0.9.
 
 ## 1 `kampfbild` – Zufallsreihenfolge im ganzen Kampfbild (#360), Kampfbefund (#357, #359)
 
