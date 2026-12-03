@@ -1,6 +1,6 @@
 # Portierungsstatus
 
-Stand: 22.11.2026 · Runde 8 (Fat Mike, Wettbewerb, Einkauf, ganze Woche im Host) abgeschlossen ([archiv/runde-8.md](docs/archiv/runde-8.md)); nächste: Runde 9
+Stand: 03.12.2026 · Runde 11 (Roboterkampf, M12) abgeschlossen ([archiv/runde-11.md](docs/archiv/runde-11.md)); nächste: Runde 12 (v0.9 zum Test durch den Nutzer)
 
 **Legende:** ✅ portiert und gegen Original geprüft · 🟢 portiert, Tests grün, Originalvergleich
 (RefEmu) noch offen · 🟡 in Arbeit · 🔍 analysiert, noch nicht portiert · ⬜ offen
@@ -21,10 +21,10 @@ Stand: 22.11.2026 · Runde 8 (Fat Mike, Wettbewerb, Einkauf, ganze Woche im Host
 | M9 | Rakete & Stationen / Piraten | ✅ | Stationswahl, Raketenflug, Piraten, Stationsertrag `1B03:0009` (44 Routinen) im Kern Bild für Bild, Pixel über die Regelseite `Pixels/`, Szene pixelgenau (R6 Spur 3, F1 = B). Gesamtreview R6 „Ja“ |
 | M10 | Ereignisse & Katastrophen | ✅ | Katastrophen mit Sternvorführung `111D:0009` (Regelseite) und Wochenereignisse `17CB:0005` im Kern und als Szene (R6 Spuren 1/2); Aufrufe 4, 9, 11, 16 eingebunden, Mehrrundenprobe Wochen 0–4 mit Mensch und Katastrophe; Host spielt bis zur Ernte, Halt an Aufruf 18. Gesamtreview R6 „Ja“ |
 | M11 | Wochenbilanz & Einkauf | ✅ | Wochenbilanz `0825:000A` mit Szene (R5); Einkauf `08CF:0004` (41 Routinen) im Kern Bild für Bild, Szene pixelgenau (R8 Spur 2), Aufruf 29 eingebunden; Host spielt Woche für Woche (Roboterphase übersprungen). Gesamtreview R8 „Ja“ |
-| M12 | Roboterkampf | 🟡 | Roboterphase bis vor den Kampf (R10): Aufruf 18 `1C68:000B` im Kern Bild für Bild gleich dem RefEmu – Bedingung (Schalter, Zyklus), Kauf `1C68` mit Kauf-KI `16D6`, Kampffeld `1E7E:0004`, Kampfvorbereitung `150F:012E`, Aufstellung `0535` mit KI `12C8`, Szenen pixelgenau; Halt am Kampf `0EDE:0009`; Host überspringt weiter (F1 = A), `--original-roboter` bis vor den Kampf. Offen: Kampf mit KI, Nachlauf `0535:06CE`, Einbindung (R11) |
+| M12 | Roboterkampf | ✅ | Aufruf 18 `1C68:000B` vollständig im Kern Bild für Bild gleich dem RefEmu: Kauf mit KI, Kampffeld, Aufstellung (R10), Kampf `0EDE:0009` mit Kampf-KI `150F`, Zug, Treffer, Nachlauf `0535:06CE`, Szenen pixelgenau (R11); Host spielt die Roboterphase standardmäßig original (`--ohne-roboter` als Abweichung); Gesamtpartie mit Roboterkampf bis zum Programmende. Gesamtreview R11 „Ja“ |
 | M13 | Ende / Rang | ✅ | Endprüfung `20B3:0005` vollständig: Endbild, Abend und Rangbild (26 Routinen) im Kern Bild für Bild, Szene pixelgenau (R9 Spur 1); in Aufruf 19 und Host eingebunden, Gesamtpartie bis zum Ende gegen den RefEmu (Spur 0); Rückkehr ins Hauptmenü als Host-Abweichung (F3 = B). Gesamtreview R9 „Ja“ |
 | M14 | Ton | 🟡 | Tonsteuerung `218B`/`21A7` im Kern, Effektmaschine `0000:06FE`–`15B1` (R9 Spur 2), CMF-Wiedergabe nach `FXDRIVER` mit eigenem LZEXE-Entpacker (Spur 3), OPL2-Synthese nach ymfm (F1 = B) und Tonausgabe (Spur 4); im Host eingebunden, Tonbefehle und OPL-Folge der Gesamtpartie gleich dem RefEmu (Spur 0). Offen: Hörvergleich mit dem Video (Nutzer) |
-| M15 | Gesamtpartie = v1.0 | 🟡 | Zwischenziel **Gesamtpartie ohne Roboterkampf** erreicht (R9): Host spielt vom Hauptmenü bis zum Ende Bild für Bild und mit Ton gleich dem Original (vier Computer; Mensch mit #265/#270), Roboterphase übersprungen (abschaltbar). Offen: Roboterkampf (M12), Aufräumen, Abschlussprüfung |
+| M15 | Gesamtpartie = v1.0 | 🟡 | Gesamtpartie **mit Roboterkampf** erreicht (R11): Host spielt vom Hauptmenü bis zum Ende Bild für Bild und mit Ton gleich dem Original, Roboterphase standardmäßig original. Weg zu v1.0 (Nutzer 03.12.2026): zuerst v0.9 ohne bekannte Fehler (Ton-Befunde #285–#287, Testlücke #360, Abschlussprüfung) zum Test durch den Nutzer, dann seine Fehlermeldungen lösen und aufräumen |
 | E1–E7 | Erweiterungen | ⬜ | nach v1.0, siehe Plan |
 
 ## 2. Ressourcen
