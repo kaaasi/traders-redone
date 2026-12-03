@@ -196,7 +196,7 @@ Nicht in R11: Ton-Befunde #285–#287 und #262 → R12 (Leitstelle 28.11.2026).
   `1D7E` wartet einen eigenen Rücklauf (wie im Original).
 - Ergebnis: **M12 ✅** – Aufruf 18 vollständig im Kern, Kampf und Szene Bild für Bild gleich dem Original, Host spielt die
   Roboterphase standardmäßig original (F1 = A, `--ohne-roboter`), Gesamtpartie mit Roboterkampf bis zum Programmende. Offene P3:
-  #341, #342, #357, #359, #360; Ton #285–#287 und #262 → R12.
+  #341, #342, #357, #359, #360; Ton #285–#287 → R12 (v0.9), #262 → Aufräumen vor v1.0. Neuer Weg (Nutzer 03.12.2026): R12 liefert v0.9 ohne bekannte Fehler zum Test durch den Nutzer; v1.0 erst nach Lösung seiner Meldungen.
 - Erfahrungen: Der Nachtbetrieb mit selbständiger Leitstelle (Nutzer 01.12.2026, „wie im Original“) lief ohne Entscheidungsstau;
   keine offenen Entscheidungen entstanden. Vorab-PRs mit gemeinsamem Kampfzustand bewährten sich (keine Namenskonflikte). Jeder Merge
   erzeugte Doku-Konflikte im erzeugten Block von `STATUS.md` – Fixlauf Haiku je Fall; künftig den Block erst beim Rundenabschluss

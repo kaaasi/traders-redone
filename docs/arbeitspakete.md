@@ -11,10 +11,13 @@ Die nächste Leitstelle plant Runde 12 in einem neuen Chat (`vorlagen/leitstelle
 
 ## Vorschau: Runde 12 (Plan folgt, Go nötig)
 
-Laut Fahrplan: Gesamtpartie v1.0 – vorher Ton-Befunde #285–#287 (Tonausgabe zurückgestellt bis kurz vor v1.0, Nutzer 28.11.2026),
-Testlücke #360 (Zufallsreihenfolge im Kampfbild, `37C7`, Pause), P3 #341, #342, #357, #359; als letzter Schritt vor v1.0
-**Aufräumen** (Nutzer 17.11.2026) mit #262. M15 (Abschlussprüfung) danach. Vorschlag der Leitstelle R11: R12 teilen in
-(a) Ton und Testlücken, (b) Aufräumen, (c) Abschlussprüfung M15 – Schnitt und Reihenfolge entscheidet die Leitstelle R12 mit dem Nutzer.
+**Ziel: Version 0.9 zum Test durch den Nutzer** (Nutzer 03.12.2026). Noch keine v1.0. v0.9 soll nach heutigem Wissen fehlerfrei
+sein: alle bekannten Fehler und Probleme sind vorher gelöst. Dazu gehören die Ton-Befunde #285–#287 (Tonausgabe bis vor der
+Auslieferung zurückgestellt, Nutzer 28.11.2026), die Testlücke #360 (Zufallsreihenfolge im Kampfbild, `37C7`, Pause), die offenen
+P3 #341, #342, #357, #359 und die **Abschlussprüfung** (umfassende Prüfung aller Routinen, Tests und Entscheidungen, `prozess/anhang.md`
+C) mit Behebung ihrer Befunde. Danach testet der Nutzer v0.9; erst wenn die von ihm gemeldeten Fehler gelöst sind, folgt v1.0
+(siehe Fahrplan). Schnitt, Reihenfolge und Form der Auslieferung von v0.9 (Windows-Build nur per Hand) legt die Leitstelle R12 mit
+dem Nutzer fest.
 
 ## Fahrplan
 
@@ -31,6 +34,7 @@ Nach Runde 2, je Runde 2–4 Spuren; Vorschlag nach BESTAND §3.2 (Leitstelle 11
 | R9 | Ende/Abend (Rest `20B3`) · Ton (Steuerung, Effekte, CMF-Musik, OPL2-Synthese, Ausgabe im Host) · **Gesamtpartie ohne Roboterkampf** (Zwischenziel) | `20B3`, `218B`, `21A7`, `0000:06FE`–`131F`, `FXDRIVER` |
 | R10 | Roboterphase bis vor den Kampf: Steuerung, Kauf mit KI, Kampffeld, Kampfvorbereitung der KI, Aufstellung mit KI (Plan 28.11.2026) | `1C68`, `16D6`, `1E7E:0004`, `150F:012E`, `12C8`, `0535` (ohne `06CE`) |
 | R11 ✅ | Kampf mit KI, Nachlauf `0535:06CE`, Einbindung Aufruf 18 im Host (Ende der Überspringung), Gesamtpartie mit Roboterkampf; M12 | `0EDE`, `150F` (Rest), `1E7E` (Rest), `0535:06CE` |
-| R12 | Gesamtpartie v1.0; vorher Ton-Befunde #285–#287 (Tonausgabe zurückgestellt, Nutzer 28.11.2026); als letzter Schritt vor v1.0 **Aufräumen** (Nutzer 17.11.2026): Quelltext nach Thema zusammenführen, Leichen entfernen, #262 · Testdateien nach Thema bündeln · veraltete Analysen und Reviews verdichten oder archivieren, Verweise prüfen · ungenutzte Skripte entfernen | – |
+| R12 | **v0.9 zum Test durch den Nutzer** (Nutzer 03.12.2026): alle bekannten Fehler lösen – Ton-Befunde #285–#287, Testlücke #360, offene P3 –, Abschlussprüfung mit Behebung der Befunde; Auslieferung v0.9 | – |
+| R13+ | Vom Nutzer im Test von v0.9 gemeldete Fehler lösen; als letzter Schritt vor v1.0 **Aufräumen** (Nutzer 17.11.2026): Quelltext nach Thema zusammenführen, Leichen entfernen, #262 · Testdateien nach Thema bündeln · veraltete Analysen und Reviews verdichten oder archivieren, Verweise prüfen · ungenutzte Skripte entfernen; dann **v1.0** | – |
 
 Danach Erweiterungen ([PORTIERUNGSPLAN.md](PORTIERUNGSPLAN.md)).
