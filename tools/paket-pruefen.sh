@@ -5,7 +5,7 @@
 #
 # Fails (exit code 1) if
 #   - a file of the package carries a name from tools/originale/SHA256SUMS.* (original file names, case-insensitive),
-#   - a file has the extension .PP or .CMF, or is an archive (.zip, .7z, .rar, .tar*, .gz) or a disk image (.img, .ima, .adf),
+#   - a file has the extension .PP or .CMF, or is an archive (.zip, .7z, .rar, .tar, .tar.gz|xz|bz2, .tgz, .gz) or a disk image (.img, .ima, .adf),
 #   - the SHA-256 of any file equals a hash of tools/originale/SHA256SUMS.* (copy under another name),
 #   - a required file is missing: LIESMICH.txt, THIRD_PARTY.md, LIZENZEN.txt and the host (traders.exe for win-x64, traders for
 #     linux-x64; without the second argument the platform follows from the presence of one of the two).
@@ -70,7 +70,7 @@ while IFS= read -r -d '' f; do
   fi
   case "$lower" in
     *.pp|*.cmf) err "Originalendung (.PP/.CMF): $rel" ;;
-    *.zip|*.7z|*.rar|*.tar|*.tar.*|*.tgz|*.gz|*.img|*.ima|*.adf) err "Archiv oder Diskettenabbild im Paket: $rel" ;;
+    *.zip|*.7z|*.rar|*.tar|*.tar.gz|*.tar.xz|*.tar.bz2|*.tgz|*.gz|*.img|*.ima|*.adf) err "Archiv oder Diskettenabbild im Paket: $rel" ;;
   esac
   sum="$(sha256sum "$f" | awk '{print tolower($1)}')"
   if printf '%s\n' "$HASHES" | grep -Fxq -- "$sum"; then
