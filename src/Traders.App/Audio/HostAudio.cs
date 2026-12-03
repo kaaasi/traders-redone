@@ -99,14 +99,22 @@ public sealed class HostAudio : IDisposable
     /// <summary>OPL2 register write at host timer tick <paramref name="tick"/>.</summary>
     public void Write(long tick, byte register, byte value) => _scheduler?.Enqueue(new OplWrite(tick, register, value));
 
+    /// <summary>Updates that found the device queue empty after the first buffer (the device ran dry: a gap in the sound).</summary>
+    public int Starved { get; private set; }
+
+    /// <summary>Buffers submitted so far.</summary>
+    public long Submitted { get; private set; }
+
     /// <summary>Tops up the device queue; call once per host update.</summary>
     public void Update()
     {
         if (_output is null || _scheduler is null) return;
+        if (Submitted > 0 && _output.PendingBuffers == 0) Starved++;
         while (_output.PendingBuffers < QueuedBuffers)
         {
             _scheduler.Render(_buffer);
             _output.Submit(_buffer);
+            Submitted++;
         }
     }
 

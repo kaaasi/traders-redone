@@ -57,6 +57,7 @@ public sealed class HostGame : Game
     private bool _haltReported;
     private HostAudio? _audio;
     private long _tick;
+    private readonly SoundLog? _soundLog = SoundLog.FromEnvironment(Console.Out);
 
     public HostGame(HostOptions options, ProgramHost program) : this(options, program.Driver.Vram, program.Layers.Dac.Registers) =>
         _program = program;
@@ -132,6 +133,7 @@ public sealed class HostGame : Game
                   + (_program.Deviation is { } deviation ? $" – {deviation}" : "");
         if (_options.MaxFrames is long max && _clock.Frames >= max) Exit();
         _audio?.Update();
+        if (_audio is not null) _soundLog?.Update(gameTime.ElapsedGameTime, _audio);
         base.Update(gameTime);
     }
 

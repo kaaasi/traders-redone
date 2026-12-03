@@ -191,4 +191,25 @@ public class OplHostAudioTests
         Assert.Equal(Rate / 4 + 2205, s.LastTarget);
         Assert.Equal(0, s.Corrections);
     }
+
+    [Fact]
+    public void Sound_log_counts_dry_device_runs_and_reports_every_period()
+    {
+        var output = new FakeOutput();
+        using var audio = new HostAudio(output);
+        var text = new StringWriter();
+        var log = new SoundLog(text, TimeSpan.FromSeconds(1));
+        audio.Update();
+        output.Played = output.Buffers.Count; // the device played everything: dry at the next update
+        audio.Update();
+        Assert.Equal(1, audio.Starved);
+        log.Update(TimeSpan.FromMilliseconds(400), audio);
+        log.Update(TimeSpan.FromMilliseconds(100), audio);
+        Assert.Equal("", text.ToString());
+        Assert.Equal(TimeSpan.FromMilliseconds(400), log.Longest);
+        log.Update(TimeSpan.FromMilliseconds(500), audio);
+        Assert.StartsWith("Ton-Log 1 s: Leerlauf 1, Neuverankerungen 0, Korrekturen 0, wartend 0, längstes Update 500.0 ms",
+            text.ToString());
+        Assert.Equal(TimeSpan.Zero, log.Longest);
+    }
 }
