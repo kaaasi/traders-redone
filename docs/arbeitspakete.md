@@ -183,6 +183,23 @@ Befunde als Issues (`befund`, `P0`–`P3`, zusätzlich `abschluss`); die Leitste
 - **F4 – Fortsetzungen:** Spur 0 `ton` bis zu zwei Fortsetzungen über das Limit von 3 (Ursachen unbekannt)? (Empfehlung: ja)
 - **F5 – Läufe:** Die Leitstelle legt alle Läufe der Runde 12 (Spuren, Prüfteile, Fortsetzungen, Fixläufe, Reviews, Nachschauen,
   Auslieferungs-Workflow) selbständig an und entscheidet offene Punkte nach „wie im Original“ (wie R11)? (Empfehlung: ja)
+## Nachträge zum Plan (Leitstelle R12)
+
+- **03.12.2026 – Fixlauf `fix/auslieferung-p3`** (#374, PR #378, Sonnet): P3 B-1–B-5 aus dem Erstreview von #366 (Tag-Regex, Ziel-SHA,
+  Pin `download-artifact`, Suchpfad in `LIESMICH.txt`, Lizenztexte im Paket). Probe-Release `v0.9-probe1` lief und ist gelöscht.
+- **03.12.2026, 23:11/23:15 – Nutzer: Tonausgabe über SDL2 statt OpenAL Soft** (keine LGPL-Bibliothek im Paket; kein neues
+  NuGet-Paket). Fixlauf `fix/ton-sdl2` (#379, Opus), bis zu zwei Fortsetzungen über das Limit von 3; Start nach Merge von Spur 0.
+- **03.12.2026, 23:17/23:20 – Nutzer: Paketaufbau v0.9** – Einzeldatei (`PublishSingleFile`, Weg A), im Wurzelverzeichnis nur
+  Programm, Liesmich und künftig Konfigurationsdateien; Unterordner `lizenzen/`, `gamedata/dos/`, `spielstaende/` (Spielstände, Rückfall
+  Benutzerordner bei fehlendem Schreibrecht). Fixlauf `fix/paket-struktur` (#380, Sonnet) nach Merge von #378.
+- **Integrationsfolge neu:** #378 → `fix/paket-struktur` → `fix/ton-sdl2`. **P1 und P5** erst nach Merge beider Fixläufe (Host-Audio,
+  Paket, Werkzeuge geändert).
+- **Korrektur R12P-5** (Erstreview Spur 0, `reviews/2026-12-03-r12-ton.md`): Im Hauptmenü ohne Eingabe erklingt im Original kein
+  Menü-Stück 1; der Vorspann dauert 210,9 s und endet in Stille (RefEmu = Port = DOSBox). „Danach Menü-Stück 1“ gilt nur nach dem Ende
+  einer Partie. Marker der Ton-Abnahme ist daher der erste Ton des Vorspanns (`docs/analyse/TON.md` §6).
+- **Stand 04.12.2026, 00:35:** Spur 2 `auslieferung` (#366) und Spur 0 `ton` (#365) gemergt; P2 (#373) und P3 (#377) „Ja“, nur P3-Befunde
+  #369–#372, #375, #376 (Sammelfixlauf in Abschnitt C).
+
 ## Plan-Review
 
 [reviews/2026-12-03-r12-plan.md](../reviews/2026-12-03-r12-plan.md) („Nein“ auf `8d0eb03`, nur P2/P3): R12P-1–9 eingearbeitet
