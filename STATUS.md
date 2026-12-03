@@ -1,6 +1,6 @@
 # Portierungsstatus
 
-Stand: 22.11.2026 · Runde 8 (Fat Mike, Wettbewerb, Einkauf, ganze Woche im Host) abgeschlossen ([archiv/runde-8.md](docs/archiv/runde-8.md)); nächste: Runde 9
+Stand: 03.12.2026 · Runde 11 (Roboterkampf, M12) abgeschlossen ([archiv/runde-11.md](docs/archiv/runde-11.md)); nächste: Runde 12 (v0.9 zum Test durch den Nutzer)
 
 **Legende:** ✅ portiert und gegen Original geprüft · 🟢 portiert, Tests grün, Originalvergleich
 (RefEmu) noch offen · 🟡 in Arbeit · 🔍 analysiert, noch nicht portiert · ⬜ offen

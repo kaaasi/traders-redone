@@ -36,7 +36,7 @@ riskantesten Änderungen der Runde:
 > „Testlücke“), getrennt von nachgewiesenen Fehlern. Bekannte `[APPROX]` und erwartet offene Issues nur bestätigen. Höchstens 120
 > Zeilen; reicht eine Sitzung nicht, Bericht mit Stand ablegen, Fortsetzung als neue Datei `<datei>-teil<n>.md` auf neuem Branch.
 
-Die umfassende Prüfung aller Routinen, Tests und Entscheidungen erfolgt einmal als **Abschlussprüfung** vor v1.0 (M15).
+Die umfassende Prüfung aller Routinen, Tests und Entscheidungen erfolgt einmal als **Abschlussprüfung** vor der Auslieferung von v0.9 zum Nutzertest (R12, Nutzer 03.12.2026).
 
 ## D. Aufrufe für ChatGPT/Codex
 

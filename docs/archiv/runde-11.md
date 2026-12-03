@@ -1,6 +1,6 @@
 # Runde 11 – Roboterkampf mit KI, Nachlauf, Einbindung (01.–03.12.2026)
 
-Abschnitt „Aktuelle Runde“ aus `docs/arbeitspakete.md` unverändert übernommen; Abschluss und Erfahrungen am Ende.
+Abschnitt „Aktuelle Runde“ aus `docs/arbeitspakete.md` übernommen (nur die Überschrift angepasst); Abschluss und Erfahrungen am Ende.
 
 ## Plan: Runde 11 – Roboterkampf mit KI, Nachlauf, Einbindung (Plan Leitstelle 01.12.2026, Go Nutzer 01.12.2026)
 
@@ -166,7 +166,7 @@ Ablauf 13 ≈ 2 090 (0).
 
 ## Plan-Review
 
-[reviews/2026-12-01-r11-plan.md](reviews/2026-12-01-r11-plan.md) („Nein“ auf `40f24f3`): R11PL-1–6 eingearbeitet
+[reviews/2026-12-01-r11-plan.md](../reviews/2026-12-01-r11-plan.md) („Nein“ auf `40f24f3`): R11PL-1–6 eingearbeitet
 (Zug-Modi, Bilder in Kopf/Ausklang und `051C` zu Spur 0, gemeinsamer Kampfzustand, `3D48`, Reihenfolge je Spieler, Namensraum
 `Combat.Helpers`); Delta-Prüfung Leitstelle (nur Plantext, wie R10).
 
@@ -196,7 +196,7 @@ Nicht in R11: Ton-Befunde #285–#287 und #262 → R12 (Leitstelle 28.11.2026).
   `1D7E` wartet einen eigenen Rücklauf (wie im Original).
 - Ergebnis: **M12 ✅** – Aufruf 18 vollständig im Kern, Kampf und Szene Bild für Bild gleich dem Original, Host spielt die
   Roboterphase standardmäßig original (F1 = A, `--ohne-roboter`), Gesamtpartie mit Roboterkampf bis zum Programmende. Offene P3:
-  #341, #342, #357, #359, #360; Ton #285–#287 → R12 (v0.9), #262 → Aufräumen vor v1.0. Neuer Weg (Nutzer 03.12.2026): R12 liefert v0.9 ohne bekannte Fehler zum Test durch den Nutzer; v1.0 erst nach Lösung seiner Meldungen.
+  #341, #342, #357, #359; Testlücke #360; Ton #285–#287 → R12 (v0.9), #262 → Aufräumen vor v1.0. Neuer Weg (Nutzer 03.12.2026): R12 liefert v0.9 ohne bekannte Fehler zum Test durch den Nutzer; v1.0 erst nach Lösung seiner Meldungen.
 - Erfahrungen: Der Nachtbetrieb mit selbständiger Leitstelle (Nutzer 01.12.2026, „wie im Original“) lief ohne Entscheidungsstau;
   keine offenen Entscheidungen entstanden. Vorab-PRs mit gemeinsamem Kampfzustand bewährten sich (keine Namenskonflikte). Jeder Merge
   erzeugte Doku-Konflikte im erzeugten Block von `STATUS.md` – Fixlauf Haiku je Fall; künftig den Block erst beim Rundenabschluss

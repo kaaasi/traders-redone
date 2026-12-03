@@ -8,7 +8,7 @@
 - Spur 3 `treffer` (PR #336): Schüsse, Treffer, Explosion (15 Routinen).
 - Spur 4 `sammel` (PR #335): #307, #313, #321, #328.
 - Spur 0 `kampf` (PR #355): Kampf `0EDE:0009` mit Nachlauf `0535:06CE`, Szene pixelgenau, Aufruf 18 vollständig; Host spielt die
-  Roboterphase standardmäßig original (`--ohne-roboter` schaltet ab); Gesamtpartie mit Roboterkampf; #327, #346, #349–#351, #353, #354.
+  Roboterphase standardmäßig original (`--ohne-roboter` schaltet ab); Gesamtpartie mit Roboterkampf; Issues #327, #346, #349–#351, #353, #354.
 - Gesamtreview (Codex) „Ja“: Partie bis zum regulären Ziel mit 17 Kämpfen gleich dem Original; P3 → #359, Testlücke #360. **M12 ✅.**
 - Fahrplan (Nutzer 03.12.2026): nächste Version ist v0.9 zum Test durch den Nutzer, frei von bekannten Fehlern; v1.0 erst nach Lösung der gemeldeten Fehler.
 
