@@ -97,9 +97,11 @@ EXCEPTION_LIST = re.compile(r"Ausnahmeliste", re.IGNORECASE)
 EXCEPTION_TEST = re.compile(r"Test:\s*`([A-Za-z_][A-Za-z0-9_]*)`")
 # A test method: a [Fact]/[Theory]/[GameDataFact]/[GameDataTheory] attribute line, further attribute or comment lines, then the
 # declaration (helpers without such an attribute are no tests, #321).
-ATTRIBUTE = r"\[[^\]\n]*\]"
+# Brackets inside an attribute (`new[] { ... }`, `new string[0]`, nested up to two levels) do not end it (#342).
+BRACKETED = r"(?:[^\[\]\n]|\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\])*"
+ATTRIBUTE = r"\[" + BRACKETED + r"\]"
 TEST_METHOD = re.compile(
-    r"\[(?:Fact|Theory|GameDataFact|GameDataTheory)\b[^\]\n]*\](?:\s*" + ATTRIBUTE + r"|\s*//[^\n]*)*"
+    r"\[(?:Fact|Theory|GameDataFact|GameDataTheory)\b" + BRACKETED + r"\](?:\s*" + ATTRIBUTE + r"|\s*//[^\n]*)*"
     r"\s*(?:\w+\s+)*?(?:void|Task)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(")
 
 
@@ -141,10 +143,14 @@ def exception_list_self_check(errors):
     # only attributed methods count as tests: a helper with the same shape does not (#321)
     source = ("public class T {\n  [Fact]\n  public void A() {}\n  [GameDataTheory]\n  [MemberData(nameof(X))]\n"
               "  // note\n  public async Task B(int i) {}\n  [Theory, MemberData(nameof(X))] public void C(int i) {}\n"
-              "  private static void Helper() {}\n  public Task Other(int x) { return null; }\n}\n")
+              "  private static void Helper() {}\n  public Task Other(int x) { return null; }\n"
+              # brackets inside attributes (#342): the test is found, the helper behind them still is not
+              "  [Theory]\n  [InlineData(new[] { \"a\" }, true)]\n  [InlineData(new string[0], false)]\n  public void D(string[] a, bool b) {}\n"
+              "  [Theory]\n  [MemberData(nameof(Rows), new[] { new[] { 1 } })]\n  public void E(int i) {}\n"
+              "  [InlineData(new[] { 1 })]\n  public void NotATest(int i) {}\n}\n")
     names = test_method_names(source)
-    if names != {"A", "B", "C"}:
-        errors.append(f"Selbsttest der Testnamensuche: erwartet A, B, C, erhalten {sorted(names)}")
+    if names != {"A", "B", "C", "D", "E"}:
+        errors.append(f"Selbsttest der Testnamensuche: erwartet A, B, C, D, E, erhalten {sorted(names)}")
 
 
 def scan(tag: str, pattern: re.Pattern, files, errors):

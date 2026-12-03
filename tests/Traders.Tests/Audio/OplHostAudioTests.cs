@@ -94,8 +94,9 @@ public class OplHostAudioTests
 
         int latency = audio.Scheduler!.LatencySamples;
         int on = FirstLoud(pcm);
-        // one latency after the render position at the time of the write (plus resampler delay and rise of the sine)
-        Assert.InRange(on - renderedAtFirstWrite, latency, latency + 10);
+        // one latency after the render position at the time of the write (plus resampler delay, rise of the sine and one chip
+        // sample for each of the nine writes before the key on, OplStream)
+        Assert.InRange(on - renderedAtFirstWrite, latency, latency + 20);
         // second key on 146 ticks (146 · 16384 / 1 193 182 s) after the first
         int expected = on + (int)Math.Round(146 * 16384.0 * Rate / 1_193_182);
         int again = FirstLoud(pcm, on + Rate * 3 / 2);
@@ -129,7 +130,8 @@ public class OplHostAudioTests
         s.Enqueue(new OplWrite(5, 0x43, 0x3f));
         var pcm = new short[Rate / 2];
         s.Render(pcm);
-        Assert.True(pcm.Max(v => Math.Abs((int)v)) < 100);
+        // the key on sounds for the one chip sample before the mute (writes one per chip sample, OplStream), then silence
+        Assert.True(pcm.AsSpan(200).ToArray().Max(v => Math.Abs((int)v)) < 100);
     }
 
     /// <summary>
@@ -154,7 +156,9 @@ public class OplHostAudioTests
         var pcm = new short[Rate / 2];
         s.Render(pcm);
         Assert.Equal(0, s.Pending);
-        Assert.True(pcm.Max(v => Math.Abs((int)v)) < 100, "the mute was applied before the key on");
+        // silent after the writes (the key on sounds for one chip sample before the mute, OplStream)
+        int start = (int)(reanchored - (s.Rendered - pcm.Length)) + 50;
+        Assert.True(pcm.AsSpan(Math.Max(0, start)).ToArray().Max(v => Math.Abs((int)v)) < 100, "the mute was applied before the key on");
     }
 
     [Fact]
@@ -190,5 +194,51 @@ public class OplHostAudioTests
         Assert.Equal(2, s.Anchorings);
         Assert.Equal(Rate / 4 + 2205, s.LastTarget);
         Assert.Equal(0, s.Corrections);
+    }
+
+    [Fact]
+    public void Sound_log_counts_dry_device_runs_and_reports_every_period()
+    {
+        var output = new FakeOutput();
+        using var audio = new HostAudio(output);
+        var text = new StringWriter();
+        var log = new SoundLog(text, TimeSpan.FromSeconds(1));
+        audio.Update();
+        output.Played = output.Buffers.Count; // the device played everything: dry at the next update
+        audio.Update();
+        Assert.Equal(1, audio.Starved);
+        log.Update(TimeSpan.FromMilliseconds(400), audio);
+        log.Update(TimeSpan.FromMilliseconds(100), audio);
+        Assert.Equal("", text.ToString());
+        Assert.Equal(TimeSpan.FromMilliseconds(400), log.Longest);
+        log.Update(TimeSpan.FromMilliseconds(500), audio);
+        Assert.StartsWith("Ton-Log 1 s: Leerlauf 1, Neuverankerungen 0, Korrekturen 0, wartend 0, längstes Update 500.0 ms",
+            text.ToString());
+        Assert.Equal(TimeSpan.Zero, log.Longest);
+    }
+
+    /// <summary>
+    /// Key off and on of one tick through the scheduler: the note is struck again (the writes reach the chip one after the
+    /// other, as from the original's driver; #285–#287).
+    /// </summary>
+    [Fact]
+    public void Key_off_and_on_in_one_tick_retrigger_the_note()
+    {
+        var s = new OplScheduler(Rate, latencySamples: 0);
+        foreach (var (reg, value) in new (byte, byte)[]
+                 {
+                     (0x20, 0x01), (0x40, 0x3f), (0x60, 0xfa), (0x80, 0xf5), (0x23, 0x01), (0x43, 0x00), (0x63, 0xfa),
+                     (0x83, 0xf5), (0xc0, 0x00), (0xa0, 0x44), (0xb0, 0x32),
+                 })
+            s.Enqueue(new OplWrite(0, reg, value));
+        var buffer = new short[Rate];
+        s.Render(buffer);
+        Assert.True(buffer.AsSpan(Rate - 4410).ToArray().Max(v => Math.Abs((int)v)) < 50, "the note has died away");
+        long tick = OplClock.TimerTick.Hz is var hz ? (long)Math.Ceiling(hz) : 0; // the tick after one second
+        s.Enqueue(new OplWrite(tick, 0xb0, 0x12));
+        s.Enqueue(new OplWrite(tick, 0xb0, 0x32));
+        var after = new short[Rate / 4];
+        s.Render(after);
+        Assert.True(after.Max(v => Math.Abs((int)v)) > 1000, "the key-on edge was lost");
     }
 }

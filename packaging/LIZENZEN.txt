@@ -1,0 +1,23 @@
+LIZENZHINWEISE ZU TRADERS REDONE 0.9
+====================================
+
+Dieses Paket enthält neben dem eigenen Programm folgende Fremdkomponenten. Der vollständige Lizenztext von ymfm steht in
+THIRD_PARTY.md; die Lizenztexte der übrigen Komponenten liegen in den Paketen der Anbieter (Links unten) und, soweit
+vorhanden, als Dateien neben den Bibliotheken.
+
+- .NET (Laufzeit, self-contained): MIT-Lizenz, (c) .NET Foundation and Contributors.
+  Hinweise zu Fremdcode in der Laufzeit: Dateien LICENSE.TXT und THIRD-PARTY-NOTICES.TXT neben dem Programm, soweit vom
+  Laufzeitpaket mitgeliefert. https://github.com/dotnet/runtime
+- MonoGame Framework (DesktopGL): Microsoft Public License (MS-PL), https://www.monogame.net/ ,
+  https://licenses.nuget.org/MS-PL
+- SDL 2 (Bibliothek MonoGame.Library.SDL): zlib-Lizenz, Copyright (C) 1997-2025 Sam Lantinga, https://libsdl.org
+- OpenAL Soft (Bibliothek MonoGame.Library.OpenAL): enthält Teile unter der BSD-3-Clause-Lizenz (Copyright (c) 2015 Archontis
+  Politis, (c) 2019 Anis A. Hireche, (c) 2019 Christopher Robinson; weitere Hinweise im Paket) und den Hauptteil unter LGPL
+  (OpenAL Soft, https://openal-soft.org). Die Bibliothek liegt als eigene Datei vor und kann durch eine eigene Fassung
+  ersetzt werden.
+- NVorbis: MIT-Lizenz, Copyright (c) 2020 Andrew Ward, https://github.com/NVorbis/NVorbis
+- ymfm (OPL2-Nachbildung, in das Programm übertragen): BSD-3-Clause, Copyright (c) 2021 Aaron Giles; Wortlaut in
+  THIRD_PARTY.md.
+
+Das Spiel "Traders - The Intergalactic Trading Game" ist ein Werk von Linel (1991/92). Es gehört nicht zu diesem Paket; die
+Originaldateien müssen aus einer rechtmäßig erworbenen Kopie stammen.

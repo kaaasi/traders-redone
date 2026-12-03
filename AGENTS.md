@@ -118,8 +118,9 @@ Datenlayout `docs/analyse/DATENLAYOUT.md`), RefEmu-Lauf, Videobilder (`fetch-ref
 - **Status** einer Spur nur im eigenen Abschnitt von `docs/arbeitspakete.md`; `STATUS.md` und `CHANGELOG.md` pflegt die Leitstelle.
 - **Übergabe immer:** Jede Sitzung endet – fertig wie bei Abbruch – mit einem Übergabekommentar im PR (`docs/handoffs/VORLAGE.md`).
 - **Gemergt wird nur von Leitstelle oder Nutzer** nach der Merge-Prüfung (`zusammenarbeit.md` §6), mit Merge-Commit.
-- **Keine Tags** (Nutzer); Meilensteine stehen in `STATUS.md`. Einzige Ausnahme: der technische Release-Tag `claude-werkzeuge`
-  (`werkzeuge.yml`).
+- **Keine Tags** (Nutzer); Meilensteine stehen in `STATUS.md`. Ausnahmen: der technische Release-Tag `claude-werkzeuge`
+  (`werkzeuge.yml`) sowie für die Auslieferung (R12, F2 = B) der Tag `v0.9` und die Probe-Tags `v*-probe*` (`auslieferung.yml`,
+  nur per `workflow_dispatch` von `main`, Anlegen und Entfernen durch die Leitstelle).
 - **Keine Zugangsdaten, Tokens oder privaten Chat-Inhalte** in Commits, PRs, Übergaben oder Reviews.
 
 ## 7. Sparsam arbeiten

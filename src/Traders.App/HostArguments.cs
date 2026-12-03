@@ -5,7 +5,7 @@ namespace Traders.App;
 
 /// <summary>
 /// The host's command line: <c>traders [path-to-gamedata/dos] [--scale n] [--aspect] [--frames n] [--ohne-roboter]
-/// [--original-roboter] [--original-ende]</c>. The host plays the robot phase (call 18: purchase, battle field, lineup, battle)
+/// [--original-roboter] [--original-ende] [--version]</c>. The host plays the robot phase (call 18: purchase, battle field, lineup, battle)
 /// in the core unless <c>--ohne-roboter</c> is given, which skips it as a deviation (decision F1 = A of R11; until R11 skipping
 /// was the default, F3 = A of R7; <c>--original-roboter</c> stays as a synonym of the default, the last of the two counts), and
 /// goes back to the main menu after the end of a game unless <c>--original-ende</c> is given (decision F3 = B of R9).
@@ -14,8 +14,33 @@ namespace Traders.App;
 /// <param name="Options">Window options.</param>
 /// <param name="SkipRobotPhase">Robot switch: true only with <c>--ohne-roboter</c>.</param>
 /// <param name="ReturnToMenu">Menu switch: true unless <c>--original-ende</c> was given.</param>
-public sealed record HostArguments(string? Directory, HostOptions Options, bool SkipRobotPhase, bool ReturnToMenu = true)
+/// <param name="ShowVersion">True with <c>--version</c>: the program prints its version and ends without opening a window.</param>
+public sealed record HostArguments(string? Directory, HostOptions Options, bool SkipRobotPhase, bool ReturnToMenu = true,
+    bool ShowVersion = false)
 {
+    /// <summary>Option that prints the version of the program and ends.</summary>
+    public const string VersionOption = "--version";
+
+    /// <summary>The full version <c>major.minor.build</c>, taken from the assembly version only (set by <c>&lt;Version&gt;</c> in <c>Directory.Build.props</c>).</summary>
+    public static string VersionText
+    {
+        get
+        {
+            var v = typeof(HostArguments).Assembly.GetName().Version ?? new Version(0, 0, 0);
+            return $"{v.Major}.{v.Minor}.{Math.Max(v.Build, 0)}";
+        }
+    }
+
+    /// <summary>The short version <c>major.minor</c> shown in the window title.</summary>
+    public static string ShortVersionText
+    {
+        get
+        {
+            var v = typeof(HostArguments).Assembly.GetName().Version ?? new Version(0, 0);
+            return $"{v.Major}.{v.Minor}";
+        }
+    }
+
     /// <summary>Option that turns the robot switch on: call 18 is skipped (deviation, F1 = A of R11).</summary>
     public const string WithoutRobots = "--ohne-roboter";
 
@@ -29,7 +54,7 @@ public sealed record HostArguments(string? Directory, HostOptions Options, bool 
     public static HostArguments Parse(IReadOnlyList<string> args)
     {
         string? dir = null;
-        bool skipRobotPhase = false, returnToMenu = true;
+        bool skipRobotPhase = false, returnToMenu = true, showVersion = false;
         var options = new HostOptions();
         for (int i = 0; i < args.Count; i++)
         {
@@ -40,11 +65,12 @@ public sealed record HostArguments(string? Directory, HostOptions Options, bool 
                 case OriginalRobots: skipRobotPhase = false; break;
                 case WithoutRobots: skipRobotPhase = true; break;
                 case OriginalEnd: returnToMenu = false; break;
+                case VersionOption: showVersion = true; break;
                 case "--frames" when i + 1 < args.Count: options = options with { MaxFrames = long.Parse(args[++i]) }; break;
                 default: dir = args[i]; break;
             }
         }
-        return new HostArguments(dir, options, skipRobotPhase, returnToMenu);
+        return new HostArguments(dir, options, skipRobotPhase, returnToMenu, showVersion);
     }
 
     /// <summary>The program run for the original files in <paramref name="directory"/> with the switches of these arguments.</summary>
