@@ -77,7 +77,7 @@ public sealed class HostGame : Game
         };
         IsFixedTimeStep = false;
         Window.AllowUserResizing = true;
-        Window.Title = "Traders";
+        Window.Title = $"Traders Redone {HostArguments.ShortVersionText}";
     }
 
     protected override void LoadContent()
@@ -125,10 +125,10 @@ public sealed class HostGame : Game
             Console.WriteLine($"Traders: {notice}");
         }
         Window.Title = _program is null
-            ? $"Traders – frame {_clock.Frames}, tick {_clock.Ticks}, last make {Keys.LastMake:X2}"
+            ? $"Traders Redone {HostArguments.ShortVersionText}"
             : _program.Halt is { } halt
-                ? $"Traders – {halt}"
-                : $"Traders – frame {_clock.Frames}, step {_program.Machine.NextStep} {_program.Machine.Status}"
+                ? $"Traders Redone {HostArguments.ShortVersionText} – {halt}"
+                : $"Traders Redone {HostArguments.ShortVersionText}"
                   + (_program.Deviation is { } deviation ? $" – {deviation}" : "");
         if (_options.MaxFrames is long max && _clock.Frames >= max) Exit();
         _audio?.Update();

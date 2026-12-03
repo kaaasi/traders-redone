@@ -1,0 +1,69 @@
+TRADERS REDONE 0.9 - Testversion
+================================
+
+Traders Redone ist eine Neuumsetzung von "Traders - The Intergalactic Trading Game" (Linel, DOS 1991/92) in C#/.NET.
+Diese Version 0.9 ist zum Test gedacht: Sie soll sich in Regeln, Zufall, Abläufen, Bild und Ton wie das Original verhalten.
+Fehler bitte melden (siehe unten).
+
+WICHTIG: Dieses Paket enthält KEINE Originaldateien des Spiels (T.EXE, *.PP, *.CMF usw.). Sie werden benötigt und müssen
+aus Ihrer eigenen Kopie der DOS-Fassung stammen.
+
+
+1. Entpacken und Starten
+------------------------
+- Das ZIP in einen beliebigen Ordner entpacken (keine Installation nötig; .NET ist enthalten).
+- Windows:  traders.exe <Ordner-mit-den-Originaldateien>
+- Linux:    ./traders <Ordner-mit-den-Originaldateien>
+  (Falls nötig zuvor: chmod +x traders)
+- Der Ordner der Originaldateien ist der DOS-Ordner des Spiels, in dem T.EXE, FXDRIVER.EXE, die *.PP- und *.CMF-Dateien
+  und ENGLISCH.TXT liegen. Ohne Angabe sucht das Programm im Ordner des Programms und darüber nach "gamedata/dos"; findet es
+  nichts, zeigt es nur Farbbalken.
+- Das Programm benötigt eine Grafikausgabe mit OpenGL (Fenster) und ein Audiogerät (OpenAL). Es ändert nichts am
+  Originalordner außer dem Spielstand (Abschnitt 4).
+
+
+2. Optionen (nach dem Ordner oder davor)
+----------------------------------------
+  --scale <n>        Fenstergröße als Vielfaches von 320x200 (1 bis 8, Standard 3)
+  --aspect           Seitenverhältnis 4:3 wie am Röhrenmonitor (Bild um 20 % höher gestreckt)
+  --ohne-roboter     überspringt die Roboterphase (Abweichung vom Original; Standard: Roboterphase wird gespielt)
+  --original-roboter Roboterphase spielen (Standard; Gegenstück zu --ohne-roboter, die zuletzt genannte Option gilt)
+  --original-ende    nach dem Spielende beendet sich das Programm wie das Original (Standard: zurück ins Hauptmenü)
+  --frames <n>       beendet das Programm nach n Bildern (nur für Messungen)
+  --version          gibt die Versionsnummer aus und beendet das Programm
+
+Beispiel:  traders.exe D:\Spiele\Traders\DOS --scale 4 --aspect
+
+
+3. Bewusste Abweichungen vom Original
+-------------------------------------
+- Nach dem Spielende kehrt das Programm in das Hauptmenü zurück statt sich zu beenden (abschaltbar mit --original-ende).
+- Die Roboterphase kann mit --ohne-roboter übersprungen werden (Standard: sie wird gespielt).
+- Das Fenster ist in der Größe veränderbar und skaliert das 320x200-Bild; der Ton wird über das Audiogerät des Rechners
+  ausgegeben (OPL2-Nachbildung statt AdLib-Karte).
+- Der Ton soll dem Original gleichen; hörbare Abweichungen sind Fehler und sollen gemeldet werden (Abschnitt 5).
+- Alles andere soll dem Original entsprechen. Jede Abweichung, die Ihnen auffällt, ist ein Fehler.
+
+
+4. Spielstand
+-------------
+Die Spielstanddatei heißt SAVEGAME.DAT und liegt in dem Ordner, den Sie beim Start angegeben haben (Ordner der
+Originaldateien). Das Format entspricht dem Original. Sichern Sie die Datei, wenn Sie einen Fehler mit Spielstand melden
+(Abschnitt 5).
+
+
+5. Fehler melden
+----------------
+Bitte über ein Issue im Repository https://github.com/kaaasi/traders-redone/issues mit der Vorlage "Testbefund v0.9"
+(Label v0.9-test). Bitte angeben:
+- Version (traders --version) und Betriebssystem
+- Woche und Phase (z. B. Woche 5, Handel)
+- Schritte bis zum Fehler
+- Erwartet (nach dem Original) und tatsächlich beobachtet
+- wenn möglich SAVEGAME.DAT kurz vor dem Fehler, als Anhang
+Originaldateien oder Bildschirmfotos des Originalprogramms bitte NICHT anhängen.
+
+
+6. Lizenzen
+-----------
+Siehe THIRD_PARTY.md (ymfm, BSD-3-Clause) und LIZENZEN.txt (MonoGame, SDL, OpenAL Soft, NVorbis, .NET).
