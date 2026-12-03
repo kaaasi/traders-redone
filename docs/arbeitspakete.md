@@ -89,6 +89,7 @@ Erstreviews und Plan-Review Opus; Fixläufe nach Befund. **Nachschau** (Erfahrun
   und OPL-Folge gleich dem RefEmu) weiter grün; alle drei Läufe von `tools/pruefen.sh` (RefEmu ist Test-Infrastruktur). Hörurteil
   des Nutzers erst im v0.9-Test (F3 = B); die Messung Teil 3 ist deshalb Pflicht für den Merge.
 - **Abhängigkeiten:** keine; nach Spur 2 mergen (Host-Dateien). **Modell:** Opus. **Fortsetzungen:** bis zu zwei über das Limit von 3 (F4 = ja).
+- **Status:** Teil 1 (Diagnose) in Arbeit, Claude, Branch `paket/ton`.
 
 ## 1 `kampfbild` – Zufallsreihenfolge im ganzen Kampfbild (#360), Kampfbefund (#357, #359)
 
