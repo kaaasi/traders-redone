@@ -1,0 +1,167 @@
+# Release package of the host (R12 spur auslieferung): self-contained builds for win-x64 and linux-x64 without original files,
+# checked by tools/paket-pruefen.sh. Triggers:
+#   - pull_request (path filter: this file, packaging/**, tools/paket-pruefen.sh): build and check only, ZIPs as artifact
+#   - workflow_dispatch (only from main; inputs ref, tag, prerelease, loeschen): additionally a GitHub release with tag `tag` and
+#     the ZIPs as assets, or with `loeschen` removal of that release and its tag (Claude sessions cannot delete refs).
+# Tags: only v0.9 and the probe tags v*-probe* (exception to "no tags", AGENTS.md section 6). Rights: contents: write only in
+# the release and delete jobs. Inputs are passed through env, never interpolated into scripts.
+name: Auslieferung
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/auslieferung.yml'
+      - 'packaging/**'
+      - 'tools/paket-pruefen.sh'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch, tag or SHA to build (default: main)'
+        required: false
+        default: 'main'
+      tag:
+        description: 'Release tag, v<major>.<minor> or v<major>.<minor>-probe<n> (e.g. v0.9, v0.9-probe1)'
+        required: true
+      prerelease:
+        description: 'Mark the release as pre-release'
+        type: boolean
+        default: true
+      loeschen:
+        description: 'Delete release and tag `tag` instead of building'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auslieferung-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: 1
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+
+jobs:
+  pruefen-eingaben:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Only from main, tag name valid
+        env:
+          REF_NAME: ${{ github.ref }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [ "$REF_NAME" = "refs/heads/main" ] || { echo "Nur von main aus startbar (Workflow-Ref: $REF_NAME)" >&2; exit 1; }
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+(-probe[0-9]*)?$'; then
+            echo "Tag '$TAG' passt nicht zu v<major>.<minor> oder v<major>.<minor>-probe<n>" >&2
+            exit 1
+          fi
+
+  bauen:
+    needs: [pruefen-eingaben]
+    # runs for pull_request (needs is skipped, not failed) and for workflow_dispatch without `loeschen`
+    if: ${{ !cancelled() && !failure() && (github.event_name == 'pull_request' || !inputs.loeschen) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [win-x64, linux-x64]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || '' }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - name: Version from Directory.Build.props
+        id: ver
+        run: |
+          set -euo pipefail
+          VER=$(sed -n 's:.*<Version>\([0-9][0-9.]*\)</Version>.*:\1:p' Directory.Build.props | head -n1)
+          [ -n "$VER" ] || { echo "Keine <Version> in Directory.Build.props" >&2; exit 1; }
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+      # Restore for publish without --locked-mode: the lock files carry no runtime identifiers (R12P-9); the runtime and
+      # host packs for -r come from nuget.org and are not new packages.
+      - name: dotnet publish (self-contained, no original files, no RefEmu/tests)
+        env:
+          RID: ${{ matrix.rid }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          NAME="traders-redone-${VERSION}-${RID}"
+          dotnet publish src/Traders.App/Traders.App.csproj -c Release -r "$RID" --self-contained \
+            -p:DebugType=None -p:DebugSymbols=false -o "out/$NAME"
+          cp packaging/LIESMICH.txt packaging/LIZENZEN.txt THIRD_PARTY.md "out/$NAME/"
+          (cd out && zip -qr "$NAME.zip" "$NAME")
+          echo "NAME=$NAME" >> "$GITHUB_ENV"
+      - name: Package check (tools/paket-pruefen.sh)
+        env:
+          RID: ${{ matrix.rid }}
+        run: bash tools/paket-pruefen.sh "out/$NAME.zip" "$RID"
+      - name: 'Start check (linux-x64, --version)'
+        if: matrix.rid == 'linux-x64'
+        run: |
+          set -euo pipefail
+          mkdir -p smoke && unzip -q "out/$NAME.zip" -d smoke
+          OUT=$("smoke/$NAME/traders" --version)
+          echo "$OUT"
+          printf '%s' "$OUT" | grep -Eq '^Traders Redone [0-9]+\.[0-9]+\.[0-9]+$'
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: ${{ env.NAME }}
+          path: out/${{ env.NAME }}.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: [bauen]
+    if: github.event_name == 'workflow_dispatch' && !inputs.loeschen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      # Tag instead of SHA: the SHA of this action could not be verified from the work environment (no access to actions/*).
+      - uses: actions/download-artifact@v5
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          SHA=$(git rev-parse HEAD)
+          (cd assets && sha256sum *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          FLAG=""; [ "$PRERELEASE" = "true" ] && FLAG="--prerelease"
+          NOTES="Traders Redone $TAG - Testversion. Enthält keine Originaldateien; Anleitung in LIESMICH.txt im ZIP. Fehler bitte als Issue mit der Vorlage Testbefund v0.9 melden. Gebaut aus $SHA."
+          gh release create "$TAG" assets/*.zip assets/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$SHA" \
+            --title "Traders Redone $TAG" --notes "$NOTES" $FLAG
+
+  loeschen:
+    needs: [pruefen-eingaben]
+    if: github.event_name == 'workflow_dispatch' && inputs.loeschen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Delete release and tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
