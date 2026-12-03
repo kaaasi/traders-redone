@@ -131,6 +131,9 @@ Erstreviews und Plan-Review Opus; Fixläufe nach Befund. **Nachschau** (Erfahrun
   Sitzung; alle drei Läufe (`.github/` berührt); Gegenproben #341/#342 rot. **Nach dem Merge** (Leitstelle): Probe-Release per
   `workflow_dispatch` (`tag` = `v0.9-probe1`, `prerelease`), Assets prüfen, dann mit `loeschen` entfernen; Fehler → Fixlauf.
 - **Abhängigkeiten:** keine; zuerst mergen. **Modell:** Sonnet.
+- **Status (Claude Sonnet, 03.12.2026):** PR #366, Draft, Teile 1–7 im Code (Version, `tools/paket-pruefen.sh`, `auslieferung.yml`,
+  `packaging/LIESMICH.txt`/`LIZENZEN.txt`, Issue-Vorlage und Label `v0.9-test`, #341 mit Reflexionslesen der Menüwartezeit
+  `LastMenuWait`, #342 `BRACKETED` in `abdeckung.py`, `AGENTS.md` §6, README); Abnahme siehe PR.
 
 ## Abschlussprüfung P1–P5 (Abschnitt B)
 
