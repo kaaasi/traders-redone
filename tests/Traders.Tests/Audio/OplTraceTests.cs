@@ -92,7 +92,8 @@ public class OplTraceTests
     /// second is silent. Writes of one tick on one sample (before the fix) lost the strokes of drums and voices: silence from
     /// 0.3 to 7 s, correlation 0.4.
     /// </summary>
-    // [DIFFERENTIAL] 218B:0094
+    // Comparison of the rendered sound with the RefEmu's, not a routine differential (the writes themselves:
+    // HostSoundOplDifferentialTests).
     [GameDataFact]
     public void Intro_of_the_port_sounds_like_the_originals_for_ten_seconds()
     {
