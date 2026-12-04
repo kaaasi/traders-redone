@@ -164,7 +164,9 @@ jobs:
           CS
           dotnet build "$B" -c Release -o "$B/out" --nologo -v q
           # stand-in: any real native library of the SDK under the name libopenal.so (the bundler bundles only genuine native binaries)
-          mkdir -p "$B/gepackt" && cp "$(dirname "$SDKDIR")/../host/fxr/"*/libhostfxr.so "$B/gepackt/libopenal.so"
+          mkdir -p "$B/gepackt"
+          set -- "$(dirname "$SDKDIR")/../host/fxr/"*/libhostfxr.so # one per installed runtime: take the first
+          cp "$1" "$B/gepackt/libopenal.so"
           dotnet "$B/out/bundler.dll" "$SDKDIR/AppHostTemplate/apphost" "$B/gepackt" "$B/out/bundler.dll" "$B/gepackt/libopenal.so"
           # compressed: the bundle is smaller than host plus library, but the manifest still names the library in plain text
           [ "$(stat -c %s "$B/gepackt/apphost")" -lt "$(( $(stat -c %s "$SDKDIR/AppHostTemplate/apphost") + $(stat -c %s "$B/gepackt/libopenal.so") ))" ] \
