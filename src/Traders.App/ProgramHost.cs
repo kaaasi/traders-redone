@@ -38,9 +38,10 @@ namespace Traders.App;
 /// contest) and the scenes on the graphics layers – main menu, week report, catastrophes, planting field, incidents, stations,
 /// harvest, trade, extra phase, Fat Mike with the contest, purchase, end screens (decisions F1 = B of R6 and R7). Per display
 /// frame the host calls <see cref="Frame"/> with the held keys; the core processes the frame exactly once
-/// (<see cref="ProgramMachine.Advance"/>), the scenes play the events of that frame. Every call of the week but the robot phase
-/// 1C68 (call 18) is ported; with the robot switch on (default, decision F3 = A of R7) the host skips it
-/// (<see cref="RobotPhaseSkip"/>) and plays week after week without a halt until the end check (call 19) ends the game
+/// (<see cref="ProgramMachine.Advance"/>), the scenes play the events of that frame. Every call of the week is ported, the robot
+/// phase 1C68 (call 18) since R11 too: the program plays it in the core by default (<c>HostArguments.CreateProgram</c>, decision
+/// F1 = A of R11); with the robot switch on (<c>--ohne-roboter</c>, the constructor's default; decision F3 = A of R7) the host skips
+/// it (<see cref="RobotPhaseSkip"/>) and plays week after week without a halt until the end check (call 19) ends the game
 /// (<see cref="GameOver"/>): the end screens run with their scene (<see cref="Ending"/>) up to the any-key wait, then the week
 /// loop returns AL = 1 and main ends the program (1777:0184 → teardown 018C, exit code 0) – with the menu switch on (default,
 /// decision F3 = B of R9) the host goes back to the main menu instead (<see cref="MenuAfterGameOver"/>). Without the robot
@@ -84,9 +85,9 @@ public sealed class ProgramHost
     /// <param name="clock">Clock values for random(0).</param>
     /// <param name="menuHost">Save file and calibration of the disk menu (SAVEGAME.DAT in the directory if null).</param>
     /// <param name="skipRobotPhase">
-    /// Robot switch: true (default) skips call 18 (<see cref="RobotPhaseSkip"/>); false plays it in the core with
-    /// <paramref name="originalRobots"/> (the host's default since R11, F1 = A; <c>--ohne-roboter</c> skips), else leaves it
-    /// pending (the host halts at call 18).
+    /// Robot switch: true (the constructor's default) skips call 18 (<see cref="RobotPhaseSkip"/>); false plays it in the core with
+    /// <paramref name="originalRobots"/> (what the program passes since R11, F1 = A, unless <c>--ohne-roboter</c> skips), else leaves
+    /// it pending (the host halts at call 18).
     /// </param>
     /// <param name="originalRobots">
     /// With the robot switch off: call 18 in the core (<see cref="RobotPhaseStep"/> with the battle

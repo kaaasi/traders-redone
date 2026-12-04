@@ -49,7 +49,7 @@ die Zahlen „×n“ dort zählen nur Far-Aufrufe, Aufrufe innerhalb eines Segme
 | Segment | Größe | Rolle | Status |
 |---|---:|---|---|
 | `0000` | 0x5350 | Turbo-C-Laufzeit (Startcode ruft `1777:000C`, Long-Arithmetik, Dateien, `time()`, Tonroutinen `06FE/0724/0750`) | 🔍 nur benötigte Teile werden nachgebildet |
-| `0535` | 0xD40 | Roboterkampf: Aufstellung, Kampfwerte | 🔍 |
+| `0535` | 0xD40 | Roboterkampf: Aufstellung, Kampfwerte | ✅ alle 24 Routinen mit Differenztest: Aufstellung `000A` (R10), Nachlauf `06CE` im Kampf (R11) |
 | `0609` | 0x21C0 | Anbauphase und gemeinsame Spielfeldschicht (Raster, Cursor, Feldart `10D2`, Kopfzeile); Obergrenzen `1178` | ✅ `1178` (R3); Feldart `10D2`, Cursor `047B`, Spielfeld-Szene `1256/1879/1ED9/1F04/1854/1A61` (R4 Spur 3); Anbauphase `0004` mit Spielfeldschleife `03E0`, `DrawSelection` `0C73` und allen Anbauroutinen in Kern und Szene (R5 Spur 0), Helfer `074D`/`100F` (R5 Spur 1); `13C5` Ernte-Teil (R6) |
 | `0825` | 0xAA0 | Wochenbilanz (Darstellung), Vermögen/Rang (`0813`, `06CB`, `07C4`) | ✅ Vermögen/Rang/Verlauf `0813`/`06CB`/`07C4` (R3 Spur 1); Wochenbilanz `000A`/`02D7` mit Szene `0072…09C9` (R5 Spur 3) |
 | `08CF` | 0x19A0 | Einkauf (Öl, Raketen, Lotto, Edelsteine), Edelsteinkurs `11D7` | ✅ Einkauf `0004` mit allen 41 Routinen im Kern Bild für Bild, Szene pixelgenau, Edelsteinkurs `11D7` (R3 Spur 1, R8 Spur 2) |
@@ -62,22 +62,22 @@ die Zahlen „×n“ dort zählen nur Far-Aufrufe, Aufrufe innerhalb eines Segme
 | `0DFD` | 0x340 | Programmstart: Schrift, Masken, Bilder, Texte laden; Code-Abfrage | 🟡 `000D`/`0239` mit Differenztest (R4 Spur 0); offen `0074`/`0132`/`0158` (Anzeige) |
 | `0E31` | 0x6D0 | Neue Partie: Land, Stationen, Startwerte | ✅ alle sieben Routinen mit Differenztest (R4 Spur 2) |
 | `0E9E` | 0x400 | Eingabe je Spieler nach Steuerungsart | ✅ Befehlsquelle im Kern, alle sechs Steuerungsarten (R4 Spur 3) |
-| `0EDE` | 0x23F0 | Roboterkampf: Ablauf, Bewegung, Treffer, Beute | 🔍 |
+| `0EDE` | 0x23F0 | Roboterkampf: Ablauf, Bewegung, Treffer, Beute | ✅ alle 56 Routinen mit Differenztest: Kampf `0009`, Zug `016D`, Treffer `0BEF`, Kampfhilfen `1D67` (R11) |
 | `111D` | 0x860 | Katastrophen und Wochenereignis-Einblendung | ✅ Wächter `000D–001B` (R5 Spur 0); Katastrophen `0009` mit Sternvorführung `0112` auf der Regelseite `Pixels/`, Arten `0264`/`03B7`/`0519`, Fenster `0757`/`07E2`, Szene (R6 Spur 1) |
 | `11A3` | 0x1250 | Computerspieler: Wochenplanung (zwei Durchgänge) | ✅ Wochenplanung `0000` mit allen 15 Routinen, beide Durchgänge (R5 Spur 2) |
-| `12C8` | 0x950 | Computerspieler: Roboter-Aufstellung | ⬜ |
+| `12C8` | 0x950 | Computerspieler: Roboter-Aufstellung | ✅ alle 13 Routinen mit Differenztest: Aufstellung der Computerspieler (R10) |
 | `135D` | 0xC00 | Computerspieler: Anbau | ✅ Computerzug `000E` mit `0935`/`0AB3` und allen 14 Routinen (R5 Spur 1) |
 | `141D` | 0xF20 | Computerspieler: Handel | ✅ Handels-KI im Kern Bild für Bild, alle 17 Einsprünge (R7 Spur 2) |
-| `150F` | 0x1C70 | Computerspieler: Roboterkampf | ⬜ |
-| `16D6` | 0xA10 | Computerspieler: Roboterkauf | ⬜ |
+| `150F` | 0x1C70 | Computerspieler: Roboterkampf | ✅ alle 42 Routinen mit Differenztest: Kampf-KI `0000`, Kampfvorbereitung `012E`, Kampfstufe `1B56` (R11) |
+| `16D6` | 0xA10 | Computerspieler: Roboterkauf | ✅ alle 12 Routinen mit Differenztest: Roboterkauf der Computerspieler (R10) |
 | `1777` | 0x540 | Hauptprogramm: `main` `000C`, Wochenschleife `01F8`, Wochenpreise `02DC` (ohne Uhr, BESTAND B1), Initialisierung `04E4` | ✅ `000C`, `04E4` (R4 Spur 0), Wochenschleife `01F8` als Phasenmaschine mit Mehrrundenprobe, `02DC` (R3); alle 4 Einsprünge, der Host spielt die Roboterphase (R6 Spur 0) |
 | `17CB` | 0xA10 | Wochenereignisse (Geld, Felder) mit Fenster | ✅ `0005` mit allen Routinen im Kern und als Szene (R6 Spur 2) |
 | `186C` | 0xC10 | Ressourcenlader: Bild *i* laden (`0002`), entpacken, Dateien | 🟡 Bildtabelle `0002`/`0997` im Kern (R4 Spur 0) |
 | `192D` | 0x1D60 | Menüs (Haupt, Stufe, Einstellungen, Diskette, Steuerung), Texttabelle | ✅ Menülogik im Kern, Menüszene in `Traders.Presentation` (R4 Spur 1) |
 | `1B03` | 0x1650 | Stationswahl, Raketenflug, Piraten, Stationsertrag | ✅ `0009` mit allen 44 Routinen im Kern Bild für Bild, Pixel über die Regelseite (`Pixels/StationsPage.cs`), Szene (R6 Spur 3) |
-| `1C68` | 0x1870 | Roboterphase: Steuerung und Roboterkauf-Bildschirm | 🔍 |
+| `1C68` | 0x1870 | Roboterphase: Steuerung und Roboterkauf-Bildschirm | ✅ alle 41 Routinen mit Differenztest: Roboterphase `000B` und Hilfen `0A28` (R10, R11) |
 | `1DEF` | 0x8F0 | Zufällige Zusatzphase nach dem Handel (Regel offen) | ✅ Zusatzphase `000C` nach dem Handel (R7 Spur 3), eingebunden als Aufruf 24 |
-| `1E7E` | 0xE50 | Roboterkampf: Kampffeld erzeugen (Raster `DS:48F4`) | ⬜ |
+| `1E7E` | 0xE50 | Roboterkampf: Kampffeld erzeugen (Raster `DS:48F4`) | ✅ alle 19 Routinen mit Differenztest: Kampffeld `0004` (R10) |
 | `1F63` | 0x1500 | Fat Mike und Wettbewerb nach dem Einkauf | ✅ `113E`, `104B` (R5 Spur 3), Fat Mike `000F` und Wettbewerb `0B03` im Kern Bild für Bild, Szene pixelgenau (R8 Spur 1) |
 | `20B3` | 0xD80 | Endprüfung, Abend- und Endbildschirme | ✅ Endprüfung `0005`, Endbild, Abend und Rangbild (26 Routinen) im Kern Bild für Bild, Szene pixelgenau (R9 Spur 1) |
 | `218B` | 0x1C0 | Musik über residenten Treiber (`int 64h`) | 🔍 Analyse `docs/analyse/TON.md` (R3 Spur 3) |

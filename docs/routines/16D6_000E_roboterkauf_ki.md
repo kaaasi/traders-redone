@@ -32,8 +32,10 @@ Spieler `p = DS:37AA` (Byte mit Vorzeichen), alle Indizes 16 Bit. Geld `M` = Dop
   `PlanCredit[i] = 0`. `PlanCount += n`. Rückgabe 0, wenn `n = höchst`, sonst 1.
 - **`02F7(s, l)` Teilepaar:** Preis `q = 0A28(s·7 + l + 12)`; `q ≤ 0` → 1. Ist `q > M + PartCredit[s]` (32 Bit, mit Vorzeichen) → 0.
   Sonst `PlanPartLevel[p][s] = l`, `M −= q − PartCredit[s]`, `PartCredit[s] = q`, 1.
-- **`057C(t)` Robotertyp:** Preis `q = 0A28(t + 8)`; `q > M + TypeCredit` → 0; sonst `PlanType[p] = t`, `M −= q − TypeCredit`,
-  `TypeCredit = q`, 1.
+- **`057C(t)` Robotertyp:** Preis `q = 0A28(t + 8)` (16 Bit mit Vorzeichen); `q > M + TypeCredit` → 0, der Vergleich in 32 Bit mit
+  Vorzeichen (`q` und `TypeCredit` per `cwd` erweitert; Gleichheit kauft); sonst `PlanType[p] = t`, `M −= q − TypeCredit` (die
+  Differenz in 16 Bit gebildet, dann per `cwd` auf 32 Bit erweitert), `TypeCredit = q`, 1. Grenzfälle: `tests/Traders.Tests/Ai/RobotPurchaseDifferentialTests.cs`
+  (`BuyType_at_the_purchase_edge_matches_the_original`).
 - **`037C(M)`:** `TypeCredit = 0`; `0499(6, 27)`; Runde 0–6: `0499(7,1)`, `0499(3,20)`, `0499(5,16)` – beim ersten Ergebnis ≠ 1
   Ende –, in Runde 2–5 `057C(Runde − 2)`; ist `PlanCount[p][7] = 7`: vier Runden mit je bis zu sieben `0499(3,6)`, `0499(5,8)`
   (Abbruch der inneren Runde beim ersten ≠ 1); `0499(6, 108)`; `0499(3,6)`, `0499(5,8)` bis eines ≠ 1. Rückgabe `M`.
