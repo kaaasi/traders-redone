@@ -35,12 +35,17 @@ SILENCE_DB = 40.0  # below peak
 MIN_PAUSE = 0.3
 
 
+MIN_SAMPLES = 8192  # shortest recording the spectral band levels can be measured on (R12P5-3, #402)
+
+
 def load(path):
     with wave.open(path) as w:
         if w.getsampwidth() != 2:
             sys.exit(f"{path}: nur 16-Bit-PCM")
         n, ch, rate = w.getnframes(), w.getnchannels(), w.getframerate()
         a = np.frombuffer(w.readframes(n), dtype="<i2").astype(np.float64).reshape(-1, ch).mean(axis=1) / 32768.0
+    if len(a) < MIN_SAMPLES:
+        sys.exit(f"{path}: Aufnahme zu kurz ({len(a)} Samples, mindestens {MIN_SAMPLES} nötig)")
     return a, rate
 
 

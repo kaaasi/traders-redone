@@ -74,13 +74,22 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ inputs.ref }}
+          fetch-depth: 0   # full history: the ancestry check below needs origin/main and the whole path to the target
           persist-credentials: false
-      - name: Target commit SHA
+      - name: Target commit SHA (must be an ancestor of origin/main)
         id: sha
         run: |
           set -euo pipefail
           SHA=$(git rev-parse HEAD)
           printf '%s' "$SHA" | grep -Eq '^[0-9a-f]{40}$'
+          # Only the workflow ref is checked above (main); `ref` may be any branch, tag or SHA. A release must come from the merged,
+          # reviewed history, never from an unreviewed branch (R12P5-2, #401).
+          # the full fetch of the checkout (fetch-depth 0) brought origin/main along; no credentials are kept for a second fetch
+          git rev-parse --verify --quiet refs/remotes/origin/main >/dev/null || { echo "origin/main fehlt im Checkout" >&2; exit 1; }
+          if ! git merge-base --is-ancestor "$SHA" refs/remotes/origin/main; then
+            echo "Ziel $SHA ist kein Vorfahr von origin/main: nur gemergter Stand wird ausgeliefert" >&2
+            exit 1
+          fi
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "Ziel: $SHA"
 
@@ -109,8 +118,25 @@ jobs:
           VER=$(sed -n 's:.*<Version>\([0-9][0-9.]*\)</Version>.*:\1:p' Directory.Build.props | head -n1)
           [ -n "$VER" ] || { echo "Keine <Version> in Directory.Build.props" >&2; exit 1; }
           echo "version=$VER" >> "$GITHUB_OUTPUT"
-      # Restore for publish without --locked-mode: the lock files carry no runtime identifiers (R12P-9); the runtime and
-      # host packs for -r come from nuget.org and are not new packages.
+      # `dotnet publish -r` cannot run in locked mode: the lock files carry no runtime identifiers (R12P-9), and adding them would change
+      # all six project files and lock files (NU1004). Locked instead in three steps (#401): (1) the restore without runtime identifier
+      # in locked mode proves that the lock files fit the projects; (2) the floating direct package (MonoGame 3.8.*) is pinned to the
+      # locked version for the publish restore - without this the publish took 3.8.6.1 where the lock says 3.8.6 (found by step 3 in the
+      # first run of this change); (3) after the publish the resolved versions are compared with the lock files at HEAD. The runtime
+      # and host packs for -r come from nuget.org and are not new packages.
+      - name: Restore in locked mode (lock files fit the projects)
+        run: dotnet restore src/Traders.App/Traders.App.csproj --locked-mode
+      - name: Pin direct packages of the host to the locked versions (publish restore, only in this job)
+        run: |
+          set -euo pipefail
+          python3 -I - <<'PY'
+          import json
+          dep = json.load(open('src/Traders.App/packages.lock.json'))['dependencies']['net10.0']
+          items = ''.join(f'    <PackageReference Update="{n}" Version="[{d["resolved"]}]" />\n' for n, d in sorted(dep.items()) if d['type'] == 'Direct')
+          assert items, 'keine Direct-Pakete in der Lockdatei'
+          open('src/Traders.App/Directory.Build.targets', 'w').write('<Project>\n  <ItemGroup>\n' + items + '  </ItemGroup>\n</Project>\n')
+          print(items)
+          PY
       - name: dotnet publish (self-contained single file, no original files, no RefEmu/tests)
         env:
           RID: ${{ matrix.rid }}
@@ -131,11 +157,66 @@ jobs:
           cp packaging/LIZENZEN.txt THIRD_PARTY.md "$PKG/lizenzen/"
           (cd out && zip -qr "$NAME.zip" "$NAME")
           echo "NAME=$NAME" >> "$GITHUB_ENV"
+      - name: Resolved packages equal the lock files (publish restored without locked mode)
+        run: |
+          set -euo pipefail
+          python3 -I - <<'PY'
+          import json, pathlib, re, subprocess, sys
+
+          # Packages the SDK adds for a runtime-specific publish (ILLink, runtime and host packs): not part of the lock files.
+          SDK_ADDED = re.compile(r'^(?:Microsoft\.NET\.ILLink\.Tasks|Microsoft\.(?:NETCore|AspNetCore|WindowsDesktop)\.App\.(?:Runtime|Host)\..+|runtime\..+)$')
+
+
+          def problems(lock, assets):
+              """lock: {project: net10.0 section of packages.lock.json at HEAD}, assets: {project: {package: version}} resolved by the publish."""
+              found = []
+              for project, section in sorted(lock.items()):
+                  resolved = {n: d['resolved'] for n, d in section.items() if d.get('type') != 'Project'}
+                  got = assets.get(project)
+                  if got is None:
+                      found.append(f'{project}: keine obj/project.assets.json')
+                      continue
+                  for name, version in sorted(resolved.items()):
+                      if got.get(name) != version:
+                          found.append(f'{project}: {name} gesperrt auf {version}, aufgelöst {got.get(name)}')
+                  for name in sorted(set(got) - set(resolved)):
+                      if not SDK_ADDED.match(name):
+                          found.append(f'{project}: {name} {got[name]} aufgelöst, aber nicht in der Lockdatei')
+              return found
+
+
+          def selftest():
+              lock = {'P': {'A': {'type': 'Direct', 'resolved': '1.0'}, 'B': {'type': 'Transitive', 'resolved': '2.0'}, 'Q': {'type': 'Project'}}}
+              ok = {'P': {'A': '1.0', 'B': '2.0', 'Microsoft.NET.ILLink.Tasks': '10.0.13'}}
+              bad = [({'P': {'A': '1.1', 'B': '2.0'}}), ({'P': {'A': '1.0'}}), ({'P': {'A': '1.0', 'B': '2.0', 'Evil': '1'}}), {}]
+              if problems(lock, ok) or any(len(problems(lock, b)) < 1 for b in bad):
+                  sys.exit('Selbsttest lock-pruefung fehlgeschlagen')
+              if len(problems(lock, {'P': {'A': '1.1', 'B': '2.0'}})) != 1:
+                  sys.exit('Selbsttest lock-pruefung: erwartet genau einen Befund')
+
+
+          selftest()
+          root = pathlib.Path('src')
+          lock, assets = {}, {}
+          for lf in sorted(root.glob('*/packages.lock.json')):
+              proj = lf.parent.name
+              head = subprocess.run(['git', 'show', f'HEAD:{lf.as_posix()}'], capture_output=True, text=True, check=True).stdout
+              lock[proj] = json.loads(head)['dependencies']['net10.0']
+              af = lf.parent / 'obj' / 'project.assets.json'
+              # the publish restores only the host and the projects it references; the host itself must have been restored
+              if af.exists():
+                  libs = json.loads(af.read_text())['libraries']
+                  assets[proj] = {k.split('/')[0]: k.split('/')[1] for k, v in libs.items() if v.get('type') == 'package'}
+          lock = {p: s for p, s in lock.items() if p in assets or p == 'Traders.App'}
+          found = problems(lock, assets)
+          print('\n'.join('FEHLER: ' + f for f in found) if found else f'Lockdateien eingehalten ({len(lock)} Projekte)')
+          sys.exit(bool(found))
+          PY
       - name: Package check (tools/paket-pruefen.sh)
         env:
           RID: ${{ matrix.rid }}
         run: bash tools/paket-pruefen.sh "out/$NAME.zip" "$RID"
-      - name: 'Counter-checks: the check turns red for a stray DLL in the root, for a file in spielstaende/ and for OpenAL (by name, bundled and compressed)'
+      - name: 'Counter-checks: the check turns red for a stray DLL in the root, for a file in spielstaende/, for OpenAL (by name, bundled and compressed) and for symbolic links (file, folder)'
         env:
           RID: ${{ matrix.rid }}
         run: |
@@ -172,7 +253,7 @@ jobs:
           [ "$(stat -c %s "$B/gepackt/apphost")" -lt "$(( $(stat -c %s "$SDKDIR/AppHostTemplate/apphost") + $(stat -c %s "$B/gepackt/libopenal.so") ))" ] \
             && grep -a -q 'libopenal\.so' "$B/gepackt/apphost" \
             || { echo "Stand-in bundle is not compressed as expected" >&2; exit 1; }
-          for CASE in wurzel-dll spielstand openal-name openal-gepackt; do
+          for CASE in wurzel-dll spielstand openal-name openal-gepackt symlink-datei symlink-ordner; do
             rm -rf gegenprobe && mkdir gegenprobe && unzip -q "out/$NAME.zip" -d gegenprobe
             HOST=$([ "$RID" = "win-x64" ] && echo Traders.exe || echo traders)
             case "$CASE" in
@@ -180,6 +261,8 @@ jobs:
               spielstand) mkdir -p "gegenprobe/$NAME/spielstaende" && echo x > "gegenprobe/$NAME/spielstaende/SAVEGAME.DAT" ;;
               openal-name) echo x > "gegenprobe/$NAME/lizenzen/openal.txt" ;;
               openal-gepackt) cp "$B/gepackt/apphost" "gegenprobe/$NAME/$HOST" ;;
+              symlink-datei) ln -s /etc/hostname "gegenprobe/$NAME/gamedata/dos/T.EXE" ;;
+              symlink-ordner) ln -s /etc "gegenprobe/$NAME/lizenzen/ordner" ;;
             esac
             if bash tools/paket-pruefen.sh "gegenprobe/$NAME" "$RID" > gegenprobe.log; then
               cat gegenprobe.log >&2
@@ -192,6 +275,8 @@ jobs:
               spielstand) EXPECT='Spielstand oder Datei in spielstaende/' ;;
               openal-name) EXPECT='OpenAL-Datei im Paket: lizenzen/openal.txt' ;;
               openal-gepackt) EXPECT="OpenAL Soft eingebettet in: $HOST" ;;
+              symlink-datei) EXPECT='Symbolischer Link im Paket: gamedata/dos/T.EXE' ;;
+              symlink-ordner) EXPECT='Symbolischer Link im Paket: lizenzen/ordner' ;;
             esac
             [ "$(grep -c '^FEHLER' gegenprobe.log)" = 1 ] && grep -q "^FEHLER: $EXPECT" gegenprobe.log \
               || { cat gegenprobe.log >&2; echo "Gegenprobe $CASE: falsche Meldung (erwartet: $EXPECT)" >&2; exit 1; }

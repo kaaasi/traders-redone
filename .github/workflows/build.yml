@@ -41,7 +41,7 @@ jobs:
   linux:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
-    timeout-minutes: 60   # above the hang limit (TR_HANG_TIMEOUT 20m per run, full run about 25 min): the hang limit fires first and names the test
+    timeout-minutes: 90   # above the hang limit (TR_HANG_TIMEOUT 20m per run): the hang limit fires first and names the test; the full run takes median 38 min, up to 59 min (R12P5-1, #400)
     env:
       # Read-only fine-grained token for the private repo kaaasi/traders-referenz (original files). Without the secret the
       # run is limited to the tests without original data and says so in the summary.
