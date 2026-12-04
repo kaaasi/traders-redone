@@ -532,21 +532,58 @@ public sealed class ProgramHost
 }
 
 /// <summary>
-/// Save file of the disk menu (decision F2 = A): SAVEGAME.DAT in the given directory through <see cref="SaveGame"/>
-/// (2336:000A/0539); the joystick calibration always passes, as the host offers only the keyboard (F3 = A).
+/// Save file of the disk menu (decision F2 = A): SAVEGAME.DAT through <see cref="SaveGame"/> (2336:000A/0539); the joystick
+/// calibration always passes, as the host offers only the keyboard (F3 = A).
 /// </summary>
+/// <remarks>
+/// Where the file lives is a deliberate host decision (R12A-3, user 03.12.2026), not original behaviour; its content is unchanged.
+/// Saving goes to <c>directory</c> (package: "spielstaende" next to the program), and to <c>fallbackDirectory</c> (per-user folder)
+/// if that cannot be created or written. Loading takes the newest file of both; if neither exists, a file in
+/// <c>legacyDirectory</c> (the former place, the folder of the original files) is read, never changed or deleted.
+/// </remarks>
 // [APPROX] Disk changes and DOS errors of the original's disk menu are not modelled; a missing or wrong-sized file fails the load.
-public sealed class SaveFileHost(string directory) : IMenuHost
+public sealed class SaveFileHost(string directory, string? fallbackDirectory = null, string? legacyDirectory = null) : IMenuHost
 {
-    private string PathName => System.IO.Path.Combine(directory, Core.State.SaveGame.FileName);
+    /// <summary>Name of the save folder next to the program and in the per-user folder.</summary>
+    public const string FolderName = "spielstaende";
+
+    /// <summary>Host for the release package: "spielstaende" next to the program, fallback in the user's local application data.</summary>
+    public static SaveFileHost ForPackage(string dosDirectory) => new(
+        Path.Combine(AppContext.BaseDirectory, FolderName),
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TradersRedone", FolderName),
+        dosDirectory);
+
+    private static string FileIn(string folder) => Path.Combine(folder, Core.State.SaveGame.FileName);
+
+    private string? Newest()
+    {
+        string? best = null;
+        var bestTime = DateTime.MinValue;
+        foreach (var folder in new[] { directory, fallbackDirectory })
+        {
+            if (folder is null) continue;
+            var file = FileIn(folder);
+            try
+            {
+                if (!File.Exists(file)) continue;
+                var time = File.GetLastWriteTimeUtc(file);
+                if (best is null || time > bestTime) (best, bestTime) = (file, time);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+        return best ?? (legacyDirectory is null || !File.Exists(FileIn(legacyDirectory)) ? null : FileIn(legacyDirectory));
+    }
 
     public bool LoadGame(Dgroup state)
     {
         try
         {
-            return File.Exists(PathName) && Core.State.SaveGame.Read(File.ReadAllBytes(PathName), state);
+            var file = Newest();
+            return file is not null && Core.State.SaveGame.Read(File.ReadAllBytes(file), state);
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return false;
         }
@@ -554,19 +591,21 @@ public sealed class SaveFileHost(string directory) : IMenuHost
 
     public bool SaveGame(Dgroup state)
     {
-        try
+        var data = Core.State.SaveGame.Write(state);
+        foreach (var folder in new[] { directory, fallbackDirectory })
         {
-            File.WriteAllBytes(PathName, Core.State.SaveGame.Write(state));
-            return true;
+            if (folder is null) continue;
+            try
+            {
+                Directory.CreateDirectory(folder);
+                File.WriteAllBytes(FileIn(folder), data);
+                return true;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
         }
-        catch (IOException)
-        {
-            return false;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return false;
-        }
+        return false;
     }
 
     public bool CalibrationFailed(int stick, int step) => false;

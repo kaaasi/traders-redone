@@ -7,8 +7,11 @@
 #   - a file of the package carries a name from tools/originale/SHA256SUMS.* (original file names, case-insensitive),
 #   - a file has the extension .PP or .CMF, or is an archive (.zip, .7z, .rar, .tar, .tar.gz|xz|bz2, .tgz, .gz) or a disk image (.img, .ima, .adf),
 #   - the SHA-256 of any file equals a hash of tools/originale/SHA256SUMS.* (copy under another name),
-#   - a required file is missing: LIESMICH.txt, THIRD_PARTY.md, LIZENZEN.txt, the license texts lizenzen/*.txt (see LICENSE_FILES) and the host (traders.exe for win-x64, traders for
-#     linux-x64; without the second argument the platform follows from the presence of one of the two).
+#   - the package tree is not the target tree of R12A-3 (user decision 03.12.2026): in the root directory only the host (Traders.exe for
+#     win-x64, traders for linux-x64) and LIESMICH.txt (future configuration files: add them to ROOT_FILES); folders only lizenzen/,
+#     gamedata/dos/ (only HIER-ORIGINALDATEIEN.txt) and spielstaende/ (empty: the program creates it); lizenzen/ only .txt/.md
+#   - a required file is missing: LIESMICH.txt, gamedata/dos/HIER-ORIGINALDATEIEN.txt, lizenzen/LIZENZEN.txt, lizenzen/THIRD_PARTY.md, the license
+#     texts (see LICENSE_FILES) and the host (without the second argument the platform follows from the presence of one of the two).
 # Exit code 2: wrong call or unreadable package. The original files themselves are never part of the package (AGENTS.md section 2).
 set -uo pipefail
 
@@ -82,19 +85,43 @@ if [ "$count" -eq 0 ]; then err "Paket ist leer"; fi
 
 # License texts of the third-party components (packaging/lizenzen/, B-5 of R12A-1); a package without them is not releasable.
 LICENSE_FILES=(
-  DOTNET-MIT.txt DOTNET-THIRD-PARTY-NOTICES.txt MONOGAME-MS-PL.txt SDL2-zlib.txt
+  dotnet/DOTNET-MIT.txt dotnet/DOTNET-THIRD-PARTY-NOTICES.txt MONOGAME-MS-PL.txt SDL2-zlib.txt
   OPENAL-SOFT-LGPL-2.1.txt OPENAL-BSD-3-Clause-Anteile.txt NVORBIS-MIT.txt
 )
-need=(LIESMICH.txt THIRD_PARTY.md LIZENZEN.txt)
+need=(LIESMICH.txt gamedata/dos/HIER-ORIGINALDATEIEN.txt lizenzen/LIZENZEN.txt lizenzen/THIRD_PARTY.md)
 for n in "${LICENSE_FILES[@]}"; do need+=("lizenzen/$n"); done
 if [ -z "$RID" ]; then
-  if [ -f "$DIR/traders.exe" ]; then RID=win-x64; elif [ -f "$DIR/traders" ]; then RID=linux-x64; fi
+  if [ -f "$DIR/Traders.exe" ]; then RID=win-x64; elif [ -f "$DIR/traders" ]; then RID=linux-x64; fi
 fi
+HOST=""
 case "$RID" in
-  win-x64) need+=(traders.exe) ;;
-  linux-x64) need+=(traders) ;;
-  *) err "Weder traders.exe noch traders im Paket (Plattform unbekannt)" ;;
+  win-x64) HOST=Traders.exe ;;
+  linux-x64) HOST=traders ;;
+  *) err "Weder Traders.exe noch traders im Paket (Plattform unbekannt)" ;;
 esac
+[ -n "$HOST" ] && need+=("$HOST")
+# Target tree (R12A-3): the root holds only the host and the Liesmich; everything else lives in the named folders.
+ROOT_FILES=(LIESMICH.txt)
+[ -n "$HOST" ] && ROOT_FILES+=("$HOST")
+ROOT_DIRS=(lizenzen gamedata spielstaende)
+while IFS= read -r -d '' e; do
+  name="$(basename "$e")"
+  if [ -d "$e" ]; then
+    printf '%s\n' "${ROOT_DIRS[@]}" | grep -Fxq -- "$name" || err "Unerlaubter Ordner im Wurzelverzeichnis: $name/"
+  else
+    printf '%s\n' "${ROOT_FILES[@]}" | grep -Fxq -- "$name" || err "Unerlaubte Datei im Wurzelverzeichnis: $name (erlaubt: ${ROOT_FILES[*]})"
+  fi
+done < <(find "$DIR" -mindepth 1 -maxdepth 1 -print0)
+while IFS= read -r -d '' f; do
+  rel="${f#"$DIR"/}"
+  case "$rel" in
+    gamedata/dos/HIER-ORIGINALDATEIEN.txt) ;;
+    gamedata/*) err "Unerlaubte Datei in gamedata/ (nur dos/HIER-ORIGINALDATEIEN.txt): $rel" ;;
+    spielstaende/*) err "Spielstand oder Datei in spielstaende/ (muss leer sein, das Programm legt den Ordner an): $rel" ;;
+    lizenzen/*.txt|lizenzen/*.md|lizenzen/*/*.txt|lizenzen/*/*.md) ;;
+    lizenzen/*) err "Unerlaubte Datei in lizenzen/ (nur .txt/.md): $rel" ;;
+  esac
+done < <(find "$DIR" -mindepth 2 -type f -print0)
 for n in "${need[@]}"; do
   [ -s "$DIR/$n" ] || err "Pflichtdatei fehlt oder ist leer: $n"
 done
