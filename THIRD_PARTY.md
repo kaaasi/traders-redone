@@ -1,7 +1,7 @@
 # Fremdcode und Lizenzen
 
-Lizenztexte der übrigen Komponenten (.NET, MonoGame, SDL 2, OpenAL Soft, NVorbis): Ordner `packaging/lizenzen/`, im Paket als
-`lizenzen/`; Übersicht in `packaging/LIZENZEN.txt`.
+Lizenztexte der übrigen Komponenten (.NET, MonoGame, SDL 2, NVorbis): Ordner `packaging/lizenzen/`, im Paket als `lizenzen/`;
+Übersicht in `packaging/LIZENZEN.txt`. OpenAL Soft wird seit #379 nicht mehr ausgeliefert (Ton über SDL 2).
 
 ## ymfm (OPL2-Synthese)
 

@@ -11,10 +11,6 @@ stammen aus den Paketen der Anbieter bzw. sind die offiziellen Lizenztexte.
 - MonoGame Framework (DesktopGL): Microsoft Public License (MS-PL), https://www.monogame.net/ ,
   https://licenses.nuget.org/MS-PL ; Text: lizenzen/MONOGAME-MS-PL.txt
 - SDL 2 (Bibliothek MonoGame.Library.SDL): zlib-Lizenz, Copyright (C) 1997-2025 Sam Lantinga, https://libsdl.org ; Text: lizenzen/SDL2-zlib.txt
-- OpenAL Soft (Bibliothek MonoGame.Library.OpenAL): enthält Teile unter der BSD-3-Clause-Lizenz (Copyright (c) 2015 Archontis
-  Politis, (c) 2019 Anis A. Hireche, (c) 2019 Christopher Robinson; Text: lizenzen/OPENAL-BSD-3-Clause-Anteile.txt) und den
-  Hauptteil unter LGPL (OpenAL Soft, https://openal-soft.org; Text der LGPL 2.1: lizenzen/OPENAL-SOFT-LGPL-2.1.txt). Die
-  Bibliothek liegt als eigene Datei vor und kann durch eine eigene Fassung ersetzt werden.
 - NVorbis: MIT-Lizenz, Copyright (c) 2020 Andrew Ward, https://github.com/NVorbis/NVorbis ; Text: lizenzen/NVORBIS-MIT.txt
 - ymfm (OPL2-Nachbildung, in das Programm übertragen): BSD-3-Clause, Copyright (c) 2021 Aaron Giles; Wortlaut in
   THIRD_PARTY.md.

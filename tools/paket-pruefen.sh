@@ -77,7 +77,7 @@ while IFS= read -r -d '' f; do
   # OpenAL Soft (LGPL) is not shipped: the host plays over SDL2 (fix ton-sdl2, #379) - by name or, bundled into another
   # file (single-file host), by its configuration variable ALSOFT_DRIVERS
   case "$lower" in
-    *openal*|soft_oal*) err "OpenAL-Bibliothek im Paket: $rel" ;;
+    *openal*|soft_oal*) err "OpenAL-Datei im Paket: $rel" ;;
     *) if grep -a -q -F 'ALSOFT_DRIVERS' -- "$f"; then err "OpenAL Soft eingebettet in: $rel"; fi ;;
   esac
   sum="$(sha256sum "$f" | awk '{print tolower($1)}')"
@@ -90,8 +90,7 @@ if [ "$count" -eq 0 ]; then err "Paket ist leer"; fi
 
 # License texts of the third-party components (packaging/lizenzen/, B-5 of R12A-1); a package without them is not releasable.
 LICENSE_FILES=(
-  DOTNET-MIT.txt DOTNET-THIRD-PARTY-NOTICES.txt MONOGAME-MS-PL.txt SDL2-zlib.txt
-  OPENAL-SOFT-LGPL-2.1.txt OPENAL-BSD-3-Clause-Anteile.txt NVORBIS-MIT.txt
+  DOTNET-MIT.txt DOTNET-THIRD-PARTY-NOTICES.txt MONOGAME-MS-PL.txt SDL2-zlib.txt NVORBIS-MIT.txt
 )
 need=(LIESMICH.txt THIRD_PARTY.md LIZENZEN.txt)
 for n in "${LICENSE_FILES[@]}"; do need+=("lizenzen/$n"); done
