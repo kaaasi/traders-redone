@@ -9,7 +9,7 @@ Kein Original des Spiels, daher ohne Originalmarker.
 | Typ | Aufgabe |
 |---|---|
 | `Opl2` | Chip: `WriteRegister`/`WritePort`, `Generate` mit 3 579 545 / 72 ≈ 49 716 Hz, 16 Bit mono, DAC-Rundung (YM3014). Nicht nachgebildet: Zeitgeber, Statusregister, CSM. |
-| `OplStream` | `Opl2` auf Ausgaberate (44,1/48 kHz), lineare Interpolation mit exaktem ganzzahligem Schritt (ohne Drift). |
+| `OplStream` | `Opl2` auf Ausgaberate (44,1/48 kHz), lineare Interpolation mit exaktem ganzzahligem Schritt (ohne Drift). Schreibungen erreichen den Chip **eine je Chipsample** (wie die Wartezeit von 23 µs nach jeder Datenschreibung am echten Chip); sonst verliert ein Aus/An desselben Ticks den Neuanschlag (#285–#287, `docs/analyse/TON.md` §6). |
 | `OplWrite`, `OplClock` | Schnittstelle der Tonspuren: `(Tick, Register, Wert)`; Tickrate als exakter Bruch (`Pit`, `TimerTick`). |
 | `OplRenderer` | Folge von `OplWrite` → PCM; Lesen des Textformats von `OplTrace.WriteText`; WAV schreiben. |
 
@@ -17,8 +17,8 @@ Deterministisch: gleiche Schreibfolge an gleichen Samplepositionen → bitgleich
 `tests/Traders.Tests/Audio/Opl*` (Erwartungen aus dem YM3812-Datenblatt; `OplTraceTests` mit echter Menü-Folge aus dem
 RefEmu, WAV mit `OPL_WAV_OUT=<verzeichnis>` – nie ins Repo).
 
-**Host** (`src/Traders.App/Audio/`): `HostAudio` (MonoGame `DynamicSoundEffectInstance`, 44,1 kHz, drei Puffer à 1/60 s
-vorgehalten, ohne Tongerät stumm weiter) mit `OplScheduler` (Schreibungen mit Host-Tick → Samplestelle, Neuverankerung bei
+**Host** (`src/Traders.App/Audio/`): `HostAudio` (Ausgabe `SdlPcmOutput`: SDL2-Audiogerät per P/Invoke, `SDL_QueueAudio`,
+S16 little-endian mono, 44,1 kHz, drei Puffer à 1/60 s vorgehalten, ohne Tongerät stumm weiter; seit #379 kein OpenAL) mit `OplScheduler` (Schreibungen mit Host-Tick → Samplestelle, Neuverankerung bei
 Rückstand). Einbindung in `HostGame` durch Spur 0: je Update `Update()`, Schreibungen mit `Write(HostClock.Ticks, reg, wert)`.
 
 **Hörprobe:** `traders-tools opl-wav <opl-trace.txt[.gz]> <out.wav> [rate]` rendert eine `OplTrace`-Textdatei

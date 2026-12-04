@@ -89,6 +89,9 @@ Erstreviews und Plan-Review Opus; Fixläufe nach Befund. **Nachschau** (Erfahrun
   und OPL-Folge gleich dem RefEmu) weiter grün; alle drei Läufe von `tools/pruefen.sh` (RefEmu ist Test-Infrastruktur). Hörurteil
   des Nutzers erst im v0.9-Test (F3 = B); die Messung Teil 3 ist deshalb Pflicht für den Merge.
 - **Abhängigkeiten:** keine; nach Spur 2 mergen (Host-Dateien). **Modell:** Opus. **Fortsetzungen:** bis zu zwei über das Limit von 3 (F4 = ja).
+- **Status:** Teile 1–3 fertig, PR #365 (Claude) zum Review. Eine Ursache für HV-1–3: Schreibungen eines Timerticks auf einer
+  Samplestelle verloren Neuanschläge; Fix `OplStream` (eine Schreibung je Chipsample), Messung Teil 3 in den Grenzen
+  (`analyse/TON.md` §6). Code-Abfrage keine Ursache. Offen: Echtzeit-Logprobe auf einem Gerät mit Ton, Hörurteil v0.9.
 
 ## 1 `kampfbild` – Zufallsreihenfolge im ganzen Kampfbild (#360), Kampfbefund (#357, #359)
 
@@ -104,6 +107,7 @@ Erstreviews und Plan-Review Opus; Fixläufe nach Befund. **Nachschau** (Erfahrun
 - **Abnahme:** jede der 14 Stellen im Gleichschritt erreicht oder Unerreichbarkeit belegt; Gegenproben (Ziehung vertauscht, Pause ohne
   Wirkung) rot; Testlaufzeit je Test ≤ 20 min, eigener Startwert je Fall; alle drei Läufe (Support berührt) bzw. `--schnell` ohne.
 - **Abhängigkeiten:** keine. **Modell:** Opus.
+- **Status:** 🟢 PR #367: Teil 1 ✅ (alle 14 Stellen im Gleichschritt), Teil 2 ✅ (Pause, Feldvorgang und Kampfende `37C7` im regulären Spiel), Teil 3 ✅; Review offen.
 
 ## 2 `auslieferung` – Paket v0.9, Meldeweg, P3 der Werkzeuge (#341, #342)
 
@@ -131,6 +135,9 @@ Erstreviews und Plan-Review Opus; Fixläufe nach Befund. **Nachschau** (Erfahrun
   Sitzung; alle drei Läufe (`.github/` berührt); Gegenproben #341/#342 rot. **Nach dem Merge** (Leitstelle): Probe-Release per
   `workflow_dispatch` (`tag` = `v0.9-probe1`, `prerelease`), Assets prüfen, dann mit `loeschen` entfernen; Fehler → Fixlauf.
 - **Abhängigkeiten:** keine; zuerst mergen. **Modell:** Sonnet.
+- **Status (Claude Sonnet, 03.12.2026):** PR #366, Teile 1–8 fertig, `pruefen.sh` grün (alle drei Läufe) (Version, `tools/paket-pruefen.sh`, `auslieferung.yml`,
+  `packaging/LIESMICH.txt`/`LIZENZEN.txt`, Issue-Vorlage und Label `v0.9-test`, #341 mit Reflexionslesen der Menüwartezeit
+  `LastMenuWait`, #342 `BRACKETED` in `abdeckung.py`, `AGENTS.md` §6, README); Abnahme siehe PR.
 
 ## Abschlussprüfung P1–P5 (Abschnitt B)
 
@@ -177,6 +184,29 @@ Befunde als Issues (`befund`, `P0`–`P3`, zusätzlich `abschluss`); die Leitste
 - **F4 – Fortsetzungen:** Spur 0 `ton` bis zu zwei Fortsetzungen über das Limit von 3 (Ursachen unbekannt)? (Empfehlung: ja)
 - **F5 – Läufe:** Die Leitstelle legt alle Läufe der Runde 12 (Spuren, Prüfteile, Fortsetzungen, Fixläufe, Reviews, Nachschauen,
   Auslieferungs-Workflow) selbständig an und entscheidet offene Punkte nach „wie im Original“ (wie R11)? (Empfehlung: ja)
+## Nachträge zum Plan (Leitstelle R12)
+
+- **03.12.2026 – Fixlauf `fix/auslieferung-p3`** (#374, PR #378, Sonnet): P3 B-1–B-5 aus dem Erstreview von #366 (Tag-Regex, Ziel-SHA,
+  Pin `download-artifact`, Suchpfad in `LIESMICH.txt`, Lizenztexte im Paket). Probe-Release `v0.9-probe1` lief und ist gelöscht.
+- **03.12.2026, 23:11/23:15 – Nutzer: Tonausgabe über SDL2 statt OpenAL Soft** (keine LGPL-Bibliothek im Paket; kein neues
+  NuGet-Paket). Fixlauf `fix/ton-sdl2` (#379, Opus), bis zu zwei Fortsetzungen über das Limit von 3; Start nach Merge von Spur 0.
+  **Status (Claude Sonnet, 04.12.2026):** PR #384, Teile 1–4 erledigt; `main` (mit #386) eingemergt, OpenAL bleibt aus Paket, Preload und
+  Lizenzhinweisen (`paket-pruefen.sh` rot bei OpenAL); P3 B-1 (`spielstaende/` leer im Paket), B-2 (Preload-Meldung auf stderr), B-4
+  (Verweise auf `lizenzen/THIRD_PARTY.md`/`LIZENZEN.txt`) aus `2026-12-04-r12-paket-struktur.md` umgesetzt. Ready für Review.
+- **03.12.2026, 23:17/23:20 – Nutzer: Paketaufbau v0.9** – Einzeldatei (`PublishSingleFile`, Weg A), im Wurzelverzeichnis nur
+  Programm, Liesmich und künftig Konfigurationsdateien; Unterordner `lizenzen/`, `gamedata/dos/`, `spielstaende/` (Spielstände, Rückfall
+  Benutzerordner bei fehlendem Schreibrecht). Fixlauf `fix/paket-struktur` (#380, Sonnet) nach Merge von #378.
+  **Status (Claude Sonnet, 04.12.2026):** PR #386, Einzeldatei, Zielbaum, `spielstaende/` mit Rückfall, Paketprüfung mit Gegenproben und
+  MonoGame-Urheberzeile (P3 B-1) umgesetzt; Probe Weg A: MonoGame findet SDL2 im Entpackordner nicht von selbst, `Program.cs` lädt es vorab
+  (Belege im PR). Abnahme siehe PR.
+- **Integrationsfolge neu:** #378 → `fix/paket-struktur` → `fix/ton-sdl2`. **P1 und P5** erst nach Merge beider Fixläufe (Host-Audio,
+  Paket, Werkzeuge geändert).
+- **Korrektur R12P-5** (Erstreview Spur 0, `reviews/2026-12-03-r12-ton.md`): Im Hauptmenü ohne Eingabe erklingt im Original kein
+  Menü-Stück 1; der Vorspann dauert 210,9 s und endet in Stille (RefEmu = Port = DOSBox). „Danach Menü-Stück 1“ gilt nur nach dem Ende
+  einer Partie. Marker der Ton-Abnahme ist daher der erste Ton des Vorspanns (`docs/analyse/TON.md` §6).
+- **Stand 04.12.2026, 00:35:** Spur 2 `auslieferung` (#366) und Spur 0 `ton` (#365) gemergt; P2 (#373) und P3 (#377) „Ja“, nur P3-Befunde
+  #369–#372, #375, #376 (Sammelfixlauf in Abschnitt C).
+
 ## Plan-Review
 
 [reviews/2026-12-03-r12-plan.md](../reviews/2026-12-03-r12-plan.md) („Nein“ auf `8d0eb03`, nur P2/P3): R12P-1–9 eingearbeitet

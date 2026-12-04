@@ -59,9 +59,13 @@ Ein Kampf nur unter Computern endet im Original oft nach einem Durchlauf. Ursach
 im Modus 0Fh, dessen Roboter im Kampf ist (`3488 & 08C6[p]`), bekommt ohne Ziel (`455C[p]` = 2, kein Angriffsziel `18F1` und keine
 Bedrohung `1BFE`) die Steuerbits 4 (hoch); `0224` liest „hoch“ als Verlassen des Kampfes und löscht sein Bit in `3488`. Haben alle
 vier kein Ziel, ist `3488` nach dem ersten `00F1` null, `37C7` und `2C3E` sind es ohnehin, und die Schleife endet. Ein Ziel findet
-`18F1` nur mit Munition `376C[4c]` ≥ 20, Teilen 0 und 1 (je / 10) mit Summe ≥ 4 und einem erreichbaren, nicht übermächtigen Gegner
-(Computer als Gegner nur bei geradem Geld); in den frühen Wochen der Probepartien trifft das für keinen Computer zu. Belegt im
-Gleichschritt `Computers_with_the_ported_battle_match_the_original` (Zyklus 2, Woche 2: Kopf 48 Rückläufe, ein Durchlauf, Ausklang).
+`18F1` nur mit Munition `376C[4c]` ≥ 20, nach dem Tor `150F:1917–1941` (für beide Zweige: Ende, wenn `3D42[c]` = 0, `4BB6[c]` = 0 und
+`1AD8(c)` < 3; siehe [150F_0000_kampf_ki.md](150F_0000_kampf_ki.md)) und – ohne gemeinsames Ziel (`2DD4` = FFh) – Teilen 0 und 1 (je / 10) mit Summe ≥ 4 und
+einem erreichbaren, nicht übermächtigen Gegner (Computer als Gegner nur bei geradem Geld). Bei gemeinsamem Ziel (`2DD4` ≠ FFh)
+springt `150F:194B` über Teilesumme und Geldprüfung: Ziel ist `2DD4`, sofern es nicht c selbst ist und `1A8E(2DD4)` = 1 (#359). In den
+frühen Wochen der Probepartien findet so kein Computer ein Ziel. Belegt im Gleichschritt
+`CombatSceneDifferentialTests.Battle_matches_the_original_picture("computers", "3488")` (Zyklus 2, Woche 2: Kopf 48 Rückläufe, ein
+Durchlauf, Ausklang; #357).
 Wie im Original; keine Abweichung.
 
 ## Zustand
@@ -151,6 +155,34 @@ Seitenzustand (`WeekScreens.PageState`) der Ausgabe zu Beginn des Teils „Feld�
   kein Ziel). Tasten der Roboterphase schreibt die Probe wie der Tastaturhandler `27C6:0043` am Ende des Rücklaufs (Tabelle,
   `1158`, `115D`), je Bild höchstens eine; Esc ab Kampfbild 1500 bis zum Schleifenende `0EDE:00C9`. Gegenproben lokal: Seitenzustand nicht übernommen → rot
   (Woche 1, Bild); Effektnummern des Roboterkaufs `^ 1` → rot (Woche 0, Aufruf 18, Tonbefehl, #327).
-- Kampfende `37C7` und Feldanimation entstehen in den Probepartien nicht von selbst (kein Mensch trifft einen Roboter, kein
-  Feldvorgang `1E7E:09FD` gelingt); sie kommen als Orakelzustand (`Script.Inject`, beide Seiten am Ende eines Rücklaufs).
-  Pause `21FD:0245` (Taste P) bleibt ungeprüft.
+- **Bedingte Pfade Bild für Bild** (Spur `kampfbild`, #360; `tests/Traders.Tests/Robots/Combat/Frames/`): `BattleFrameHarness` lässt
+  den Kampf ab dem Einsprung `0009` der Standardpartie bis zur Rückkehr von `0535:06CE` im Gleichschritt laufen (DS, `DS:10D2`, Zahl der
+  Ziehungen, Bildzähler, Bild an jedem Rücklauf) und zählt im Original die `random`-Aufrufstellen (Rücksprungadresse am Eintritt
+  `21FD:01BA`). Die 14 Stellen der R11-Routinen: `150F:00CC`/`00DA` (`004C`), `0D27` (`0C7E`), `1242`/`1250` (`11E9`), `184C` (`1774`),
+  `198C` (`18F1`), `0EDE:1712` (`16D2`), `2006`/`2058` (`1FC3`), `1E7E:0E29` (`0E21`), `0EDE:1B99`/`1BF3`/`1C0B` (`1B83`).
+  `BattleFrameDifferentialTests.Random_order_matches_the_original_on_every_path`: ein Mensch (Steuerung 4) jagt die Computer
+  (`Hunter`: nächsten Roboter anpeilen, Laser aus der Nähe, danach 300 Bilder Flucht), alle Roboter stark (Teile 59, 100 Schuss,
+  Computer ohne Raketen), je Spieler 20 Minen und sieben Marken als Orakelzustand am Einsprung. „hunt“ (Zyklus 1, Woche 1, Esc bei
+  Bild 1850) erreicht alle Stellen außer `00DA`; „target“ (Zyklus 2, Woche 2, Ziel `08F4` = 0, damit `004C` ohne `random(4)` das
+  gemeinsame Ziel zieht, Esc bei 1000) erreicht `00DA`. Bedingungen der zuvor nicht erreichten Stellen (aus `T.EXE`): `0C7E` zieht
+  nur, wenn der bedrohte Computer `0800` abgezählt hat und sein letzter Schuss ins Leere ging (`4BBA` = 0: Rand `1007`, Halt `11DA`,
+  Reichweite `12E8`) – ohne Raketen (`376E` = 0) und bei gleicher Stufe; `1774` zieht `random(3)`, wenn ein Computer mit anderem Ziel
+  (`455C` = 0, `3CE2` ≠ Schütze) von einem Menschen aus der Nähe (`3424` ≤ Grenze) getroffen wird; `18F1` erst mit Munition ≥ 20, dem Tor `150F:1917–1941` und
+  Teilesumme ≥ 4 ohne gemeinsames Ziel; `16D2` nach abgelaufener Trefferanzeige; `1B83` nur mit Minen `2EF8` > 0 und Marken `43FE`
+  (die Computer der Probepartien kaufen keine).
+- `Pause_matches_the_original`: Taste P (`21FD:0245`) im laufenden Kampf; die Warteschleifen ohne Rücklauf zählen als Bilder (je
+  Durchlauf der Schleife, die weiterläuft, `FieldWait.Poll`), 34 im Fall. `Field_action_matches_the_original`: Feldvorgang im regulären
+  Spiel (Zyklus 2, Woche 3 hat Löcher im Plan `4478`): Spieler 0 (drei Feldvorgänge `377C`) fährt eine Zelle nach unten in Block
+  (0, 1), blickt nach unten und hält Feuer 55 Durchläufe; `1E7E:09FD` füllt die Löcher (0, 2…4), `37C7` Bit 0, Feldanimation `0BCA`.
+  Gegenproben `Mutations_are_caught`: die beiden Ziehungen von `1B83` vertauscht verwendet (Original) → Bild rot (Bild 364); Pause
+  ohne Wirkung (Port) → Bildzähler rot.
+- `Flash_end_matches_the_original`: Kampfende über `37C7` im regulären Spiel (Zyklus 2, Woche 2). Bit 1 setzt nur `136C`: ein
+  Laser tritt innerhalb von 16 Schritten (`3424` ≤ 10h, sonst hält `11DA` an jeder belegten Zelle) in eine Basiszelle (Wert 5)
+  eines anderen Spielers. Der Schütze verlässt den Kampf vor Ende des Blitzes (22 Durchläufe), weil sein letzter Schuss ihn
+  zurückschickt: `0C0D` ruft bei Halt ohne Laserschuss (`376C` = 0) `1851` (Roboter auf die Startzelle, Modus 0Fh), danach
+  „hoch“ in `0224` (ohne 50 Durchläufe Feuer). Fall: Spieler 0 mit einem Schuss (Orakelzustand am Einsprung, wie die
+  Munition der übrigen Fälle) fährt auf die Startzelle (3, 22) von Spieler 3 bis x + y = 248 Pixel und schießt nach links
+  unten; der Schuss läuft über die Zellecke (3, 22) → (2, 23) in dessen Basis (Schritt 4). Spieler 3 ist ein zweiter Mensch,
+  der sofort geht – ein Computer als Besitzer antwortet auf den Eindringling in seinem Viertel (`150F:06E4` alle 50 Durchläufe,
+  `18A0` → `1BFE`; `40E7` ist bei höchstens fünf Schuss 0) und bleibt im Feld. Die Computer gehen im ersten Durchlauf (kein
+  Ziel). `3488` wird im Blitz 0, die Schleife endet über `37C7` (1482 Rückläufe).

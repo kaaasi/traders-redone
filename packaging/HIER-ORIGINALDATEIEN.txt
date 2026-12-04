@@ -1,0 +1,8 @@
+HIER DIE ORIGINALDATEIEN ABLEGEN
+================================
+
+Legen Sie in diesen Ordner (gamedata/dos/) die Dateien aus Ihrer eigenen Kopie der DOS-Fassung von
+"Traders - The Intergalactic Trading Game" (Linel): T.EXE, FXDRIVER.EXE, alle *.PP- und *.CMF-Dateien und ENGLISCH.TXT.
+
+Dann genügt ein Doppelklick auf das Programm (Traders.exe bzw. traders): Es sucht diesen Ordner selbst.
+Dieses Paket enthält keine Originaldateien und darf auch keine enthalten.

@@ -30,9 +30,11 @@ Indexrechnung immer 16 Bit (`cbw`, `shl`, `imul`); jede Teilroutine liest `37AA`
   sonst hoch → `0535:095C`, `0A69:0090(PanelX + 8, PanelY + 27h, 2Ch, Fernzeiger DS:382C, 1, 0Bh)`, Bit in `3488` löschen.
   Ohne Bit: runter → `1DB2`, Bit setzen.
 - **`16D2` Schaden:** nur bei `3D1A` mod 6 = 0 (`idiv`); `HitFlash[p]` − 1, solange ≠ 0 nur `22CF`. Sonst **eine** Ziehung
-  `random(5)` = k; bis zu sechs Teile reihum (k + 1, nach 5 wieder 0): Teil ≥ 10 → Anteil = `Robot37A6[p]` (mit Vorzeichen), höchstens
-  der Teilwert; beide verlieren ihn (Bytes); hat sich die Stufe des Paars (`0B02(k/2)`) geändert und ist `Robot2C26[p]` = 0, `1DCF(k/2)`;
-  dann `1DFF(k)`. Schluss, sobald `Robot37A6[p]` ≤ 0. Danach `150F:1B56`; ohne Teil ≥ 10 (`1826`) `1F78` und `1851`, sonst `22CF`.
+  `random(5)` = k, der laufende Teilindex si beginnt bei k, vor jedem Durchlauf si + 1 (nach 5 wieder 0); bis zu sechs Durchläufe.
+  Teil (Byte, **ohne** Vorzeichen gelesen) ≥ 10 → Anteil = `Robot37A6[p]` (mit Vorzeichen), höchstens der Teilwert; beide verlieren
+  ihn (Bytes). Hat sich die Stufe des Paars si/2 (`0B02(si/2)`) geändert und ist `Robot2C26[p]` = 0, `1DCF(si/2)`; dann `1DFF(si)`.
+  Die Prüfung `Robot37A6[p]` ≤ 0 (mit Vorzeichen) steht am **Ende** des Durchlaufs: der erste Teil wird auch bei `Robot37A6[p]` ≤ 0
+  bearbeitet (bei negativem Anteil wächst der Teil). Danach `150F:1B56`; ohne Teil ≥ 10 (`1826`) `1F78` und `1851`, sonst `22CF`.
 - **`0623`/`06B0` Drehen:** `40F4` = 1; Zeitgeber `06CC[p]` (links) bzw. `06D4[p]` (rechts) −1; bei 0 Richtung −1 (unter 0 → 0Fh)
   bzw. +1 (über 0Fh → 0), `22CF`, `1FC3` (zwei Ziehungen), Zeitgeber neu aus `06BE[Teil 4 / 10]` (Wort).
 - **`073E(way)` Fahren:** `40F4` = 1; `0707[p]` −1, sonst nichts bis 0. Dann `0707[p]` = `06FC[dir mod 4]` · `0700[Teil 5 / 10]`

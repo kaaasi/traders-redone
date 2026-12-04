@@ -1,0 +1,80 @@
+TRADERS REDONE 0.9 - Testversion
+================================
+
+Traders Redone ist eine Neuumsetzung von "Traders - The Intergalactic Trading Game" (Linel, DOS 1991/92) in C#/.NET.
+Diese Version 0.9 ist zum Test gedacht: Sie soll sich in Regeln, Zufall, Abläufen, Bild und Ton wie das Original verhalten.
+Fehler bitte melden (siehe unten).
+
+WICHTIG: Dieses Paket enthält KEINE Originaldateien des Spiels (T.EXE, *.PP, *.CMF usw.). Sie werden benötigt und müssen
+aus Ihrer eigenen Kopie der DOS-Fassung stammen.
+
+
+1. Entpacken und Starten
+------------------------
+- Das ZIP in einen beliebigen Ordner entpacken (keine Installation nötig; .NET ist enthalten). Aufbau des Ordners:
+    Traders.exe (Linux: traders)   das Programm, eine einzige Datei
+    LIESMICH.txt                   diese Anleitung
+    lizenzen/                      Lizenztexte (LIZENZEN.txt, THIRD_PARTY.md, ein Text je Fremdkomponente, dotnet/)
+    gamedata/dos/                  hierhin die Originaldateien (siehe HIER-ORIGINALDATEIEN.txt)
+    spielstaende/                  Spielstand (SAVEGAME.DAT); liegt leer bei, das Programm schreibt hierhin
+- Originaldateien: den Inhalt des DOS-Ordners des Spiels (T.EXE, FXDRIVER.EXE, die *.PP- und *.CMF-Dateien und ENGLISCH.TXT)
+  in den Ordner gamedata/dos/ kopieren. Danach genügt ein Doppelklick auf das Programm.
+- Windows:  Traders.exe   (Doppelklick, oder  Traders.exe <Ordner-mit-den-Originaldateien>)
+- Linux:    ./traders     (oder  ./traders <Ordner-mit-den-Originaldateien>; falls nötig zuvor: chmod +x traders)
+- Ohne Angabe sucht das Programm "gamedata/dos" zuerst im Ordner des Programms und darüber, dann im aktuellen Arbeitsordner und
+  darüber; findet es nichts, zeigt es nur Farbbalken.
+- Das Programm ist eine einzelne Datei und entpackt beim ersten Start seine Bibliotheken (SDL2) in einen Ordner des
+  Benutzers (Windows: %TEMP%\.net, Linux: ~/.net); der erste Start dauert deshalb etwas länger.
+- Das Programm benötigt eine Grafikausgabe mit OpenGL (Fenster) und ein Audiogerät (Ausgabe über SDL 2). Es ändert nichts am
+  Originalordner; Spielstände legt es in einem eigenen Ordner ab (Abschnitt 4).
+
+
+2. Optionen (nach dem Ordner oder davor)
+----------------------------------------
+  --scale <n>        Fenstergröße als Vielfaches von 320x200 (1 bis 8, Standard 3)
+  --aspect           Seitenverhältnis 4:3 wie am Röhrenmonitor (Bild um 20 % höher gestreckt)
+  --ohne-roboter     überspringt die Roboterphase (Abweichung vom Original; Standard: Roboterphase wird gespielt)
+  --original-roboter Roboterphase spielen (Standard; Gegenstück zu --ohne-roboter, die zuletzt genannte Option gilt)
+  --original-ende    nach dem Spielende beendet sich das Programm wie das Original (Standard: zurück ins Hauptmenü)
+  --frames <n>       beendet das Programm nach n Bildern (nur für Messungen)
+  --version          gibt die Versionsnummer aus und beendet das Programm
+
+Beispiel:  Traders.exe D:\Spiele\Traders\DOS --scale 4 --aspect
+
+
+3. Bewusste Abweichungen vom Original
+-------------------------------------
+- Nach dem Spielende kehrt das Programm in das Hauptmenü zurück statt sich zu beenden (abschaltbar mit --original-ende).
+- Die Roboterphase kann mit --ohne-roboter übersprungen werden (Standard: sie wird gespielt).
+- Das Fenster ist in der Größe veränderbar und skaliert das 320x200-Bild; der Ton wird über das Audiogerät des Rechners
+  ausgegeben (OPL2-Nachbildung statt AdLib-Karte).
+- Der Ton soll dem Original gleichen; hörbare Abweichungen sind Fehler und sollen gemeldet werden (Abschnitt 5).
+- Alles andere soll dem Original entsprechen. Jede Abweichung, die Ihnen auffällt, ist ein Fehler.
+
+
+4. Spielstand
+-------------
+Die Spielstanddatei heißt SAVEGAME.DAT und liegt im Ordner spielstaende/ neben dem Programm (der Ordner wird bei Bedarf
+angelegt). Ist er nicht beschreibbar (z. B. Paket in einem geschützten Ordner), speichert das Programm stattdessen im
+Benutzerordner: Windows %LOCALAPPDATA%\TradersRedone\spielstaende, Linux ~/.local/share/TradersRedone/spielstaende. Beim Laden
+gilt die jüngere der beiden Dateien. Liegt in beiden keine, liest das Programm eine ältere SAVEGAME.DAT aus dem Ordner der
+Originaldateien (nur lesen, sie bleibt unverändert). Das Format entspricht dem Original. Sichern Sie die Datei, wenn Sie einen
+Fehler mit Spielstand melden (Abschnitt 5).
+
+
+5. Fehler melden
+----------------
+Bitte über ein Issue im Repository https://github.com/kaaasi/traders-redone/issues mit der Vorlage "Testbefund v0.9"
+(Label v0.9-test). Bitte angeben:
+- Version (traders --version) und Betriebssystem
+- Woche und Phase (z. B. Woche 5, Handel)
+- Schritte bis zum Fehler
+- Erwartet (nach dem Original) und tatsächlich beobachtet
+- wenn möglich SAVEGAME.DAT kurz vor dem Fehler, als Anhang
+Originaldateien oder Bildschirmfotos des Originalprogramms bitte NICHT anhängen.
+
+
+6. Lizenzen
+-----------
+Alles im Ordner lizenzen/: THIRD_PARTY.md (ymfm, BSD-3-Clause), LIZENZEN.txt (Übersicht: MonoGame, SDL, NVorbis, .NET) und die
+Lizenztexte der Fremdkomponenten (Unterordner dotnet/ für .NET).

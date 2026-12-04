@@ -116,4 +116,57 @@ public class OplStreamTests
         Assert.Equal(6, BitConverter.ToInt32(b, 40));
         Assert.Equal(-2, BitConverter.ToInt16(b, 46));
     }
+
+    /// <summary>
+    /// A percussive note (EG-TYP 0, sustain level 15): it dies away while the key is still on, so only a new key-on edge makes
+    /// it sound again (#285–#287).
+    /// </summary>
+    private static void DyingNote(Action<byte, byte> write)
+    {
+        write(0x20, 0x01); write(0x40, 0x3f); write(0x60, 0xfa); write(0x80, 0xf5);
+        write(0x23, 0x01); write(0x43, 0x00); write(0x63, 0xfa); write(0x83, 0xf5);
+        write(0xc0, 0x00);
+        write(0xa0, 0x44);
+        write(0xb0, 0x20 | (4 << 2) | 0x02);
+    }
+
+    private static int Peak(ReadOnlySpan<short> s)
+    {
+        int m = 0;
+        foreach (var v in s) m = Math.Max(m, Math.Abs((int)v));
+        return m;
+    }
+
+    /// <summary>
+    /// Key off and on again in back-to-back writes retriggers the note. YM3812 application manual: after a data write the CPU
+    /// waits 84 master clocks (23 µs) before the next write – longer than one sample (72 clocks) –, so the chip sees every
+    /// write in a sample of its own and the off-to-on edge; the original's driver and effect machine keep these waits.
+    /// </summary>
+    [Fact]
+    public void Back_to_back_key_off_and_on_retrigger_the_note()
+    {
+        var s = new OplStream(44_100);
+        DyingNote(s.Write);
+        Assert.True(Peak(s.Render(4410)) > 1000, "the note sounds");
+        s.Render(44_100);
+        Assert.True(Peak(s.Render(4410)) < 50, "the note has died away with the key still on");
+        s.Write(0xb0, (4 << 2) | 0x02);
+        s.Write(0xb0, 0x20 | (4 << 2) | 0x02);
+        Assert.True(Peak(s.Render(4410)) > 1000, "the key-on edge was lost");
+    }
+
+    /// <summary>The same with the writes of one tick in the renderer (the port's effect and music writes, #285–#287).</summary>
+    [Fact]
+    public void Renderer_retriggers_a_note_keyed_off_and_on_in_the_same_tick()
+    {
+        var writes = new List<OplWrite>();
+        DyingNote((r, v) => writes.Add(new OplWrite(0, r, v)));
+        long tick = 80; // a bit more than a second of timer ticks
+        writes.Add(new OplWrite(tick, 0xb0, (4 << 2) | 0x02));
+        writes.Add(new OplWrite(tick, 0xb0, 0x20 | (4 << 2) | 0x02));
+        var pcm = OplRenderer.Render(writes, OplClock.TimerTick, 44_100, tailSeconds: 0.1);
+        int at = (int)OplClock.TimerTick.SampleAt(tick, 44_100);
+        Assert.True(Peak(pcm.AsSpan(at - 4410, 4410)) < 50, "the note has died away");
+        Assert.True(Peak(pcm.AsSpan(at)) > 1000, "the key-on edge was lost");
+    }
 }

@@ -93,4 +93,22 @@ public class HostArgumentsTests
         Assert.Same(on.RobotSkip, on.Week.Handlers[WeekSteps.RobotCall]);
         Assert.NotNull(on.MenuReturn);
     }
+
+    /// <summary>Counter-check: option ignored (flag always false) or default true → red.</summary>
+    [Theory]
+    [InlineData(new string[0], false)]
+    [InlineData(new[] { "--version" }, true)]
+    [InlineData(new[] { "dos", "--scale", "2", "--version" }, true)]
+    public void The_version_switch_is_on_only_with_version(string[] args, bool show)
+    {
+        Assert.Equal(show, HostArguments.Parse(args).ShowVersion);
+    }
+
+    /// <summary>The version comes from the assembly version set in <c>Directory.Build.props</c> (release 0.9.0); title text is major.minor.</summary>
+    [Fact]
+    public void The_version_text_is_the_release_version()
+    {
+        Assert.Equal("0.9.0", HostArguments.VersionText);
+        Assert.Equal("0.9", HostArguments.ShortVersionText);
+    }
 }

@@ -23,9 +23,10 @@
 
 Ein negatives Vermögen (Bit 31 gesetzt) ist vorzeichenlos riesig und beendet die Partie.
 
-**Offene Routinen** (`tools/callgraph.py` auf `T.EXE`, 16.11.2026): `20B3:0005` ruft `0825:06CB` (portiert, `Ranking`),
-`20B3:008E`, `218B:0094`, `20B3:0525`, `20B3:0863`, `0825:07C4` (portiert), `0825:000A` (portiert, Bilanz), `27C6:00D2`. Bis zur
-Entscheidung wird nur `06CB` gebraucht; alles ab `0053` gehört zu Ende/Abend (Fahrplan R9).
+**Gerufene Routinen** (`tools/callgraph.py` auf `T.EXE`, 16.11.2026; Stand R9: alle portiert): `20B3:0005` ruft `0825:06CB`
+(`Ranking`), `20B3:008E`, `218B:0094`, `20B3:0525`, `20B3:0863`, `0825:07C4`, `0825:000A` (Bilanz), `27C6:00D2`. Bis zur
+Entscheidung wird nur `06CB` gebraucht; alles ab `0053` (Ende/Abend) hat die Spur `ende` in R9 portiert (`EndScreens.Run`,
+[20B3_008E_ende.md](20B3_008E_ende.md)).
 
 ## Zustand
 
@@ -53,7 +54,8 @@ durch `The_ranking_is_idempotent_in_the_original` (zweimal im RefEmu, Datensegme
 `src/Traders.Core/Ending/EndCheck.cs`: `EndCheck.Decide` (0005–0051 auf dem Datensegment, Rückgabe „Ende“), `EndCheck.Ends`
 (auf einer Kopie). `EndCheckStep` (Aufruf 19, `IPartialWeekStepHandler`): ohne Ende `Decide` auf dem Zustand und AL = 0 im selben
 Bild; bei Ende ausstehend (Maschine hält an 19, `ProgramHost.Halt` meldet „game over“) oder Übergabe des ganzen Aufrufs an `rest`
-(Test: RefEmu-Orakel), `GameOver` zeigt die Entscheidung. `WeekSteps` bindet den Schritt immer (`WeekSteps.End`).
+(Test: RefEmu-Orakel; im Spiel bindet `WeekScreens.Week` den Endteil über `endRest: ending ? Ending : null` – `EndingStep` →
+`EndScreens.Run`, ab `20B3:0053`), `GameOver` zeigt die Entscheidung. `WeekSteps` bindet den Schritt immer (`WeekSteps.End`).
 
 ## Prüfung
 

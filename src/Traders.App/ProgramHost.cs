@@ -38,9 +38,10 @@ namespace Traders.App;
 /// contest) and the scenes on the graphics layers – main menu, week report, catastrophes, planting field, incidents, stations,
 /// harvest, trade, extra phase, Fat Mike with the contest, purchase, end screens (decisions F1 = B of R6 and R7). Per display
 /// frame the host calls <see cref="Frame"/> with the held keys; the core processes the frame exactly once
-/// (<see cref="ProgramMachine.Advance"/>), the scenes play the events of that frame. Every call of the week but the robot phase
-/// 1C68 (call 18) is ported; with the robot switch on (default, decision F3 = A of R7) the host skips it
-/// (<see cref="RobotPhaseSkip"/>) and plays week after week without a halt until the end check (call 19) ends the game
+/// (<see cref="ProgramMachine.Advance"/>), the scenes play the events of that frame. Every call of the week is ported, the robot
+/// phase 1C68 (call 18) since R11 too: the program plays it in the core by default (<c>HostArguments.CreateProgram</c>, decision
+/// F1 = A of R11); with the robot switch on (<c>--ohne-roboter</c>, the constructor's default; decision F3 = A of R7) the host skips
+/// it (<see cref="RobotPhaseSkip"/>) and plays week after week without a halt until the end check (call 19) ends the game
 /// (<see cref="GameOver"/>): the end screens run with their scene (<see cref="Ending"/>) up to the any-key wait, then the week
 /// loop returns AL = 1 and main ends the program (1777:0184 → teardown 018C, exit code 0) – with the menu switch on (default,
 /// decision F3 = B of R9) the host goes back to the main menu instead (<see cref="MenuAfterGameOver"/>). Without the robot
@@ -84,9 +85,9 @@ public sealed class ProgramHost
     /// <param name="clock">Clock values for random(0).</param>
     /// <param name="menuHost">Save file and calibration of the disk menu (SAVEGAME.DAT in the directory if null).</param>
     /// <param name="skipRobotPhase">
-    /// Robot switch: true (default) skips call 18 (<see cref="RobotPhaseSkip"/>); false plays it in the core with
-    /// <paramref name="originalRobots"/> (the host's default since R11, F1 = A; <c>--ohne-roboter</c> skips), else leaves it
-    /// pending (the host halts at call 18).
+    /// Robot switch: true (the constructor's default) skips call 18 (<see cref="RobotPhaseSkip"/>); false plays it in the core with
+    /// <paramref name="originalRobots"/> (what the program passes since R11, F1 = A, unless <c>--ohne-roboter</c> skips), else leaves
+    /// it pending (the host halts at call 18).
     /// </param>
     /// <param name="originalRobots">
     /// With the robot switch off: call 18 in the core (<see cref="RobotPhaseStep"/> with the battle
@@ -532,22 +533,59 @@ public sealed class ProgramHost
 }
 
 /// <summary>
-/// Save file of the disk menu (decision F2 = A): SAVEGAME.DAT in the given directory through <see cref="SaveGame"/>
-/// (2336:000A/0539); the joystick calibration always fails, as the host has no joystick (F3 = A): the original without a
-/// device waits at every step of 27C6:00E6 for a button and Esc fails it (AX = 1), so the joystick is not chosen (#403).
+/// Save file of the disk menu (decision F2 = A): SAVEGAME.DAT through <see cref="SaveGame"/> (2336:000A/0539); the joystick
+/// calibration always fails, as the host has no joystick (F3 = A): the original without a device waits at every step of
+/// 27C6:00E6 for a button and Esc fails it (AX = 1), so the joystick is not chosen (#403).
 /// </summary>
+/// <remarks>
+/// Where the file lives is a deliberate host decision (R12A-3, user 03.12.2026), not original behaviour; its content is unchanged.
+/// Saving goes to <c>directory</c> (package: "spielstaende" next to the program), and to <c>fallbackDirectory</c> (per-user folder)
+/// if that cannot be created or written. Loading takes the newest file of both; if neither exists, a file in
+/// <c>legacyDirectory</c> (the former place, the folder of the original files) is read, never changed or deleted.
+/// </remarks>
 // [APPROX] Disk changes and DOS errors of the original's disk menu are not modelled; a missing or wrong-sized file fails the load.
-public sealed class SaveFileHost(string directory) : IMenuHost
+public sealed class SaveFileHost(string directory, string? fallbackDirectory = null, string? legacyDirectory = null) : IMenuHost
 {
-    private string PathName => System.IO.Path.Combine(directory, Core.State.SaveGame.FileName);
+    /// <summary>Name of the save folder next to the program and in the per-user folder.</summary>
+    public const string FolderName = "spielstaende";
+
+    /// <summary>Host for the release package: "spielstaende" next to the program, fallback in the user's local application data.</summary>
+    public static SaveFileHost ForPackage(string dosDirectory) => new(
+        Path.Combine(AppContext.BaseDirectory, FolderName),
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TradersRedone", FolderName),
+        dosDirectory);
+
+    private static string FileIn(string folder) => Path.Combine(folder, Core.State.SaveGame.FileName);
+
+    private string? Newest()
+    {
+        string? best = null;
+        var bestTime = DateTime.MinValue;
+        foreach (var folder in new[] { directory, fallbackDirectory })
+        {
+            if (folder is null) continue;
+            var file = FileIn(folder);
+            try
+            {
+                if (!File.Exists(file)) continue;
+                var time = File.GetLastWriteTimeUtc(file);
+                if (best is null || time > bestTime) (best, bestTime) = (file, time);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+        return best ?? (legacyDirectory is null || !File.Exists(FileIn(legacyDirectory)) ? null : FileIn(legacyDirectory));
+    }
 
     public bool LoadGame(Dgroup state)
     {
         try
         {
-            return File.Exists(PathName) && Core.State.SaveGame.Read(File.ReadAllBytes(PathName), state);
+            var file = Newest();
+            return file is not null && Core.State.SaveGame.Read(File.ReadAllBytes(file), state);
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return false;
         }
@@ -555,19 +593,21 @@ public sealed class SaveFileHost(string directory) : IMenuHost
 
     public bool SaveGame(Dgroup state)
     {
-        try
+        var data = Core.State.SaveGame.Write(state);
+        foreach (var folder in new[] { directory, fallbackDirectory })
         {
-            File.WriteAllBytes(PathName, Core.State.SaveGame.Write(state));
-            return true;
+            if (folder is null) continue;
+            try
+            {
+                Directory.CreateDirectory(folder);
+                File.WriteAllBytes(FileIn(folder), data);
+                return true;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
         }
-        catch (IOException)
-        {
-            return false;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return false;
-        }
+        return false;
     }
 
     // [ORIGINAL] 27C6:00E6 – no joystick: no button ever comes (port 201h reads FFh), Esc fails the calibration (returns 1).

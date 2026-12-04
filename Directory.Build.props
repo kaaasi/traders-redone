@@ -8,6 +8,8 @@
     <Deterministic>true</Deterministic>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Release version (R12 spur auslieferung); the host reads it from the assembly version only. -->
+    <Version>0.9.0</Version>
   </PropertyGroup>
 </Project>
 

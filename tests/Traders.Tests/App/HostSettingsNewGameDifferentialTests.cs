@@ -234,6 +234,10 @@ public sealed class HostSettingsNewGameDifferentialTests
                 // a poll frame: the menu waits for the release of a handled key; without a key held a core wait that the scene
                 // does not answer with a retrace (a retrace the original does not have) would pass here unseen (#307, M1)
                 Assert.True(held.Count > 0, $"host frame {f}: a wait without a retrace and without a key held");
+                // ... and only a key poll counts: with a key held, any other core wait (a retrace the scene does not answer, a
+                // flip) would otherwise take the place of the poll and clear the key unseen (#341, review r11-sammel B-1, M1c/M1d)
+                Assert.True(LastMenuWait(host) == MenuWait.Poll,
+                    $"host frame {f}: a core wait without a retrace that is no key poll ({LastMenuWait(host)}), key held");
                 held.Clear();
                 continue;
             }
@@ -247,6 +251,14 @@ public sealed class HostSettingsNewGameDifferentialTests
         return new Outcome(host.Core.Bytes.ToArray(), seedAtNewGame, host.Core.U32(DgroupLayout.RandomSeed), passesAtStart - passesAtAnchor,
             [.. passRetraces]);
     }
+
+    private static readonly System.Reflection.FieldInfo MenuRun = typeof(MainMenuProgramStep).GetField(
+        "_run", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+        ?? throw new InvalidOperationException("MainMenuProgramStep._run is gone: adapt LastMenuWait (#341)");
+
+    /// <summary>The wait the main menu yielded in the frame just run (the core does not publish it; test-only read of its coroutine).</summary>
+    private static MenuWait LastMenuWait(ProgramHost host) =>
+        ((IEnumerator<MenuWait>)(MenuRun.GetValue(host.Menu) ?? throw new InvalidOperationException("menu not started"))).Current;
 
     /// <summary>Data segment ranges compared: all but the loader's bytes and <see cref="ProgramHostTests.Ignored"/>.</summary>
     private static (int Offset, int Length)[] ComparedRanges(HashSet<int> loaded)

@@ -98,3 +98,110 @@ und Musik; der Musiktakt kommt vom Aufrufer (Abstand 4, Phase 0…3 aus dem Zeit
   `runFxDriver`).
 - Offen: Tonart mit Treiber, aber ohne AdLib-Karte (Fn 06h findet nichts) – `10A3` wird trotzdem 1 (**C**: `0002` prüft das
   Ergebnis von Fn 06h nicht).
+
+## 6. Diagnose R12 (Spur `ton`, Teil 1; #285, #286, #287)
+
+Stand 03.12.2026. Messung relativ zum Marker = erster hörbarer Ton des Vorspanns (erster Key-on von Stück 0); Menü-Stück 1
+erklingt in keinem der Läufe (s. u.), daher nicht der Key-on von Stück 1 als Marker (R12P-5). Beleg ist ausführbar:
+
+```bash
+TON_PROBE_OUT=<ordner> TR_REQUIRE_GAMEDATA=1 dotnet test tests/Traders.Tests -c Release --filter ToneProbeRuns   # ≈ 25 s
+python3 tools/ton_messung.py vergleich <referenz>/audio/dosbox-0.74-3/2026-11-28-programmstart-opl2.wav <ordner>/port.wav --dauer 100
+```
+
+`ToneProbeRuns` (nur mit `TON_PROBE_OUT`, nicht in der CI) schreibt `refemu.wav` (RefEmu mit FXDRIVER, Start bis 110 s nach dem
+Menü), `port.wav` (Kern, Effektmaschine und Treiber, Schreibungen am Tick gerendert), `host.wav` (dieselben Schreibungen über
+`HostAudio`/`OplScheduler` in ein simuliertes Gerät), `port-gestaffelt.wav` (dieselben Schreibungen, innerhalb eines Ticks je
+42 PIT-Takte ≈ 35 µs auseinander wie im RefEmu), je `-events.txt` (Treiberaufrufe, Effekte, Menü) und `-opl.txt` sowie
+`port-retrigger.txt`. Ergebnis gegen die DOSBox-Aufnahme (100 s ab Marker; DOSBox-Marker 4,37 s):
+
+| Lauf | Blöcke / längste Pause | Raster 0,22 s · Schlag 0,44 s | < 100 Hz / 100–300 Hz (rel. 300–1000 Hz) | Hüllkurve zu DOSBox |
+|---|---|---|---|---|
+| DOSBox | 1 / – | 0,81 · 0,70 | −0,2 / +3,8 dB | – |
+| RefEmu | 1 / – | 0,80 · 0,70 | −0,1 / +3,8 dB | 0,99 bei 0,00 s |
+| Port | 6 / 6,75 s | 0,21 · 0,00 | −13,8 / −4,9 dB | 0,44 |
+| Host (offline) | 6 / 6,75 s | 0,20 · 0,00 | −13,8 / −4,8 dB | 0,44 |
+| Port gestaffelt | 1 / – | 0,80 · 0,71 | −0,1 / +3,9 dB | 0,98 bei 0,00 s |
+
+**Befunde (belegt):**
+
+- **RefEmu als Orakel gültig:** Sein Render deckt sich mit DOSBox (Hüllkurve 0,99, Bänder ±0,2 dB, gleiches Raster); Zeitgeber
+  und `int 08`-Rate brauchen keine Korrektur.
+- **Befehle und Schreibfolge gleich:** Port und RefEmu geben dieselben Treiberaufrufe (`218B:0094(0, 0)`: Fn 06, 05, 00
+  `TRADINTR.CMF`, 18, 1B 7Fh, 1A, 01; danach in 110 s nichts) und dieselbe OPL-Registerfolge (Folge nach der Kartenprüfung gleich;
+  `-opl.txt`). Ein zweites Stück wird nicht geladen: Der Vorspann (Merker 0) läuft länger als 2 min, `1777:013B` startet Stück 1
+  erst, wenn `218B:013A` 0 meldet, und das Hauptmenü `192D:0007` fragt das nicht ab.
+- **Ursache HV-1, HV-2, HV-3 – eine Schicht: Zeitpunkt der Schreibungen innerhalb eines Ticks.** Port und Host legen alle
+  Schreibungen eines Timerticks auf dieselbe Samplestelle (`OplRenderer`/`OplScheduler` → `OplStream.Write` ohne Chiptakt
+  dazwischen). Die Synthese (ymfm-Modell, `Opl2Operator`) übernimmt Key-on je Chipsample; ein Aus und wieder An ohne Sample
+  dazwischen ist keine Flanke, der Ton wird nicht neu angeschlagen. Im Original liegen zwischen zwei Schreibungen die Wartezeiten
+  des Treibers (RefEmu ≈ 35 µs, länger als ein Chipsample von 20,1 µs). Gezählt im Port (110 s): Bass- und Snaredrum je 488
+  Neuanschläge innerhalb eines Ticks, davon 487 verloren; Melodiekanäle 0–5: 85, 26, 91, 150, 520, 587 verloren. Folge: Schlag
+  und Tiefbereich fehlen (HV-2), Stimmen bleiben stumm, bis ein Anschlag über die Tickgrenze fällt – Lücken und Blöcke (HV-3), die
+  wie „mehrere Stücke“ und „kurzer Ton, dann Stille“ klingen (HV-1). Gegenprobe: dieselbe Folge gestaffelt erfüllt alle Grenzen.
+- **Übersprungene Code-Abfrage (R4 F1 = B): keine Ursache.** Sie verschiebt nur den Menüeintritt gegen die Musik: RefEmu
+  Vorspann-Start (Fn 01) 1,78 s, Code-Abfrage `21FD:0687` 11,76 s, Eingabe „1“ ×4 bei 14,08/14,48/14,88/15,28 s, Hauptmenü
+  15,40 s; Port Vorspann-Start Tick 1 (0,01 s), Hauptmenü 0,37 s. Die Musik selbst ist ab dem Marker gleich.
+- **Host-Takt/Puffer:** offline ohne eigenen Anteil (Host = Port; 1 Verankerung, 0 Korrekturen, 0 Leerlauf; mit
+  `TON_PROBE_JITTER=1`, Updates 0–33 ms, ebenso). Echtzeit: `TRADERS_TON_LOG=1` schreibt alle 10 s Leerlauf des Geräts,
+  Neuverankerungen, Korrekturen, Wartende und längstes Update (`SoundLog`); in der Arbeitsumgebung ohne Tongerät **nicht
+  ausgeführt** – Probe beim Nutzer bzw. auf einem Rechner mit Tongerät.
+
+**Fix (Teil 2):** `OplStream` gibt Schreibungen **eine je Chipsample** an den Chip (Warteschlange; YM3812-Handbuch: nach einer
+Datenschreibung 84 Takte = 23 µs warten, länger als ein Sample von 72 Takten), damit wirkt es für `OplRenderer` und den Host
+(`OplScheduler`) gleich. `[APPROX]`: 20,1 µs je Schreibung statt der echten Wartezeiten des Treibers (RefEmu ≈ 35 µs); ein Tick hat
+meist < 50 Schreibungen (< 1 ms), der Start 1497 (30 ms). `Opl2` bleibt bitgleich zu ymfm (`OplReferenceTests`). Rote Tests vorher:
+`OplStreamTests.Back_to_back_key_off_and_on_retrigger_the_note`, `…Renderer_retriggers_a_note_keyed_off_and_on_in_the_same_tick`,
+`OplHostAudioTests.Key_off_and_on_in_one_tick_retrigger_the_note`, `OplTraceTests.Intro_of_the_port_sounds_like_the_originals_for_ten_seconds`
+(Port-Vorspann gegen RefEmu-Render, 10 s: vorher „port silent from 0.5 s“).
+
+**Abnahme-Messung (Teil 3, nach dem Fix, gleicher Aufruf wie oben, 100 s ab Marker):**
+
+| Lauf gegen DOSBox | Hüllkurve | Einsatz (ausgerichtet) | längste Pause | < 100 Hz | Raster 0,22 s · 0,44 s |
+|---|---|---|---|---|---|
+| Port | 0,98 bei 0,00 s | +0,00 s | – | −0,1 dB (Δ +0,2 dB) | 0,80 · 0,71 |
+| Host (offline, simuliertes Gerät) | 0,98 bei 0,00 s | +0,00 s | – | −0,1 dB (Δ +0,2 dB) | 0,82 · 0,72 |
+
+Grenzen (Plan Spur 0 Teil 3) alle erfüllt. Einsatz nach dem Start des Vorspanns (Fn 01): Port +0,10 s, RefEmu +0,10 s. Die
+Echtzeit-Logprobe und das Hörurteil (F3 = B, v0.9-Test) stehen aus.
+
+## 7. Host-Ausgabe über SDL2 statt OpenAL (Fixlauf `fix/ton-sdl2`, #379)
+
+Stand 04.12.2026. Nutzerentscheidung 03.12.2026: OpenAL Soft (LGPL, `MonoGame.Library.OpenAL`) fällt aus dem Paket; der Host
+gibt die Samples direkt an SDL2 (zlib), das MonoGame DesktopGL ohnehin für Fenster und Eingabe mitbringt und lädt.
+
+**Beleg vorher (Teil 1, Linux, Xvfb, ohne Tongerät):** `LD_DEBUG=files` über einen Lauf des Hosts.
+
+| Lauf | OpenAL geladen | Ergebnis |
+|---|---|---|
+| ohne Originaldaten (Farbbalken, kein `HostAudio`), 200 Bilder, `libopenal.so` vorhanden | nein (kein Ladeversuch) | Exit 0 |
+| mit Originaldaten, alter Host (MonoGame `DynamicSoundEffectInstance`), 1500 Bilder | ja, erst in `HostAudio.Create` | Exit 0, „kein Tongerät (NoAudioHardwareException)“ |
+| dito, alle `*openal*` aus der Ausgabe entfernt und System-`libopenal.so.1` verborgen | nur Ladeversuche, scheitern | Exit 0, stumm weiter |
+| mit Originaldaten, neuer Host (SDL2), ohne jede OpenAL-Datei, 8000 Bilder (≈ 114 s), `SDL_AUDIODRIVER=disk` | nein (kein Ladeversuch) | Exit 0, „Ton: SDL2 (disk), 44100 Hz mono“, Ton in der Datei |
+
+MonoGame lädt OpenAL also nur bei Nutzung seiner Tonklassen; Start und Spiel laufen ohne die Datei. Windows: Handprobe des
+Nutzers im v0.9-Test.
+
+**Umsetzung:** `SdlPcmOutput` (`src/Traders.App/Audio/`): `SDL_InitSubSystem(AUDIO)`, `SDL_OpenAudioDevice` mit S16 little-endian
+(`0x8010`), mono, Rate wie bisher (44,1 kHz), Gerätepuffer 512 Samples, ohne erlaubte Abweichung (SDL wandelt bei Bedarf selbst –
+gleiches Format auf allen Plattformen); `SDL_QueueAudio` je Puffer, `SDL_GetQueuedAudioSize` für die wartenden Puffer. SDL2 wird
+dort gesucht, wo MonoGame es ausliefert (deps.json, Programmordner, `runtimes/<rid>/native`, System). `HostAudio`, `OplScheduler`
+und die Pufferung (3 × 1/60 s) sind unverändert. `MonoGame.Library.OpenAL` steht in `Traders.App.csproj` mit
+`ExcludeAssets="all"` (gleiche Version wie MonoGames Abhängigkeit); `tools/paket-pruefen.sh` meldet OpenAL im Paket rot (Dateiname,
+Kennung `ALSOFT_DRIVERS` im ungepackten Bündel, Dateiname `libopenal.so`/`openal32.dll`/`soft_oal.dll` im Bündel-Manifest). Die
+ausgelieferte Einzeldatei ist komprimiert (`EnableCompressionInSingleFile`): Die eingebetteten Bibliotheken sind dann gepackt, die
+Kennung `ALSOFT_DRIVERS` ist nicht sichtbar, nur die Dateinamen im Manifest bleiben im Klartext (R12-Review B-1).
+
+**Tests** (`tests/Traders.Tests/App/HostSoundSdlTests.cs`, SDL-Treiber „disk“ schreibt das Gerät in Echtzeit in eine Datei):
+Samples kommen bitgleich, in Reihenfolge, mono S16LE mit der angeforderten Rate (`Frequency` = `obtained.freq`) an; `HostAudio.Create` gibt OPL-Schreibungen über SDL2 als Ton aus; ohne
+Gerät stumm weiter. Vorher rot (Typ/Parameter fehlten); Rückmutationen Bytefolge vertauscht und Stereo → rot.
+
+**Abnahme (Teil 4, wie §6):** `ToneProbeRuns`, 100 s ab Marker gegen DOSBox – Port und Host (offline, simuliertes Gerät) erfüllen
+weiter alle vier Grenzen (Hüllkurve 0,98 bei 0,00 s, Einsatz +0,00 s, keine Pause, Tiefbereich Δ +0,2 dB, Raster 0,80 bzw. 0,82).
+Das SDL-Gerät selbst gibt die Samples bitgleich weiter (Test oben), der Host-Pfad über SDL2 ist also gleich dem offline gemessenen.
+
+**Echtzeit-Logprobe** (`TRADERS_TON_LOG=1`, Treiber „disk“, 100 s): Leerlauf 3, Korrekturen 0, längstes Update 44 ms, aber
+71 Neuverankerungen. Ursache ist der Disk-Treiber, nicht der Host: er wartet je Gerätepuffer ganze Millisekunden (512 Samples →
+11 ms statt 11,6 ms) und spielt gemessen mit 46,08 kHz statt 44,1 kHz (bei 441 Samples 43,66 kHz); das Gerät läuft dem Host-Takt
+davon, jede Verspätung verankert neu. Die Aufnahme taugt deshalb nicht als Abnahme (Hüllkurve 0,31, Raster 0,65). Echte Geräte
+laufen auf ihrem Quarz (Abweichung im ppm-Bereich); die Echtzeitprobe mit Tongerät bleibt beim Nutzer (v0.9-Test).

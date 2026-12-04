@@ -72,8 +72,9 @@ public sealed class StepContext
 /// Input of one call of <see cref="PhaseMachine.Advance"/>: the frame number the host has reached (70 Hz, counted from 0)
 /// and, if known, the scancodes held now. The host derives the frame from its clock; the core never reads a clock.
 /// </summary>
-// [APPROX] One tick = one 70 Hz frame; how the original's wait loops relate to the frame change is to be confirmed with the
-// scenes (docs/routines/1777_01F8_wochenschleife.md).
+// [APPROX] One tick = one 70 Hz frame; the frame-by-frame differential tests of the steps and scenes agree with the original in
+// all ported phases, a separate measurement of the wait loops against the frame change is still open
+// (docs/routines/1777_01F8_wochenschleife.md).
 /// <remarks>
 /// <see cref="Makes"/> is the number of key makes the keyboard handler counted since the last tick (27C6:0043 increments the
 /// byte DS:115D per make); the machine adds it to DS:115D before it processes the first frame of the tick. The any-key wait

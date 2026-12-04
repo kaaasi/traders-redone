@@ -1,0 +1,269 @@
+# Release package of the host (R12 spur auslieferung): self-contained builds for win-x64 and linux-x64 without original files,
+# checked by tools/paket-pruefen.sh. Triggers:
+#   - pull_request (path filter: this file, packaging/**, tools/paket-pruefen.sh, the host project): build and check only, ZIPs as artifact
+#   - workflow_dispatch (only from main; inputs ref, tag, prerelease, loeschen): additionally a GitHub release with tag `tag` and
+#     the ZIPs as assets, or with `loeschen` removal of that release and its tag (Claude sessions cannot delete refs).
+# Tags: only v0.9 and the probe tags v0.9-probe<n> (exception to "no tags", AGENTS.md section 6). Rights: contents: write only in
+# the release and delete jobs. Inputs are passed through env, never interpolated into scripts.
+name: Auslieferung
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/auslieferung.yml'
+      - 'packaging/**'
+      - 'tools/paket-pruefen.sh'
+      - 'src/Traders.App/Traders.App.csproj'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch, tag or SHA to build (default: main)'
+        required: false
+        default: 'main'
+      tag:
+        description: 'Release tag, v0.9 or v0.9-probe<n> (e.g. v0.9-probe1)'
+        required: true
+      prerelease:
+        description: 'Mark the release as pre-release'
+        type: boolean
+        default: true
+      loeschen:
+        description: 'Delete release and tag `tag` instead of building'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auslieferung-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: 1
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+
+jobs:
+  pruefen-eingaben:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Only from main, tag name valid
+        env:
+          REF_NAME: ${{ github.ref }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [ "$REF_NAME" = "refs/heads/main" ] || { echo "Nur von main aus startbar (Workflow-Ref: $REF_NAME)" >&2; exit 1; }
+          if ! printf '%s' "$TAG" | grep -Eq '^v0\.9(-probe[0-9]+)?$'; then
+            echo "Tag '$TAG' passt nicht zu v0.9 oder v0.9-probe<n>" >&2
+            exit 1
+          fi
+
+  # Resolves `ref` to one commit SHA once; build and release use exactly this commit (a moving branch cannot split them).
+  ziel:
+    needs: [pruefen-eingaben]
+    if: github.event_name == 'workflow_dispatch' && !inputs.loeschen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Target commit SHA
+        id: sha
+        run: |
+          set -euo pipefail
+          SHA=$(git rev-parse HEAD)
+          printf '%s' "$SHA" | grep -Eq '^[0-9a-f]{40}$'
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "Ziel: $SHA"
+
+  bauen:
+    needs: [pruefen-eingaben, ziel]
+    # runs for pull_request (needs are skipped, not failed) and for workflow_dispatch without `loeschen`
+    if: ${{ !cancelled() && !failure() && (github.event_name == 'pull_request' || !inputs.loeschen) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [win-x64, linux-x64]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && needs.ziel.outputs.sha || '' }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - name: Version from Directory.Build.props
+        id: ver
+        run: |
+          set -euo pipefail
+          VER=$(sed -n 's:.*<Version>\([0-9][0-9.]*\)</Version>.*:\1:p' Directory.Build.props | head -n1)
+          [ -n "$VER" ] || { echo "Keine <Version> in Directory.Build.props" >&2; exit 1; }
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+      # Restore for publish without --locked-mode: the lock files carry no runtime identifiers (R12P-9); the runtime and
+      # host packs for -r come from nuget.org and are not new packages.
+      - name: dotnet publish (self-contained single file, no original files, no RefEmu/tests)
+        env:
+          RID: ${{ matrix.rid }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          NAME="traders-redone-${VERSION}-${RID}"
+          # PublishSingleFile, native libraries packed in and compressed: see Traders.App.csproj (R12A-3, way A)
+          dotnet publish src/Traders.App/Traders.App.csproj -c Release -r "$RID" --self-contained \
+            -p:DebugType=None -p:DebugSymbols=false -o "publish/$RID"
+          # Target tree (user decision 03.12.2026): only the host and the Liesmich in the root, the rest in folders
+          PKG="out/$NAME"
+          mkdir -p "$PKG/lizenzen" "$PKG/gamedata/dos" "$PKG/spielstaende"
+          if [ "$RID" = "win-x64" ]; then cp publish/win-x64/traders.exe "$PKG/Traders.exe"; else cp publish/linux-x64/traders "$PKG/traders"; fi
+          cp packaging/LIESMICH.txt "$PKG/"
+          cp packaging/HIER-ORIGINALDATEIEN.txt "$PKG/gamedata/dos/"
+          cp -r packaging/lizenzen/. "$PKG/lizenzen/"
+          cp packaging/LIZENZEN.txt THIRD_PARTY.md "$PKG/lizenzen/"
+          (cd out && zip -qr "$NAME.zip" "$NAME")
+          echo "NAME=$NAME" >> "$GITHUB_ENV"
+      - name: Package check (tools/paket-pruefen.sh)
+        env:
+          RID: ${{ matrix.rid }}
+        run: bash tools/paket-pruefen.sh "out/$NAME.zip" "$RID"
+      - name: 'Counter-checks: the check turns red for a stray DLL in the root, for a file in spielstaende/ and for OpenAL (by name, bundled and compressed)'
+        env:
+          RID: ${{ matrix.rid }}
+        run: |
+          set -euo pipefail
+          # A compressed single file hides ALSOFT_DRIVERS, only the file names of the bundle manifest stay readable (R12 review B-1):
+          # bundle a stand-in libopenal.so the way the SDK does for EnableCompressionInSingleFile (BundleNativeBinaries | EnableCompression).
+          # the SDK this job builds with (global.json), not the newest one installed on the runner
+          SDKVER=$(dotnet --version)
+          SDKDIR=$(dotnet --list-sdks | sed -nE "s/^${SDKVER//./\\.} \[(.*)\]$/\1\/${SDKVER}/p")
+          [ -f "$SDKDIR/Microsoft.NET.HostModel.dll" ] || { echo "SDK $SDKVER: HostModel.dll nicht gefunden ($SDKDIR)" >&2; exit 1; }
+          B="$RUNNER_TEMP/bundler"
+          mkdir -p "$B" && cat > "$B/bundler.csproj" <<XML
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+            <ItemGroup><Reference Include="Microsoft.NET.HostModel"><HintPath>$SDKDIR/Microsoft.NET.HostModel.dll</HintPath></Reference></ItemGroup>
+          </Project>
+          XML
+          cat > "$B/Program.cs" <<'CS'
+          using Microsoft.NET.HostModel.Bundle;
+          using System.Runtime.InteropServices;
+          // args: host, output directory, managed assembly, stand-in native library
+          var bundler = new Bundler(Path.GetFileName(args[0]), args[1], BundleOptions.BundleNativeBinaries | BundleOptions.EnableCompression,
+              OSPlatform.Linux, Architecture.X64, new Version(10, 0), false, "traders.dll", false);
+          bundler.GenerateBundle([new FileSpec(args[0], Path.GetFileName(args[0])), new FileSpec(args[2], "traders.dll"),
+              new FileSpec(args[3], Path.GetFileName(args[3]))]);
+          CS
+          dotnet build "$B" -c Release -o "$B/out" --nologo -v q
+          # stand-in: any real native library of the SDK under the name libopenal.so (the bundler bundles only genuine native binaries)
+          mkdir -p "$B/gepackt"
+          set -- "$(dirname "$SDKDIR")/../host/fxr/"*/libhostfxr.so # one per installed runtime: take the first
+          cp "$1" "$B/gepackt/libopenal.so"
+          dotnet "$B/out/bundler.dll" "$SDKDIR/AppHostTemplate/apphost" "$B/gepackt" "$B/out/bundler.dll" "$B/gepackt/libopenal.so"
+          # compressed: the bundle is smaller than host plus library, but the manifest still names the library in plain text
+          [ "$(stat -c %s "$B/gepackt/apphost")" -lt "$(( $(stat -c %s "$SDKDIR/AppHostTemplate/apphost") + $(stat -c %s "$B/gepackt/libopenal.so") ))" ] \
+            && grep -a -q 'libopenal\.so' "$B/gepackt/apphost" \
+            || { echo "Stand-in bundle is not compressed as expected" >&2; exit 1; }
+          for CASE in wurzel-dll spielstand openal-name openal-gepackt; do
+            rm -rf gegenprobe && mkdir gegenprobe && unzip -q "out/$NAME.zip" -d gegenprobe
+            HOST=$([ "$RID" = "win-x64" ] && echo Traders.exe || echo traders)
+            case "$CASE" in
+              wurzel-dll) echo x > "gegenprobe/$NAME/Fremd.dll" ;;
+              spielstand) mkdir -p "gegenprobe/$NAME/spielstaende" && echo x > "gegenprobe/$NAME/spielstaende/SAVEGAME.DAT" ;;
+              openal-name) echo x > "gegenprobe/$NAME/lizenzen/openal.txt" ;;
+              openal-gepackt) cp "$B/gepackt/apphost" "gegenprobe/$NAME/$HOST" ;;
+            esac
+            if bash tools/paket-pruefen.sh "gegenprobe/$NAME" "$RID" > gegenprobe.log; then
+              cat gegenprobe.log >&2
+              echo "Gegenprobe $CASE blieb grün - die Paketprüfung erzwingt die Regel nicht" >&2
+              exit 1
+            fi
+            # red for the rule under test only: exactly one error line, and the expected one
+            case "$CASE" in
+              wurzel-dll) EXPECT='Unerlaubte Datei im Wurzelverzeichnis: Fremd.dll' ;;
+              spielstand) EXPECT='Spielstand oder Datei in spielstaende/' ;;
+              openal-name) EXPECT='OpenAL-Datei im Paket: lizenzen/openal.txt' ;;
+              openal-gepackt) EXPECT="OpenAL Soft eingebettet in: $HOST" ;;
+            esac
+            [ "$(grep -c '^FEHLER' gegenprobe.log)" = 1 ] && grep -q "^FEHLER: $EXPECT" gegenprobe.log \
+              || { cat gegenprobe.log >&2; echo "Gegenprobe $CASE: falsche Meldung (erwartet: $EXPECT)" >&2; exit 1; }
+            echo "Gegenprobe $CASE erwartungsgemäß rot"
+          done
+      - name: 'Start check (linux-x64): single file, --version, native libraries unpacked, windowless run'
+        if: matrix.rid == 'linux-x64'
+        run: |
+          set -euo pipefail
+          mkdir -p smoke && unzip -q "out/$NAME.zip" -d smoke
+          ls "smoke/$NAME"
+          OUT=$("smoke/$NAME/traders" --version)
+          echo "$OUT"
+          printf '%s' "$OUT" | grep -Eq '^Traders Redone [0-9]+\.[0-9]+\.[0-9]+$'
+          # the package root holds nothing but the host, the Liesmich and the folders: no libraries beside the program
+          [ "$(find "smoke/$NAME" -maxdepth 1 -type f | wc -l)" -eq 2 ]
+          # without original files the host shows colour bars; --frames ends it, SDL2 must be found among the extracted libraries
+          if command -v xvfb-run >/dev/null 2>&1; then
+            SDL_AUDIODRIVER=dummy xvfb-run -a "smoke/$NAME/traders" --frames 30
+          else
+            echo "xvfb-run fehlt auf dem Runner: Fensterlauf übersprungen"
+          fi
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: ${{ env.NAME }}
+          path: out/${{ env.NAME }}.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: [ziel, bauen]
+    if: github.event_name == 'workflow_dispatch' && !inputs.loeschen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.ziel.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          PRERELEASE: ${{ inputs.prerelease }}
+          SHA: ${{ needs.ziel.outputs.sha }}
+        run: |
+          set -euo pipefail
+          [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "Checkout weicht vom Ziel-SHA ab" >&2; exit 1; }
+          (cd assets && sha256sum *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          FLAG=""; [ "$PRERELEASE" = "true" ] && FLAG="--prerelease"
+          NOTES="Traders Redone $TAG - Testversion. Enthält keine Originaldateien; Anleitung in LIESMICH.txt im ZIP. Fehler bitte als Issue mit der Vorlage Testbefund v0.9 melden. Gebaut aus $SHA."
+          gh release create "$TAG" assets/*.zip assets/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$SHA" \
+            --title "Traders Redone $TAG" --notes "$NOTES" $FLAG
+
+  loeschen:
+    needs: [pruefen-eingaben]
+    if: github.event_name == 'workflow_dispatch' && inputs.loeschen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Delete release and tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes

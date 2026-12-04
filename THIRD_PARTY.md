@@ -1,5 +1,8 @@
 # Fremdcode und Lizenzen
 
+Lizenztexte der übrigen Komponenten (.NET, MonoGame, SDL 2, NVorbis): Ordner `packaging/lizenzen/`, im Paket als `lizenzen/`;
+Übersicht in `packaging/LIZENZEN.txt` (im Paket `lizenzen/LIZENZEN.txt`). Diese Datei liegt im Paket als `lizenzen/THIRD_PARTY.md`. OpenAL Soft wird seit #379 nicht mehr ausgeliefert (Ton über SDL 2).
+
 ## ymfm (OPL2-Synthese)
 
 - **Verwendet in:** `src/Traders.Audio/Opl/` (`Opl2.cs`, `Opl2Channel.cs`, `Opl2Operator.cs`, `OplTables.cs`) – C#-Übertragung

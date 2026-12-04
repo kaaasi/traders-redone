@@ -2,7 +2,7 @@
 # Loads reference data from the private repo kaaasi/traders-referenz (sparse, only the requested folders) and links the
 # original files into the code repo as gamedata/ (ignored by git). Nothing from there is ever committed here (AGENTS.md 2.1).
 #
-#   tools/claude/fetch-reference.sh [original] [disasm] [refemu] [videos]     default: original
+#   tools/claude/fetch-reference.sh [original] [disasm] [refemu] [videos] [audio]     default: original
 #
 # Target: $TRADERS_REFERENZ_DIR (default ~/traders-referenz); branch: $TRADERS_REFERENZ_REF (default main).
 # An existing clone is extended by the requested folders and moved to the current state of the remote branch. The clone is
@@ -23,7 +23,8 @@ for part in "$@"; do
     disasm)   dirs+=(analyse/disasm) ;;
     refemu)   dirs+=(refemu) ;;
     videos)   dirs+=(videos) ;;
-    *) echo "Unbekannter Teil: $part (erlaubt: original disasm refemu videos)" >&2; exit 2 ;;
+    audio)    dirs+=(audio) ;;
+    *) echo "Unbekannter Teil: $part (erlaubt: original disasm refemu videos audio)" >&2; exit 2 ;;
   esac
 done
 
