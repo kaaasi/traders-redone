@@ -105,6 +105,40 @@ public class PlantingAiHelpersDifferentialTests
         }
     }
 
+    /// <summary>
+    /// R12SP3-1 (rest of #370): the signed compare <c>x &lt; Columns - 1</c> of 0609:07B2 (jnl) at fixed cases. Quality 3, free field,
+    /// kind 4 on the right, so the compare alone decides: Columns in {0, -1, -8000h} (Columns - 1 = -1, -2, 7FFFh), x in {-1, 0}.
+    /// The mutation <c>(ushort)x &lt; (ushort)(Columns - 1)</c> flips the result of every one of these six cases but one; the cases
+    /// are not left to the random edge test, which meets the combination hardly ever. Expected values come only from the RefEmu.
+    /// </summary>
+    // [DIFFERENTIAL] 0609:074D
+    [GameDataFact]
+    public void CanPlant_matches_the_original_at_fixed_signed_compare_cases()
+    {
+        var (p, initial) = Load();
+        int planted = 0, refused = 0;
+        foreach (short columns in new short[] { 0, -1, short.MinValue })
+            foreach (short x in new short[] { -1, 0 })
+            {
+                p.Machine.Mem.WriteBlock(Traders.RefEmu.Cpu.Memory.Linear(p.Dgroup, 0), initial);
+                p.WriteWord(Cols, (ushort)columns);
+                p.WriteWord(Rows, 1);
+                p.WriteByte(LoopX, (byte)x);
+                p.WriteByte(LoopY, 0);
+                ushort cell = (ushort)(x * 6);                       // 0609:074D: (x * 6 + y) in 16 bits, y = 0
+                p.WriteByte((ushort)(Quality + cell), 3);
+                p.WriteByte((ushort)(Owner + cell), 0xFF);
+                p.WriteByte((ushort)(0x2EB7 + cell), 4);             // right neighbour: kind 4 (FieldGrid.Kind + 6)
+                p.WriteByte((ushort)(0x2EAB + cell), 0);             // left neighbour: not kind 4
+                var ds = new Dgroup(p.DataSegment());
+                byte al = (byte)p.Call(Seg, 0x074D).Ax;
+                Assert.True(al == (PlantingAiHelpers.CanPlant(ds) ? 1 : 0), $"074D fixed case columns={columns} x={x}: original {al}");
+                ControlHarness.AssertSameData($"074D fixed case columns={columns} x={x}", p.DataSegment(), ds.Bytes);
+                if (al == 1) planted++; else refused++;
+            }
+        Assert.True(planted > 0 && refused > 0, $"both outcomes expected: planted {planted}, refused {refused}");
+    }
+
     // [DIFFERENTIAL] 0609:100F
     [GameDataFact]
     public void HasOwnNeighbour_matches_the_original_near_16_bit_limits()

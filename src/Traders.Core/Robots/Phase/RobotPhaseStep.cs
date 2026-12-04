@@ -54,7 +54,7 @@ public enum RobotPhasePart
     /// <summary>0535:000A – lineup (lane aufstellung).</summary>
     Lineup,
 
-    /// <summary>0EDE:0009 and 0535:06CE – battle and its follow-up (R11; the rest given to the step, else pending).</summary>
+    /// <summary>0EDE:0009 and 0535:06CE – battle and its follow-up (ported in R11 as <c>BattleStep</c>; given to the step as <c>battle</c>, else the step halts at its entry).</summary>
     Battle,
 }
 
@@ -89,7 +89,7 @@ public sealed class RobotPhaseStep : IHaltingWeekStepHandler
     /// <param name="devices">Control devices of the humans (0E9E:000E in the purchase and the lineup).</param>
     /// <param name="outputs">Receivers of the output (scenes, sound).</param>
     /// <param name="files">Lengths of the picture files (picture table of 186C:0002 in the purchase).</param>
-    /// <param name="battle">The rest 0EDE:0009 and 0535:06CE (R11); null = pending, the step halts at its entry.</param>
+    /// <param name="battle">The rest 0EDE:0009 and 0535:06CE (ported in R11 as <c>BattleStep</c>); null = not given to the step, which then halts at its entry.</param>
     /// <param name="outputPages">
     /// The output's data segment image when the battle field begins (<see cref="WeekScreenInputs.OutputPages"/>), or null when the
     /// core's data segment already holds the output's page state (a test that takes over the original's data segment).

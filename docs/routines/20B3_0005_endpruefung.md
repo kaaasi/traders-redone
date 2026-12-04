@@ -54,7 +54,8 @@ durch `The_ranking_is_idempotent_in_the_original` (zweimal im RefEmu, Datensegme
 `src/Traders.Core/Ending/EndCheck.cs`: `EndCheck.Decide` (0005–0051 auf dem Datensegment, Rückgabe „Ende“), `EndCheck.Ends`
 (auf einer Kopie). `EndCheckStep` (Aufruf 19, `IPartialWeekStepHandler`): ohne Ende `Decide` auf dem Zustand und AL = 0 im selben
 Bild; bei Ende ausstehend (Maschine hält an 19, `ProgramHost.Halt` meldet „game over“) oder Übergabe des ganzen Aufrufs an `rest`
-(Test: RefEmu-Orakel), `GameOver` zeigt die Entscheidung. `WeekSteps` bindet den Schritt immer (`WeekSteps.End`).
+(Test: RefEmu-Orakel; im Spiel bindet `WeekScreens.Week` den Endteil über `endRest: ending ? Ending : null` – `EndingStep` →
+`EndScreens.Run`, ab `20B3:0053`), `GameOver` zeigt die Entscheidung. `WeekSteps` bindet den Schritt immer (`WeekSteps.End`).
 
 ## Prüfung
 

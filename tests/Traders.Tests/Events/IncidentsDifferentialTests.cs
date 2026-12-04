@@ -150,6 +150,11 @@ public sealed class IncidentsDifferentialTests
         ["gain cash overflow seed 4"] = new([int.MaxValue - 50, int.MaxValue - 100, 1_000, 2_000], SpreadFields, AllComputers, 4, new KeyScript(), Week: 2),
         ["gain cash overflow seed 95"] = new([int.MaxValue - 500, int.MaxValue - 900, 3_000, 5_000], SpreadFields, AllComputers, 95, new KeyScript()),
         ["gain cash overflow seed 14"] = new([int.MaxValue - 1, 2_000_000_000, 1_000, 7_000], SpreadFields, AllComputers, 14, new KeyScript()),
+        // R12SP3-2 (rest of #371): the loser has negative cash and is no immune computer (IQ 1, as "loss negative cash seed 1" with IQ 3): half the cash is below the loss and the
+        // original leaves before the window (loss <= 0); cash + gain beyond Int32.MaxValue: the gainer's wealth wraps below the others'
+        // (cash Int32.MaxValue + land), the gain is 3/4 of the gap (seed 372 found by searching the original's runs)
+        ["loss negative cash seed 1 not immune"] = new([-90_000, -50_000, -20_000, -5_000], SpreadFields, AllComputers, 1, new KeyScript(), Iq: 1),
+        ["gain cash overflow wrapped wealth"] = new([int.MaxValue, 0, 500, 1_500], [2, 1, 1, 1], AllComputers, 372, new KeyScript(), LandPrice: 3_000),
         ["blight with random(0)"] = new([90_000, 50_000, 20_000, 5_000], [9, 5, 5, 5], AllComputers, 6, new KeyScript(), Kinds: BlightKinds),
         ["blight and gain"] = new([90_000, 50_000, 20_000, 5_000], [9, 5, 5, 5], AllComputers, 91, new KeyScript(), Kinds: BlightKinds),
         ["blight rank 1 small grid"] = new([5_000, 90_000, 50_000, 20_000], [4, 5, 5, 4], AllComputers, 272, new KeyScript(),
@@ -197,6 +202,10 @@ public sealed class IncidentsDifferentialTests
             abort |= s.Keys.Holds.Any(k => k.Key == Abort) && o.Calls.Count(c => c.Seg == 0x23CD) > 0;
         }
         Assert.Equal(IncidentsHarness.Branches.Values.Order(), visited.Intersect(IncidentsHarness.Branches.Values).Order());
+        // R12SP3-2: the two cases that decide the mutations "(uint)half < (uint)loss" and "booking saturates instead of wrapping"
+        Assert.Contains(IncidentsHarness.LossNegativeCashCapped, visited);
+        Assert.Contains(IncidentsHarness.LossNegativeCashPastImmunity, visited);
+        Assert.Contains(IncidentsHarness.GainCashOverflow, visited);
         Assert.Equal([0, 1, 2, 3, 4], classes.Order());
         Assert.True(clock, "no random(0)");
         Assert.True(abort, "no abort");

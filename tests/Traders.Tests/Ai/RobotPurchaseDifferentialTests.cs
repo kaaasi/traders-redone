@@ -196,6 +196,35 @@ public class RobotPurchaseDifferentialTests
         }
     }
 
+    /// <summary>
+    /// The purchase edge of 057C: PlanMoney + TypeCredit = price - 1 / price / price + 1, with positive, zero and negative credit
+    /// and positive and negative prices. The random cases of the test above hit the equality practically never, so the mutation
+    /// <c>price &gt; sum</c> → <c>price &gt;= sum</c> survived. The reached outcomes are counted; expected values come from the RefEmu.
+    /// </summary>
+    // [DIFFERENTIAL] 16D6:057C
+    [GameDataFact]
+    public void BuyType_at_the_purchase_edge_matches_the_original()
+    {
+        var h = Shared.Value;
+        var r = new Random(0x057D);
+        int[] bought = new int[3], refused = new int[3];
+        for (int n = 0; n < 900; n++)
+        {
+            var d = Arrange(h, r);
+            short type = (short)r.Next(0, 4);
+            int delta = n % 3 - 1;                               // -1: one short, 0: exactly the price, +1: one spare
+            short credit = (short)(r.Next(3) switch { 0 => r.Next(-500, 0), 1 => 0, _ => r.Next(1, 2000) });
+            d.Set(L.TypeCredit, credit);
+            short price = RobotHelpers.ItemPrice(d, Int16Math.S(type + 8));
+            d.Set(L.PlanMoney, price - credit + delta);          // PlanMoney + TypeCredit = price + delta
+            int? result = null;
+            h.Compare($"057C edge({type}, delta {delta}, credit {credit}) case {n}", d, 0x057C, [(ushort)type],
+                (x, _) => result = RobotPurchase.BuyType(x, type));
+            (result == 1 ? bought : refused)[delta + 1]++;
+        }
+        Assert.True(refused[0] > 0 && bought[1] > 0 && bought[2] > 0, $"edge not reached: refused at -1 {refused[0]}, bought at 0 {bought[1]}, bought at +1 {bought[2]}");
+    }
+
     // [DIFFERENTIAL] 16D6:05DB
     [GameDataFact]
     public void BuildList_matches_the_original()

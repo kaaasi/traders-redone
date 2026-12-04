@@ -102,7 +102,37 @@ internal sealed class IncidentsHarness
         m.AddCodeHook(_program.Segment(Seg21FD), 0x01CE, mm => _clock.Add(mm.Cpu.Ax | (mm.Cpu.Dx << 16)));
         foreach (var (off, name) in Branches)
             m.AddCodeHook(_program.Segment(Seg17CB), off, _ => _visited.Add(name));
+        // R12SP3-2 (rest of #371): the two cases the plain branch points do not tell apart, counted in the original's runs
+        m.AddCodeHook(_program.Segment(Seg17CB), 0x024E, _ =>
+        {
+            // the loss is still the uncapped one here ([bp-8], [bp-6]): positive, while half the cash is negative
+            var c = _program.Machine.Cpu;
+            int loss = _program.Machine.Mem.Read16(c.Ss, (ushort)(c.Bp - 8)) | (_program.Machine.Mem.Read16(c.Ss, (ushort)(c.Bp - 6)) << 16);
+            if (loss > 0 && (int)_program.ReadDword(CashOf(_program.ReadWord(0x37AA) & 0xFF)) < 0) _visited.Add(LossNegativeCashCapped);
+        });
+        m.AddCodeHook(_program.Segment(Seg17CB), 0x0286, _ =>
+        {
+            if (_visited.Contains(LossNegativeCashCapped)) _visited.Add(LossNegativeCashPastImmunity);
+        });
+        // 17CB:0390 add [bx+3CD2],ax / adc [bx+3CD4],dx of the gain: AX:DX = amount, BX = 4 * player
+        m.AddCodeHook(_program.Segment(Seg17CB), 0x0390, mm =>
+        {
+            long amount = (int)(mm.Cpu.Ax | (mm.Cpu.Dx << 16));
+            long cash = (int)_program.ReadDword((ushort)(0x3CD2 + mm.Cpu.Bx));
+            if (cash + amount > int.MaxValue) _visited.Add(GainCashOverflow);
+        });
     }
+
+    /// <summary>Loss branch with a positive loss and negative cash of the loser: half the cash is below the loss (17CB:024E).</summary>
+    public const string LossNegativeCashCapped = "loss negative cash capped";
+
+    /// <summary>The same loss, and the loser is no immune computer: the original's window decision at 17CB:0286 is reached.</summary>
+    public const string LossNegativeCashPastImmunity = "loss negative cash past immunity";
+
+    /// <summary>Gain whose booking carries cash + gain beyond Int32.MaxValue (17CB:0390 adc wraps).</summary>
+    public const string GainCashOverflow = "gain cash overflow";
+
+    private static ushort CashOf(int player) => (ushort)(0x3CD2 + 4 * player);
 
     private void Stub(PcMachine m, ushort seg, ushort off)
     {
