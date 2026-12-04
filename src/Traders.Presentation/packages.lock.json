@@ -11,7 +11,7 @@
       "traders.vga": {
         "type": "Project",
         "dependencies": {
-          "Traders.Assets": "[0.9.0, )"
+          "Traders.Assets": "[1.0.0, )"
         }
       }
     }
