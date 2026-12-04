@@ -533,7 +533,8 @@ public sealed class ProgramHost
 
 /// <summary>
 /// Save file of the disk menu (decision F2 = A): SAVEGAME.DAT in the given directory through <see cref="SaveGame"/>
-/// (2336:000A/0539); the joystick calibration always passes, as the host offers only the keyboard (F3 = A).
+/// (2336:000A/0539); the joystick calibration always fails, as the host has no joystick (F3 = A): the original without a
+/// device waits at every step of 27C6:00E6 for a button and Esc fails it (AX = 1), so the joystick is not chosen (#403).
 /// </summary>
 // [APPROX] Disk changes and DOS errors of the original's disk menu are not modelled; a missing or wrong-sized file fails the load.
 public sealed class SaveFileHost(string directory) : IMenuHost
@@ -569,5 +570,6 @@ public sealed class SaveFileHost(string directory) : IMenuHost
         }
     }
 
-    public bool CalibrationFailed(int stick, int step) => false;
+    // [ORIGINAL] 27C6:00E6 – no joystick: no button ever comes (port 201h reads FFh), Esc fails the calibration (returns 1).
+    public bool CalibrationFailed(int stick, int step) => true;
 }
