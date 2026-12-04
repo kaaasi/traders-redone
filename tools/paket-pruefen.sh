@@ -5,6 +5,8 @@
 #
 # Fails (exit code 1) if
 #   - a file of the package carries a name from tools/originale/SHA256SUMS.* (original file names, case-insensitive),
+#   - the package holds a symbolic link (a link could point at an original file or a library outside the package; the check never
+#     follows it, the link itself is the error),
 #   - a file has the extension .PP or .CMF, or is an archive (.zip, .7z, .rar, .tar, .tar.gz|xz|bz2, .tgz, .gz) or a disk image (.img, .ima, .adf),
 #   - the SHA-256 of any file equals a hash of tools/originale/SHA256SUMS.* (copy under another name),
 #   - OpenAL Soft is in the package (file name containing "openal" or "soft_oal"; or a file containing the configuration variable
@@ -69,6 +71,11 @@ count=0
 while IFS= read -r -d '' f; do
   count=$((count + 1))
   rel="${f#"$DIR"/}"
+  # A symbolic link is an error of its own and never read (its target may lie outside the package): R12P5-2, #401
+  if [ -L "$f" ]; then
+    err "Symbolischer Link im Paket: $rel"
+    continue
+  fi
   base="$(basename "$f")"
   lower="$(printf '%s' "$base" | tr 'A-Z' 'a-z')"
   if printf '%s\n' "$NAMES" | grep -Fxq -- "$lower"; then
@@ -89,7 +96,7 @@ while IFS= read -r -d '' f; do
   if printf '%s\n' "$HASHES" | grep -Fxq -- "$sum"; then
     err "Prüfsumme eines Originals: $rel"
   fi
-done < <(find "$DIR" -type f -print0)
+done < <(find "$DIR" \( -type f -o -type l \) -print0)
 
 if [ "$count" -eq 0 ]; then err "Paket ist leer"; fi
 
