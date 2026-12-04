@@ -119,12 +119,24 @@ jobs:
           [ -n "$VER" ] || { echo "Keine <Version> in Directory.Build.props" >&2; exit 1; }
           echo "version=$VER" >> "$GITHUB_OUTPUT"
       # `dotnet publish -r` cannot run in locked mode: the lock files carry no runtime identifiers (R12P-9), and adding them would change
-      # all six project files and lock files (NU1004). Locked instead in two steps: (1) the restore without runtime identifier in
-      # locked mode proves that the lock files fit the projects (a floating MonoGame 3.8.* cannot drift); (2) after the publish
-      # the resolved package versions are compared with the lock files at HEAD (step "Resolved packages"). The runtime and host
-      # packs for -r come from nuget.org and are not new packages (#401).
+      # all six project files and lock files (NU1004). Locked instead in three steps (#401): (1) the restore without runtime identifier
+      # in locked mode proves that the lock files fit the projects; (2) the floating direct package (MonoGame 3.8.*) is pinned to the
+      # locked version for the publish restore - without this the publish took 3.8.6.1 where the lock says 3.8.6 (found by step 3 in the
+      # first run of this change); (3) after the publish the resolved versions are compared with the lock files at HEAD. The runtime
+      # and host packs for -r come from nuget.org and are not new packages.
       - name: Restore in locked mode (lock files fit the projects)
         run: dotnet restore src/Traders.App/Traders.App.csproj --locked-mode
+      - name: Pin direct packages of the host to the locked versions (publish restore, only in this job)
+        run: |
+          set -euo pipefail
+          python3 -I - <<'PY'
+          import json
+          dep = json.load(open('src/Traders.App/packages.lock.json'))['dependencies']['net10.0']
+          items = ''.join(f'    <PackageReference Update="{n}" Version="[{d["resolved"]}]" />\n' for n, d in sorted(dep.items()) if d['type'] == 'Direct')
+          assert items, 'keine Direct-Pakete in der Lockdatei'
+          open('src/Traders.App/Directory.Build.targets', 'w').write('<Project>\n  <ItemGroup>\n' + items + '  </ItemGroup>\n</Project>\n')
+          print(items)
+          PY
       - name: dotnet publish (self-contained single file, no original files, no RefEmu/tests)
         env:
           RID: ${{ matrix.rid }}
