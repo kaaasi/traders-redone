@@ -1,3 +1,7 @@
+MonoGame Framework (DesktopGL) 3.8.6 - Copyright: MonoGame Team.
+Quelle der Angabe: Feld <authors> in der .nuspec des NuGet-Pakets monogame.framework.desktopgl 3.8.6 ("MonoGame Team");
+das Paket enthaelt keine eigene Urheberzeile. Projekt: https://www.monogame.net/ ; Lizenz laut Paket: MS-PL.
+
 Microsoft Public License (Ms-PL)
 
 This license governs use of the accompanying software. If you use the software, you accept this license. If you do not

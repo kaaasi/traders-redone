@@ -19,7 +19,7 @@ string? dir = arguments.Directory ?? AssetLibrary.FindOriginalDos() ?? AssetLibr
 
 if (dir is not null)
 {
-    using var program = new HostGame(arguments.Options, arguments.CreateProgram(dir, Traders.App.Timing.BorlandClock.Host));
+    using var program = new HostGame(arguments.Options, arguments.CreateProgram(dir, Traders.App.Timing.BorlandClock.Host, SaveFileHost.ForPackage(dir)));
     program.Run();
     return 0;
 }
