@@ -142,7 +142,10 @@ jobs:
           set -euo pipefail
           # A compressed single file hides ALSOFT_DRIVERS, only the file names of the bundle manifest stay readable (R12 review B-1):
           # bundle a stand-in libopenal.so the way the SDK does for EnableCompressionInSingleFile (BundleNativeBinaries | EnableCompression).
-          SDKDIR=$(dotnet --list-sdks | tail -n1 | sed -E 's/^([^ ]+) \[(.*)\]$/\2\/\1/')
+          # the SDK this job builds with (global.json), not the newest one installed on the runner
+          SDKVER=$(dotnet --version)
+          SDKDIR=$(dotnet --list-sdks | sed -nE "s/^${SDKVER//./\\.} \[(.*)\]$/\1\/${SDKVER}/p")
+          [ -f "$SDKDIR/Microsoft.NET.HostModel.dll" ] || { echo "SDK $SDKVER: HostModel.dll nicht gefunden ($SDKDIR)" >&2; exit 1; }
           B="$RUNNER_TEMP/bundler"
           mkdir -p "$B" && cat > "$B/bundler.csproj" <<XML
           <Project Sdk="Microsoft.NET.Sdk">
