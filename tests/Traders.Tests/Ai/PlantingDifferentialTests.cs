@@ -131,6 +131,26 @@ public class PlantingDifferentialTests
         }
     }
 
+    // [DIFFERENTIAL] 135D:0935
+    [GameDataFact]
+    public void CommitCandidate_matches_the_original_for_wanted_kinds_above_2()
+    {
+        // R12P2-1 (#369): the original indexes the quality table with the wanted kind unsigned (135D:09D9..09E0).
+        var (p, initial) = Load();
+        var r = new Random(0x09350);
+        for (int n = 0; n < 3000; n++)
+        {
+            Arrange(p, initial, r);
+            int cur = p.ReadByte(Cur);
+            int want = n % 3 == 0 ? 3 : r.Next(0x80, 0x100); // 3 and 80h..FFh
+            for (int pl = 0; pl < 4; pl++) p.WriteWord((ushort)(WantKind + 2 * pl), (ushort)want);
+            var ds = new Dgroup(p.DataSegment());
+            PlantingAi.CommitCandidate(ds);
+            p.Call(Seg, 0x0935);
+            ControlHarness.AssertSameData($"0935 high want case {n}", p.DataSegment(), ds.Bytes);
+        }
+    }
+
     // [DIFFERENTIAL] 135D:0AB3
     [GameDataFact]
     public void ChooseWantKind_matches_the_original()

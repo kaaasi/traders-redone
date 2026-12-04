@@ -20,7 +20,7 @@ public static class EndCheck
     /// 20B3:0005–0051 on <paramref name="d"/>: ranking, comparison loop with DS:37AA, key test. True if the game ends (the
     /// original goes on to the end screens at 20B3:0053), false if it returns AL = 0 (20B3:004F).
     /// </summary>
-    // [ORIGINAL] 20B3:0005 – up to the decision (20B3:0005–0051); the end screens from 20B3:0053 on are pending (F1 = B)
+    // [ORIGINAL] 20B3:0005 – up to the decision (20B3:0005–0051); the end screens from 20B3:0053 on are ported (EndScreens.Run, R9)
     public static bool Decide(Dgroup d)
     {
         Ranking.Apply(d); // 0825:06CB
@@ -42,9 +42,10 @@ public static class EndCheck
 /// <summary>
 /// Call 19 of the week loop, 20B3:0005, as a step of the phase machine: where the game goes on, the decision runs on the
 /// data segment and the step returns AL = 0 at once. Where it ends, the end screens, 0825:07C4, 0825:000A(0), the any-key wait
-/// 27C6:00D2 and <c>inc word [DS:4B9A]</c> at 20B3:0071 are not ported (decision F1 = B): the call is pending and the machine
-/// stops there ("game over"), or <paramref name="rest"/> (for example the RefEmu oracle of a test) carries out the whole call
-/// 20B3:0005 from the unchanged state. The decision for <see cref="IsPending"/> is made on a copy (R7P-2): it depends on
+/// 27C6:00D2 and <c>inc word [DS:4B9A]</c> at 20B3:0071 are ported since R9 (<c>EndScreens.Run</c>, bound through
+/// WeekScreens); this step itself only decides: without <paramref name="rest"/> the call stays pending and the machine
+/// stops there ("game over"), or <paramref name="rest"/> (the host's end screens, or the RefEmu oracle of a test) carries out the
+/// whole call 20B3:0005 from the unchanged state. The decision for <see cref="IsPending"/> is made on a copy (R7P-2): it depends on
 /// DS:2F06, which only 0825:06CB in 20B3:0005 writes fresh.
 /// </summary>
 /// <param name="rest">Handler of the whole call for the states in which the game ends; null = pending.</param>
@@ -69,7 +70,7 @@ public sealed class EndCheckStep(IWeekStepHandler? rest = null) : IPartialWeekSt
             EndCheck.Decide(context.State);
             return StepOutcome.Finished(0); // mov al,0 at 20B3:004F
         }
-        _running = rest ?? throw new InvalidOperationException("20B3:0005 beyond its decision (end of the game) is not ported");
+        _running = rest ?? throw new InvalidOperationException("20B3:0005 beyond its decision (end of the game) needs the handler of the whole call (rest)");
         return _running.Begin(context);
     }
 

@@ -68,7 +68,7 @@ public sealed class WeekSteps
     /// <param name="incidents">Handler for call 9 (null = pending).</param>
     /// <param name="stations">Handler for call 11 (null = pending).</param>
     /// <param name="harvest">Handler for call 16 (null = pending).</param>
-    /// <param name="robots">Handler for call 18 (null = pending; the core has no port of 1C68 yet).</param>
+    /// <param name="robots">Handler for call 18 (null = pending; the robot phase 1C68 is ported, the host passes its handler).</param>
     /// <param name="endRest">Handler of the whole call 19 where the game ends (null = pending, "game over").</param>
     /// <param name="trade">Handler for call 23 (null = pending).</param>
     /// <param name="extra">Handler for call 24 (null = pending).</param>

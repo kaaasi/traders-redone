@@ -59,7 +59,8 @@ Ein Kampf nur unter Computern endet im Original oft nach einem Durchlauf. Ursach
 im Modus 0Fh, dessen Roboter im Kampf ist (`3488 & 08C6[p]`), bekommt ohne Ziel (`455C[p]` = 2, kein Angriffsziel `18F1` und keine
 Bedrohung `1BFE`) die Steuerbits 4 (hoch); `0224` liest „hoch“ als Verlassen des Kampfes und löscht sein Bit in `3488`. Haben alle
 vier kein Ziel, ist `3488` nach dem ersten `00F1` null, `37C7` und `2C3E` sind es ohnehin, und die Schleife endet. Ein Ziel findet
-`18F1` nur mit Munition `376C[4c]` ≥ 20 und – ohne gemeinsames Ziel (`2DD4` = FFh) – Teilen 0 und 1 (je / 10) mit Summe ≥ 4 und
+`18F1` nur mit Munition `376C[4c]` ≥ 20, nach dem Tor `150F:1917–1941` (für beide Zweige: Ende, wenn `3D42[c]` = 0, `4BB6[c]` = 0 und
+`1AD8(c)` < 3; siehe [150F_0000_kampf_ki.md](150F_0000_kampf_ki.md)) und – ohne gemeinsames Ziel (`2DD4` = FFh) – Teilen 0 und 1 (je / 10) mit Summe ≥ 4 und
 einem erreichbaren, nicht übermächtigen Gegner (Computer als Gegner nur bei geradem Geld). Bei gemeinsamem Ziel (`2DD4` ≠ FFh)
 springt `150F:194B` über Teilesumme und Geldprüfung: Ziel ist `2DD4`, sofern es nicht c selbst ist und `1A8E(2DD4)` = 1 (#359). In den
 frühen Wochen der Probepartien findet so kein Computer ein Ziel. Belegt im Gleichschritt
@@ -166,7 +167,7 @@ Seitenzustand (`WeekScreens.PageState`) der Ausgabe zu Beginn des Teils „Feld�
   gemeinsame Ziel zieht, Esc bei 1000) erreicht `00DA`. Bedingungen der zuvor nicht erreichten Stellen (aus `T.EXE`): `0C7E` zieht
   nur, wenn der bedrohte Computer `0800` abgezählt hat und sein letzter Schuss ins Leere ging (`4BBA` = 0: Rand `1007`, Halt `11DA`,
   Reichweite `12E8`) – ohne Raketen (`376E` = 0) und bei gleicher Stufe; `1774` zieht `random(3)`, wenn ein Computer mit anderem Ziel
-  (`455C` = 0, `3CE2` ≠ Schütze) von einem Menschen aus der Nähe (`3424` ≤ Grenze) getroffen wird; `18F1` erst mit Munition ≥ 20 und
+  (`455C` = 0, `3CE2` ≠ Schütze) von einem Menschen aus der Nähe (`3424` ≤ Grenze) getroffen wird; `18F1` erst mit Munition ≥ 20, dem Tor `150F:1917–1941` und
   Teilesumme ≥ 4 ohne gemeinsames Ziel; `16D2` nach abgelaufener Trefferanzeige; `1B83` nur mit Minen `2EF8` > 0 und Marken `43FE`
   (die Computer der Probepartien kaufen keine).
 - `Pause_matches_the_original`: Taste P (`21FD:0245`) im laufenden Kampf; die Warteschleifen ohne Rücklauf zählen als Bilder (je

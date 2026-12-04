@@ -73,8 +73,9 @@ public static class Production
             return;
         }
         if (kind == 4) return;
-        // The original indexes its local factor array with owner and kind; other values read the stack and are not
-        // reachable in the game (owners 0..3, kinds -2 and 0..4).
+        // Kinds 0..2 index the local factor array with owner and kind; kind 3 (rocket field) does not use it and reads the
+        // station of the owner at DS:450E + 2·owner instead. Other values read the stack and are not reachable in the game
+        // (owners 0..3, kinds -2 and 0..4).
         if (owner is < 0 or >= L.PlayerCount || kind is < 0 or > 3)
             throw new InvalidOperationException($"Field ({x},{y}): owner {owner}, kind {kind} cannot occur in the original.");
 
