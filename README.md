@@ -28,9 +28,12 @@ Esc = Ende. Koordinate und Palettenindex unter der Maus stehen im Fenstertitel.
 
 ## Auslieferung
 
-Version 0.9 (Test durch den Nutzer) kommt als GitHub-Release mit zwei ZIPs (`win-x64`, `linux-x64`, self-contained, **ohne**
-Originaldateien); Anleitung für Spieler: [packaging/LIESMICH.txt](packaging/LIESMICH.txt), Fremdlizenzen: `THIRD_PARTY.md`,
-`packaging/LIZENZEN.txt`. `auslieferung.yml` baut und prüft die Pakete mit `tools/paket-pruefen.sh <zip|Ordner>` (keine
+Version 0.9 (Test durch den Nutzer) kommt als GitHub-Release mit zwei ZIPs (`win-x64`, `linux-x64`, self-contained als
+Einzeldatei, **ohne** Originaldateien). Aufbau: im Wurzelverzeichnis nur `Traders.exe` (Linux `traders`) und `LIESMICH.txt`, dazu
+`lizenzen/` (Fremdlizenzen, `lizenzen/THIRD_PARTY.md`, `lizenzen/LIZENZEN.txt`; im Repo `THIRD_PARTY.md` und `packaging/LIZENZEN.txt`),
+`gamedata/dos/` (hierhin die Originaldateien) und `spielstaende/` (liegt leer bei; `SAVEGAME.DAT` schreibt das Programm,
+Rückfall Benutzerordner). Kein OpenAL im Paket (Ton über SDL 2). Anleitung für Spieler: [packaging/LIESMICH.txt](packaging/LIESMICH.txt).
+`auslieferung.yml` baut und prüft die Pakete mit `tools/paket-pruefen.sh <zip|Ordner>` (Baum, keine
 Originalnamen oder -prüfsummen, Pflichtdateien) – bei PRs zu `packaging/**` nur als Artefakt, per „Run workflow“ von `main`
 (Eingaben `ref`, `tag`, `prerelease`, `loeschen`) zusätzlich als Release (Tags `v0.9` und `v*-probe*`, `AGENTS.md` §6). Fehler
 im Test melden: Issue-Vorlage „Testbefund v0.9“ (Label `v0.9-test`).

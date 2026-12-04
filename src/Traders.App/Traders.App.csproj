@@ -5,6 +5,14 @@
     <AssemblyName>traders</AssemblyName>
     <TieredPGO>true</TieredPGO>
   </PropertyGroup>
+  <!-- Release package (R12A-3, way A): one self-contained file; the native libraries (SDL2) are packed in and extracted on
+       first start. Only with a runtime identifier (dotnet publish -r ...), so plain builds and the tests stay unchanged. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.*" />
     <!-- OpenAL Soft (LGPL) is not shipped: the host plays its sound over SDL2 (fix ton-sdl2, #379) and never touches
