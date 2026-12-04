@@ -17,8 +17,8 @@ Deterministisch: gleiche Schreibfolge an gleichen Samplepositionen → bitgleich
 `tests/Traders.Tests/Audio/Opl*` (Erwartungen aus dem YM3812-Datenblatt; `OplTraceTests` mit echter Menü-Folge aus dem
 RefEmu, WAV mit `OPL_WAV_OUT=<verzeichnis>` – nie ins Repo).
 
-**Host** (`src/Traders.App/Audio/`): `HostAudio` (MonoGame `DynamicSoundEffectInstance`, 44,1 kHz, drei Puffer à 1/60 s
-vorgehalten, ohne Tongerät stumm weiter) mit `OplScheduler` (Schreibungen mit Host-Tick → Samplestelle, Neuverankerung bei
+**Host** (`src/Traders.App/Audio/`): `HostAudio` (Ausgabe `SdlPcmOutput`: SDL2-Audiogerät per P/Invoke, `SDL_QueueAudio`,
+S16 little-endian mono, 44,1 kHz, drei Puffer à 1/60 s vorgehalten, ohne Tongerät stumm weiter; seit #379 kein OpenAL) mit `OplScheduler` (Schreibungen mit Host-Tick → Samplestelle, Neuverankerung bei
 Rückstand). Einbindung in `HostGame` durch Spur 0: je Update `Update()`, Schreibungen mit `Write(HostClock.Ticks, reg, wert)`.
 
 **Hörprobe:** `traders-tools opl-wav <opl-trace.txt[.gz]> <out.wav> [rate]` rendert eine `OplTrace`-Textdatei

@@ -7,6 +7,8 @@
 #   - a file of the package carries a name from tools/originale/SHA256SUMS.* (original file names, case-insensitive),
 #   - a file has the extension .PP or .CMF, or is an archive (.zip, .7z, .rar, .tar, .tar.gz|xz|bz2, .tgz, .gz) or a disk image (.img, .ima, .adf),
 #   - the SHA-256 of any file equals a hash of tools/originale/SHA256SUMS.* (copy under another name),
+#   - OpenAL Soft is in the package (file name containing "openal" or "soft_oal", or a file containing OpenAL Soft's
+#     configuration variable ALSOFT_DRIVERS; the host plays its sound over SDL2, fix ton-sdl2, #379),
 #   - a required file is missing: LIESMICH.txt, THIRD_PARTY.md, LIZENZEN.txt and the host (traders.exe for win-x64, traders for
 #     linux-x64; without the second argument the platform follows from the presence of one of the two).
 # Exit code 2: wrong call or unreadable package. The original files themselves are never part of the package (AGENTS.md section 2).
@@ -71,6 +73,12 @@ while IFS= read -r -d '' f; do
   case "$lower" in
     *.pp|*.cmf) err "Originalendung (.PP/.CMF): $rel" ;;
     *.zip|*.7z|*.rar|*.tar|*.tar.gz|*.tar.xz|*.tar.bz2|*.tgz|*.gz|*.img|*.ima|*.adf) err "Archiv oder Diskettenabbild im Paket: $rel" ;;
+  esac
+  # OpenAL Soft (LGPL) is not shipped: the host plays over SDL2 (fix ton-sdl2, #379) - by name or, bundled into another
+  # file (single-file host), by its configuration variable ALSOFT_DRIVERS
+  case "$lower" in
+    *openal*|soft_oal*) err "OpenAL-Bibliothek im Paket: $rel" ;;
+    *) if grep -a -q -F 'ALSOFT_DRIVERS' -- "$f"; then err "OpenAL Soft eingebettet in: $rel"; fi ;;
   esac
   sum="$(sha256sum "$f" | awk '{print tolower($1)}')"
   if printf '%s\n' "$HASHES" | grep -Fxq -- "$sum"; then

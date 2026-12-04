@@ -7,6 +7,9 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.*" />
+    <!-- OpenAL Soft (LGPL) is not shipped: the host plays its sound over SDL2 (fix ton-sdl2, #379) and never touches
+         MonoGame's audio classes, so MonoGame never loads OpenAL. Same version as MonoGame's own dependency (lock file). -->
+    <PackageReference Include="MonoGame.Library.OpenAL" Version="1.24.3.4" ExcludeAssets="all" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Traders.Assets\Traders.Assets.csproj" />
