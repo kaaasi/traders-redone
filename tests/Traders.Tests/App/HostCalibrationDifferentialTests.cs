@@ -15,28 +15,20 @@ namespace Traders.Tests.App;
 public class HostCalibrationDifferentialTests
 {
     // [DIFFERENTIAL] 27C6:00E6
-    [GameDataTheory]
-    [InlineData(1, 0)]
-    [InlineData(1, 1)]
-    [InlineData(1, 2)]
-    [InlineData(2, 0)]
-    [InlineData(2, 1)]
-    [InlineData(2, 2)]
-    public void Calibration_without_a_joystick_fails_in_the_original_and_in_the_host(int stick, int step)
-    {
-        var p = OriginalProgram.BootToMainMenu(TestGameData.DosDir);
-        p.Press(Scancodes.Escape, delay: 0.5);
-        var (ax, _) = p.Call(0x27C6, 0x00E6, (ushort)stick, (ushort)step);
-        Assert.Equal(1, ax);
-
-        Assert.Equal(ax != 0, new SaveFileHost(TestGameData.DosDir).CalibrationFailed(stick, step));
-    }
-
-    // [DIFFERENTIAL] 27C6:00E6
     [GameDataFact]
-    public void Calibration_without_a_joystick_does_not_end_in_the_original_without_a_button_or_escape()
+    public void Calibration_without_a_joystick_fails_in_the_original_and_in_the_host()
     {
+        // one boot for all cases (a boot costs seconds): Esc after the call, the routine returns 1; without Esc it does not end
         var p = OriginalProgram.BootToMainMenu(TestGameData.DosDir);
+        var host = new SaveFileHost(TestGameData.DosDir);
+        foreach (int stick in new[] { 1, 2 })
+        foreach (int step in new[] { 0, 1, 2 })
+        {
+            p.Press(Scancodes.Escape, delay: 0.5);
+            var (ax, _) = p.Call(0x27C6, 0x00E6, (ushort)stick, (ushort)step);
+            Assert.True(ax == 1, $"original, joystick {stick}, step {step}: AX {ax}");
+            Assert.True(host.CalibrationFailed(stick, step), $"host, joystick {stick}, step {step}");
+        }
         var e = Assert.Throws<Traders.RefEmu.Cpu.EmulationException>(() => p.CallWithBudget(2_000_000, 0x27C6, 0x00E6, 1, 0));
         Assert.StartsWith(OriginalProgram.BudgetMessage, e.Message);
     }
