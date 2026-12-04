@@ -37,13 +37,44 @@ def reference_violations(references):
     return found
 
 
+def _references_of(tree):
+    """Project names referenced by a parsed project file: <ProjectReference> and a binary <Reference> to a Traders.* assembly (#402)."""
+    found = {node.attrib['Include'].replace('\\', '/').split('/')[-1].removesuffix('.csproj')
+             for node in tree.iter('ProjectReference')}
+    # a binary reference (<Reference Include=... HintPath=...Traders.X.dll>) bypasses the layering
+    for node in tree.iter('Reference'):
+        hint = (node.findtext('HintPath') or node.attrib.get('HintPath') or '').replace('\\', '/').split('/')[-1]
+        name = node.attrib.get('Include', '').split(',')[0].strip()
+        for candidate in (hint.removesuffix('.dll'), name):
+            if candidate.startswith('Traders.'):
+                found.add(candidate)
+    return found
+
+
+def _hint_refs(xml_text):
+    return _references_of(ET.fromstring(xml_text))
+
+
 def project_references(directory):
     """project name -> referenced project names for every */*.csproj below directory."""
     refs = {}
     for project in sorted(directory.glob('*/*.csproj')):
-        refs[project.stem] = {node.attrib['Include'].replace('\\', '/').split('/')[-1].removesuffix('.csproj')
-                              for node in ET.parse(project).iter('ProjectReference')}
+        refs[project.stem] = _references_of(ET.parse(project).getroot())
     return refs
+
+
+# Host and randomness access that the deterministic core must not contain (comments are excluded by the caller; this check
+# supplements review, it is not a C# semantic analyzer).
+_CORE_HOST_ACCESS = re.compile(
+    r'\b(?:DateTime(?:Offset)?\.(?:Now|UtcNow|Today)|TimeProvider\.System|Random\.Shared|new\s+(?:System\.)?Random\s*\('
+    r'|(?:System\.)?Random\s+\w+\s*=\s*new\s*\(|RandomNumberGenerator|File\.|Directory\.|Console\.|Thread\.Sleep|Task\.Delay'
+    r'|Environment\.(?:TickCount|GetEnvironmentVariable)|Stopwatch|Guid\.NewGuid|new\s+(?:System\.IO\.)?(?:FileStream|StreamReader|StreamWriter)\b'
+    r'|using\s+static\s+System\.Console\b)')
+
+
+def core_host_access(source):
+    """True if the core source (comments removed here) touches the host clock, files, console, environment or its own randomness."""
+    return _CORE_HOST_ACCESS.search(re.sub(r'/\*.*?\*/|//[^\n]*', '', source, flags=re.S)) is not None
 
 
 errors.extend(reference_violations(project_references(root / 'src')))
@@ -418,6 +449,16 @@ for probe, mode in [(scene_violations('KeyTable.Write(_state, keys);', _writers)
                                       _writers, _members), CLEAN),
                     (scene_violations('private readonly ITextMemory _texts; void F() { byte b = _texts.Read(1, 2);'
                                       ' ushort n = IncidentText.Length(_texts, 1, 2); }', _writers, _members), CLEAN),
+                    # #402 R12P5-3: further host and randomness access of the core, and a binary reference to the oracle
+                    *[([1] if core_host_access(src) else [], mode) for src, mode in [
+                        ('var t = DateTimeOffset.UtcNow;', CATCH), ('var t = DateTimeOffset.Now;', CATCH), ('var p = TimeProvider.System;', CATCH),
+                        ('var r = new Random(5);', CATCH), ('Random r = new();', CATCH), ('var b = RandomNumberGenerator.GetBytes(4);', CATCH),
+                        ('var f = new FileStream(p, FileMode.Open);', CATCH), ('var r = new StreamReader(p);', CATCH), ('var w = new StreamWriter(p);', CATCH),
+                        ('using static System.Console;', CATCH), ('var v = Environment.GetEnvironmentVariable("X");', CATCH),
+                        ('// DateTimeOffset.UtcNow Random r = new();\nvar o = new OriginalRandom(3); OriginalRandom q = new(); TimeProvider.Foo();', CLEAN)]],
+                    *[(reference_violations({**_layers, 'Traders.App': _layers['Traders.App'] | {'Traders.RefEmu'}}), CATCH)],
+                    (reference_violations({**_layers, 'Traders.App': _hint_refs('<Project><ItemGroup><Reference Include="X"><HintPath>..\\Traders.RefEmu\\bin\\Traders.RefEmu.dll</HintPath></Reference></ItemGroup></Project>')}), CATCH),
+                    (sorted(_hint_refs('<Project><ItemGroup><Reference Include="Other"><HintPath>lib/Other.dll</HintPath></Reference></ItemGroup></Project>')), CLEAN),
                     # #76 P3-1: one violation per reference rule, and the real layering stays clean
                     (reference_violations({**_layers, 'Traders.Vga': {'Traders.Assets', 'Traders.Core'}}), CATCH),
                     (reference_violations({**_layers, 'Traders.Tools': {'Traders.App'}}), CATCH),
@@ -449,9 +490,7 @@ for path in (root / 'src').rglob('*.cs'):
 for path in (root / 'src/Traders.Core').rglob('*.cs'):
     if 'obj' in path.parts or 'bin' in path.parts:
         continue
-    # Comments are excluded. This check supplements review; it is not a C# semantic analyzer.
-    source = re.sub(r'/\*.*?\*/|//[^\n]*', '', path.read_text(), flags=re.S)
-    if re.search(r'\b(?:DateTime\.(?:Now|UtcNow|Today)|Random\.Shared|new\s+(?:System\.)?Random\s*\(|File\.|Directory\.|Console\.|Thread\.Sleep|Task\.Delay|Environment\.TickCount|Stopwatch|Guid\.NewGuid)', source):
+    if core_host_access(path.read_text()):
         errors.append(f'{path.relative_to(root)}: Host-/Zufallszugriff im Core')
 # Random numbers only in the core (AGENTS.md §4, F3 = A): scenes, output and host never draw or seed random() themselves;
 # per-frame draws are core events of the phase machine. Traders.App gets its own rule with lane host (R3).

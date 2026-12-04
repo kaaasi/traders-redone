@@ -57,6 +57,14 @@ FX_TAG_ADDR = r"\s+([0-9A-F]{4})\b(?!:)"
 FX_MARKER = re.compile(r"\[ORIGINAL-FX\]" + FX_TAG_ADDR)
 FX_DIFF_TAG = re.compile(r"\[DIFFERENTIAL-FX\]" + FX_TAG_ADDR)
 FX_NEXT = re.compile(r"\s*[/,]\s*([0-9A-F]{4})\b(?!:)")
+# a bare number directly followed by a lowercase word ("1000 seeds", "/ 2000 runs") is a quantity, not an offset of the list
+# (R12P5-3, #402); an explicit SSSS: prefix is deliberate and stays an address. Connectors keep the list going ("0149 and ...").
+QUANTITY_TAIL = re.compile(r"\s+(?!(?:and|or|und|oder|bzw)\b)[a-z]{2,}")
+
+
+def is_quantity(line: str, m: re.Match) -> bool:
+    """True if the bare offset match `m` (no segment prefix) is a number with a unit word after it."""
+    return QUANTITY_TAIL.match(line, m.end()) is not None
 FX_FINDING = ROOT / "docs/analyse/FXDRIVER.md"
 
 
@@ -183,6 +191,8 @@ def collective(line: str, first: re.Match):
     result = [(seg, int(first.group(2), 16))]
     pos = first.end()
     while (m := LIST_NEXT.match(line, pos)) is not None:
+        if not m.group(1) and is_quantity(line, m):
+            break
         if m.group(1):
             seg = int(m.group(1), 16)
         result.append((seg, int(m.group(2), 16)))
@@ -200,6 +210,9 @@ def parser_errors():
         ("// [ORIGINAL] 21FD:0687 – random(0); 186C:0002([08DA])", [(0x21FD, 0x0687)]),
         ("// [ORIGINAL] 22A3:0750 / 0d42 / 12345", [(0x22A3, 0x0750)]),
         ("// [ORIGINAL] 1777:01F8 / 02DC:x", [(0x1777, 0x01F8)]),
+        ("// [ORIGINAL] 192D:0698, 1000 seeds, 2 cases", [(0x192D, 0x0698)]),
+        ("// [ORIGINAL] 192D:0698 / 2000 runs", [(0x192D, 0x0698)]),
+        ("// [ORIGINAL] 192D:0698 / 0149 and 06C2 / 1000 seeds", [(0x192D, 0x0698), (0x192D, 0x0149)]),
         ("// [ORIGINAL] 0E31:0003 and [ORIGINAL] 0E31:0465 / 0149", [(0x0E31, 0x0003), (0x0E31, 0x0465), (0x0E31, 0x0149)]),
     ]
     errors = []
@@ -300,7 +313,7 @@ def fx_offsets(line: str, pattern: re.Pattern):
     for m in pattern.finditer(line):
         result.append(int(m.group(1), 16))
         pos = m.end()
-        while (n := FX_NEXT.match(line, pos)) is not None:
+        while (n := FX_NEXT.match(line, pos)) is not None and not is_quantity(line, n):
             result.append(int(n.group(1), 16))
             pos = n.end()
     return result
