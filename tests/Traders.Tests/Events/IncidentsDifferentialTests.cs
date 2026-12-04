@@ -143,6 +143,13 @@ public sealed class IncidentsDifferentialTests
         ["gain beyond 16 bit"] = new([0, 1_000, 2_000_000, 3_000_000], SpreadFields, AllComputers, 4, new KeyScript(), Week: 2),
         ["gain negative wealth"] = new([-50_000, -40_000, -30_000, -20_000], SpreadFields, AllComputers, 4, new KeyScript(), Week: 3),
         ["loss without cash"] = new([100, 200, 300, 0], SpreadFields, AllComputers, 25, new KeyScript(), LandPrice: 3_000),
+        // R12P2-3 (#371): loss with negative cash and 32-bit overflow of cash + gain (fixed cases)
+        ["loss negative cash seed 25"] = new([-5_000, -2_000, -300, -100], SpreadFields, AllComputers, 25, new KeyScript(), LandPrice: 3_000),
+        ["loss negative cash seed 1"] = new([-90_000, -50_000, -20_000, -5_000], SpreadFields, AllComputers, 1, new KeyScript(), Iq: 3),
+        ["loss negative cash close"] = new([-30_000, -32_000, -34_000, -36_000], SpreadFields, AllComputers, 1, new KeyScript()),
+        ["gain cash overflow seed 4"] = new([int.MaxValue - 50, int.MaxValue - 100, 1_000, 2_000], SpreadFields, AllComputers, 4, new KeyScript(), Week: 2),
+        ["gain cash overflow seed 95"] = new([int.MaxValue - 500, int.MaxValue - 900, 3_000, 5_000], SpreadFields, AllComputers, 95, new KeyScript()),
+        ["gain cash overflow seed 14"] = new([int.MaxValue - 1, 2_000_000_000, 1_000, 7_000], SpreadFields, AllComputers, 14, new KeyScript()),
         ["blight with random(0)"] = new([90_000, 50_000, 20_000, 5_000], [9, 5, 5, 5], AllComputers, 6, new KeyScript(), Kinds: BlightKinds),
         ["blight and gain"] = new([90_000, 50_000, 20_000, 5_000], [9, 5, 5, 5], AllComputers, 91, new KeyScript(), Kinds: BlightKinds),
         ["blight rank 1 small grid"] = new([5_000, 90_000, 50_000, 20_000], [4, 5, 5, 4], AllComputers, 272, new KeyScript(),

@@ -263,6 +263,22 @@ public class WealthProductionDifferentialTests
             d.Set(L.Stock + 8 + 2 * ware, stock);
             Harness.AssertSame(d, 0x22A3, 0x0003, Production.Apply, $"stock {stock}");
         }
+        // R12P2-3 (#371): factor · amount beyond 32767 wraps in 16 bits (Production.cs, 22A3:0003): all of player 1's fields are
+        // kind 0 (share 100, factor 100), 120 of them counted, quality 3 → 100 · (360 + 30) = 39000.
+        foreach (sbyte quality in new sbyte[] { 3, 2 })
+        {
+            var d = ProductionInput(r, extreme: false);
+            d.Set(L.LimitLow, (sbyte)10);
+            for (int f = 0; f < 54; f++)
+            {
+                d.Set(L.FieldOwner + f, (sbyte)1);
+                d.Set(L.FieldKind + f, (sbyte)0);
+                d.Set(L.FieldQuality + f, quality);
+            }
+            for (int k = 0; k < 4; k++) d.Set(L.FieldsByKind + 4 + k, (sbyte)(k == 0 ? 120 : 0));
+            d.Set(L.Stock + 8 + 2 * d.S8(L.KindWare), (short)999);
+            Harness.AssertSame(d, 0x22A3, 0x0003, Production.Apply, $"factor times amount beyond 16 bit, quality {quality}");
+        }
         // Grid of 9 x 6 and of 1 x 1; no rows at all leaves the column variable untouched.
         foreach (var (cols, rows) in new (short, short)[] { (9, 6), (1, 1), (5, 0), (0, 4) })
         {

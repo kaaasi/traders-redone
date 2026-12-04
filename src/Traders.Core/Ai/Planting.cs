@@ -353,7 +353,8 @@ public static class PlantingAi
         else
         {
             short q = d.S8(Int16Math.U(FieldQuality + cell));
-            int qt = Int16Math.U(Int16Math.S(want * 4) + q);
+            // [ORIGINAL] 135D:09D9 – the quality table is indexed with the wanted kind as an unsigned byte (mov dh,0; shl dx,1 twice)
+            int qt = Int16Math.U(Int16Math.S(((byte)want) * 4) + q);
             if (d.S8(Int16Math.U(QualityTable + qt)) == 0) return; // kind yields nothing here
             cl = want;
         }
