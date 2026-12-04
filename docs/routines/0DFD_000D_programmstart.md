@@ -11,8 +11,8 @@
    Seitennummern `DS:40DE…40E4` = 1, 0, 2, 0; `0B67:0238` mit den Seiten zu `DS:082E`/`0830`.
 2. `0132`: Seitenwechsel `21FD:051F`; Zeigerkopien `DS:44DE` ← `4BC6`, `DS:45BC` ← `45D6`.
 3. `21AF:000D`: Objektsätze `DS:330C` ([21AF_000D_objekte.md](21AF_000D_objekte.md)).
-4. `0158`: Datei `DS:0681` über `186C:0AB1`/`01A9` nach `3CAA`; drei Schriftsätze `DS:2BF0 + 10·i` (Zeiger in den Puffer +
-   `2·[0660 + 2i]`, Breiten/Höhen aus `DS:0666/066C/0672`), `23CD:058A`, `23CD:05B6(0)`.
+4. `0158`: Datei `DS:0681` über `186C:0AB1`/`01A9` nach `3CAA`; drei Schriftsätze `DS:2BF0 + 10·i` (Far-Zeiger `+0` in den Puffer +
+   `2·[0660 + 2i]`; drei Felder `+4/+6/+8` aus den Wörtern `DS:0666/066C/0672` je Satz, ihre Bedeutung legt erst der Grafiktreiber fest), `23CD:058A`, `23CD:05B6(0)`.
 5. `21FD:05DB(0)`: Schrift 0, Vorschub `DS:3CA8` = `[10DA]`, Zeilenhöhe `DS:34A4` = `[10DD]`, `0A96:000A` (`DS:0142/0143`).
 6. `192D:18B6`: Textzeigertabelle `DS:37CC…3C8F` (Spur `menue`).
 7. Datei `DS:0678` über `186C:0AB1`/`01A9` nach `4BC6` (Masken).

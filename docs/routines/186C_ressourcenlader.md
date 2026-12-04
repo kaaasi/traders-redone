@@ -1,4 +1,4 @@
-# 186C:0002 / 186C:01A9 / 186C:021E / 186C:02C6 / 186C:0997 / 186C:0AB1 / 186C:0B0A – Ressourcenlader
+# 186C:0002 / 186C:01A9 / 186C:021E / 186C:02C6 / 186C:0997 / 186C:0AB1 / 186C:0B0A / 186C:0516 / 186C:0705 / 186C:076E / 186C:07B4 / 186C:0809 / 186C:08D9 – Ressourcenlader
 
 - **Ladebild-Adresse:** Segment `186C` (Dateioffset `0x1BCC0`); `0002` bei `0x1BCC2`.
 - **Aufgabe:** eigener Heap, Dateien laden, Bilder (PP20) mit Zwischenspeicher entpacken und in den Atlas bringen.
@@ -16,6 +16,14 @@
   `0958`, sonst `0AB1` + `01A9` in den Atlas `DS:45D6`; VGA: Palette 300h Byte nach `DS:5017`, Rest an den Atlasanfang
   (`27C6:04CE`), `23CD:3079` (Atlas), Tandy `23CD:166A`; zuletzt `21AF:000D`.
 - `0AB1`/`0B0A`: `open` (8001h bzw. 4001h), `0D73:059A` lesen bzw. schreiben, `close`; Rückgabe die Länge.
+- **Verwaltung des Bildcaches (Host-ersetzt, Stufe S: Disassemblierung gelesen, kein Differenztest):** Tabelle `DS:4C04`, 25 Einträge
+  zu je 0Bh Byte, Ende bei Byte FFh (+2 Bildnummer, +3 Größe, +7 Heap-Adresse). `0516(far)` normalisiert einen Zeiger (Offset 1…16,
+  der Rest ins Segment). `0705(n)` bildet aus dem Heap-Zeiger `DS:5328` plus den Größen der Einträge mit Nummer ≥ n einen Far-Zeiger.
+  `076E(long)` liefert den Index des ersten Eintrags, dessen Heap-Adresse nicht unter dem Argument liegt. `07B4(n, long)` schafft über
+  `0809` Platz für `long` Byte ab Eintrag n und schiebt die Tabelleneinträge n…23 um einen Platz nach hinten. `0809(n, long)` verschiebt
+  die Heap-Daten dieser Einträge rückwärts über `27C6:048B` um `long` Byte nach oben (Eintrag entfällt, wenn die Heap-Grenze
+  `DS:5324` überschritten würde). `08D9(long)` verschiebt die Heap-Daten aller Einträge vorwärts nach unten. Das sind Heap- und
+  Cache-Verwaltung des Originals; der Port hat weder Heap noch Cache `4C00` (`[APPROX]` unten), also kein Gegenstück und kein Aufrufer.
 - `0A6C`/`0B63`: Datei suchen, fehlt sie: Diskette anfordern (Nummer +8) – im Port entfällt das (F2 = A).
 
 ## Zustand
