@@ -27,9 +27,10 @@ Im Wächterweg keine (kein Zufall, keine Uhr, keine Grafik, kein Ton, keine Eing
 
 ## C#-Umsetzung
 
-`src/Traders.Core/Phases/CatastropheGuardStep.cs`: `ReturnsAtOnce` = Wächter; der Schritt endet dort sofort. Sonst meldet er
-sich über `IPartialWeekStepHandler.IsPending` als ausstehend: die Phasenmaschine hält an Aufruf 4 an (`PhaseStatus.Blocked`,
-Ereignis `StepPending`), ohne ihn zu beginnen. Ein Test kann den Rest mit einem Orakel ausführen (Parameter `rest`).
+`src/Traders.Core/Phases/CatastropheGuardStep.cs`: `ReturnsAtOnce` = Wächter; der Schritt endet dort sofort. Ohne Handler für den
+Rest (Parameter `rest`) meldet er sich über `IPartialWeekStepHandler.IsPending` als ausstehend: die Phasenmaschine hält an
+Aufruf 4 an (`PhaseStatus.Blocked`, Ereignis `StepPending`), ohne ihn zu beginnen. Im Spiel ist der Rest ab `001E` (R6 Spur 1:
+Katastrophen, Sternvorführung, Arten, Meldefenster) als Handler gebunden; ein Test kann den Rest auch mit einem Orakel ausführen.
 
 ## Prüfung
 

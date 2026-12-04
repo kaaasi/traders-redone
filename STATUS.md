@@ -50,14 +50,14 @@ die Zahlen „×n“ dort zählen nur Far-Aufrufe, Aufrufe innerhalb eines Segme
 |---|---:|---|---|
 | `0000` | 0x5350 | Turbo-C-Laufzeit (Startcode ruft `1777:000C`, Long-Arithmetik, Dateien, `time()`, Tonroutinen `06FE/0724/0750`) | 🔍 nur benötigte Teile werden nachgebildet |
 | `0535` | 0xD40 | Roboterkampf: Aufstellung, Kampfwerte | 🔍 |
-| `0609` | 0x21C0 | Anbauphase und gemeinsame Spielfeldschicht (Raster, Cursor, Feldart `10D2`, Kopfzeile); Obergrenzen `1178` | ✅ `1178` (R3); Feldart `10D2`, Cursor `047B`, Spielfeld-Szene `1256/1879/1ED9/1F04/1854/1A61` (R4 Spur 3); Anbauphase `0004` mit Spielfeldschleife `03E0`, `DrawSelection` `0C73` und allen Anbauroutinen in Kern und Szene (R5 Spur 0), Helfer `074D`/`100F` (R5 Spur 1); `13C5` Ernte-Teil mit R6 |
+| `0609` | 0x21C0 | Anbauphase und gemeinsame Spielfeldschicht (Raster, Cursor, Feldart `10D2`, Kopfzeile); Obergrenzen `1178` | ✅ `1178` (R3); Feldart `10D2`, Cursor `047B`, Spielfeld-Szene `1256/1879/1ED9/1F04/1854/1A61` (R4 Spur 3); Anbauphase `0004` mit Spielfeldschleife `03E0`, `DrawSelection` `0C73` und allen Anbauroutinen in Kern und Szene (R5 Spur 0), Helfer `074D`/`100F` (R5 Spur 1); `13C5` Ernte-Teil (R6) |
 | `0825` | 0xAA0 | Wochenbilanz (Darstellung), Vermögen/Rang (`0813`, `06CB`, `07C4`) | ✅ Vermögen/Rang/Verlauf `0813`/`06CB`/`07C4` (R3 Spur 1); Wochenbilanz `000A`/`02D7` mit Szene `0072…09C9` (R5 Spur 3) |
-| `08CF` | 0x19A0 | Einkauf (Öl, Raketen, Lotto, Edelsteine), Edelsteinkurs `11D7` | 🟡 Edelsteinkurs `11D7` portiert (R3 Spur 1) |
+| `08CF` | 0x19A0 | Einkauf (Öl, Raketen, Lotto, Edelsteine), Edelsteinkurs `11D7` | ✅ Einkauf `0004` mit allen 41 Routinen im Kern Bild für Bild, Szene pixelgenau, Edelsteinkurs `11D7` (R3 Spur 1, R8 Spur 2) |
 | `0A69` | 0x2D0 | Grafik: Linien-, Rahmen-, Texthilfen über der Befehlsliste | 🟢 Hilfen portiert (R3 Spur 2) |
 | `0A96` | 0xD10 | Grafik: Befehlsliste (17 Befehlstypen, Ausführung `06A8`) | 🟢 Befehlsliste, alle 17 Typen (R3 Spur 2) |
 | `0B67` | 0x380 | Grafik: Bildschirmseiten, Seitenwechsel, Warten | 🟢 Seiten und Warten (R3 Spur 2) |
-| `0B9F` | 0x8A0 | Handel: Ablauf und Regeln (Angebote, Warenpreise `DS:4898`) | 🟡 Warenpreise `06A0`/`078A` portiert (R3 Spur 1) |
-| `0C29` | 0x14A0 | Handel: Bildschirm und Bedienung, bucht Bargeld/Vorräte | ⬜ |
+| `0B9F` | 0x8A0 | Handel: Ablauf und Regeln (Angebote, Warenpreise `DS:4898`) | ✅ Handel `0002` mit Regeln, Angeboten und Warenpreisen `06A0`/`078A` im Kern Bild für Bild (R3 Spur 1, R7 Spur 1) |
+| `0C29` | 0x14A0 | Handel: Bildschirm und Bedienung, bucht Bargeld/Vorräte | ✅ Handelsbildschirm und Bedienung im Kern Bild für Bild, Szene pixelgenau (R7 Spur 1) |
 | `0D73` | 0x8A0 | Systemschicht: Interrupts, Karten-/Tonerkennung, Speicher, Dateien | ⬜ |
 | `0DFD` | 0x340 | Programmstart: Schrift, Masken, Bilder, Texte laden; Code-Abfrage | 🟡 `000D`/`0239` mit Differenztest (R4 Spur 0); offen `0074`/`0132`/`0158` (Anzeige) |
 | `0E31` | 0x6D0 | Neue Partie: Land, Stationen, Startwerte | ✅ alle sieben Routinen mit Differenztest (R4 Spur 2) |
@@ -67,19 +67,19 @@ die Zahlen „×n“ dort zählen nur Far-Aufrufe, Aufrufe innerhalb eines Segme
 | `11A3` | 0x1250 | Computerspieler: Wochenplanung (zwei Durchgänge) | ✅ Wochenplanung `0000` mit allen 15 Routinen, beide Durchgänge (R5 Spur 2) |
 | `12C8` | 0x950 | Computerspieler: Roboter-Aufstellung | ⬜ |
 | `135D` | 0xC00 | Computerspieler: Anbau | ✅ Computerzug `000E` mit `0935`/`0AB3` und allen 14 Routinen (R5 Spur 1) |
-| `141D` | 0xF20 | Computerspieler: Handel | ⬜ |
+| `141D` | 0xF20 | Computerspieler: Handel | ✅ Handels-KI im Kern Bild für Bild, alle 17 Einsprünge (R7 Spur 2) |
 | `150F` | 0x1C70 | Computerspieler: Roboterkampf | ⬜ |
 | `16D6` | 0xA10 | Computerspieler: Roboterkauf | ⬜ |
-| `1777` | 0x540 | Hauptprogramm: `main` `000C`, Wochenschleife `01F8`, Wochenpreise `02DC` (ohne Uhr, BESTAND B1), Initialisierung `04E4` | 🟡 `000C` als Programmphasen mit Gleichschritt, `04E4` (R4 Spur 0); `01F8` als Phasenmaschine mit Mehrrundenprobe, `02DC` portiert (R3); Aufrufe 4, 9, 11, 16 eingebunden, Host bis Aufruf 18 (R6 Spur 0) |
+| `1777` | 0x540 | Hauptprogramm: `main` `000C`, Wochenschleife `01F8`, Wochenpreise `02DC` (ohne Uhr, BESTAND B1), Initialisierung `04E4` | ✅ `000C`, `04E4` (R4 Spur 0), Wochenschleife `01F8` als Phasenmaschine mit Mehrrundenprobe, `02DC` (R3); alle 4 Einsprünge, der Host spielt die Roboterphase (R6 Spur 0) |
 | `17CB` | 0xA10 | Wochenereignisse (Geld, Felder) mit Fenster | ✅ `0005` mit allen Routinen im Kern und als Szene (R6 Spur 2) |
 | `186C` | 0xC10 | Ressourcenlader: Bild *i* laden (`0002`), entpacken, Dateien | 🟡 Bildtabelle `0002`/`0997` im Kern (R4 Spur 0) |
 | `192D` | 0x1D60 | Menüs (Haupt, Stufe, Einstellungen, Diskette, Steuerung), Texttabelle | ✅ Menülogik im Kern, Menüszene in `Traders.Presentation` (R4 Spur 1) |
 | `1B03` | 0x1650 | Stationswahl, Raketenflug, Piraten, Stationsertrag | ✅ `0009` mit allen 44 Routinen im Kern Bild für Bild, Pixel über die Regelseite (`Pixels/StationsPage.cs`), Szene (R6 Spur 3) |
 | `1C68` | 0x1870 | Roboterphase: Steuerung und Roboterkauf-Bildschirm | 🔍 |
-| `1DEF` | 0x8F0 | Zufällige Zusatzphase nach dem Handel (Regel offen) | ⬜ |
+| `1DEF` | 0x8F0 | Zufällige Zusatzphase nach dem Handel (Regel offen) | ✅ Zusatzphase `000C` nach dem Handel (R7 Spur 3), eingebunden als Aufruf 24 |
 | `1E7E` | 0xE50 | Roboterkampf: Kampffeld erzeugen (Raster `DS:48F4`) | ⬜ |
-| `1F63` | 0x1500 | Fat Mike und Wettbewerb nach dem Einkauf | 🟡 `113E` (Zufall der Warteschleife) und `104B` (R5 Spur 3); Fat Mike, Wettbewerb offen (R9) |
-| `20B3` | 0xD80 | Endprüfung, Abend- und Endbildschirme | ⬜ |
+| `1F63` | 0x1500 | Fat Mike und Wettbewerb nach dem Einkauf | ✅ `113E`, `104B` (R5 Spur 3), Fat Mike `000F` und Wettbewerb `0B03` im Kern Bild für Bild, Szene pixelgenau (R8 Spur 1) |
+| `20B3` | 0xD80 | Endprüfung, Abend- und Endbildschirme | ✅ Endprüfung `0005`, Endbild, Abend und Rangbild (26 Routinen) im Kern Bild für Bild, Szene pixelgenau (R9 Spur 1) |
 | `218B` | 0x1C0 | Musik über residenten Treiber (`int 64h`) | 🔍 Analyse `docs/analyse/TON.md` (R3 Spur 3) |
 | `21A7` | 0x80 | Toneffekt auslösen, Effektquelle wählen | 🔍 Analyse `docs/analyse/TON.md` (R3 Spur 3) |
 | `21AF` | 0x4E0 | Grafik: bewegte Objekte (8 Sätze ab `DS:330C`) | 🟢 bewegte Objekte (R3 Spur 2) |
