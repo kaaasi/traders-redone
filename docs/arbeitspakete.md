@@ -107,6 +107,7 @@ Erstreviews und Plan-Review Opus; Fixläufe nach Befund. **Nachschau** (Erfahrun
 - **Abnahme:** jede der 14 Stellen im Gleichschritt erreicht oder Unerreichbarkeit belegt; Gegenproben (Ziehung vertauscht, Pause ohne
   Wirkung) rot; Testlaufzeit je Test ≤ 20 min, eigener Startwert je Fall; alle drei Läufe (Support berührt) bzw. `--schnell` ohne.
 - **Abhängigkeiten:** keine. **Modell:** Opus.
+- **Status:** 🟢 PR #367: Teil 1 ✅ (alle 14 Stellen im Gleichschritt), Teil 2 ✅ (Pause, Feldvorgang und Kampfende `37C7` im regulären Spiel), Teil 3 ✅; Review offen.
 
 ## 2 `auslieferung` – Paket v0.9, Meldeweg, P3 der Werkzeuge (#341, #342)
 
