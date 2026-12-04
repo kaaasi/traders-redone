@@ -7,7 +7,7 @@
 #   - a file of the package carries a name from tools/originale/SHA256SUMS.* (original file names, case-insensitive),
 #   - a file has the extension .PP or .CMF, or is an archive (.zip, .7z, .rar, .tar, .tar.gz|xz|bz2, .tgz, .gz) or a disk image (.img, .ima, .adf),
 #   - the SHA-256 of any file equals a hash of tools/originale/SHA256SUMS.* (copy under another name),
-#   - a required file is missing: LIESMICH.txt, THIRD_PARTY.md, LIZENZEN.txt and the host (traders.exe for win-x64, traders for
+#   - a required file is missing: LIESMICH.txt, THIRD_PARTY.md, LIZENZEN.txt, the license texts lizenzen/*.txt (see LICENSE_FILES) and the host (traders.exe for win-x64, traders for
 #     linux-x64; without the second argument the platform follows from the presence of one of the two).
 # Exit code 2: wrong call or unreadable package. The original files themselves are never part of the package (AGENTS.md section 2).
 set -uo pipefail
@@ -80,7 +80,13 @@ done < <(find "$DIR" -type f -print0)
 
 if [ "$count" -eq 0 ]; then err "Paket ist leer"; fi
 
+# License texts of the third-party components (packaging/lizenzen/, B-5 of R12A-1); a package without them is not releasable.
+LICENSE_FILES=(
+  DOTNET-MIT.txt DOTNET-THIRD-PARTY-NOTICES.txt MONOGAME-MS-PL.txt SDL2-zlib.txt
+  OPENAL-SOFT-LGPL-2.1.txt OPENAL-BSD-3-Clause-Anteile.txt NVORBIS-MIT.txt
+)
 need=(LIESMICH.txt THIRD_PARTY.md LIZENZEN.txt)
+for n in "${LICENSE_FILES[@]}"; do need+=("lizenzen/$n"); done
 if [ -z "$RID" ]; then
   if [ -f "$DIR/traders.exe" ]; then RID=win-x64; elif [ -f "$DIR/traders" ]; then RID=linux-x64; fi
 fi

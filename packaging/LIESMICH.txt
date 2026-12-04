@@ -16,8 +16,8 @@ aus Ihrer eigenen Kopie der DOS-Fassung stammen.
 - Linux:    ./traders <Ordner-mit-den-Originaldateien>
   (Falls nötig zuvor: chmod +x traders)
 - Der Ordner der Originaldateien ist der DOS-Ordner des Spiels, in dem T.EXE, FXDRIVER.EXE, die *.PP- und *.CMF-Dateien
-  und ENGLISCH.TXT liegen. Ohne Angabe sucht das Programm im Ordner des Programms und darüber nach "gamedata/dos"; findet es
-  nichts, zeigt es nur Farbbalken.
+  und ENGLISCH.TXT liegen. Ohne Angabe sucht das Programm nach "gamedata/dos" zuerst im Ordner des Programms und darüber, dann im
+  aktuellen Arbeitsordner und darüber; findet es nichts, zeigt es nur Farbbalken.
 - Das Programm benötigt eine Grafikausgabe mit OpenGL (Fenster) und ein Audiogerät (OpenAL). Es ändert nichts am
   Originalordner außer dem Spielstand (Abschnitt 4).
 
@@ -66,4 +66,5 @@ Originaldateien oder Bildschirmfotos des Originalprogramms bitte NICHT anhängen
 
 6. Lizenzen
 -----------
-Siehe THIRD_PARTY.md (ymfm, BSD-3-Clause) und LIZENZEN.txt (MonoGame, SDL, OpenAL Soft, NVorbis, .NET).
+Siehe THIRD_PARTY.md (ymfm, BSD-3-Clause), LIZENZEN.txt (Übersicht: MonoGame, SDL, OpenAL Soft, NVorbis, .NET) und den
+Ordner lizenzen/ (Lizenztexte der Fremdkomponenten).

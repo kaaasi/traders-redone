@@ -1,5 +1,8 @@
 # Fremdcode und Lizenzen
 
+Lizenztexte der übrigen Komponenten (.NET, MonoGame, SDL 2, OpenAL Soft, NVorbis): Ordner `packaging/lizenzen/`, im Paket als
+`lizenzen/`; Übersicht in `packaging/LIZENZEN.txt`.
+
 ## ymfm (OPL2-Synthese)
 
 - **Verwendet in:** `src/Traders.Audio/Opl/` (`Opl2.cs`, `Opl2Channel.cs`, `Opl2Operator.cs`, `OplTables.cs`) – C#-Übertragung
