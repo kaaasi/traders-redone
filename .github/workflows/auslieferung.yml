@@ -3,7 +3,7 @@
 #   - pull_request (path filter: this file, packaging/**, tools/paket-pruefen.sh): build and check only, ZIPs as artifact
 #   - workflow_dispatch (only from main; inputs ref, tag, prerelease, loeschen): additionally a GitHub release with tag `tag` and
 #     the ZIPs as assets, or with `loeschen` removal of that release and its tag (Claude sessions cannot delete refs).
-# Tags: only v0.9 and the probe tags v*-probe* (exception to "no tags", AGENTS.md section 6). Rights: contents: write only in
+# Tags: only v0.9 and the probe tags v0.9-probe<n> (exception to "no tags", AGENTS.md section 6). Rights: contents: write only in
 # the release and delete jobs. Inputs are passed through env, never interpolated into scripts.
 name: Auslieferung
 
@@ -21,7 +21,7 @@ on:
         required: false
         default: 'main'
       tag:
-        description: 'Release tag, v<major>.<minor> or v<major>.<minor>-probe<n> (e.g. v0.9, v0.9-probe1)'
+        description: 'Release tag, v0.9 or v0.9-probe<n> (e.g. v0.9-probe1)'
         required: true
       prerelease:
         description: 'Mark the release as pre-release'
@@ -56,14 +56,36 @@ jobs:
         run: |
           set -euo pipefail
           [ "$REF_NAME" = "refs/heads/main" ] || { echo "Nur von main aus startbar (Workflow-Ref: $REF_NAME)" >&2; exit 1; }
-          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+(-probe[0-9]*)?$'; then
-            echo "Tag '$TAG' passt nicht zu v<major>.<minor> oder v<major>.<minor>-probe<n>" >&2
+          if ! printf '%s' "$TAG" | grep -Eq '^v0\.9(-probe[0-9]+)?$'; then
+            echo "Tag '$TAG' passt nicht zu v0.9 oder v0.9-probe<n>" >&2
             exit 1
           fi
 
-  bauen:
+  # Resolves `ref` to one commit SHA once; build and release use exactly this commit (a moving branch cannot split them).
+  ziel:
     needs: [pruefen-eingaben]
-    # runs for pull_request (needs is skipped, not failed) and for workflow_dispatch without `loeschen`
+    if: github.event_name == 'workflow_dispatch' && !inputs.loeschen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Target commit SHA
+        id: sha
+        run: |
+          set -euo pipefail
+          SHA=$(git rev-parse HEAD)
+          printf '%s' "$SHA" | grep -Eq '^[0-9a-f]{40}$'
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "Ziel: $SHA"
+
+  bauen:
+    needs: [pruefen-eingaben, ziel]
+    # runs for pull_request (needs are skipped, not failed) and for workflow_dispatch without `loeschen`
     if: ${{ !cancelled() && !failure() && (github.event_name == 'pull_request' || !inputs.loeschen) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -74,7 +96,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || '' }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && needs.ziel.outputs.sha || '' }}
           persist-credentials: false
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
@@ -98,6 +120,7 @@ jobs:
           dotnet publish src/Traders.App/Traders.App.csproj -c Release -r "$RID" --self-contained \
             -p:DebugType=None -p:DebugSymbols=false -o "out/$NAME"
           cp packaging/LIESMICH.txt packaging/LIZENZEN.txt THIRD_PARTY.md "out/$NAME/"
+          cp -r packaging/lizenzen "out/$NAME/lizenzen"
           (cd out && zip -qr "$NAME.zip" "$NAME")
           echo "NAME=$NAME" >> "$GITHUB_ENV"
       - name: Package check (tools/paket-pruefen.sh)
@@ -120,7 +143,7 @@ jobs:
           retention-days: 7
 
   release:
-    needs: [bauen]
+    needs: [ziel, bauen]
     if: github.event_name == 'workflow_dispatch' && !inputs.loeschen
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -129,10 +152,9 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ needs.ziel.outputs.sha }}
           persist-credentials: false
-      # Tag instead of SHA: the SHA of this action could not be verified from the work environment (no access to actions/*).
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           path: assets
           merge-multiple: true
@@ -141,9 +163,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
           PRERELEASE: ${{ inputs.prerelease }}
+          SHA: ${{ needs.ziel.outputs.sha }}
         run: |
           set -euo pipefail
-          SHA=$(git rev-parse HEAD)
+          [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "Checkout weicht vom Ziel-SHA ab" >&2; exit 1; }
           (cd assets && sha256sum *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
           FLAG=""; [ "$PRERELEASE" = "true" ] && FLAG="--prerelease"
           NOTES="Traders Redone $TAG - Testversion. Enthält keine Originaldateien; Anleitung in LIESMICH.txt im ZIP. Fehler bitte als Issue mit der Vorlage Testbefund v0.9 melden. Gebaut aus $SHA."
