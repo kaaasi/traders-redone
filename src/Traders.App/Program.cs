@@ -15,6 +15,8 @@ if (arguments.ShowVersion)
     return 0;
 }
 
+NativeLibraries.Preload();
+
 string? dir = arguments.Directory ?? AssetLibrary.FindOriginalDos() ?? AssetLibrary.FindOriginalDos(Environment.CurrentDirectory);
 
 if (dir is not null)
@@ -29,3 +31,32 @@ var dac = DemoPicture.ColourBars(vram);
 using var game = new HostGame(arguments.Options, vram, dac);
 game.Run();
 return 0;
+
+/// <summary>
+/// Single-file package (R12A-3, way A): the program unpacks its native libraries into a folder of the user on the first start.
+/// MonoGame loads SDL2 with its own search (next to the program, then by plain name) and does not look into that folder, so
+/// the library is loaded here first; the later search by name finds the module that is already in the process. The OpenAL
+/// entries go with the OpenAL audio output (fix/ton-sdl2); a name without a file in the folders is skipped.
+/// </summary>
+internal static class NativeLibraries
+{
+    public static void Preload()
+    {
+        // NATIVE_DLL_SEARCH_DIRECTORIES: the folders of the host, among them the unpacking folder of a single-file program
+        var folders = (AppContext.GetData("NATIVE_DLL_SEARCH_DIRECTORIES") as string ?? "")
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+        string[] names = OperatingSystem.IsWindows() ? ["SDL2.dll", "soft_oal.dll"] : ["libSDL2-2.0.so.0", "libopenal.so.1"];
+        foreach (var name in names)
+        foreach (var folder in folders)
+        {
+            var file = Path.Combine(folder, name);
+            try
+            {
+                if (File.Exists(file) && System.Runtime.InteropServices.NativeLibrary.TryLoad(file, out _)) break;
+            }
+            catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+}
