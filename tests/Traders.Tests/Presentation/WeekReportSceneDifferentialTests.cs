@@ -78,7 +78,7 @@ public sealed class WeekReportSceneDifferentialTests
     public void Scale_zero_ends_in_the_divide_error_in_both()
     {
         int faults = 0;
-        for (int cash = -340; cash <= -20; cash += 40)
+        foreach (int cash in new[] { -480, -440, -300 }) // −480 and −440 reach scale 0 (found in the original), −300 does not
         {
             var script = new WeekReportSceneHarness.Script(0, new KeyScript(),
                 [.. Enumerable.Range(0, DgroupLayout.PlayerCount).SelectMany(p => Dword(DgroupLayout.Cash + 4 * p, cash))]);
