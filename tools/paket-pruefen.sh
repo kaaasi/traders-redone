@@ -7,9 +7,12 @@
 #   - a file of the package carries a name from tools/originale/SHA256SUMS.* (original file names, case-insensitive),
 #   - a file has the extension .PP or .CMF, or is an archive (.zip, .7z, .rar, .tar, .tar.gz|xz|bz2, .tgz, .gz) or a disk image (.img, .ima, .adf),
 #   - the SHA-256 of any file equals a hash of tools/originale/SHA256SUMS.* (copy under another name),
+#   - OpenAL Soft is in the package (file name containing "openal" or "soft_oal"; or a file containing the configuration variable
+#     ALSOFT_DRIVERS (uncompressed bundle) or the file name libopenal.so / openal32.dll / soft_oal.dll, which the bundle manifest of a
+#     compressed single file keeps in plain text; the host plays its sound over SDL2, fix ton-sdl2, #379),
 #   - the package tree is not the target tree of R12A-3 (user decision 03.12.2026): in the root directory only the host (Traders.exe for
 #     win-x64, traders for linux-x64) and LIESMICH.txt (future configuration files: add them to ROOT_FILES); folders only lizenzen/,
-#     gamedata/dos/ (only HIER-ORIGINALDATEIEN.txt) and spielstaende/ (empty: the program creates it); lizenzen/ only .txt/.md
+#     gamedata/dos/ (only HIER-ORIGINALDATEIEN.txt) and spielstaende/ (shipped empty; the program writes the save game there); lizenzen/ only .txt/.md
 #   - a required file is missing: LIESMICH.txt, gamedata/dos/HIER-ORIGINALDATEIEN.txt, lizenzen/LIZENZEN.txt, lizenzen/THIRD_PARTY.md, the license
 #     texts (see LICENSE_FILES) and the host (without the second argument the platform follows from the presence of one of the two).
 # Exit code 2: wrong call or unreadable package. The original files themselves are never part of the package (AGENTS.md section 2).
@@ -75,6 +78,13 @@ while IFS= read -r -d '' f; do
     *.pp|*.cmf) err "Originalendung (.PP/.CMF): $rel" ;;
     *.zip|*.7z|*.rar|*.tar|*.tar.gz|*.tar.xz|*.tar.bz2|*.tgz|*.gz|*.img|*.ima|*.adf) err "Archiv oder Diskettenabbild im Paket: $rel" ;;
   esac
+  # OpenAL Soft (LGPL) is not shipped: the host plays over SDL2 (fix ton-sdl2, #379) - by name or, bundled into another
+  # file (single-file host), by its configuration variable ALSOFT_DRIVERS (uncompressed bundle) or by the file name in the bundle
+  # manifest (stays plain text although EnableCompressionInSingleFile deflates the embedded libraries, where ALSOFT_DRIVERS is invisible)
+  case "$lower" in
+    *openal*|soft_oal*) err "OpenAL-Datei im Paket: $rel" ;;
+    *) if grep -a -q -E 'ALSOFT_DRIVERS|libopenal\.so|openal32\.dll|soft_oal\.dll' -- "$f"; then err "OpenAL Soft eingebettet in: $rel"; fi ;;
+  esac
   sum="$(sha256sum "$f" | awk '{print tolower($1)}')"
   if printf '%s\n' "$HASHES" | grep -Fxq -- "$sum"; then
     err "Prüfsumme eines Originals: $rel"
@@ -86,7 +96,7 @@ if [ "$count" -eq 0 ]; then err "Paket ist leer"; fi
 # License texts of the third-party components (packaging/lizenzen/, B-5 of R12A-1); a package without them is not releasable.
 LICENSE_FILES=(
   dotnet/DOTNET-MIT.txt dotnet/DOTNET-THIRD-PARTY-NOTICES.txt MONOGAME-MS-PL.txt SDL2-zlib.txt
-  OPENAL-SOFT-LGPL-2.1.txt OPENAL-BSD-3-Clause-Anteile.txt NVORBIS-MIT.txt
+  NVORBIS-MIT.txt
 )
 need=(LIESMICH.txt gamedata/dos/HIER-ORIGINALDATEIEN.txt lizenzen/LIZENZEN.txt lizenzen/THIRD_PARTY.md)
 for n in "${LICENSE_FILES[@]}"; do need+=("lizenzen/$n"); done
@@ -122,6 +132,7 @@ while IFS= read -r -d '' f; do
     lizenzen/*) err "Unerlaubte Datei in lizenzen/ (nur .txt/.md): $rel" ;;
   esac
 done < <(find "$DIR" -mindepth 2 -type f -print0)
+[ -d "$DIR/spielstaende" ] || err "Ordner fehlt: spielstaende/ (leer mitliefern, B-1 von R12A-3)"
 for n in "${need[@]}"; do
   [ -s "$DIR/$n" ] || err "Pflichtdatei fehlt oder ist leer: $n"
 done

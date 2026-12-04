@@ -14,7 +14,8 @@
         }
       },
       "MonoGame.Library.OpenAL": {
-        "type": "Transitive",
+        "type": "Direct",
+        "requested": "[1.24.3.4, )",
         "resolved": "1.24.3.4",
         "contentHash": "/FhE0hblY9owGPvIHnMbH+6kXtjfl+/t3Cm776RQiZnGyxGy2Qd9pTAzclLuMO8pvtjiGLYkkRwjRciUA4XFyQ=="
       },
@@ -34,7 +35,7 @@
       "traders.audio": {
         "type": "Project",
         "dependencies": {
-          "Traders.Assets": "[1.0.0, )"
+          "Traders.Assets": "[0.9.0, )"
         }
       },
       "traders.core": {
@@ -43,15 +44,15 @@
       "traders.presentation": {
         "type": "Project",
         "dependencies": {
-          "Traders.Assets": "[1.0.0, )",
-          "Traders.Core": "[1.0.0, )",
-          "Traders.Vga": "[1.0.0, )"
+          "Traders.Assets": "[0.9.0, )",
+          "Traders.Core": "[0.9.0, )",
+          "Traders.Vga": "[0.9.0, )"
         }
       },
       "traders.vga": {
         "type": "Project",
         "dependencies": {
-          "Traders.Assets": "[1.0.0, )"
+          "Traders.Assets": "[0.9.0, )"
         }
       }
     }

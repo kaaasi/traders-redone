@@ -190,6 +190,9 @@ Befunde als Issues (`befund`, `P0`–`P3`, zusätzlich `abschluss`); die Leitste
   Pin `download-artifact`, Suchpfad in `LIESMICH.txt`, Lizenztexte im Paket). Probe-Release `v0.9-probe1` lief und ist gelöscht.
 - **03.12.2026, 23:11/23:15 – Nutzer: Tonausgabe über SDL2 statt OpenAL Soft** (keine LGPL-Bibliothek im Paket; kein neues
   NuGet-Paket). Fixlauf `fix/ton-sdl2` (#379, Opus), bis zu zwei Fortsetzungen über das Limit von 3; Start nach Merge von Spur 0.
+  **Status (Claude Sonnet, 04.12.2026):** PR #384, Teile 1–4 erledigt; `main` (mit #386) eingemergt, OpenAL bleibt aus Paket, Preload und
+  Lizenzhinweisen (`paket-pruefen.sh` rot bei OpenAL); P3 B-1 (`spielstaende/` leer im Paket), B-2 (Preload-Meldung auf stderr), B-4
+  (Verweise auf `lizenzen/THIRD_PARTY.md`/`LIZENZEN.txt`) aus `2026-12-04-r12-paket-struktur.md` umgesetzt. Ready für Review.
 - **03.12.2026, 23:17/23:20 – Nutzer: Paketaufbau v0.9** – Einzeldatei (`PublishSingleFile`, Weg A), im Wurzelverzeichnis nur
   Programm, Liesmich und künftig Konfigurationsdateien; Unterordner `lizenzen/`, `gamedata/dos/`, `spielstaende/` (Spielstände, Rückfall
   Benutzerordner bei fehlendem Schreibrecht). Fixlauf `fix/paket-struktur` (#380, Sonnet) nach Merge von #378.

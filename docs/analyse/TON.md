@@ -164,3 +164,44 @@ meist < 50 Schreibungen (< 1 ms), der Start 1497 (30 ms). `Opl2` bleibt bitgleic
 
 Grenzen (Plan Spur 0 Teil 3) alle erfüllt. Einsatz nach dem Start des Vorspanns (Fn 01): Port +0,10 s, RefEmu +0,10 s. Die
 Echtzeit-Logprobe und das Hörurteil (F3 = B, v0.9-Test) stehen aus.
+
+## 7. Host-Ausgabe über SDL2 statt OpenAL (Fixlauf `fix/ton-sdl2`, #379)
+
+Stand 04.12.2026. Nutzerentscheidung 03.12.2026: OpenAL Soft (LGPL, `MonoGame.Library.OpenAL`) fällt aus dem Paket; der Host
+gibt die Samples direkt an SDL2 (zlib), das MonoGame DesktopGL ohnehin für Fenster und Eingabe mitbringt und lädt.
+
+**Beleg vorher (Teil 1, Linux, Xvfb, ohne Tongerät):** `LD_DEBUG=files` über einen Lauf des Hosts.
+
+| Lauf | OpenAL geladen | Ergebnis |
+|---|---|---|
+| ohne Originaldaten (Farbbalken, kein `HostAudio`), 200 Bilder, `libopenal.so` vorhanden | nein (kein Ladeversuch) | Exit 0 |
+| mit Originaldaten, alter Host (MonoGame `DynamicSoundEffectInstance`), 1500 Bilder | ja, erst in `HostAudio.Create` | Exit 0, „kein Tongerät (NoAudioHardwareException)“ |
+| dito, alle `*openal*` aus der Ausgabe entfernt und System-`libopenal.so.1` verborgen | nur Ladeversuche, scheitern | Exit 0, stumm weiter |
+| mit Originaldaten, neuer Host (SDL2), ohne jede OpenAL-Datei, 8000 Bilder (≈ 114 s), `SDL_AUDIODRIVER=disk` | nein (kein Ladeversuch) | Exit 0, „Ton: SDL2 (disk), 44100 Hz mono“, Ton in der Datei |
+
+MonoGame lädt OpenAL also nur bei Nutzung seiner Tonklassen; Start und Spiel laufen ohne die Datei. Windows: Handprobe des
+Nutzers im v0.9-Test.
+
+**Umsetzung:** `SdlPcmOutput` (`src/Traders.App/Audio/`): `SDL_InitSubSystem(AUDIO)`, `SDL_OpenAudioDevice` mit S16 little-endian
+(`0x8010`), mono, Rate wie bisher (44,1 kHz), Gerätepuffer 512 Samples, ohne erlaubte Abweichung (SDL wandelt bei Bedarf selbst –
+gleiches Format auf allen Plattformen); `SDL_QueueAudio` je Puffer, `SDL_GetQueuedAudioSize` für die wartenden Puffer. SDL2 wird
+dort gesucht, wo MonoGame es ausliefert (deps.json, Programmordner, `runtimes/<rid>/native`, System). `HostAudio`, `OplScheduler`
+und die Pufferung (3 × 1/60 s) sind unverändert. `MonoGame.Library.OpenAL` steht in `Traders.App.csproj` mit
+`ExcludeAssets="all"` (gleiche Version wie MonoGames Abhängigkeit); `tools/paket-pruefen.sh` meldet OpenAL im Paket rot (Dateiname,
+Kennung `ALSOFT_DRIVERS` im ungepackten Bündel, Dateiname `libopenal.so`/`openal32.dll`/`soft_oal.dll` im Bündel-Manifest). Die
+ausgelieferte Einzeldatei ist komprimiert (`EnableCompressionInSingleFile`): Die eingebetteten Bibliotheken sind dann gepackt, die
+Kennung `ALSOFT_DRIVERS` ist nicht sichtbar, nur die Dateinamen im Manifest bleiben im Klartext (R12-Review B-1).
+
+**Tests** (`tests/Traders.Tests/App/HostSoundSdlTests.cs`, SDL-Treiber „disk“ schreibt das Gerät in Echtzeit in eine Datei):
+Samples kommen bitgleich, in Reihenfolge, mono S16LE mit der angeforderten Rate (`Frequency` = `obtained.freq`) an; `HostAudio.Create` gibt OPL-Schreibungen über SDL2 als Ton aus; ohne
+Gerät stumm weiter. Vorher rot (Typ/Parameter fehlten); Rückmutationen Bytefolge vertauscht und Stereo → rot.
+
+**Abnahme (Teil 4, wie §6):** `ToneProbeRuns`, 100 s ab Marker gegen DOSBox – Port und Host (offline, simuliertes Gerät) erfüllen
+weiter alle vier Grenzen (Hüllkurve 0,98 bei 0,00 s, Einsatz +0,00 s, keine Pause, Tiefbereich Δ +0,2 dB, Raster 0,80 bzw. 0,82).
+Das SDL-Gerät selbst gibt die Samples bitgleich weiter (Test oben), der Host-Pfad über SDL2 ist also gleich dem offline gemessenen.
+
+**Echtzeit-Logprobe** (`TRADERS_TON_LOG=1`, Treiber „disk“, 100 s): Leerlauf 3, Korrekturen 0, längstes Update 44 ms, aber
+71 Neuverankerungen. Ursache ist der Disk-Treiber, nicht der Host: er wartet je Gerätepuffer ganze Millisekunden (512 Samples →
+11 ms statt 11,6 ms) und spielt gemessen mit 46,08 kHz statt 44,1 kHz (bei 441 Samples 43,66 kHz); das Gerät läuft dem Host-Takt
+davon, jede Verspätung verankert neu. Die Aufnahme taugt deshalb nicht als Abnahme (Hüllkurve 0,31, Raster 0,65). Echte Geräte
+laufen auf ihrem Quarz (Abweichung im ppm-Bereich); die Echtzeitprobe mit Tongerät bleibt beim Nutzer (v0.9-Test).

@@ -16,16 +16,16 @@ aus Ihrer eigenen Kopie der DOS-Fassung stammen.
     LIESMICH.txt                   diese Anleitung
     lizenzen/                      Lizenztexte (LIZENZEN.txt, THIRD_PARTY.md, ein Text je Fremdkomponente, dotnet/)
     gamedata/dos/                  hierhin die Originaldateien (siehe HIER-ORIGINALDATEIEN.txt)
-    spielstaende/                  Spielstand (SAVEGAME.DAT), wird vom Programm angelegt
+    spielstaende/                  Spielstand (SAVEGAME.DAT); liegt leer bei, das Programm schreibt hierhin
 - Originaldateien: den Inhalt des DOS-Ordners des Spiels (T.EXE, FXDRIVER.EXE, die *.PP- und *.CMF-Dateien und ENGLISCH.TXT)
   in den Ordner gamedata/dos/ kopieren. Danach genügt ein Doppelklick auf das Programm.
 - Windows:  Traders.exe   (Doppelklick, oder  Traders.exe <Ordner-mit-den-Originaldateien>)
 - Linux:    ./traders     (oder  ./traders <Ordner-mit-den-Originaldateien>; falls nötig zuvor: chmod +x traders)
 - Ohne Angabe sucht das Programm "gamedata/dos" zuerst im Ordner des Programms und darüber, dann im aktuellen Arbeitsordner und
   darüber; findet es nichts, zeigt es nur Farbbalken.
-- Das Programm ist eine einzelne Datei und entpackt beim ersten Start seine Bibliotheken (SDL2, OpenAL) in einen Ordner des
+- Das Programm ist eine einzelne Datei und entpackt beim ersten Start seine Bibliotheken (SDL2) in einen Ordner des
   Benutzers (Windows: %TEMP%\.net, Linux: ~/.net); der erste Start dauert deshalb etwas länger.
-- Das Programm benötigt eine Grafikausgabe mit OpenGL (Fenster) und ein Audiogerät (OpenAL). Es ändert nichts am
+- Das Programm benötigt eine Grafikausgabe mit OpenGL (Fenster) und ein Audiogerät (Ausgabe über SDL 2). Es ändert nichts am
   Originalordner; Spielstände legt es in einem eigenen Ordner ab (Abschnitt 4).
 
 
@@ -76,5 +76,5 @@ Originaldateien oder Bildschirmfotos des Originalprogramms bitte NICHT anhängen
 
 6. Lizenzen
 -----------
-Alles im Ordner lizenzen/: THIRD_PARTY.md (ymfm, BSD-3-Clause), LIZENZEN.txt (Übersicht: MonoGame, SDL, OpenAL Soft,
-NVorbis, .NET) und die Lizenztexte der Fremdkomponenten (Unterordner dotnet/ für .NET).
+Alles im Ordner lizenzen/: THIRD_PARTY.md (ymfm, BSD-3-Clause), LIZENZEN.txt (Übersicht: MonoGame, SDL, NVorbis, .NET) und die
+Lizenztexte der Fremdkomponenten (Unterordner dotnet/ für .NET).

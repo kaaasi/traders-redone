@@ -1,7 +1,7 @@
 LIZENZHINWEISE ZU TRADERS REDONE 0.9
 ====================================
 
-Dieses Paket enthält neben dem eigenen Programm folgende Fremdkomponenten. Diese Datei, THIRD_PARTY.md (vollständiger
+Dieses Paket enthält neben dem eigenen Programm folgende Fremdkomponenten. Diese Datei (lizenzen/LIZENZEN.txt), lizenzen/THIRD_PARTY.md (vollständiger
 Lizenztext von ymfm) und die Lizenztexte der übrigen Komponenten liegen im Ordner lizenzen/ des Pakets; die Pfade unten
 beginnen im Paketordner. Die Texte stammen aus den Paketen der Anbieter bzw. sind die offiziellen Lizenztexte.
 
@@ -12,13 +12,9 @@ beginnen im Paketordner. Die Texte stammen aus den Paketen der Anbieter bzw. sin
   NuGet-Pakets monogame.framework.desktopgl 3.8.6), https://www.monogame.net/ ,
   https://licenses.nuget.org/MS-PL ; Text: lizenzen/MONOGAME-MS-PL.txt
 - SDL 2 (Bibliothek MonoGame.Library.SDL): zlib-Lizenz, Copyright (C) 1997-2025 Sam Lantinga, https://libsdl.org ; Text: lizenzen/SDL2-zlib.txt
-- OpenAL Soft (Bibliothek MonoGame.Library.OpenAL): enthält Teile unter der BSD-3-Clause-Lizenz (Copyright (c) 2015 Archontis
-  Politis, (c) 2019 Anis A. Hireche, (c) 2019 Christopher Robinson; Text: lizenzen/OPENAL-BSD-3-Clause-Anteile.txt) und den
-  Hauptteil unter LGPL (OpenAL Soft, https://openal-soft.org; Text der LGPL 2.1: lizenzen/OPENAL-SOFT-LGPL-2.1.txt). Die
-  Bibliothek liegt als eigene Datei vor und kann durch eine eigene Fassung ersetzt werden.
 - NVorbis: MIT-Lizenz, Copyright (c) 2020 Andrew Ward, https://github.com/NVorbis/NVorbis ; Text: lizenzen/NVORBIS-MIT.txt
 - ymfm (OPL2-Nachbildung, in das Programm übertragen): BSD-3-Clause, Copyright (c) 2021 Aaron Giles; Wortlaut in
-  THIRD_PARTY.md.
+  lizenzen/THIRD_PARTY.md.
 
 Das Spiel "Traders - The Intergalactic Trading Game" ist ein Werk von Linel (1991/92). Es gehört nicht zu diesem Paket; die
 Originaldateien müssen aus einer rechtmäßig erworbenen Kopie stammen.

@@ -35,8 +35,9 @@ return 0;
 /// <summary>
 /// Single-file package (R12A-3, way A): the program unpacks its native libraries into a folder of the user on the first start.
 /// MonoGame loads SDL2 with its own search (next to the program, then by plain name) and does not look into that folder, so
-/// the library is loaded here first; the later search by name finds the module that is already in the process. The OpenAL
-/// entries go with the OpenAL audio output (fix/ton-sdl2); a name without a file in the folders is skipped.
+/// the library is loaded here first; the later search by name finds the module that is already in the process. OpenAL is not
+/// part of the package (the sound goes over SDL2, fix ton-sdl2). If SDL2 cannot be preloaded, a message goes to stderr and the
+/// start continues: MonoGame's own search may still find the library.
 /// </summary>
 internal static class NativeLibraries
 {
@@ -45,18 +46,19 @@ internal static class NativeLibraries
         // NATIVE_DLL_SEARCH_DIRECTORIES: the folders of the host, among them the unpacking folder of a single-file program
         var folders = (AppContext.GetData("NATIVE_DLL_SEARCH_DIRECTORIES") as string ?? "")
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
-        string[] names = OperatingSystem.IsWindows() ? ["SDL2.dll", "soft_oal.dll"] : ["libSDL2-2.0.so.0", "libopenal.so.1"];
-        foreach (var name in names)
+        var name = OperatingSystem.IsWindows() ? "SDL2.dll" : "libSDL2-2.0.so.0";
         foreach (var folder in folders)
         {
             var file = Path.Combine(folder, name);
             try
             {
-                if (File.Exists(file) && System.Runtime.InteropServices.NativeLibrary.TryLoad(file, out _)) break;
+                if (File.Exists(file) && System.Runtime.InteropServices.NativeLibrary.TryLoad(file, out _)) return;
             }
             catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException)
             {
             }
         }
+
+        Console.Error.WriteLine($"Hinweis: {name} konnte nicht vorab geladen werden (gesucht in {folders.Length} Ordnern); der Start geht trotzdem weiter.");
     }
 }
