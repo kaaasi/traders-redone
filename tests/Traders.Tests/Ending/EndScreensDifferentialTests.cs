@@ -69,6 +69,13 @@ public class EndScreensDifferentialTests
         { new uint[] { 1_000, 2_000, 3_000, 4_000 }, 1, new short[] { 0x1EC, 1, 3, 1, 100, 1 }, 17 },
         { new uint[] { 4_000, 3_000, 2_000, 1_000 }, 1, new short[] { 0, 6, 0, 11, 0, 11 }, 18 },
         { new uint[] { 4_000, 4_000, 2_000, 1_000 }, 1, new short[] { 0x43, 1, 2, 6, 99, 6 }, 19 },
+        // R12P3-1 (#375): the blinking 20B3:0986 with DS:1082 / DS:1084 at the byte and word limits (timer 0 steps the picture)
+        { new uint[] { 4_000, 3_000, 2_000, 1_000 }, 1, new short[] { 0x43, 0, 0x7F, 6, 99, 6 }, 20 },
+        { new uint[] { 4_000, 3_000, 2_000, 1_000 }, 1, new short[] { 0x43, 0, 0x80, 6, 99, 6 }, 21 },
+        { new uint[] { 4_000, 3_000, 2_000, 1_000 }, 1, new short[] { 0x43, 0, 0xFF, 6, 99, 6 }, 22 },
+        { new uint[] { 4_000, 3_000, 2_000, 1_000 }, 1, new short[] { 0x43, unchecked((short)0x8000), 0x7F, 6, 99, 6 }, 23 },
+        { new uint[] { 4_000, 3_000, 2_000, 1_000 }, 1, new short[] { 0x43, 1, 0xFF, 6, 99, 6 }, 24 },
+        { new uint[] { 4_000, 3_000, 2_000, 1_000 }, 1, new short[] { 0x43, -1, 0x80, 6, 99, 6 }, 25 },
     };
 
     // [DIFFERENTIAL] 20B3:0005 – whole, with the rest 20B3:0053–0088, set states
