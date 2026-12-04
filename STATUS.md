@@ -36,8 +36,8 @@ Stand: 03.12.2026 · Runde 11 (Roboterkampf, M12) abgeschlossen ([archiv/runde-1
 | `FONTS.PP` | 2 Schriften (16×12, 16×5) | `FontSet` | ja (Breiten aus Code offen) | 🟢 |
 | `MASKS.PP` | 1-Bit-Masken 320×200 | `MaskImage` | ja (Zuordnung aus Code offen) | 🟢 |
 | `ENGLISCH.TXT` | 303 Spieltexte | `TextTable` | ja | 🟢 |
-| `*.CMF` (3) | Musik, eigenes Format „A.H.“ | `MusicModule` (Kopf) | teilweise: Reihenfolge, Patternanzahl | 🟡 Rest in M14 |
-| `FXDRIVER.EXE` | Ton-Treiber (Linel), `int 64h` | – | Schnittstelle teilweise | 🔍 |
+| `*.CMF` (3) | Musik, eigenes Format „A.H.“ | `MusicModule` (Kopf), Wiedergabe über `FxMusicDriver` | ja: Wiedergabe nach dem Treiber, Tonfolge gleich dem RefEmu | ✅ Hörvergleich mit dem Video offen (M14) |
+| `FXDRIVER.EXE` | Ton-Treiber (Linel), `int 64h` | `FxDriverImage` (LZEXE-Entpacker), `FxMusicDriver` | ja: alle 38 Offsets mit Differenztest | ✅ |
 
 ## 3. Originalmodule (Codesegmente in T.EXE)
 
@@ -48,18 +48,18 @@ die Zahlen „×n“ dort zählen nur Far-Aufrufe, Aufrufe innerhalb eines Segme
 
 | Segment | Größe | Rolle | Status |
 |---|---:|---|---|
-| `0000` | 0x5350 | Turbo-C-Laufzeit (Startcode ruft `1777:000C`, Long-Arithmetik, Dateien, `time()`, Tonroutinen `06FE/0724/0750`) | 🔍 nur benötigte Teile werden nachgebildet |
+| `0000` | 0x5350 | Turbo-C-Laufzeit (Startcode ruft `1777:000C`, Long-Arithmetik, Dateien, `time()`, Tonroutinen `06FE/0724/0750`) | ✅ alle Einsprünge mit Befund und Differenztest (§5: Effektmaschine `06FE…15B1`, Laufzeithilfen); die übrige Laufzeit wird nicht nachgebildet |
 | `0535` | 0xD40 | Roboterkampf: Aufstellung, Kampfwerte | ✅ alle 24 Routinen mit Differenztest: Aufstellung `000A` (R10), Nachlauf `06CE` im Kampf (R11) |
 | `0609` | 0x21C0 | Anbauphase und gemeinsame Spielfeldschicht (Raster, Cursor, Feldart `10D2`, Kopfzeile); Obergrenzen `1178` | ✅ `1178` (R3); Feldart `10D2`, Cursor `047B`, Spielfeld-Szene `1256/1879/1ED9/1F04/1854/1A61` (R4 Spur 3); Anbauphase `0004` mit Spielfeldschleife `03E0`, `DrawSelection` `0C73` und allen Anbauroutinen in Kern und Szene (R5 Spur 0), Helfer `074D`/`100F` (R5 Spur 1); `13C5` Ernte-Teil (R6) |
 | `0825` | 0xAA0 | Wochenbilanz (Darstellung), Vermögen/Rang (`0813`, `06CB`, `07C4`) | ✅ Vermögen/Rang/Verlauf `0813`/`06CB`/`07C4` (R3 Spur 1); Wochenbilanz `000A`/`02D7` mit Szene `0072…09C9` (R5 Spur 3) |
 | `08CF` | 0x19A0 | Einkauf (Öl, Raketen, Lotto, Edelsteine), Edelsteinkurs `11D7` | ✅ Einkauf `0004` mit allen 41 Routinen im Kern Bild für Bild, Szene pixelgenau, Edelsteinkurs `11D7` (R3 Spur 1, R8 Spur 2) |
-| `0A69` | 0x2D0 | Grafik: Linien-, Rahmen-, Texthilfen über der Befehlsliste | 🟢 Hilfen portiert (R3 Spur 2) |
-| `0A96` | 0xD10 | Grafik: Befehlsliste (17 Befehlstypen, Ausführung `06A8`) | 🟢 Befehlsliste, alle 17 Typen (R3 Spur 2) |
-| `0B67` | 0x380 | Grafik: Bildschirmseiten, Seitenwechsel, Warten | 🟢 Seiten und Warten (R3 Spur 2) |
+| `0A69` | 0x2D0 | Grafik: Linien-, Rahmen-, Texthilfen über der Befehlsliste | ✅ Hilfen portiert und gegen den RefEmu geprüft (R3 Spur 2) |
+| `0A96` | 0xD10 | Grafik: Befehlsliste (17 Befehlstypen, Ausführung `06A8`) | ✅ Befehlsliste, alle 17 Typen (R3 Spur 2) |
+| `0B67` | 0x380 | Grafik: Bildschirmseiten, Seitenwechsel, Warten | ✅ Seiten und Warten (R3 Spur 2) |
 | `0B9F` | 0x8A0 | Handel: Ablauf und Regeln (Angebote, Warenpreise `DS:4898`) | ✅ Handel `0002` mit Regeln, Angeboten und Warenpreisen `06A0`/`078A` im Kern Bild für Bild (R3 Spur 1, R7 Spur 1) |
 | `0C29` | 0x14A0 | Handel: Bildschirm und Bedienung, bucht Bargeld/Vorräte | ✅ Handelsbildschirm und Bedienung im Kern Bild für Bild, Szene pixelgenau (R7 Spur 1) |
-| `0D73` | 0x8A0 | Systemschicht: Interrupts, Karten-/Tonerkennung, Speicher, Dateien | ⬜ |
-| `0DFD` | 0x340 | Programmstart: Schrift, Masken, Bilder, Texte laden; Code-Abfrage | 🟡 `000D`/`0239` mit Differenztest (R4 Spur 0); offen `0074`/`0132`/`0158` (Anzeige) |
+| `0D73` | 0x8A0 | Systemschicht: Interrupts, Karten-/Tonerkennung, Speicher, Dateien | 🟡 Rücklauf-Takt `00D3` und Maus `07E0` ✅; der Rest ist Host bzw. nicht portiert (Einstufung Abschlussprüfung P5) |
+| `0DFD` | 0x340 | Programmstart: Schrift, Masken, Bilder, Texte laden; Code-Abfrage | 🟡 `000D`/`0239` mit Differenztest (R4 Spur 0); `0074`/`0132` im Host; offen nur `0158` (Schriftsätze, Anzeige) |
 | `0E31` | 0x6D0 | Neue Partie: Land, Stationen, Startwerte | ✅ alle sieben Routinen mit Differenztest (R4 Spur 2) |
 | `0E9E` | 0x400 | Eingabe je Spieler nach Steuerungsart | ✅ Befehlsquelle im Kern, alle sechs Steuerungsarten (R4 Spur 3) |
 | `0EDE` | 0x23F0 | Roboterkampf: Ablauf, Bewegung, Treffer, Beute | ✅ alle 56 Routinen mit Differenztest: Kampf `0009`, Zug `016D`, Treffer `0BEF`, Kampfhilfen `1D67` (R11) |
@@ -80,15 +80,15 @@ die Zahlen „×n“ dort zählen nur Far-Aufrufe, Aufrufe innerhalb eines Segme
 | `1E7E` | 0xE50 | Roboterkampf: Kampffeld erzeugen (Raster `DS:48F4`) | ✅ alle 19 Routinen mit Differenztest: Kampffeld `0004` (R10) |
 | `1F63` | 0x1500 | Fat Mike und Wettbewerb nach dem Einkauf | ✅ `113E`, `104B` (R5 Spur 3), Fat Mike `000F` und Wettbewerb `0B03` im Kern Bild für Bild, Szene pixelgenau (R8 Spur 1) |
 | `20B3` | 0xD80 | Endprüfung, Abend- und Endbildschirme | ✅ Endprüfung `0005`, Endbild, Abend und Rangbild (26 Routinen) im Kern Bild für Bild, Szene pixelgenau (R9 Spur 1) |
-| `218B` | 0x1C0 | Musik über residenten Treiber (`int 64h`) | 🔍 Analyse `docs/analyse/TON.md` (R3 Spur 3) |
-| `21A7` | 0x80 | Toneffekt auslösen, Effektquelle wählen | 🔍 Analyse `docs/analyse/TON.md` (R3 Spur 3) |
-| `21AF` | 0x4E0 | Grafik: bewegte Objekte (8 Sätze ab `DS:330C`) | 🟢 bewegte Objekte (R3 Spur 2) |
-| `21FD` | 0x980 | Hilfen: Zufall ✅, Wetter `021F`, Warten, Paletten/Blenden, Seitenwechsel, Code-Abfrage `0687`, leere Marke `0977` | 🟡 Zufall ✅, Wetter `021F`, Paletten/Blenden `026C…04DA`, Seitenwechsel `051F` (R3); Code-Abfrage `0687` (R4 Spur 0); Warteschleife `0004` mit `060D`/`0665`/`0590` (R5 Spur 3) |
-| `2295` | 0xE0 | Zahl → Text, Einzelfarbe, Palette an die Karte | 🟢 portiert (R3 Spur 2) |
+| `218B` | 0x1C0 | Musik über residenten Treiber (`int 64h`) | ✅ Tonsteuerung im Kern, alle 5 Einsprünge mit Differenztest (M14; Analyse `docs/analyse/TON.md`) |
+| `21A7` | 0x80 | Toneffekt auslösen, Effektquelle wählen | ✅ alle 3 Einsprünge mit Differenztest (M14; Analyse `docs/analyse/TON.md`) |
+| `21AF` | 0x4E0 | Grafik: bewegte Objekte (8 Sätze ab `DS:330C`) | ✅ bewegte Objekte (R3 Spur 2) |
+| `21FD` | 0x980 | Hilfen: Zufall ✅, Wetter `021F`, Warten, Paletten/Blenden, Seitenwechsel, Code-Abfrage `0687`, leere Marke `0977` | ✅ Zufall, Wetter `021F`, Paletten/Blenden `026C…04DA`, Seitenwechsel `051F` (R3); Code-Abfrage `0687` (R4 Spur 0); Warteschleife `0004` mit `060D`/`0665`/`0590` (R5 Spur 3); die übrigen Einsprünge sind eingestuft (Abschlussprüfung P5) |
+| `2295` | 0xE0 | Zahl → Text, Einzelfarbe, Palette an die Karte | ✅ portiert (R3 Spur 2), Grenzfälle der Kopien in Kern (#404) |
 | `22A3` | 0x930 | Produktion (`0003`), Wochenschwund der Vorräte (`026B`), Erntedarstellung (`02D3`) (BESTAND B4) | ✅ Produktion `0003`, Schwund `026B` (R3 Spur 1); Ernte `02D3` mit allen Routinen im Kern und als Szene (R6 Spur 0) |
-| `2336` | 0x970 | Spielstand speichern/laden (`000A`, `0539`) | 🟢 |
-| `23CD` | 0x3F90 | Grafiktreiber in Assembler; portiert wird nur der VGA-Teil (Mode X), Objekte `06E9/071C`, Atlas `166A/3079` | ✅ VGA-Teil (29 Adressen mit Differenztest, Randfälle laut Gesamtreview R2 behoben, #59; #60 statisch nicht erreichbar, GRAFIK.md §8) |
-| `27C6` | 0x5B0 | Interrupt-Handler (Timer, Tastatur, DOS), Joystick, Farbregister | 🟡 Eingabe/Zeitgeber mit Differenztests, Host-Ersatz in `Traders.App` (R3 Spur 3) |
+| `2336` | 0x970 | Spielstand speichern/laden (`000A`, `0539`) | ✅ |
+| `23CD` | 0x3F90 | Grafiktreiber in Assembler; portiert wird nur der VGA-Teil (Mode X), Objekte `06E9/071C`, Atlas `3079` (`166A` nur für andere Karten, `[090E]` = 2/63h) | ✅ VGA-Teil (29 Adressen mit Differenztest, Randfälle laut Gesamtreview R2 behoben, #59; #60 statisch nicht erreichbar, GRAFIK.md §8) |
+| `27C6` | 0x5B0 | Interrupt-Handler (Timer, Tastatur, DOS), Joystick, Farbregister | ✅ Eingabe/Zeitgeber mit Differenztests, Host-Ersatz in `Traders.App` (R3 Spur 3); Joystick-Kalibrierung `00E6` im Host (#403); Vektor-/PIT-Verwaltung und DOS-Filter ersetzt der Host (eingestuft, Abschlussprüfung P5) |
 | `2821` | 0x2F0 | PP20-Entpacker (`PowerPacker` aus Formatwissen, ohne Differenztest) | 🟢 |
 | `2850` | 0x8A0 | PC-Lautsprecher-Effekte | – entfällt (nur VGA/AdLib) |
 | `28DA`, `28DB` | 0x10 | Segmentmarken der Laufzeit, kein Code | – |
@@ -644,6 +644,12 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `186C:01A9` | [186C_ressourcenlader.md](docs/routines/186C_ressourcenlader.md) | – | – | 🔍 |
 | `186C:021E` | [186C_ressourcenlader.md](docs/routines/186C_ressourcenlader.md) | – | – | 🔍 |
 | `186C:02C6` | [186C_ressourcenlader.md](docs/routines/186C_ressourcenlader.md) | – | – | 🔍 |
+| `186C:0516` | [186C_ressourcenlader.md](docs/routines/186C_ressourcenlader.md) | – | – | 🔍 |
+| `186C:0705` | [186C_ressourcenlader.md](docs/routines/186C_ressourcenlader.md) | – | – | 🔍 |
+| `186C:076E` | [186C_ressourcenlader.md](docs/routines/186C_ressourcenlader.md) | – | – | 🔍 |
+| `186C:07B4` | [186C_ressourcenlader.md](docs/routines/186C_ressourcenlader.md) | – | – | 🔍 |
+| `186C:0809` | [186C_ressourcenlader.md](docs/routines/186C_ressourcenlader.md) | – | – | 🔍 |
+| `186C:08D9` | [186C_ressourcenlader.md](docs/routines/186C_ressourcenlader.md) | – | – | 🔍 |
 | `186C:0997` | [186C_ressourcenlader.md](docs/routines/186C_ressourcenlader.md) | `src/Traders.Core/Startup/ImageTable.cs` | `ProgramStartDifferentialTests.cs` | ✅ |
 | `186C:0AB1` | [186C_ressourcenlader.md](docs/routines/186C_ressourcenlader.md) | – | – | 🔍 |
 | `186C:0B0A` | [186C_ressourcenlader.md](docs/routines/186C_ressourcenlader.md) | – | – | 🔍 |
@@ -709,11 +715,11 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `192D:17F9` | [192D_00C5_menueszene.md](docs/routines/192D_00C5_menueszene.md) | `src/Traders.Presentation/Menus/MenuScene.cs` | `MenuSceneDifferentialTests.cs` | ✅ |
 | `192D:1855` | [192D_00C5_menueszene.md](docs/routines/192D_00C5_menueszene.md) | `src/Traders.Presentation/Menus/MenuScene.cs` | `MenuSceneDifferentialTests.cs` | ✅ |
 | `192D:18B6` | [192D_0007_menues.md](docs/routines/192D_0007_menues.md) | `src/Traders.Core/Menus/MenuTexts.cs` | `MainMenuDifferentialTests.cs` | ✅ |
-| `192D:197F` | [192D_0007_menues.md](docs/routines/192D_0007_menues.md) | `src/Traders.Core/Menus/MainMenu.cs` | `MainMenuDifferentialTests.cs` | ✅ |
+| `192D:197F` | [192D_0007_menues.md](docs/routines/192D_0007_menues.md) | `src/Traders.Core/Menus/MainMenu.cs` | `HostCalibrationDifferentialTests.cs`, `MainMenuDifferentialTests.cs` | ✅ |
 | `192D:19A4` | [192D_00C5_menueszene.md](docs/routines/192D_00C5_menueszene.md) | `src/Traders.Presentation/Menus/MenuScene.cs` | `MenuSceneDifferentialTests.cs` | ✅ |
 | `192D:1A04` | [192D_0007_menues.md](docs/routines/192D_0007_menues.md) | `src/Traders.Core/Menus/MainMenu.cs` | `MainMenuDifferentialTests.cs`, `MenuFrameDifferentialTests.cs` | ✅ |
 | `192D:1B06` | [192D_00C5_menueszene.md](docs/routines/192D_00C5_menueszene.md) | `src/Traders.Presentation/Menus/MenuScene.cs` | `MenuSceneDifferentialTests.cs` | ✅ |
-| `192D:1B90` | [192D_00C5_menueszene.md](docs/routines/192D_00C5_menueszene.md) | `src/Traders.Core/Menus/MainMenu.cs`, `src/Traders.Presentation/Menus/MenuScene.cs` | `MainMenuDifferentialTests.cs`, `MenuSceneDifferentialTests.cs` | ✅ |
+| `192D:1B90` | [192D_00C5_menueszene.md](docs/routines/192D_00C5_menueszene.md) | `src/Traders.Core/Menus/MainMenu.cs`, `src/Traders.Presentation/Menus/MenuScene.cs` | `HostCalibrationDifferentialTests.cs`, `MainMenuDifferentialTests.cs`, `MenuSceneDifferentialTests.cs` | ✅ |
 | `1B03:0009` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Pixels.cs` | `HostPlantingFrameDifferentialTests.cs`, `StationsLockstepTests.cs`, `StationsSceneTests.cs` | ✅ |
 | `1B03:0079` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.cs` | `StationsDifferentialTests.cs` | ✅ |
 | `1B03:00D4` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs` | ✅ |
@@ -928,7 +934,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `21FD:0687` | [21FD_0687_codeabfrage.md](docs/routines/21FD_0687_codeabfrage.md) | `src/Traders.Core/Startup/CodeQuery.cs` | `ProgramStartDifferentialTests.cs` | ✅ |
 | `21FD:081D` | [21FD_0687_codeabfrage.md](docs/routines/21FD_0687_codeabfrage.md) | `src/Traders.Core/Startup/CodeQuery.cs` | `CodeQueryDifferentialTests.cs` | ✅ |
 | `21FD:08D3` | [21FD_0687_codeabfrage.md](docs/routines/21FD_0687_codeabfrage.md) | `src/Traders.Core/Startup/CodeQuery.cs` | `CodeQueryDifferentialTests.cs` | ✅ |
-| `2295:0001` | [2295_0001_zahl.md](docs/routines/2295_0001_zahl.md) | `src/Traders.Core/Ending/EndScreens.cs`, `src/Traders.Core/Events/IncidentTexts.cs`, `src/Traders.Core/Events/WeekIncidents.cs`, `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
+| `2295:0001` | [2295_0001_zahl.md](docs/routines/2295_0001_zahl.md) | `src/Traders.Core/Ending/EndScreens.cs`, `src/Traders.Core/Events/IncidentTexts.cs`, `src/Traders.Core/Events/WeekIncidents.cs`, `src/Traders.Vga/Layers/CommandList.cs` | `NumberTextCopiesDifferentialTests.cs`, `CommandListTests.cs` | ✅ |
 | `2295:0062` | [2295_0001_zahl.md](docs/routines/2295_0001_zahl.md) | `src/Traders.Core/Trade/Trade.cs`, `src/Traders.Vga/Layers/CommandList.cs` | `CommandListTests.cs` | ✅ |
 | `2295:006D` | [2295_006D_farbregister.md](docs/routines/2295_006D_farbregister.md) | `src/Traders.Vga/Layers/Palettes.cs` | `PaletteLayerTests.cs` | ✅ |
 | `2295:00C5` | [2295_006D_farbregister.md](docs/routines/2295_006D_farbregister.md) | `src/Traders.Vga/Layers/Palettes.cs` | `PaletteLayerTests.cs` | ✅ |
@@ -984,6 +990,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `27C6:0043` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | `src/Traders.App/Input/KeyStateTable.cs`, `src/Traders.Core/Phases/StepHandling.cs` | `HostInputDifferentialTests.cs` | ✅ |
 | `27C6:00AC` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | `src/Traders.App/Input/KeyStateTable.cs` | `HostInputDifferentialTests.cs` | ✅ |
 | `27C6:00D2` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | `src/Traders.Core/Ending/EndScreens.cs` | `WaitKeyDifferentialTests.cs` | ✅ |
+| `27C6:00E6` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | `src/Traders.App/ProgramHost.cs` | `HostCalibrationDifferentialTests.cs` | ✅ |
 | `27C6:0268` | [0E9E_000E_steuerung.md](docs/routines/0E9E_000E_steuerung.md) | `src/Traders.Core/Input/JoystickReader.cs` | `ControlReaderDifferentialTests.cs` | ✅ |
 | `27C6:037A` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | `src/Traders.App/Timing/HostClock.cs` | `HostTimerTests.cs` | ✅ |
 | `27C6:03C3` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | – | – | 🔍 |
@@ -1023,7 +1030,7 @@ Status: ✅ portiert mit eigenem Differenztest (`[DIFFERENTIAL]`) · 🟢 portie
 | `16D6` | 0xA10 | 12 | 12 | 12 | 12 |
 | `1777` | 0x540 | 4 | 4 | 4 | 4 |
 | `17CB` | 0xA10 | 9 | 9 | 9 | 9 |
-| `186C` | 0xC10 | 19 | 7 | 2 | 2 |
+| `186C` | 0xC10 | 19 | 13 | 2 | 2 |
 | `192D` | 0x1D60 | 74 | 55 | 55 | 55 |
 | `1B03` | 0x1650 | 44 | 44 | 44 | 44 |
 | `1C68` | 0x1870 | 40 | 41 | 41 | 41 |
@@ -1039,12 +1046,12 @@ Status: ✅ portiert mit eigenem Differenztest (`[DIFFERENTIAL]`) · 🟢 portie
 | `22A3` | 0x930 | 15 | 15 | 15 | 15 |
 | `2336` | 0x970 | 4 | 2 | 2 | 2 |
 | `23CD` | 0x3F90 | 25 | 30 | 30 | 30 |
-| `27C6` | 0x5B0 | 15 | 13 | 8 | 8 |
+| `27C6` | 0x5B0 | 15 | 14 | 9 | 9 |
 | `2821` | 0x2F0 | 1 | 0 | 0 | 0 |
 | `2850` | 0x8A0 | 1 | 0 | 0 | 0 |
 | `28DA` | 0x10 | 0 | 0 | 0 | 0 |
 | `28DB` | 0x10 | 0 | 0 | 0 | 0 |
-| **Summe** | **0x28DC0** | **891** | **859** | **848** | **848** |
+| **Summe** | **0x28DC0** | **891** | **866** | **849** | **849** |
 
 ### FXDRIVER.EXE (`[ORIGINAL-FX]`, Offset im entpackten Abbild)
 

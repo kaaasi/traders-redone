@@ -68,7 +68,7 @@ public sealed class MenuRunner
 }
 
 /// <summary>The key table DS:3D47 as the menus and the phase machine write it: 1 = held, 0 = released (scancodes 0…7Fh).</summary>
-// [APPROX] Written per frame from the host's held keys; the keyboard handler 27C6:037A itself is not ported (lane host).
+// [APPROX] Written per frame from the host's held keys; the keyboard handler 27C6:0043 is ported in the host (KeyStateTable.Receive), not run here.
 public static class KeyTable
 {
     public const int Length = 0x80;

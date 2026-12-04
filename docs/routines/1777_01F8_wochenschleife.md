@@ -91,7 +91,7 @@ Einsprünge von `1777` ✅; der Host spielt die Roboterphase).
   übersprungen. Marken sind leer und werden vom Kern selbst durchlaufen (`MarkerPassed`).
 - **Ausstiege:** A nach Aufruf 3, wenn `DS:3D55` ≠ 0 (Rückgabe 0); B nach Aufruf 19 genau bei `AL` = 1 (`cmp al,1`/`jnz`,
   Rückgabe 1). Wochenzähler nach Aufruf 30 mit 16-Bit-Überlauf (`inc word`).
-- **Tastentabelle:** `PhaseTick.HeldScancodes` setzt `DS:3D47`+Scancode auf 1/0 (`[APPROX]`, Tastaturhandler `27C6:037A` ist
+- **Tastentabelle:** `PhaseTick.HeldScancodes` setzt `DS:3D47`+Scancode auf 1/0 (`[APPROX]`, Tastaturhandler `27C6:0043` ist
   Spur `host`).
 - **Zufallszustand:** der Kern lädt `OriginalRandom` vor jedem Handleraufruf aus `DS:10D2` und schreibt ihn nur zurück, wenn
   gezogen wurde.

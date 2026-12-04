@@ -149,7 +149,7 @@ Befund [0E31_0003_neue_partie.md](../routines/0E31_0003_neue_partie.md), Differe
 | `48A2` | B | – | Obergrenze je Woche = min(30, F/2 + 6); Bedeutung offen (BESTAND B3) | W – `0609:1178`, Probe P3 |
 | `48F4` | B[9·26] | – | Produktionsergebnis je Feld (4–60), Zwischenspeicher; im Roboterkampf derselbe Puffer als Kampffeld B[26][26] bis `4B97` (`1E7E` u. a., Abschnitt „Runde 10, Spur `feld`“) | W – `22A3:0003`; S – `1E7E` |
 | `451E` / `4528` | W | – | Spielfeldursprung x = (320 − Spalten·32)/2, y = ((146 − Zeilen·22) − 14)/2 + 58 | G – `192D:0058`, Differenztest |
-| `117E` / `1180` | W | – | Tickzähler des Timer-Interrupts | G – `27C6:03C3` |
+| `117E` / `1180` | W | – | Tickzähler des Timer-Interrupts | G – `27C6:03E4` (zählt), `27C6:037A` (auf 0) |
 | `5330` / `5332` | W | – | Menü-Kopie von Spalten/Zeilen | G |
 | `3D47` | B[128] | – | Tastenzustand je Scancode (F1 = `3D82`, Enter = `3D63`) | G |
 | `37CC` | Far[304] | – | Textzeiger: Zeile *k* bei `37D0 + 4·k` | G – Ladecode `192D:18B6` |

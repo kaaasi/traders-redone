@@ -135,7 +135,7 @@ public sealed class PhaseMachine
         _currentFrame = -1;
     }
 
-    // [APPROX] Key table DS:3D47 + scancode: 1 = held, 0 = released. The keyboard handler 27C6:037A is not ported yet (lane host);
+    // [APPROX] Key table DS:3D47 + scancode: 1 = held, 0 = released. The keyboard handler 27C6:0043 runs in the host (KeyStateTable.Receive), not here;
     // the loop itself only tests DS:3D55 against zero.
     // Also used by the program machine (ProgramMachine.Advance), which passes frames to a nested phase machine without keys.
     internal static void WriteKeyTable(Dgroup state, IReadOnlyCollection<byte> held)

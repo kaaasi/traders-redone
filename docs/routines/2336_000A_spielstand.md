@@ -50,5 +50,5 @@ Zustand ↔ DS-Abbild `GameStateMapper.cs`.
     Rückgabe 1, Schleifenvariablen, keine Änderung an Zustandsfeldern.
   - Laden: alle gespeicherten Bytes, Schleifenvariablen und der von `192D:0058` neu berechnete
     Spielfeldursprung `DS:451E/4528` stimmen; sonst ändern sich nur Pufferzeiger `DS:57F8` und die
-    Timerzähler `DS:117E/1180` (int-8-Handler `27C6:03C3`).
+    Timerzähler `DS:117E/1180` (Zähler im int-8-Handler `27C6:03E4`, Nullsetzen in `27C6:037A`; `27C6:03C3` schaltet den Zeitgeber aus).
   - Laden einer 0x8FF-Byte-Datei: Rückgabe 0, kein gespeichertes Feld geändert.

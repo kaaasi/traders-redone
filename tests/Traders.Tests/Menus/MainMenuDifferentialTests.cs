@@ -87,6 +87,11 @@ public sealed class MainMenuDifferentialTests
                 MenuKeys.F4, MenuKeys.F5, MenuKeys.F6, MenuKeys.F6, MenuKeys.F6, MenuKeys.F6, MenuKeys.Left, MenuKeys.Left,
                 MenuKeys.Left, MenuKeys.Left, MenuKeys.Left, MenuKeys.Right, MenuKeys.Up, MenuKeys.Up, MenuKeys.Up, MenuKeys.Up,
                 MenuKeys.Down, MenuKeys.S, MenuKeys.S, MenuKeys.S, MenuKeys.Enter, MenuKeys.Enter), [], [], []),
+            // 192D:0D10 / 0D42 (#397): columns 4…9 and rows 3…6, every bound is hit and passed from both sides; the Draw events
+            // of the blocked presses are missing in both runs
+            ["settings-field-size-limits"] = _ => (KeyScript.Sequence(Start, Gap, Hold, [MenuKeys.F7, .. Rep(MenuKeys.Right, 6),
+                .. Rep(MenuKeys.Left, 7), .. Rep(MenuKeys.Up, 5), .. Rep(MenuKeys.Down, 6), MenuKeys.Enter, MenuKeys.Enter]),
+                [], [], []),
             ["settings-then-quit"] = _ => (KeyScript.Sequence(Start, Gap, Hold, MenuKeys.F7, MenuKeys.Right, MenuKeys.Down,
                 MenuKeys.Enter, MenuKeys.Q), [], [], []),
             ["disk-menu-continue"] = _ => (KeyScript.Sequence(Start, Gap, Hold, MenuKeys.F8, MenuKeys.S, MenuKeys.L, MenuKeys.L,
@@ -121,6 +126,8 @@ public sealed class MainMenuDifferentialTests
         };
 
     /// <summary>What a scenario must reach (guards the scripts; the values themselves are compared with the original).</summary>
+    private static byte[] Rep(byte key, int n) => [.. Enumerable.Repeat(key, n)];
+
     private static readonly Dictionary<string, (byte Al, byte Choice, int Calibrations)> Expected = new()
     {
         ["enter"] = (1, 1, 0),
@@ -131,6 +138,7 @@ public sealed class MainMenuDifferentialTests
         ["settings-new-game"] = (1, 1, 0),
         ["continue-keys-o"] = (1, 2, 0),
         ["settings-then-quit"] = (0, 0, 0),
+        ["settings-field-size-limits"] = (1, 1, 0),
     };
 
     [GameDataTheory]
