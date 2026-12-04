@@ -7,8 +7,9 @@
 #   - a file of the package carries a name from tools/originale/SHA256SUMS.* (original file names, case-insensitive),
 #   - a file has the extension .PP or .CMF, or is an archive (.zip, .7z, .rar, .tar, .tar.gz|xz|bz2, .tgz, .gz) or a disk image (.img, .ima, .adf),
 #   - the SHA-256 of any file equals a hash of tools/originale/SHA256SUMS.* (copy under another name),
-#   - OpenAL Soft is in the package (file name containing "openal" or "soft_oal", or a file containing OpenAL Soft's
-#     configuration variable ALSOFT_DRIVERS; the host plays its sound over SDL2, fix ton-sdl2, #379),
+#   - OpenAL Soft is in the package (file name containing "openal" or "soft_oal"; or a file containing the configuration variable
+#     ALSOFT_DRIVERS (uncompressed bundle) or the file name libopenal.so / openal32.dll / soft_oal.dll, which the bundle manifest of a
+#     compressed single file keeps in plain text; the host plays its sound over SDL2, fix ton-sdl2, #379),
 #   - the package tree is not the target tree of R12A-3 (user decision 03.12.2026): in the root directory only the host (Traders.exe for
 #     win-x64, traders for linux-x64) and LIESMICH.txt (future configuration files: add them to ROOT_FILES); folders only lizenzen/,
 #     gamedata/dos/ (only HIER-ORIGINALDATEIEN.txt) and spielstaende/ (shipped empty; the program writes the save game there); lizenzen/ only .txt/.md
@@ -78,10 +79,11 @@ while IFS= read -r -d '' f; do
     *.zip|*.7z|*.rar|*.tar|*.tar.gz|*.tar.xz|*.tar.bz2|*.tgz|*.gz|*.img|*.ima|*.adf) err "Archiv oder Diskettenabbild im Paket: $rel" ;;
   esac
   # OpenAL Soft (LGPL) is not shipped: the host plays over SDL2 (fix ton-sdl2, #379) - by name or, bundled into another
-  # file (single-file host), by its configuration variable ALSOFT_DRIVERS
+  # file (single-file host), by its configuration variable ALSOFT_DRIVERS (uncompressed bundle) or by the file name in the bundle
+  # manifest (stays plain text although EnableCompressionInSingleFile deflates the embedded libraries, where ALSOFT_DRIVERS is invisible)
   case "$lower" in
     *openal*|soft_oal*) err "OpenAL-Datei im Paket: $rel" ;;
-    *) if grep -a -q -F 'ALSOFT_DRIVERS' -- "$f"; then err "OpenAL Soft eingebettet in: $rel"; fi ;;
+    *) if grep -a -q -E 'ALSOFT_DRIVERS|libopenal\.so|openal32\.dll|soft_oal\.dll' -- "$f"; then err "OpenAL Soft eingebettet in: $rel"; fi ;;
   esac
   sum="$(sha256sum "$f" | awk '{print tolower($1)}')"
   if printf '%s\n' "$HASHES" | grep -Fxq -- "$sum"; then

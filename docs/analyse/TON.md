@@ -187,11 +187,13 @@ Nutzers im v0.9-Test.
 gleiches Format auf allen Plattformen); `SDL_QueueAudio` je Puffer, `SDL_GetQueuedAudioSize` für die wartenden Puffer. SDL2 wird
 dort gesucht, wo MonoGame es ausliefert (deps.json, Programmordner, `runtimes/<rid>/native`, System). `HostAudio`, `OplScheduler`
 und die Pufferung (3 × 1/60 s) sind unverändert. `MonoGame.Library.OpenAL` steht in `Traders.App.csproj` mit
-`ExcludeAssets="all"` (gleiche Version wie MonoGames Abhängigkeit); `tools/paket-pruefen.sh` meldet OpenAL im Paket rot (Dateiname
-oder eingebettete Kennung `ALSOFT_DRIVERS`).
+`ExcludeAssets="all"` (gleiche Version wie MonoGames Abhängigkeit); `tools/paket-pruefen.sh` meldet OpenAL im Paket rot (Dateiname,
+Kennung `ALSOFT_DRIVERS` im ungepackten Bündel, Dateiname `libopenal.so`/`openal32.dll`/`soft_oal.dll` im Bündel-Manifest). Die
+ausgelieferte Einzeldatei ist komprimiert (`EnableCompressionInSingleFile`): Die eingebetteten Bibliotheken sind dann gepackt, die
+Kennung `ALSOFT_DRIVERS` ist nicht sichtbar, nur die Dateinamen im Manifest bleiben im Klartext (R12-Review B-1).
 
 **Tests** (`tests/Traders.Tests/App/HostSoundSdlTests.cs`, SDL-Treiber „disk“ schreibt das Gerät in Echtzeit in eine Datei):
-Samples kommen bitgleich, in Reihenfolge, mono S16LE an; `HostAudio.Create` gibt OPL-Schreibungen über SDL2 als Ton aus; ohne
+Samples kommen bitgleich, in Reihenfolge, mono S16LE mit der angeforderten Rate (`Frequency` = `obtained.freq`) an; `HostAudio.Create` gibt OPL-Schreibungen über SDL2 als Ton aus; ohne
 Gerät stumm weiter. Vorher rot (Typ/Parameter fehlten); Rückmutationen Bytefolge vertauscht und Stereo → rot.
 
 **Abnahme (Teil 4, wie §6):** `ToneProbeRuns`, 100 s ab Marker gegen DOSBox – Port und Host (offline, simuliertes Gerät) erfüllen

@@ -52,6 +52,7 @@ public sealed class SdlPcmOutput : IPcmOutput
             throw new InvalidOperationException($"SDL_OpenAudioDevice: {error}");
         }
         SampleRate = sampleRate;
+        Frequency = obtained.Freq;
         Channels = obtained.Channels;
         Format = obtained.Format;
         Driver = Sdl.CurrentDriver();
@@ -59,6 +60,9 @@ public sealed class SdlPcmOutput : IPcmOutput
     }
 
     public int SampleRate { get; }
+
+    /// <summary>Sample rate of the device as opened (SDL converts if it differs from <see cref="SampleRate"/>; not allowed to here).</summary>
+    public int Frequency { get; }
 
     /// <summary>Channels of the device as opened (1: mono).</summary>
     public int Channels { get; }

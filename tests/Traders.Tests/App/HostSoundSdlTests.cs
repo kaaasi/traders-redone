@@ -42,7 +42,7 @@ public sealed class HostSoundSdlTests : IDisposable
 
     /// <summary>
     /// The device gets exactly the submitted samples in order (S16 little-endian, mono, 44.1 kHz, no conversion), drains its
-    /// queue in real time and reports the buffers still pending. Counter-check: a byte order or channel count other than
+    /// queue in real time and reports the buffers still pending. Counter-check: a byte order, channel count or rate other than
     /// the device's, or a dropped or repeated buffer, breaks the comparison.
     /// </summary>
     [Fact]
@@ -52,6 +52,7 @@ public sealed class HostSoundSdlTests : IDisposable
         using (var output = new SdlPcmOutput(Rate, device: _file, driver: "disk"))
         {
             Assert.Equal(Rate, output.SampleRate);
+            Assert.Equal(Rate, output.Frequency); // SDL_AudioSpec.freq as opened: a wrong rate would raise the pitch unnoticed
             Assert.Equal(1, output.Channels);
             Assert.Equal(0x8010, output.Format); // AUDIO_S16LSB
             Assert.Equal(0, output.PendingBuffers);
