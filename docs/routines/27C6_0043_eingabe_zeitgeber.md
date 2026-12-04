@@ -1,4 +1,4 @@
-# 27C6:0043 / 27C6:03E4 / 27C6:037A / 27C6:03C3 / 27C6:041B / 27C6:0000 / 27C6:0027 / 27C6:00AC / 27C6:00D2 / 27C6:0551 / 27C6:0576 – Tastatur, Zeitgeber, Vektoren
+# 27C6:0043 / 27C6:03E4 / 27C6:037A / 27C6:03C3 / 27C6:041B / 27C6:0000 / 27C6:0027 / 27C6:00AC / 27C6:00D2 / 27C6:0551 / 27C6:0576 / 27C6:00E6 – Tastatur, Zeitgeber, Vektoren
 
 - **Ladebild-Adresse:** Segment `27C6` (Dateioffset `0x2B260`, Länge `0x5B0`, Assembler, kein C-Rahmen). Unterbrechungsroutinen
   ohne eigenen Einsprung: Tastatur `27C6:0043` (IRQ 1, `int 9`), Zeitgeber `27C6:03E4` (IRQ 0, `int 8`), DOS-Filter `27C6:058B`
@@ -34,6 +34,13 @@
   201h (Mitte, dann zwei Ecken; Schrittweiten `DS:1166…117C`, je mindestens 1), `0268(n, Ziel)` liest Achsen als vorzeichen-
   behaftete Stufen nach `Ziel[0..1]` und Knöpfe in AX (Bit 0 = Knopf 1, Bit 1 = Knopf 2; Joystick 1 Bits 10h/20h, Joystick 2
   40h/80h von Port 201h). Ohne Kalibrierung (Schrittweite 0) endet die Zählschleife in `0268` nicht.
+  **Wartet jeder Schritt von `00E6`** über `0213` auf einen Knopf (Port 201h, Bits 4/5 bzw. 6/7 aktiv niedrig) oder Esc
+  (`DS:3D48`): Ohne Gerät liest Port 201h `FFh`, kein Knopf kommt, nur Esc beendet den Schritt – mit Rückgabe 1 (Kalibrierung
+  gescheitert), danach zeigt `192D:197F` das Steuerungsmenü erneut und der Joystick ist nicht gewählt. Host (#403, Entscheidung
+  Leitstelle F5): `SaveFileHost.CalibrationFailed` meldet in jedem Schritt Misserfolg (`[ORIGINAL] 27C6:00E6`, nur diese Rückgabe,
+  kein Port-Zugriff). Tests: `HostCalibrationDifferentialTests.cs` – `00E6` im RefEmu ohne Gerät mit Esc (AX = 1, alle sechs
+  Kombinationen von Joystick 1/2 und Schritt 0–2), ohne Esc und Knopf endet der Aufruf nicht; Hauptmenü mit Host gegen Original
+  (Joystick gewählt → Misserfolg → Menü erneut → anderes Gerät).
 - Übrige Einsprünge ohne Bezug zur Eingabe: `042E` (DAC-Register laden, aus `0D73`/`2295`), `048B`/`04CE` (Bytekopie über
   Segmentgrenzen rückwärts/vorwärts, `186C`), `0511` (AdLib-Register über Port `DS:2BE8`, `0D73`).
 
