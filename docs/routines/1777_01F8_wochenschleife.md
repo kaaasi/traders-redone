@@ -78,12 +78,14 @@ R3 Spur `takt` Teil 2: `src/Traders.Core/Phases/WeekLoop.cs` (die 30 Aufrufe als
 Teil 3: `WeekRuleSteps.cs` bindet die bildschirmlosen Schritte an die Regeln aus Spur `regeln` (`Traders.Core.Rules`):
 Aufruf 1 `1777:02DC`, 2 `0825:07C4`, 5 und 20 `0609:1178`, 12 `21FD:021F`, 13 `22A3:0003`, 14 `22A3:026B`, 27 `08CF:11D7`
 (Planschritte 1, 2, 5/16, 10, 11, 12, 21). Zufallsregeln ziehen aus dem `OriginalRandom` des Aufrufers, den die Maschine aus
-`DS:10D2` lädt und danach zurückschreibt; die übrigen 22 Aufrufe bleiben ausstehend.
+`DS:10D2` lädt und danach zurückschreibt. Die übrigen Aufrufe haben die späteren Spuren gebunden (Stand: `STATUS.md` §5, alle vier
+Einsprünge von `1777` ✅; der Host spielt die Roboterphase).
 
 - **Takt:** einzige Zeiteingabe ist `Advance(PhaseTick)` mit der Bildnummer des Hosts; jedes Bild wird genau einmal und der Reihe
   nach verarbeitet (Nachholen im Kern, alte Nummern ohne Wirkung). Ein laufender Bildschirmschritt bekommt je Bild einen `Tick`;
-  seine Zufallsziehungen in diesem Bild stehen im Ereignis `Frame` (F3 = A). `[APPROX]`: ein Takt = ein 70-Hz-Bild; das genaue
-  Verhältnis der Warteschleifen zum Bildwechsel wird mit den Szenen belegt.
+  seine Zufallsziehungen in diesem Bild stehen im Ereignis `Frame` (F3 = A). `[APPROX]`: ein Takt = ein 70-Hz-Bild; die Gleichung
+  ist durch die Bild-für-Bild-Differenztests der Schritte und Szenen (`*FrameDifferentialTests`) in allen portierten Phasen
+  bestätigt, eine eigene Messung der Warteschleifen gegen den Bildwechsel steht aus.
 - **Befehle:** `Submit(IPlayerCommand)`, übergeben an den laufenden Schritt mit dem nächsten Bild.
 - **Ausstehende Schritte:** Aufrufe ohne Handler blockieren die Maschine (`Blocked`, Ereignis `StepPending`); nichts wird
   übersprungen. Marken sind leer und werden vom Kern selbst durchlaufen (`MarkerPassed`).

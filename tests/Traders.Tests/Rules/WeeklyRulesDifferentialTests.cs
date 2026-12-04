@@ -128,6 +128,8 @@ public class WeeklyRulesDifferentialTests
         var ported = new Dgroup((byte[])input.Bytes.Clone());
         Assert.Throws<DivideByZeroException>(() => WeeklyPrices.Apply(ported));
         Assert.Equal(-80, ported.S16(L.ShopOil));
+        // R12P2-3 (#371): the whole data segment at the fault matches, not only the two values above
+        Assert.Equal(original.DataSegment.AsSpan(0, L.Size).ToArray(), ported.Bytes.AsSpan(0, L.Size).ToArray());
     }
 
     // Input check only (no expected value): would the oil divisor of the original be zero?

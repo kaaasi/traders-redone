@@ -68,4 +68,29 @@ public sealed class WeekReportSceneDifferentialTests
     [GameDataTheory]
     [MemberData(nameof(Scenarios))]
     public void Week_report_scene_matches_original(string scenario) => WeekReportSceneHarness.AssertSame(Table[scenario], scenario);
+
+    /// <summary>
+    /// R12P2-3 (#371): a richest wealth of about −239…−120 gives scale DS:1584 = 0; the original then ends in the divide error
+    /// (0000:5027, via 0825:0364/0560) and the port's scene throws <see cref="DivideByZeroException"/>. The faulting cash values are
+    /// found by running the original, never the port.
+    /// </summary>
+    [GameDataFact]
+    public void Scale_zero_ends_in_the_divide_error_in_both()
+    {
+        int faults = 0;
+        foreach (int cash in new[] { -480, -440, -300 }) // −480 and −440 reach scale 0 (found in the original), −300 does not
+        {
+            var script = new WeekReportSceneHarness.Script(0, new KeyScript(),
+                [.. Enumerable.Range(0, DgroupLayout.PlayerCount).SelectMany(p => Dword(DgroupLayout.Cash + 4 * p, cash))]);
+            bool originalFaulted = false;
+            try { WeekReportSceneHarness.RunOriginal(script, -1, out _); }
+            // this harness has a DOS stub vector: the original stops in the stub (E000:xxxx) instead of returning
+            catch (Exception e) when (e.Message.Contains("did not return", StringComparison.Ordinal) && e.Message.Contains(" E000:", StringComparison.Ordinal)
+                                      || e.Message.Contains("Divide error", StringComparison.Ordinal)) { originalFaulted = true; }
+            if (!originalFaulted) continue;
+            faults++;
+            Assert.Throws<DivideByZeroException>(() => WeekReportSceneHarness.RunPort(script, -1, out _));
+        }
+        Assert.True(faults > 0, "no cash value reached scale 0 in the original");
+    }
 }

@@ -139,6 +139,33 @@ public class TradeRulesDifferentialTests
         Assert.InRange(faults, 1, Cases / 50);
     }
 
+    // [DIFFERENTIAL] 0B9F:024A
+    [GameDataFact]
+    public void Length_of_the_bidding_rounds_toward_zero_with_negative_stocks_and_divisors()
+    {
+        // R12P3-1 (#375): cwd/idiv truncates toward zero; fixed cases with a negative stock and a negative divisor (IQ <= -4),
+        // the other sellers' stocks chosen so that the sum stays inside 15 … 120 and the rounding decides the result.
+        var r = new Inputs(0x124A);
+        short[] small = [-1, -15, -16, -14, -4, -5, -6, 1, short.MinValue, short.MinValue + 1];
+        short[] iqs = [0, 3, -4, -5, -6, -10];
+        int n = 0;
+        foreach (short iq in iqs)
+            foreach (short stock in small)
+                foreach (short big in new short[] { 300, -300, 990 })
+                {
+                    var d = State(r);
+                    d.Set(T.Ware, (short)(n % 4));
+                    d.Set(L.ComputerIq, iq);
+                    for (int p = 0; p < 4; p++)
+                    {
+                        d.Set(T.Role + p, T.Seller);
+                        d.Set(L.Stock + 8 * p + 2 * (n % 4), p == 0 ? big : p == 1 ? stock : (short)0);
+                    }
+                    H.AssertSame(d, 0x0B9F, 0x024A, (p, _) => R.BiddingLength(p), $"iq {iq} stock {stock} big {big}", mask: 0xFFFF);
+                    n++;
+                }
+    }
+
     // [DIFFERENTIAL] 0B9F:02BE
     [GameDataFact]
     public void Buyers_at_the_top() =>
