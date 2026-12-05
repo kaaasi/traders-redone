@@ -17,8 +17,8 @@
   (`27C6:04CE`), `23CD:3079` (Atlas), Tandy `23CD:166A`; zuletzt `21AF:000D`.
 - `0AB1`/`0B0A`: `open` (8001h bzw. 4001h), `0D73:059A` lesen bzw. schreiben, `close`; Rückgabe die Länge.
 - **Verwaltung des Bildcaches (Host-ersetzt, Stufe S: Disassemblierung gelesen, kein Differenztest):** Tabelle `DS:4C04`, 25 Einträge
-  zu je 0Bh Byte, Ende bei Byte FFh (+2 Bildnummer, +3 Größe, +7 Heap-Adresse). `0516(far)` normalisiert einen Zeiger (Offset 1…16,
-  der Rest ins Segment). `0705(n)` bildet aus dem Heap-Zeiger `DS:5328` plus den Größen der Einträge mit Nummer ≥ n einen Far-Zeiger.
+  zu je 0Bh Byte, Ende bei Byte FFh in +0 (+0 Bildnummer, +2 Klasse aus Byte +9 des Bildsatzes, +3 Größe, +7 Heap-Adresse). `0516(far)` normalisiert einen Zeiger (Offset 1…16,
+  der Rest ins Segment). `0705(n)` bildet aus dem Heap-Zeiger `DS:5328` plus den Größen der Einträge mit Klasse ≥ n einen Far-Zeiger (Abbruch beim ersten Eintrag mit Klasse < n oder bei der Endmarke).
   `076E(long)` liefert den Index des ersten Eintrags, dessen Heap-Adresse nicht unter dem Argument liegt. `07B4(n, long)` schafft über
   `0809` Platz für `long` Byte ab Eintrag n und schiebt die Tabelleneinträge n…23 um einen Platz nach hinten. `0809(n, long)` verschiebt
   die Heap-Daten dieser Einträge rückwärts über `27C6:048B` um `long` Byte nach oben (Eintrag entfällt, wenn die Heap-Grenze

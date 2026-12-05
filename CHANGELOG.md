@@ -1,5 +1,14 @@
 # Zwischenstände
 
+## Runde 12 – v0.9 zum Nutzertest (03.–05.12.2026) · letzter Code `bc36bae`, Abschluss nach Gesamtreview „Ja“ · Version 0.9.0
+
+- Prozess: Plan (PR #363, Plan-Review „Nein“ R12P-1–9 eingearbeitet), Nachtrag (PR #382).
+- Spur 2 `auslieferung` (PR #366): Version 0.9.0, Release-Workflow (Tag `v0.9`), Paketprüfung, `LIESMICH.txt`, Issue-Vorlage „Testbefund v0.9“; #341, #342.
+- Spur 0 `ton` (PR #365): Ursache der Ton-Abweichungen belegt (Neuanschläge eines Ticks auf einer Samplestelle verloren; RefEmu = DOSBox) und behoben; #285–#287.
+- Spur 1 `kampfbild` (PR #367): alle 14 Zufallsstellen des Kampfes Bild für Bild; Kampfende `37C7` im Spiel; #357, #359, #360.
+- Fixläufe: Lizenztexte und Workflow (#378), Paketaufbau als Einzeldatei mit `lizenzen/`, `gamedata/dos/`, `spielstaende/` (#386), Tonausgabe über SDL2 statt OpenAL Soft (#384), Sammel-P3 aus der Abschlussprüfung (#390, #394, #408) mit #369 (Wunschart ohne Vorzeichen) und #403 (Joystick-Kalibrierung ohne Gerät wie im Original), Infrastruktur (#407: CI-Zeitgrenze 90 min, Release nur von `main`, festgeschriebene Paketversionen).
+- Abschlussprüfung P1–P5 „Ja“; Gesamtreview (Codex, zwei Teile) „Ja“: kein Produktfehler; P3 → #411. **M14 ✅**, v0.9 auslieferungsbereit.
+
 ## Runde 11 – Roboterkampf mit KI, Nachlauf, Einbindung (01.–03.12.2026) · letzter Code `5c83d91`, Abschluss nach Gesamtreview „Ja“
 
 - Prozess: Plan (PR #331, Plan-Review „Nein“ R11PL-1–6 eingearbeitet).
