@@ -23,8 +23,8 @@ Stand: 03.12.2026 · Runde 11 (Roboterkampf, M12) abgeschlossen ([archiv/runde-1
 | M11 | Wochenbilanz & Einkauf | ✅ | Wochenbilanz `0825:000A` mit Szene (R5); Einkauf `08CF:0004` (41 Routinen) im Kern Bild für Bild, Szene pixelgenau (R8 Spur 2), Aufruf 29 eingebunden; Host spielt Woche für Woche (Roboterphase übersprungen). Gesamtreview R8 „Ja“ |
 | M12 | Roboterkampf | ✅ | Aufruf 18 `1C68:000B` vollständig im Kern Bild für Bild gleich dem RefEmu: Kauf mit KI, Kampffeld, Aufstellung (R10), Kampf `0EDE:0009` mit Kampf-KI `150F`, Zug, Treffer, Nachlauf `0535:06CE`, Szenen pixelgenau (R11); Host spielt die Roboterphase standardmäßig original (`--ohne-roboter` als Abweichung); Gesamtpartie mit Roboterkampf bis zum Programmende. Gesamtreview R11 „Ja“ |
 | M13 | Ende / Rang | ✅ | Endprüfung `20B3:0005` vollständig: Endbild, Abend und Rangbild (26 Routinen) im Kern Bild für Bild, Szene pixelgenau (R9 Spur 1); in Aufruf 19 und Host eingebunden, Gesamtpartie bis zum Ende gegen den RefEmu (Spur 0); Rückkehr ins Hauptmenü als Host-Abweichung (F3 = B). Gesamtreview R9 „Ja“ |
-| M14 | Ton | 🟡 | Tonsteuerung `218B`/`21A7` im Kern, Effektmaschine `0000:06FE`–`15B1` (R9 Spur 2), CMF-Wiedergabe nach `FXDRIVER` mit eigenem LZEXE-Entpacker (Spur 3), OPL2-Synthese nach ymfm (F1 = B) und Tonausgabe (Spur 4); im Host eingebunden, Tonbefehle und OPL-Folge der Gesamtpartie gleich dem RefEmu (Spur 0). Offen: Hörvergleich mit dem Video (Nutzer) |
-| M15 | Gesamtpartie = v1.0 | 🟡 | Gesamtpartie **mit Roboterkampf** erreicht (R11): Host spielt vom Hauptmenü bis zum Ende Bild für Bild und mit Ton gleich dem Original, Roboterphase standardmäßig original. Weg zu v1.0 (Nutzer 03.12.2026): zuerst v0.9 ohne bekannte Fehler (Ton-Befunde #285–#287, Testlücke #360, Abschlussprüfung) zum Test durch den Nutzer, dann seine Fehlermeldungen lösen und aufräumen |
+| M14 | Ton | ✅ | Tonsteuerung `218B`/`21A7` im Kern, Effektmaschine `0000:06FE`–`15B1` (R9 Spur 2), CMF-Wiedergabe nach `FXDRIVER` mit eigenem LZEXE-Entpacker (Spur 3), OPL2-Synthese nach ymfm (F1 = B) und Tonausgabe (Spur 4); im Host eingebunden, Tonbefehle und OPL-Folge der Gesamtpartie gleich dem RefEmu (Spur 0). Ursache der Hörabweichung (Neuanschläge je Tick) belegt und behoben (R12 #365), Ausgabe über SDL2 (#384), Messung gegen die DOSBox-Aufnahme in allen Grenzen; Hörurteil im v0.9-Test des Nutzers |
+| M15 | Gesamtpartie = v1.0 | 🟡 | Gesamtpartie **mit Roboterkampf** erreicht (R11): Host spielt vom Hauptmenü bis zum Ende Bild für Bild und mit Ton gleich dem Original, Roboterphase standardmäßig original. Weg zu v1.0 (Nutzer 03.12.2026): v0.9 ohne bekannte Fehler (R12: Ton, Testlücken, Abschlussprüfung P1–P5, Gesamtreview „Ja“) zum Test durch den Nutzer; danach seine Fehlermeldungen lösen und aufräumen |
 | E1–E7 | Erweiterungen | ⬜ | nach v1.0, siehe Plan |
 
 ## 2. Ressourcen
@@ -36,7 +36,7 @@ Stand: 03.12.2026 · Runde 11 (Roboterkampf, M12) abgeschlossen ([archiv/runde-1
 | `FONTS.PP` | 2 Schriften (16×12, 16×5) | `FontSet` | ja (Breiten aus Code offen) | 🟢 |
 | `MASKS.PP` | 1-Bit-Masken 320×200 | `MaskImage` | ja (Zuordnung aus Code offen) | 🟢 |
 | `ENGLISCH.TXT` | 303 Spieltexte | `TextTable` | ja | 🟢 |
-| `*.CMF` (3) | Musik, eigenes Format „A.H.“ | `MusicModule` (Kopf), Wiedergabe über `FxMusicDriver` | ja: Wiedergabe nach dem Treiber, Tonfolge gleich dem RefEmu | ✅ Hörvergleich mit dem Video offen (M14) |
+| `*.CMF` (3) | Musik, eigenes Format „A.H.“ | `MusicModule` (Kopf), Wiedergabe über `FxMusicDriver` | ja: Wiedergabe nach dem Treiber, Tonfolge gleich dem RefEmu | ✅ Messung gegen DOSBox in den Grenzen (R12); Hörurteil im v0.9-Test |
 | `FXDRIVER.EXE` | Ton-Treiber (Linel), `int 64h` | `FxDriverImage` (LZEXE-Entpacker), `FxMusicDriver` | ja: alle 38 Offsets mit Differenztest | ✅ |
 
 ## 3. Originalmodule (Codesegmente in T.EXE)
@@ -88,7 +88,7 @@ die Zahlen „×n“ dort zählen nur Far-Aufrufe, Aufrufe innerhalb eines Segme
 | `22A3` | 0x930 | Produktion (`0003`), Wochenschwund der Vorräte (`026B`), Erntedarstellung (`02D3`) (BESTAND B4) | ✅ Produktion `0003`, Schwund `026B` (R3 Spur 1); Ernte `02D3` mit allen Routinen im Kern und als Szene (R6 Spur 0) |
 | `2336` | 0x970 | Spielstand speichern/laden (`000A`, `0539`) | ✅ |
 | `23CD` | 0x3F90 | Grafiktreiber in Assembler; portiert wird nur der VGA-Teil (Mode X), Objekte `06E9/071C`, Atlas `3079` (`166A` nur für andere Karten, `[090E]` = 2/63h) | ✅ VGA-Teil (29 Adressen mit Differenztest, Randfälle laut Gesamtreview R2 behoben, #59; #60 statisch nicht erreichbar, GRAFIK.md §8) |
-| `27C6` | 0x5B0 | Interrupt-Handler (Timer, Tastatur, DOS), Joystick, Farbregister | ✅ Eingabe/Zeitgeber mit Differenztests, Host-Ersatz in `Traders.App` (R3 Spur 3); Joystick-Kalibrierung `00E6` im Host (#403); Vektor-/PIT-Verwaltung und DOS-Filter ersetzt der Host (eingestuft, Abschlussprüfung P5) |
+| `27C6` | 0x5B0 | Interrupt-Handler (Timer, Tastatur, DOS), Joystick, Farbregister | 🟡 Eingabe/Zeitgeber mit Differenztests, Host-Ersatz in `Traders.App` (R3 Spur 3); Joystick-Kalibrierung `00E6` im Host (#403); Vektor-/PIT-Verwaltung und DOS-Filter ersetzt der Host (eingestuft, Abschlussprüfung P5) |
 | `2821` | 0x2F0 | PP20-Entpacker (`PowerPacker` aus Formatwissen, ohne Differenztest) | 🟢 |
 | `2850` | 0x8A0 | PC-Lautsprecher-Effekte | – entfällt (nur VGA/AdLib) |
 | `28DA`, `28DB` | 0x10 | Segmentmarken der Laufzeit, kein Code | – |
