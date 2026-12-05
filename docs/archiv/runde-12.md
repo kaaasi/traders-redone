@@ -241,7 +241,8 @@ Delta-Prüfung Leitstelle (nur Plantext). Actions-Kontingent: Nutzer prüft (R12
   Benutzerordner ohne Schreibrecht, `27C6` in `STATUS.md` 🟡 wie `0D73` (R12S3C-3).
 - Ergebnis: **M14 ✅** (Ursache der Ton-Abweichungen belegt und behoben, Messung gegen die DOSBox-Aufnahme in allen Grenzen;
   Hörurteil im v0.9-Test), **v0.9 auslieferungsbereit** (Release mit Tag `v0.9` nach Freigabe des Nutzers). Offen: #262, #411
-  (Aufräumen vor v1.0); Hörurteil und Windows-Start der Einzeldatei im Nutzertest.
+  (Aufräumen vor v1.0); A059 (V, Lage der Warteschleifen zum Bildwechsel, Messung vor v1.0); Hörurteil und Windows-Start der
+  Einzeldatei im Nutzertest.
 - Erfahrungen: Die Abschlussprüfung in fünf Opus-Teilen fand keinen schweren Fehler, aber viele kleine Lücken; Sammel-Fixläufe
   (Sonnet) je Welle hielten den Takt. Erstreviews mit Sonnet reichten für Fixläufe. Fixläufe, die dieselben Dateien berühren
   (Paket, Workflow, Host-Start), brauchen eine feste Integrationsfolge im Plan-Nachtrag. Der Codex-Gesamtreview brauchte zwei
