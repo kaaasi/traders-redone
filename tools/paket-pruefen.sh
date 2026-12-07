@@ -2,6 +2,14 @@
 # Checks a release package (zip or directory) of the host - locally and in .github/workflows/auslieferung.yml (R12 spur auslieferung).
 #
 #   tools/paket-pruefen.sh <zip|directory> [win-x64|linux-x64]
+#   tools/paket-pruefen.sh --assets <file name>...      (release asset list, see below)
+#
+# Release scope (user decision 05.12.2026, #416): the release ships win-x64 only. The linux-x64 package is still built and checked in
+# the pull_request run of auslieferung.yml (start check, counter-checks), but never uploaded; the check of the platform argument below
+# therefore stays for both platforms.
+#
+# --assets: fails (exit code 1) unless the names are exactly one *win-x64*.zip and SHA256SUMS.txt (a linux-x64 ZIP or any other file in
+# the asset list is an error). Only file names are looked at; used by the release job and its counter-checks.
 #
 # Fails (exit code 1) if
 #   - a file of the package carries a name from tools/originale/SHA256SUMS.* (original file names, case-insensitive),
@@ -19,6 +27,22 @@
 #     texts (see LICENSE_FILES) and the host (without the second argument the platform follows from the presence of one of the two).
 # Exit code 2: wrong call or unreadable package. The original files themselves are never part of the package (AGENTS.md section 2).
 set -uo pipefail
+
+if [ "${1:-}" = "--assets" ]; then
+  shift
+  zips=0; sums=0; bad=0
+  for f in "$@"; do
+    case "$f" in
+      SHA256SUMS.txt) sums=$((sums + 1)) ;;
+      *win-x64*.zip) case "$f" in *linux*) echo "FEHLER: Linux-Asset in der Release-Liste: $f" >&2; bad=1 ;; *) zips=$((zips + 1)) ;; esac ;;
+      *) echo "FEHLER: Unerlaubtes Release-Asset: $f" >&2; bad=1 ;;
+    esac
+  done
+  [ "$zips" -eq 1 ] || { echo "FEHLER: erwartet genau ein win-x64-ZIP, gefunden: $zips" >&2; bad=1; }
+  [ "$sums" -eq 1 ] || { echo "FEHLER: erwartet genau eine SHA256SUMS.txt, gefunden: $sums" >&2; bad=1; }
+  [ "$bad" -eq 0 ] && echo "Release-Assets erlaubt: $*"
+  exit "$bad"
+fi
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then

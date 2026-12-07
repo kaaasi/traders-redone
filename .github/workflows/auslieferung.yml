@@ -1,8 +1,10 @@
-# Release package of the host (R12 spur auslieferung): self-contained builds for win-x64 and linux-x64 without original files,
-# checked by tools/paket-pruefen.sh. Triggers:
-#   - pull_request (path filter: this file, packaging/**, tools/paket-pruefen.sh, the host project): build and check only, ZIPs as artifact
-#   - workflow_dispatch (only from main; inputs ref, tag, prerelease, loeschen): additionally a GitHub release with tag `tag` and
-#     the ZIPs as assets, or with `loeschen` removal of that release and its tag (Claude sessions cannot delete refs).
+# Release package of the host (R12 spur auslieferung): self-contained build for win-x64 without original files, checked by
+# tools/paket-pruefen.sh. The release ships win-x64 only (user decision 05.12.2026, #416). Triggers:
+#   - pull_request (path filter: this file, packaging/**, tools/paket-pruefen.sh, the host project): build and check win-x64 and, as a
+#     pure check build, linux-x64 (start check in Claude sessions, counter-checks); ZIPs as artifact, linux-x64 never reaches a release
+#   - workflow_dispatch (only from main; inputs ref, tag, prerelease, loeschen): builds win-x64 only, additionally a GitHub release with
+#     tag `tag` and the win-x64 ZIP plus SHA256SUMS.txt as assets (asset list checked by `paket-pruefen.sh --assets`), or with
+#     `loeschen` removal of that release and its tag (Claude sessions cannot delete refs).
 # Tags: only v0.9 and the probe tags v0.9-probe<n> (exception to "no tags", AGENTS.md section 6). Rights: contents: write only in
 # the release and delete jobs. Inputs are passed through env, never interpolated into scripts.
 name: Auslieferung
@@ -102,7 +104,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        rid: [win-x64, linux-x64]
+        # linux-x64 only in the pull_request run (check build, never released); a release build is win-x64 only
+        rid: ${{ fromJSON(github.event_name == 'pull_request' && '["win-x64","linux-x64"]' || '["win-x64"]') }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -282,6 +285,25 @@ jobs:
               || { cat gegenprobe.log >&2; echo "Gegenprobe $CASE: falsche Meldung (erwartet: $EXPECT)" >&2; exit 1; }
             echo "Gegenprobe $CASE erwartungsgemäß rot"
           done
+      - name: 'Counter-check: the release asset list turns red for a linux-x64 ZIP, a stray file, a missing or doubled ZIP'
+        if: matrix.rid == 'win-x64'
+        run: |
+          set -euo pipefail
+          bash tools/paket-pruefen.sh --assets "traders-redone-0.9.0-win-x64.zip" SHA256SUMS.txt
+          # `if !` keeps set -e out of the way; every list below must be refused
+          for LIST in \
+            "traders-redone-0.9.0-win-x64.zip traders-redone-0.9.0-linux-x64.zip SHA256SUMS.txt" \
+            "traders-redone-0.9.0-linux-x64.zip SHA256SUMS.txt" \
+            "traders-redone-0.9.0-win-x64.zip" \
+            "traders-redone-0.9.0-win-x64.zip SHA256SUMS.txt Fremd.txt" \
+            "traders-redone-0.9.0-win-x64.zip traders-redone-0.9.1-win-x64.zip SHA256SUMS.txt"; do
+            # shellcheck disable=SC2086
+            if bash tools/paket-pruefen.sh --assets $LIST 2>/dev/null; then
+              echo "Gegenprobe Asset-Liste blieb grün: $LIST" >&2
+              exit 1
+            fi
+            echo "Gegenprobe Asset-Liste erwartungsgemäß rot: $LIST"
+          done
       - name: 'Start check (linux-x64): single file, --version, native libraries unpacked, windowless run'
         if: matrix.rid == 'linux-x64'
         run: |
@@ -321,6 +343,7 @@ jobs:
       - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           path: assets
+          pattern: '*-win-x64'   # only the win-x64 ZIP; a linux-x64 artifact would not be fetched (and is refused below anyway)
           merge-multiple: true
       - name: Create release
         env:
@@ -331,10 +354,13 @@ jobs:
         run: |
           set -euo pipefail
           [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "Checkout weicht vom Ziel-SHA ab" >&2; exit 1; }
-          (cd assets && sha256sum *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          (cd assets && sha256sum *win-x64*.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          # release scope: exactly the win-x64 ZIP and SHA256SUMS.txt; red for anything else (linux-x64 ZIP among them)
+          mapfile -t ASSETS < <(cd assets && find . -type f -printf '%f\n' | sort)
+          bash tools/paket-pruefen.sh --assets "${ASSETS[@]}"
           FLAG=""; [ "$PRERELEASE" = "true" ] && FLAG="--prerelease"
           NOTES="Traders Redone $TAG - Testversion. Enthält keine Originaldateien; Anleitung in LIESMICH.txt im ZIP. Fehler bitte als Issue mit der Vorlage Testbefund v0.9 melden. Gebaut aus $SHA."
-          gh release create "$TAG" assets/*.zip assets/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$SHA" \
+          gh release create "$TAG" assets/*-win-x64.zip assets/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$SHA" \
             --title "Traders Redone $TAG" --notes "$NOTES" $FLAG
 
   loeschen:
