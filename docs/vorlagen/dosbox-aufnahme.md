@@ -17,6 +17,17 @@ A059: Lage der Warteschleifen zum Bildwechsel). Angelegt von der Leitstelle R12 
 
 ## Umgebung
 
+Die Sitzung besorgt und richtet alle Werkzeuge **selbst** ein (Nutzer 07.12.2026). Vorgaben:
+
+- **Nur offizielle Quellen:** DOSBox 0.74-3 von dosbox.com bzw. dem SourceForge-Projekt `dosbox`; Python von python.org bzw.
+  `winget` (`Python.Python.3.x`); `ffmpeg` über `winget` (`Gyan.FFmpeg`) oder das Release-ZIP von gyan.dev; Git und GitHub CLI über
+  `winget` (`Git.Git`, `GitHub.cli`), falls nicht vorhanden. Keine anderen Spiegel, keine inoffiziellen Builds.
+- **Möglichst ohne Administratorrechte:** `winget … --scope user` bzw. portable Fassungen im Arbeitsordner (DOSBox-Installer mit
+  `/S /D=<arbeitsordner>\dosbox`). Braucht ein Schritt Adminrechte oder eine Bestätigung des Nutzers (UAC), anhalten und den Nutzer im
+  Chat fragen, nicht umgehen.
+- Prüfsumme (SHA-256) jeder heruntergeladenen Datei festhalten; Version und Quelle aller Werkzeuge in `tools/dosbox/README.md`.
+- Vorhandene Installationen des Nutzers nicht ändern oder entfernen; nur Ergänzungen im Benutzerkontext bzw. im Arbeitsordner.
+
 1. Repos klonen: `kaaasi/traders-redone` (Vorlagen, `tools/`), `kaaasi/traders-referenz` (`original/dos/`, `audio/README.md`).
    Prüfsummen der Originale: `tools/originale/SHA256SUMS.dos` im Code-Repo.
 2. **DOSBox 0.74-3** (gleiche Version wie die Aufnahme vom 28.11.2026). Konfiguration als `tools/dosbox/traders-aufnahme.conf`:
