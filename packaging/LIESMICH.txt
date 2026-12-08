@@ -12,7 +12,7 @@ aus Ihrer eigenen Kopie der DOS-Fassung stammen.
 1. Entpacken und Starten
 ------------------------
 - Das ZIP in einen beliebigen Ordner entpacken (keine Installation nötig; .NET ist enthalten). Aufbau des Ordners:
-    Traders.exe (Linux: traders)   das Programm, eine einzige Datei
+    Traders.exe                    das Programm, eine einzige Datei
     LIESMICH.txt                   diese Anleitung
     lizenzen/                      Lizenztexte (LIZENZEN.txt, THIRD_PARTY.md, ein Text je Fremdkomponente, dotnet/)
     gamedata/dos/                  hierhin die Originaldateien (siehe HIER-ORIGINALDATEIEN.txt)
@@ -20,11 +20,10 @@ aus Ihrer eigenen Kopie der DOS-Fassung stammen.
 - Originaldateien: den Inhalt des DOS-Ordners des Spiels (T.EXE, FXDRIVER.EXE, die *.PP- und *.CMF-Dateien und ENGLISCH.TXT)
   in den Ordner gamedata/dos/ kopieren. Danach genügt ein Doppelklick auf das Programm.
 - Windows:  Traders.exe   (Doppelklick, oder  Traders.exe <Ordner-mit-den-Originaldateien>)
-- Linux:    ./traders     (oder  ./traders <Ordner-mit-den-Originaldateien>; falls nötig zuvor: chmod +x traders)
 - Ohne Angabe sucht das Programm "gamedata/dos" zuerst im Ordner des Programms und darüber, dann im aktuellen Arbeitsordner und
   darüber; findet es nichts, zeigt es nur Farbbalken.
 - Das Programm ist eine einzelne Datei und entpackt beim ersten Start seine Bibliotheken (SDL2) in einen Ordner des
-  Benutzers (Windows: %TEMP%\.net, Linux: ~/.net); der erste Start dauert deshalb etwas länger.
+  Benutzers (%TEMP%\.net); der erste Start dauert deshalb etwas länger.
 - Das Programm benötigt eine Grafikausgabe mit OpenGL (Fenster) und ein Audiogerät (Ausgabe über SDL 2). Es ändert nichts am
   Originalordner; Spielstände legt es in einem eigenen Ordner ab (Abschnitt 4).
 
@@ -56,7 +55,7 @@ Beispiel:  Traders.exe D:\Spiele\Traders\DOS --scale 4 --aspect
 -------------
 Die Spielstanddatei heißt SAVEGAME.DAT und liegt im Ordner spielstaende/ neben dem Programm (der Ordner wird bei Bedarf
 angelegt). Ist er nicht beschreibbar (z. B. Paket in einem geschützten Ordner), speichert das Programm stattdessen im
-Benutzerordner: Windows %LOCALAPPDATA%\TradersRedone\spielstaende, Linux ~/.local/share/TradersRedone/spielstaende. Beim Laden
+Benutzerordner: %LOCALAPPDATA%\TradersRedone\spielstaende. Beim Laden
 gilt die jüngere der beiden Dateien. Liegt in beiden keine, liest das Programm eine ältere SAVEGAME.DAT aus dem Ordner der
 Originaldateien (nur lesen, sie bleibt unverändert). Das Format entspricht dem Original. Sichern Sie die Datei, wenn Sie einen
 Fehler mit Spielstand melden (Abschnitt 5).
@@ -66,7 +65,7 @@ Fehler mit Spielstand melden (Abschnitt 5).
 ----------------
 Bitte über ein Issue im Repository https://github.com/kaaasi/traders-redone/issues mit der Vorlage "Testbefund v0.9"
 (Label v0.9-test). Bitte angeben:
-- Version (traders --version) und Betriebssystem
+- Version (Traders.exe --version) und Betriebssystem
 - Woche und Phase (z. B. Woche 5, Handel)
 - Schritte bis zum Fehler
 - Erwartet (nach dem Original) und tatsächlich beobachtet
