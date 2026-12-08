@@ -1,0 +1,23 @@
+# H7 (docs/vorlagen/hoervergleich.md): Ton im Menü aus (Einstellungen F7, Taste S: DS:10A7 = 0), eine Woche spielen.
+# Mitschnitt DRO. BILD (Strg+F5) nur in den Menüs: dort fragt das Spiel nur bestimmte Tasten ab, Strg wirkt nicht.
+BIS 3000                  # DOSBox steht im PAUSE des Autoexec; Tasten erst nach dem Fensteraufbau
+MITSCHNITT DRO
+BIS 5000
+START                     # Spielstart (TRADERS.BAT), Zeitnullpunkt
+BIS 20000
+TASTE 1 100 300           # Code-Abfrage (im Port ausgelassen, R4 F1 = B)
+TASTE 1 100 300
+TASTE 1 100 300
+TASTE 1 100 300
+BIS 32000
+TASTE F7 100 2500         # Einstellungen 192D:0A05
+BILD
+TASTE S 100 1000          # Ton aus
+BILD
+TASTE ENTER 100 2500      # zurück ins Hauptmenü
+BILD
+TASTE ENTER 100 300       # neue Partie mit den Vorgaben (vier Computerspieler)
+BIS 130000
+WARTEFARBE 5,5=b26130 100,100=000000 300,100=d3a261 20,180=d3a261 max=200000   # Wochenbilanz zu Beginn von Woche 1
+WARTE 3000
+ENDE
