@@ -1,4 +1,181 @@
 # DOSBox-Vergleich (Spur `dosbox-vergleich`, #424)
 
-In Arbeit. Vergleich der DOSBox-0.74-3-Aufnahmen (Referenz-Repo `audio/dosbox-0.74-3/`, `videos/dosbox-0.74-3/`) mit Port und
-RefEmu: OPL-Schreibfolge je Hörstelle H1–H7, Bildtakt an festen Wartestellen (A059), Auffälligkeiten aus #424.
+Stand 09.12.2026, Code-Stand `main` `84bfa7b`. Vergleich der DOSBox-0.74-3-Aufnahmen aus `kaaasi/traders-referenz`
+(`audio/dosbox-0.74-3/`, `videos/dosbox-0.74-3/`, Referenz-Repo `7dbede0`; Aufnahme nach `docs/vorlagen/dosbox-aufnahme.md`,
+`cycles=fixed 3000`) mit dem RefEmu (Original mit residentem FXDRIVER) und dem Port (`ProgramHost`, wie `HostGame` ihn
+treibt: Roboterphase im Kern, nach dem Ende zurück ins Menü). Nur Belege, keine Behebung; Abweichungen des Ports als Issues.
+
+**Ergebnis kurz:** Die OPL-Schreibfolge der Musik ist an allen Hörstellen Schreibung für Schreibung gleich (H1 100 %,
+Menü- und Endmusik ≥ 99,9 % gegen den RefEmu; Rest erklärt). Alle 18 240 Anschläge der DOSBox-Aufnahmen haben ein Instrument,
+das RefEmu bzw. Port auch spielen. Der Bildtakt an den festen Wartestellen ist gleich (A059 bestätigt, Klasse E). Zwei
+Abweichungen des Ports sind belegt: fehlende Rechen- und Ladezeit des Originals (#426) und Effekt-Doppelaufrufe in einem
+Tick (#427). Die vier Auffälligkeiten aus #424 verhalten sich im Port wie im Original.
+
+## 1. Verfahren
+
+| Schritt | Werkzeug | Bemerkung |
+|---|---|---|
+| DRO lesen | `tools/dosbox/dro.py` (DRO 2.0, nur Standardbibliothek) | Zeit in ms ab dem ersten Key-on |
+| Schreibfolge vergleichen | `tools/dosbox/vergleich.py folge` | Ausrichtung am ersten Key-on (Marker), Folge über `difflib`, Zeit der gleichen Schreibungen |
+| Anschläge und Instrumente | `vergleich.py anschlaege` | Key-on je Kanal, Instrument = C0h und beide Operatoren (20h, 40h nur TL, 60h, 80h, E0h) |
+| Bildtakt | `vergleich.py bildtakt` | Bildwechsel-CSV im Format von `bildwechsel.py`, Ausrichtung über (Abstand, geänderte Zeilen) |
+| Läufe RefEmu/Port | lokale Probe `DosboxProbe` (nicht eingecheckt, s. §5) | spielt die Tastenfolgen aus `tools/dosbox/folgen/` nach |
+
+**Eigenheiten der DRO (DOSBox 0.74-3), am Material geprüft:**
+
+- Der Mitschnitt beginnt erst mit dem ersten Key-on; davor steht der Registerspeicher (alle Register ≠ 0 außer B0h–B8h) als
+  Block bei 0 ms. `vergleich.py` behandelt ihn als Registerstand am Marker.
+- DOSBox lässt **jede Schreibung weg, die den Registerwert nicht ändert**: Keine der fünf DRO enthält eine solche Schreibung,
+  die RefEmu-Folge hat in H1 27 819 Schreibungen, ohne die wertgleichen genau die 15 783 der DRO. Gegen eine DRO werden die
+  Spuren darum ebenso verkürzt (ändert am Chip nichts). Zeitgeberregister 02h–04h stehen nie in einer DRO.
+- Zeitbasis: DRO in ms. Der Marker liegt in den WAV-Aufnahmen 2,033–2,062 s nach `START` (erster Ton im WAV, WAV-Beginn laut
+  Protokoll 1,435 s vor `START`); die Probe nimmt 2,05 s und verschiebt alle Tastenzeiten der Folgen um Marker(Lauf) − 2,05 s.
+
+**Nachspielen (Probe):** RefEmu: `OriginalProgram.Start(runFxDriver: true)`, Code-Abfrage mit den Standardziffern bei 14 s,
+Tasten als Scancodes, Bild für Bild (`FrameNumber`) mit `WARTEFARBE` auf dem gerenderten Bild (Toleranz 24 je Kanal wie
+`steuern.py`). Port: Uhrwert des RefEmu-Laufs (`time()` an `21FD:01CE`, hier `2847C48B`) und Menütasten nach gleich vielen
+Menüdurchläufen (`random(1)` an `192D:0345`/`1AAD`) – dann ist es **dieselbe Partie** wie im RefEmu (gleiche 660 Effektaufrufe
+in Woche 0, s. §2.5). DOSBox spielt eine andere Partie (Zufall aus der Uhr): gegen DOSBox nur feste Abläufe Schreibung für
+Schreibung, sonst Struktur.
+
+## 2. Ton (Hörstellen)
+
+### 2.1 H1 Vorspann `TRADINTR` (`h1-vorspann`)
+
+| Vergleich ab Marker | Schreibungen | gleich in Folge | Zeit DRO − Spur | Registerstand am Marker |
+|---|---|---|---|---|
+| DRO gegen RefEmu (`ToneProbe`, 230 s nach dem Menü) | 15 783 / 15 783 (210,912 s) | 100,00 % | Median −0,6 ms, max 3,8 ms | gleich |
+| DRO gegen Port | 15 783 / 15 783 (210,914 s) | 100,00 % | Median −1,3 ms, max 9,7 ms | gleich |
+
+Nach dem Stück (210,9 s ab Marker) schreiben alle drei nichts mehr: DOSBox bis zum Mitschnittende (≈ 37 s), RefEmu und Port bis
+Laufende (≥ 19 s). → Auffälligkeit 1, §4.
+
+### 2.2 H2 Menümusik `TRADMENU` nach Rücktaste (`h2-menue`)
+
+| Abschnitt | Vergleich | Schreibungen | gleich | Zeit | Bemerkung |
+|---|---|---|---|---|---|
+| Vorspann bis ENTER (27,9 s) | DRO – RefEmu | 1948 / 1941 | 1941 (100 % der Spur) | −14 ms (konstant) | RefEmu-ENTER 0,1 s früher |
+| Vorspann bis zum ENTER des Ports (12,8 s) | DRO (`h2-h6-partie`) – Port | 730 / 730 | 100 % | max 2,6 ms | |
+| Menümusik ab Bilanz Woche 1, 63 s | DRO – RefEmu | 3427 / 3426 | 3424 (99,91 %) | +356 ms (konstant, Marker) | 3 Blöcke in den ersten 0,8 s |
+| dasselbe | DRO – Port | 3427 / 3417 | 3359 (98,02 %) | +330 ms (konstant) | s. u. |
+
+Port gegen DRO: 13 Blöcke, alle in den ersten 0,45 s sowie bei 14,05 s, 14,27 s (Kanal 2, 1) und 42,17 s (Kanal 6). Port gegen
+RefEmu (dieselbe Partie) zeigt dieselben Stellen. **Erklärt, keine Abweichung:** Der Treiber schreibt beim ersten Ton eines
+Kanals dessen gespeicherten Blockwert zurück (`BlockShadow`). Im Original und im RefEmu stammt er vom Vorspann, der bis zum
+ENTER bei 28 s lief (Kanal 2: `A2=42 B2=0E`); im Port drückte die Probe ENTER schon bei 12,9 s (gleiche Menüdurchläufe), dort
+hatten Kanal 1 und 2 noch nicht gespielt (`B2=00` → Grundwert `57/FD`). Die Abweichung kommt aus der Probe, nicht aus dem Port.
+
+### 2.3 H3 erster Effekt beendet die Musik
+
+Stoppfolge (Key-off aller Kanäle, `BD=00`, TL 3Fh auf alle Operatoren) nach dem ENTER: DOSBox 0,30 s (`h2-menue`) bzw. 0,29 s
+(`h2-h6-partie`) nach der gesendeten Taste, RefEmu 0,10 s, Port 0,12 s. Gleiche Schreibungen nach dem Weglassen der wertgleichen.
+Die 0,2 s mehr bei DOSBox sind Eingabeverzug (dieselbe Größe bei H7: 0,29 s gegen 0,14 s) plus Unsicherheit des Markers
+(±0,03 s); kein Befund.
+
+### 2.4 H6 Endmusik `TRAD_END` (`h2-h6-partie`, F10 ab der Bilanz Woche 1)
+
+| Vergleich (145 s ab dem ersten Key-on der Endmusik) | Schreibungen | gleich | Zeit |
+|---|---|---|---|
+| DRO – RefEmu | 14 147 / 14 147 | 14 146 (99,99 %) | Median −6,8 ms, max 7,8 ms |
+| DRO – Port | 14 147 / 14 155 | 14 063 (99,41 %) | −62 ms (konstant) |
+
+Port-Blöcke: 30 von 32 in den ersten 2,2 s, je einer bei 14,0 s und am Ende – dieselbe Ursache wie in §2.2 (Blockwerte aus
+dem kürzeren Vorspann des Probelaufs). Die Kennfolge `A=57 B=FD B=DD` steht in allen drei Folgen gleich oft (7).
+
+### 2.5 H4/H5 Effekte der Woche 0
+
+DOSBox spielt eine andere Partie; Struktur:
+
+| Größe | DOSBox | RefEmu | Port |
+|---|---|---|---|
+| Anschläge (alle Aufnahmen) | 18 240, davon unbekanntes Instrument: **0** | Bibliothek: alle RefEmu-/Port-Läufe, 6 weitere Port-Partien | – |
+| Instrumente je Aufnahme | H1 37, H2 71, H2–H6 125, H7 15, A059 51 | – | – |
+| ENTER → Bilanz Woche 1 (s) | 172,6 · 191,5 · 180,1 (drei Partien) | 170,7 (h2) · 174,0 (h7) | 148,7 · 151,7 (dieselben Partien wie RefEmu) |
+
+**Port gegen RefEmu, dieselbe Partie (Woche 0 von `h2-menue`):** 660 Effektaufrufe `21A7:0054`, Folge der Effektnummern
+gleich (660/660). OPL-Schreibungen 18 183 / 18 259, gleich in Folge 17 887 (98,4 %). Anschläge 1205 / 1202, davon 1196 in
+gleicher Folge. Unterschiede:
+
+- **Zeit (#426):** Der Port ist am Ende der Woche 22,1 s voraus. Der Abstand wächst in Sprüngen von 1,7–2,5 s an 13 Stellen
+  (Szenenwechsel), dazwischen bleibt er gleich. Beispiel neue Partie: RefEmu ändert das Bild 2,0 s nach dem ENTER, der Port nach
+  0,03 s; erster Effekt danach RefEmu +5,71 s, Port +3,20 s. Das ist die Rechen- und Ladezeit des Originals (Entpacken, Bildaufbau),
+  die der Port nicht hat. DOSBox (andere Partien) liegt mit 173–192 s im Bereich des RefEmu.
+- **Doppelaufruf in einem Bild (#427):** Effekt 07 wird zweimal kurz nacheinander angefordert (RefEmu 49,7276 s und 49,7296 s).
+  Im Original fällt ein Zeitgebertick dazwischen: zwei Anschläge 13,7 ms auseinander. Der Port führt beide Anforderungen im selben
+  Tick aus: ein Anschlag. Zweimal in der Woche (Kanal 2), dazu ein Snare-Anschlag; die übrigen Blöcke sind dieselben Töne mit einem
+  Tick Versatz. Widerspricht A031 („nichts im selben Bild hängt davon ab“) für die Tonausgabe.
+
+### 2.6 H7 Ton aus
+
+DRO gegen RefEmu: 2094 / 2082 Schreibungen, 2081 gleich (99,4 % der DRO; der Rest ist die Musik in den 0,16 s, die DOSBox die
+Taste später sieht). Letzte Schreibung nach F7: DOSBox 0,29 s nach der gesendeten Taste (30,248 s ab Marker), RefEmu 0,14 s,
+Port 0,15 s (Effekt 02 und Stopp); danach in allen drei **keine Schreibung** bis zur Bilanz Woche 1 (DOSBox 180 s, RefEmu und
+Port je ≥ 170 s). H7 gleich.
+
+## 3. Bildtakt an festen Wartestellen (A059)
+
+Quelle: `a059-bildtakt-2-bildwechsel.csv` (DOSBox, 70,086 Hz) gegen die Bildwechsel derselben Folge im RefEmu (jedes Bild
+an der Bildgrenze, 70 Hz) und im Port (je Host-Bild), gleiche Zählung wie `bildwechsel.py` (RGB, Paletten zählen).
+
+| Abschnitt | DOSBox | RefEmu | Port |
+|---|---|---|---|
+| Ladebild, Blende beim Start | 6 Wechsel im Abstand 2 | 6 im Abstand 2 | – (kein Ladebild in diesem Ablauf) |
+| Code-Abfrage einblenden | 4 im Abstand 3, Text 5 im Abstand 4 | gleich | – (R4 F1 = B) |
+| Hauptmenü, Blende | Abstand 3 bzw. 4, gleich | gleich | gleich RefEmu |
+| Wartefolgen mit Abstand 4–6 (≥ 8 Wechsel) | 367 Wechsel: 4:16, 5:313, 6:38 (Mittel 5,06) | 248: 4:14, 5:226, 6:8 (4,98) | 280: 4:35, 5:244, 6:1 (4,88) |
+| 5-Bild-Warteschleife Woche 0 (≈ 15 s nach ENTER) | 5, jedes 5. bis 6. Mal 6 | 151 × 5 | 151 × 5 |
+| Blenden Wochenschritte (8 × Abstand 4) | 44444444 | 44444444 | 54444444 (erster Abstand hängt am Bild davor) |
+| Wechsel insgesamt (RefEmu–Port, 135 s, dieselbe Partie) | – | 1218 | 1380; 725 gleich in Abstand und Zeilen |
+
+**Ergebnis:** An den festen Wartestellen (Blenden, Warteschleifen, Schreibmaschinentext, Wochenschritte) sind die Abstände
+in Bildern im Port gleich dem RefEmu; der RefEmu gleich DOSBox. Die 6er bei DOSBox (≈ 10 %) und die 6/4-Paare im RefEmu entstehen,
+wenn die Arbeit einer Schleife über einen Rücklauf hinausreicht – das hängt an der Rechengeschwindigkeit (DOSBox mit
+`cycles=fixed 3000` ist etwas langsamer als der RefEmu mit 3 000 000 Befehlen/s: lange Wartestellen beim Start 17/15, 19/16,
+29/24, 866/851 Bilder). **A059 bestätigt:** Ein Tick als 70-Hz-Bild ergibt dieselben Abstände; Klasse E in
+`restliste-klassen.csv` mit Verweis hierher.
+
+Nicht zu A059 gehörende Unterschiede Port – RefEmu (dieselbe Partie), alle aus der fehlenden Rechenzeit (#426):
+
+- Lange Wartestellen kürzer: z. B. Szenenwechsel 145 Bilder (RefEmu) gegen 8 (Port), neue Partie 2,0 s gegen 0,03 s.
+- Bildaufbau über mehrere Bilder im Original (z. B. neue Partie: 101, 151, 187, 196 Zeilen in vier aufeinanderfolgenden Bildern),
+  im Port in einem Bild.
+- Bei Palettenblenden mit Abstand 3 zeigt der RefEmu ein Zwischenbild ein Bild nach jedem Schritt, der Port nicht.
+
+## 4. Auffälligkeiten aus #424
+
+| Nr. | Auffälligkeit | Original (DOSBox/RefEmu) | Port | Ergebnis |
+|---|---|---|---|---|
+| 1 | Keine Menümusik nach dem Vorspann ohne Taste | DOSBox still ab 210,9 s nach Marker (≈ 226 s nach `START`) bis Ende; RefEmu ebenso | keine Schreibung nach 210,914 s bis Laufende | **gleich.** `1777:013B` startet Stück 1 nur beim nächsten Durchlauf von `main` (nach einer Partie bzw. dem Abbruch); das Hauptmenü `192D:0007` fragt den Treiber nicht (`TON.md` §6). Die Nutzeraufnahme vom 28.11. mit Menümusik war ein anderer Ablauf; das frühere Hörurteil H1 (#285) bezog sich auf ihn. |
+| 2 | Ton-Beginn ≈ 2,0 s nach Spielstart | DOSBox 2,033–2,062 s nach `START`; RefEmu 1,827 s nach Programmstart (FXDRIVER + `T.EXE`; Fn 01 bei 1,784 s) | erster Key-on 0,014–0,055 s (erster Tick) | Differenz DOSBox – RefEmu ≈ 0,2 s = Start über `TRADERS.BAT`. **Port 1,77 s früher:** Rechenzeit des Programmstarts fehlt (#426). |
+| 3 | F10 wirkt erst nach der Roboterphase | RefEmu: F10 gehalten ab der Bilanz (200,5 s), Endprüfung `20B3:0005` bei 247,1 s, Endmusik 263,8 s | F10 ab 161,6 s, Endmusik 216,8 s; `EndCheck` liest die gehaltene Taste 44h nur im Aufruf 19 | **gleich.** Ein kurzer Druck vor Aufruf 19 geht in beiden verloren. |
+| 4 | „Bye Bye“ vor 190 s | Wege zum Abbau `1777:018C` mit Meldung `DS:093E` („Bye Bye“): Hauptmenü mit Q (Rückgabe 0) oder Endprüfung mit Rückgabe 1 (F10 gehalten oder ein Vermögen ≥ Ziel bzw. negativ); jeder davon nach dem Endbild nur mit einer Taste | gleiche Wege: `MainMenu` Q, `EndCheck` | **Nicht reproduziert.** Endprüfung der Woche 0 liegt ≈ 55 s nach ENTER; in 60 Port-Partien (Uhrwerte `2847C48B` + 7919·i) Vermögen nach Woche 0 zwischen 729 und 948, nie Partieende, Ziel ≥ 10 000: Ende in Woche 0 nicht erreicht. Ohne Aufnahme des Laufs bleibt die Ursache offen (Vermutung: andere Folge im Probelauf). |
+
+## 5. Grenzen
+
+- **Probe nicht eingecheckt:** Die Läufe von RefEmu und Port mit den Tastenfolgen macht ein lokaler Test (`DosboxProbe`,
+  Umgebungsvariable `DOSBOX_PROBE_OUT`); `tests/` liegt außerhalb der Dateigrenzen der Spur und `Traders.Tools` darf weder
+  `Traders.App` noch `Traders.RefEmu` referenzieren (`check-architecture.py`, Blätter). Quelltext im PR #425 (Kommentar), zum
+  Einchecken durch die Leitstelle. Die Werkzeuge in `tools/dosbox/` laufen auf jeder Spur im Format von `ToneProbe`.
+- Eine DOSBox-Aufnahme ist eine andere Partie als RefEmu und Port; Schreibung für Schreibung nur für feste Abläufe (Vorspann,
+  Menü- und Endmusik, Ton aus). Effekte der Woche nur als Struktur (Instrumente, Anschläge, Dauer).
+- Effektnummern lassen sich aus der DRO nicht eindeutig ablesen (viele Effekte teilen Instrumente); die Prüfung „kein unbekanntes
+  Instrument“ ist darum notwendig, nicht hinreichend.
+- Zeitbezug DOSBox: Marker aus dem WAV ±0,03 s, Eingabeverzug von DOSBox ≈ 0,15–0,2 s; DRO in ms. `cycles=fixed 3000` ist nicht
+  genau die Rechengeschwindigkeit des RefEmu.
+- Der Port lief ohne Tongerät (Schreibungen wie `HostSound.Written` sie liefert); Synthese und Host-Takt sind nicht Teil dieses
+  Vergleichs (`TON.md` §6).
+- Werkzeug-Folgearbeiten aus #424 (`bildwechsel.py`, `steuern.py`) liegen außerhalb der Dateigrenzen dieser Spur.
+
+## 6. Nachstellen
+
+```bash
+python3 -I tools/dosbox/dro.py <ref>/audio/dosbox-0.74-3/h1-vorspann.dro
+TON_PROBE_OUT=<o> TON_PROBE_SECONDS=230 TR_REQUIRE_GAMEDATA=1 dotnet test tests/Traders.Tests -c Release --filter ToneProbeRuns
+python3 -I tools/dosbox/vergleich.py folge <ref>/audio/dosbox-0.74-3/h1-vorspann.dro <o>/refemu-opl.txt
+python3 -I tools/dosbox/vergleich.py folge <ref>/audio/dosbox-0.74-3/h1-vorspann.dro <o>/port-opl.txt
+# mit der Probe (PR #425): DOSBOX_PROBE_OUT=<p> … --filter DosboxProbeRuns, dann z. B.
+python3 -I tools/dosbox/vergleich.py folge <ref>/audio/dosbox-0.74-3/h2-h6-partie.dro <p>/refemu-h2-h6-partie-opl.txt --dro-ab 286 --ab 263.82 --bis 145
+python3 -I tools/dosbox/vergleich.py folge <p>/refemu-h2-menue-opl.txt <p>/port-h2-menue-opl.txt --dro-ab 29.88 --ab 12.99
+python3 -I tools/dosbox/vergleich.py anschlaege <ref>/audio/dosbox-0.74-3/*.dro --bibliothek <p>/*-opl.txt
+python3 -I tools/dosbox/vergleich.py bildtakt <ref>/videos/dosbox-0.74-3/a059-bildtakt-2-bildwechsel.csv <p>/refemu-a059-bildtakt-bildwechsel.csv --bis 47
+```

@@ -27,9 +27,9 @@ Abdeckungsüberblicks ([abdeckung-grafik/](abdeckung-grafik/README.md)): Klasse 
 
 | Klasse | Bedeutung | Stellen |
 |---|---|---:|
-| V | v1.0-Blocker | 1 |
+| V | v1.0-Blocker | 0 |
 | D | nur DOSBox/Video | 1 |
-| E | bewusst | 32 |
+| E | bewusst | 33 |
 | K | kosmetisch | 21 |
 | X | Marker veraltet | 0 |
 | – | unklassifiziert | 0 |
@@ -72,7 +72,7 @@ Stelle relativ zu `src/`; Schlüssel = Datei + Wortlaut (`tools/markerliste.py`,
 | A029 | `Traders.Core/Phases/ProgramSteps.cs:55` | `1939450163` | [APPROX] Only for tests of single steps without sound: 21A7:000D/0054 set the effect callback and play an eff… | neu | E | Werkzeuge | Testschritt ohne Ton | Nur für Tests einzelner Schritte ohne Ton: 21A7:000D/0054 sind hier leer. | Testhilfe, Kommentar ProgramSteps.cs; Bytes in docs/routines/1777_000C_main.md |  |  |
 | A030 | `Traders.Core/Phases/ProgramSteps.cs:220` | `9148c5428e` | [APPROX] Turbo C startup 0000:00E3 (DS:005A..008E, 1286..12B7, 1452..1579 and others) not modelled; | neu | E | Programmstart | Turbo-C-Startcode | Der Startcode der Turbo-C-Laufzeit (0000:00E3) ist nicht nachgebildet. | Plattformersatz (Laufzeit, docs/analyse/BESTAND.md §1.2 „nicht zu portieren“) |  |  |
 | A031 | `Traders.Core/Phases/SoundRequests.cs:115` | `b5c24541c2` | [APPROX] The requests of a frame run when the step returns from that frame, after the rest of the frame's wor… | neu | K | Ton | Zeitpunkt der Tonanforderungen | Die Tonanforderungen eines Bilds laufen nach der übrigen Arbeit des Schritts statt an ihrer Stelle; nichts im selben Bild hängt davon ab. | Kommentar SoundRequests.cs (21A7:0054 schreibt nur DS:10A5 und den Tonzustand) |  |  |
-| A059 | `Traders.Core/Phases/StepHandling.cs:75` | `c5b3707964` | [APPROX] One tick = one 70 Hz frame; the frame-by-frame differential tests of the steps and scenes agree with… | neu | V | Programmablauf | Wartestellen je Bild | Ein Tick ist ein 70-Hz-Bild; wie die Warteschleifen des Originals zum Bildwechsel stehen, ist mit den Szenen noch zu bestätigen. | Kommentar StepHandling.cs; docs/routines/1777_01F8_wochenschleife.md | Bestätigung gegen RefEmu-Szenen offen |  |
+| A059 | `Traders.Core/Phases/StepHandling.cs:75` | `c5b3707964` | [APPROX] One tick = one 70 Hz frame; the frame-by-frame differential tests of the steps and scenes agree with… | neu | E | Programmablauf | Wartestellen je Bild | Ein Tick ist ein 70-Hz-Bild; die Abstände der Bildwechsel an den festen Wartestellen sind damit gleich dem RefEmu und der DOSBox-Aufnahme. | Plattformersatz (Host-Takt); Vergleich R12 docs/analyse/DOSBOX-VERGLEICH.md §3 (Wartestellen gleich, fehlende Rechenzeit #426); Kommentar StepHandling.cs |  |  |
 | A033 | `Traders.Core/Phases/WeekScreens.cs:299` | `ceb5cd5c11` | [APPROX] Host input: 21FD:05DB runs in the output layers (the scenes select the fonts); the core takes the fo… | neu | E | Grafik | Schriftzustand | 21FD:05DB läuft in den Ausgabeschichten; der Kern übernimmt den Schriftzustand als Eingabe. | Architekturregel (Kern zeichnet nicht, AGENTS.md §4), Kommentar WeekScreens.cs |  |  |
 | A034 | `Traders.Core/Phases/WeekScreens.cs:309` | `d756473ba8` | [APPROX] Host input: the page state is the output layers' (21FD:051F/0590 run in Traders.Vga); the core takes… | neu | E | Grafik | Seitenzustand | 21FD:051F/0590 laufen in Traders.Vga; der Kern übernimmt den Seitenzustand als Eingabe. | Architekturregel (Kern zeichnet nicht, AGENTS.md §4), Kommentar WeekScreens.cs |  |  |
 | A035 | `Traders.Core/Pixels/RulePage.cs:82` | `fc218ade33` | [APPROX] outside both pages 0 (RefEmu: VRAM cleared at the mode set, memory behind the window empty); the rea… | neu | K | Regeln | Regelseite außerhalb der Seiten | Lesungen außerhalb beider Seiten liefern 0 (RefEmu: VRAM beim Moduswechsel gelöscht). | Kommentar RulePage.cs; kommt im Spiel nicht vor |  |  |
