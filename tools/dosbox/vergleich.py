@@ -10,8 +10,9 @@ key-on after the trace's own start of the comparison (`--ab`). The cache block b
 trace's register state at its marker; the writes after the marker are compared as a sequence of (register, value) and, for the
 matched writes, by their time relative to the marker. Timer registers 02h–04h never reach a DRO (DOSBox handles them in its
 chip timers) and are dropped from the trace. DOSBox 0.74-3 also leaves out every write whose value equals the register's
-current value (no DRO of the recordings has one; checked by `pruefe`), so the trace is reduced the same way (`redundant`)
-before the comparison; such a write changes nothing on the chip.
+current value (none of the five DRO of the recordings has one, `redundant_in_dro`), so a trace compared with a DRO is reduced
+the same way (`redundant_dropped`); such a write changes nothing on the chip. A trace compared with another trace (e.g. RefEmu
+against the port in the same partie) keeps all writes.
 
     python3 -I tools/dosbox/vergleich.py folge <file.dro|ref-opl.txt> <trace-opl.txt> [--ab S] [--dro-ab S] [--bis S] [--details N]
     python3 -I tools/dosbox/vergleich.py anschlaege <file.dro|opl.txt> … [--bibliothek <opl.txt> …]
