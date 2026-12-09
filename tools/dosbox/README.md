@@ -84,6 +84,9 @@ Zeiten, wo die Länge einer Woche vom Zufall abhängt.
   jeden Tastendruck als „irgendeine Taste“, darum `BILD`/`MITSCHNITT` nur an Stellen ohne Tastenwarten.
 - **Tastenwiederholung.** DOSBox wiederholt gehaltene Tasten selbst. Ein gehaltenes F10 beendet deshalb nach dem Endbild das
   Tastenwarten und das Programm. `h2-h6-partie` lässt F10 los, sobald das Rangbild erscheint.
+- **Kein Weg zurück ins Menü nach dem Spielende.** Das Original beendet nach dem Endbild das Programm. H2 (Menümusik nach
+  einer Partie) nimmt `h2-menue` darum über Abbruchweg A auf: Rücktaste 1,5 s halten, sobald die Wochenbilanz erscheint
+  (`DS:3D55` wird in `1777:020E` gleich nach der Bilanz gelesen).
 - **F10 wirkt erst mitten in der Woche.** Die Endprüfung (`20B3:0005`) läuft erst nach der Roboterphase. Ein kurzer Druck kommt
   meist zu früh, darum hält die Folge F10 ab der ersten Wochenbilanz.
 - **Video wird geteilt.** DOSBox beginnt bei jedem Wechsel des Videomodus eine neue AVI-Datei. `<name>.avi` ist dann der

@@ -1,6 +1,6 @@
 # H3–H6 (docs/vorlagen/hoervergleich.md): neue Partie, Woche 0 mit Wochenbericht und Effekten, Ende mit F10 und Endmusik.
-# Mitschnitt DRO + WAV. H2 (Menümusik nach einer Partie) ist im Original auf diesem Weg nicht erreichbar: nach dem Ende
-# (Rückgabe 1 aus 20B3:0005) baut main ab und beendet das Programm (1777:017F → 018C); siehe tools/dosbox/README.md.
+# Mitschnitt DRO + WAV. Nach dem Ende (Rückgabe 1 aus 20B3:0005) baut main ab und beendet das Programm (1777:017F → 018C);
+# H2 (Menümusik nach einer Partie) darum in h2-menue.txt über den Abbruch mit der Rücktaste.
 BIS 3000                  # DOSBox steht im PAUSE des Autoexec; Tasten erst nach dem Fensteraufbau
 MITSCHNITT DRO
 MITSCHNITT WAV
