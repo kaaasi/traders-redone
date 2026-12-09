@@ -1,0 +1,17 @@
+# A059 Bildtakt: Video (ZMBV, ein Bild je Rücklauf, 70,086 Hz) + DRO vom Start bis in die Mitte von Woche 0.
+# Enthält Ladebild und Palettenblenden beim Start, Code-Abfrage, Hauptmenü, Wochenbilanz, Anbau, Rakete/Stationen,
+# Schreibmaschinentext (Wetter) und Handel. Auswertung: tools/dosbox/bildwechsel.py.
+BIS 3000                  # DOSBox steht im PAUSE des Autoexec; Tasten erst nach dem Fensteraufbau
+MITSCHNITT VIDEO          # Strg+Alt+F5
+MITSCHNITT DRO
+BIS 5000
+START                     # Spielstart (TRADERS.BAT), Zeitnullpunkt
+BIS 20000
+TASTE 1 100 300           # Code-Abfrage (im Port ausgelassen, R4 F1 = B)
+TASTE 1 100 300
+TASTE 1 100 300
+TASTE 1 100 300
+BIS 30000
+TASTE ENTER 100 300       # neue Partie mit den Vorgaben (vier Computerspieler)
+BIS 135000
+ENDE

@@ -1,0 +1,16 @@
+# H1 Vorspann TRADINTR (docs/vorlagen/hoervergleich.md): Programmstart bis 220 s im Hauptmenü ohne Eingabe.
+# Mitschnitt DRO + WAV. Zeiten in ms ab Spielstart (START; cycles=fixed 3000).
+# Nachspielen im RefEmu/Port: Code-Abfrage „INSERT COIN!“ steht ab etwa 16 s; Antwort viermal „1“ (das Original nimmt jede
+# Eingabe an, RefEmu ebenso). Der Port zeigt keine Code-Abfrage (R4 F1 = B) und ist sofort im Hauptmenü.
+BIS 3000                  # DOSBox steht im PAUSE des Autoexec; Tasten erst nach dem Fensteraufbau
+MITSCHNITT DRO            # Strg+Alt+F7, vor dem Spielstart (DOSBox wartet im PAUSE)
+MITSCHNITT WAV            # Strg+F6
+BIS 5000
+START                     # Spielstart (TRADERS.BAT), Zeitnullpunkt
+BIS 20000
+TASTE 1 100 300           # Code-Abfrage: 1
+TASTE 1 100 300
+TASTE 1 100 300
+TASTE 1 100 300           # Hauptmenü ab etwa 27 s
+BIS 250000                # 220 s im Hauptmenü ohne Eingabe (Vorspann läuft weiter)
+ENDE                      # Mitschnitte beenden, DOSBox schließen

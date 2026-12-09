@@ -1,0 +1,25 @@
+# H3–H6 (docs/vorlagen/hoervergleich.md): neue Partie, Woche 0 mit Wochenbericht und Effekten, Ende mit F10 und Endmusik.
+# Mitschnitt DRO + WAV. Nach dem Ende (Rückgabe 1 aus 20B3:0005) baut main ab und beendet das Programm (1777:017F → 018C);
+# H2 (Menümusik nach einer Partie) darum in h2-menue.txt über den Abbruch mit der Rücktaste.
+BIS 3000                  # DOSBox steht im PAUSE des Autoexec; Tasten erst nach dem Fensteraufbau
+MITSCHNITT DRO
+MITSCHNITT WAV
+BIS 5000
+START                     # Spielstart (TRADERS.BAT), Zeitnullpunkt
+BIS 20000
+TASTE 1 100 300           # Code-Abfrage (im Port ausgelassen, R4 F1 = B)
+TASTE 1 100 300
+TASTE 1 100 300
+TASTE 1 100 300
+BIS 30000
+TASTE ENTER 100 300       # H3: neue Partie mit den Vorgaben (vier Computerspieler), erster Effekt beendet die Menümusik
+# Woche 0 läuft ohne Eingabe (H4 Schreibmaschinentext mit Tastenklick, H5 Effekte der Woche).
+BIS 120000
+WARTEFARBE 5,5=b26130 100,100=000000 300,100=d3a261 20,180=d3a261 max=200000   # Wochenbilanz zu Beginn von Woche 1
+DRUECKE F10               # Endprüfung 20B3:0005 (Aufruf 19, nach der Roboterphase) liest Taste 44h
+WARTEFARBE 5,5=b23000 10,100=f3a200 max=300000   # erstes Endbild (Rangfolge, V-ABEND) erscheint
+LOSLASSEN F10             # sonst erfüllt die Tastenwiederholung von DOSBox das Tastenwarten 27C6:00D2 sofort
+WARTE 150000              # H6: Endbilder und Endmusik TRAD_END, danach Tastenwarten 27C6:00D2
+TASTE ENTER 100 300       # Programmende (Original kehrt nicht ins Hauptmenü zurück)
+WARTE 3000
+ENDE

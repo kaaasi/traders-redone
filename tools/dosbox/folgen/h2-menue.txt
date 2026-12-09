@@ -1,0 +1,25 @@
+# H2 (docs/vorlagen/hoervergleich.md): Menümusik nach dem Verlassen einer Partie. Im Original gibt es nach dem Spielende
+# keinen Weg zurück ins Menü (main beendet das Programm, siehe h2-h6-partie.txt); zurück geht es nur über Abbruchweg A:
+# Rücktaste (Scancode 0Eh, DS:3D55) bei der Wochenbilanz, geprüft in 1777:020E direkt nach 0825:000A(1).
+# Mitschnitt DRO + WAV. Antwort der Leitstelle in PR #422 (08.12.2026).
+BIS 3000                  # DOSBox steht im PAUSE des Autoexec; Tasten erst nach dem Fensteraufbau
+MITSCHNITT DRO
+MITSCHNITT WAV
+BIS 5000
+START                     # Spielstart (TRADERS.BAT), Zeitnullpunkt
+BIS 20000
+TASTE 1 100 300           # Code-Abfrage (im Port ausgelassen, R4 F1 = B)
+TASTE 1 100 300
+TASTE 1 100 300
+TASTE 1 100 300
+BIS 30000
+TASTE ENTER 100 300       # neue Partie mit den Vorgaben (vier Computerspieler)
+BIS 120000
+WARTEFARBE 5,5=b26130 100,100=000000 300,100=d3a261 20,180=d3a261 max=200000   # Wochenbilanz zu Beginn von Woche 1
+DRUECKE BACKSPACE         # beendet das Tastenwarten der Bilanz; DS:3D55 bleibt gesetzt, solange die Taste unten ist
+WARTE 1500
+LOSLASSEN BACKSPACE       # Abbruchweg A ist dann durchlaufen (020E prüft gleich nach der Bilanz)
+WARTE 60000               # H2: Hauptmenü mit Menümusik
+BILD                      # Beleg Hauptmenü (Strg wirkt im Menü nicht)
+WARTE 2000
+ENDE
