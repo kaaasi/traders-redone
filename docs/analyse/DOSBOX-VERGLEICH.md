@@ -10,6 +10,8 @@ Menü- und Endmusik ≥ 99,9 % gegen den RefEmu; Rest erklärt). Alle 18 240 Ans
 das RefEmu bzw. Port auch spielen. Der Bildtakt an den festen Wartestellen ist gleich (A059 bestätigt, Klasse E). Zwei
 Abweichungen des Ports sind belegt: fehlende Rechen- und Ladezeit des Originals (#426) und Effekt-Doppelaufrufe in einem
 Tick (#427). Die vier Auffälligkeiten aus #424 verhalten sich im Port wie im Original.
+Nachtrag `fix/ladepausen` (§7): Nicht nur Ladepausen sind kürzer. Auch einzelne Bewegungen sind im Original langsamer, am deutlichsten
+Fat Mike mit 3 statt 2 Bildern je Schritt. Befund #429 (P2), daher kein E-Eintrag für #426.
 
 ## 1. Verfahren
 
@@ -178,4 +180,72 @@ python3 -I tools/dosbox/vergleich.py folge <ref>/audio/dosbox-0.74-3/h2-h6-parti
 python3 -I tools/dosbox/vergleich.py folge <p>/refemu-h2-menue-opl.txt <p>/port-h2-menue-opl.txt --dro-ab 29.88 --ab 12.99
 python3 -I tools/dosbox/vergleich.py anschlaege <ref>/audio/dosbox-0.74-3/*.dro --bibliothek <p>/*-opl.txt
 python3 -I tools/dosbox/vergleich.py bildtakt <ref>/videos/dosbox-0.74-3/a059-bildtakt-2-bildwechsel.csv <p>/refemu-a059-bildtakt-bildwechsel.csv --bis 47
+```
+
+## 7. Bewegte Abläufe: Bildabstände RefEmu gegen Port (#426, Fixlauf `fix/ladepausen`)
+
+Frage aus der Nutzerentscheidung zu #426: Fehlt dem Port nur Zeit an Szenenwechseln (Ladepausen), oder sind auch Bewegungen
+schneller als im Original? Bezug „Original“ ist der RefEmu mit 3 000 000 Befehlen/s; DOSBox dient nur als Gegenprobe.
+
+**Verfahren.** Dieselbe Partie in RefEmu und Port (Uhrwert `2847C48B`, Menütasten nach gleich vielen Menüdurchläufen wie §1):
+`h2-h6-partie` (Woche 0, Woche 1 bis zur Endprüfung, Endbilder und Rang nach F10) und `roboter` (Stufe 3 über F6, F1: ROBOT
+BATTLE an, Piratenstärke 3, Roboterrhythmus 1; 2500 s, Wochen 0–12 im RefEmu, Roboterphase mit Kampf in den Wochen 1–9, sieben
+Piratenangriffe auf Raketen, Effekt (2, 15h)). Die erweiterte Probe (Quelltext im PR) schreibt je Bildwechsel den laufenden
+Wochenaufruf (`1777`-Aufrufstellen; Roboterkampf ab `0EDE:0009`, Endbild ab `20B3:008E`) und einen Hash des gezeigten Bilds
+(6-Bit-RGB). `vergleich.py ablaeufe` paart je Wochenaufruf die Bilder über den Inhalt (`difflib`; gleich lange ersetzte Blöcke
+der Reihe nach) und vergleicht die Bildabstände (70-Hz-Bilder) zwischen aufeinanderfolgenden Paaren. Eine **Bewegung** ist eine
+Folge von ≥ 4 Abständen mit höchstens 8 Bildern in beiden Läufen; ihre **Drift** ist die laufende Summe der Unterschiede
+RefEmu − Port ab dem ersten Bild der Bewegung. Drift ≤ 1: gleich schnell (ein Bild Versatz, z. B. 6/4 statt 5/5). Alle übrigen
+Unterschiede sind **Pausen** (Szenenwechsel, Laden, Bildaufbau).
+
+| Ablauf | Bildwechsel RefEmu / Port | gepaart (gleiches Bild) | Abstände gleich | Bewegungen (Abstände, gleich) | größte Drift in einer Bewegung | Bewegungen mit Drift > 1 | Pausen ≠ (größte) |
+|---|---|---|---|---|---|---|---|
+| Wochenbilanz | 526 / 267 | 253 (253) | 129 von 240 | 26 (149, 77) | 10 | 13: 10 (7), 10 (7), 10 (7) | 39 (+18) |
+| Katastrophen | 576 / 543 | 543 (543) | 522 von 541 | 28 (437, 433) | 3 | 4: 3 (8), 3 (8), 3 (7) | 15 (+137) |
+| Anbau (Feld) | 2597 / 2531 | 2531 (2531) | 2341 von 2518 | 52 (2377, 2251) | 4 | 11: 4 (196), 4 (98), 3 (115) | 51 (+12) |
+| Wochenereignisse | 161 / 147 | 147 (147) | 143 von 145 | 14 (98, 96) | 3 | 2: 3 (14), 3 (14) | 0 (+0) |
+| Stationen, Rakete, Piraten | 2384 / 2251 | 2242 (2242) | 2072 von 2229 | 81 (1853, 1724) | 4 | 9: 4 (17), 4 (16), 3 (13) | 28 (+6) |
+| Ernte | 1814 / 1911 | 1723 (1723) | 1627 von 1710 | 64 (1563, 1506) | 4 | 11: 4 (40), 4 (30), 4 (14) | 26 (+11) |
+| Roboterphase (Kauf, Feld) | 5142 / 4915 | 4915 (4915) | 4564 von 4905 | 38 (4839, 4535) | 48 | 22: 48 (175), 29 (230), 17 (304) | 37 (+46) |
+| Roboterkampf | 2606 / 2508 | 2508 (2508) | 2414 von 2508 | 85 (1277, 1235) | 5 | 8: 5 (21), 5 (19), 4 (19) | 52 (+1) |
+| Handel | 11411 / 10608 | 9289 (6281) | 9125 von 9278 | 196 (7605, 7538) | 4 | 40: 4 (119), 4 (119), 4 (119) | 86 (+114) |
+| Zusatzphase | 242 / 235 | 235 (235) | 229 von 234 | 6 (196, 194) | 2 | 1: 2 (18) | 3 (+8) |
+| Fat Mike | 2090 / 1996 | 1995 (1995) | 1345 von 1984 | 54 (1725, 1195) | 40 | 29: 40 (41), 38 (39), 38 (39) | 109 (+136) |
+| Einkauf | 1383 / 1283 | 1283 (1283) | 1228 von 1272 | 36 (965, 947) | 2 | 3: 2 (13), 2 (13), 2 (12) | 26 (+8) |
+| Wettbewerb | 623 / 584 | 584 (584) | 522 von 581 | 25 (501, 460) | 5 | 3: 5 (106), 5 (100), 5 (94) | 18 (+137) |
+| Endprüfung, Endbilder, Rang | 1740 / 1496 | 1496 (1496) | 1434 von 1495 | 14 (1250, 1222) | 24 | 2: 24 (8), 5 (468) | 33 (+152) |
+
+Spalten: Wechsel je Lauf (Port am Laufende ohne Gegenstück, weil er schneller in spätere Wochen kommt); gepaart (davon mit gleichem
+Bild; im Handel zeichnet das Original beim Zuziehen der Blende die untere Zeile ein Bild später, gleiche Zahl und Abstände);
+Bewegungen (Abstände in Bewegungen, davon gleich); größte Drift; Zahl der Bewegungen mit Drift > 1 und die drei größten
+(Drift, Abstände); Pausen mit Unterschied (größter in Bildern).
+
+**Ergebnis: nicht nur Ladepausen.** Gleich sind die Palettenblenden in Schritten von 4 und die Warteschleifen mit Abstand 5/10
+(A059). Gleich ist auch der 2er-Takt des Schreibmaschinentexts außerhalb der unten genannten Folgen. Die Pausen sind höchstens
+152 Bilder (2,2 s) länger, das ist #426. Daneben ist das Original **in Bewegungen langsamer**, wo die Rechenzeit eines Schritts über einen
+Rücklauf hinausreicht:
+
+- **Fat Mike:** In jeder Woche gibt es eine Folge von 39–41 Wechseln (Zeilen 10–199): RefEmu 3 Bilder je Schritt, Port 2. Die Drift
+  beträgt 38–40 Bilder (≈ 0,55 s). Beispiel Woche 0: RefEmu-Bild 11407 → 11506, Port 9035 → 9101, je 33 Schritte.
+- **Roboterphase, Kauf (Laden mit laufenden Figuren):** Woche 0 hat 47 Schritte 3 statt 2 neben 120 gleichen. Die Drift beträgt bis
+  48 Bilder in 175 Abständen.
+- **Wochenbilanz:** Den Bildaufbau in fünf Schritten zeigt der Port in Schritten von 1 Bild. Der RefEmu braucht 3 Bilder je Schritt
+  und zeigt dabei Zwischenbilder (Drift 10).
+- **Endbild:** Drift 24 in 8 Abständen. Klein (2–5, oft nur beim Einstieg in eine Bewegung): Anbau, Stationen/Rakete/Piraten,
+  Ernte, Handel, Wettbewerb, Roboterkampf, Katastrophen, Wochenereignisse, Einkauf, Zusatzphase.
+
+Nach der Nutzerentscheidung ist #426 darum **nicht** als Klasse E einzutragen. Befund: #429 (P2), Entscheidung Nutzer/Leitstelle.
+**Gegenprobe DOSBox:** Die Aufnahme `a059-bildtakt-2` reicht nur bis in Woche 0 und ist eine andere Partie. An den
+5er-Warteschleifen braucht DOSBox an 38 von 367 Abständen 1 Bild mehr (Review R12 P3-2). Das ist Rechengeschwindigkeit:
+`cycles=fixed 3000` ist etwas langsamer als der RefEmu. Die Bildzahl in solchen Bewegungen hängt also am Rechner. Der Port
+entspricht einem schnellen Rechner.
+
+Nachstellen (Probe aus dem PR in `tests/Traders.Tests/Sound/DosboxProbe.cs`, nicht eingecheckt, s. §5):
+
+```bash
+DOSBOX_PROBE_OUT=<p> DOSBOX_PROBE_ONLY=h2-h6-partie TR_REQUIRE_GAMEDATA=1 dotnet test tests/Traders.Tests -c Release --filter DosboxProbeRuns
+DOSBOX_PROBE_OUT=<p> DOSBOX_PROBE_ONLY=roboter DOSBOX_PROBE_KEYS=30:40,33:3B,36:1C,39:1C DOSBOX_PROBE_LANG=2500 \
+  TR_REQUIRE_GAMEDATA=1 dotnet test tests/Traders.Tests -c Release --filter DosboxProbeRuns
+python3 -I tools/dosbox/vergleich.py ablaeufe <p>/refemu-h2-h6-partie-bildwechsel.csv <p>/port-h2-h6-partie-bildwechsel.csv \
+  <p>/refemu-roboter-bildwechsel.csv <p>/port-roboter-bildwechsel.csv --folgen 3   # --details N: abweichende Abstände
 ```
