@@ -396,3 +396,35 @@ mit `CALL_PROBE_LABEL`, Arbeit je Warten RefEmu ohne Interrupts gegen Port):
 
 Gleich schnell (Drift ≤ 1 in beiden Läufen): Wochenbilanz, Stationen, Fat Mike, Einkauf, Wettbewerb, Wochenereignisse,
 Zusatzphase. Offen bleibt A063 (Spiellogik der übrigen Phasen); `Fixes #429` daher noch nicht.
+
+### 7.5 Stand nach Fixlauf #429, Zusatz-Fortsetzung 2 (Aufstellung im Aufruf 18)
+
+Gezählt ist jetzt die Aufstellung des Roboterkampfs im Aufruf 18 (`0535:000A`): die Lineup-KI `12C8` (Planung `003B` je
+Computer, 31 000–37 000 Befehle; Steuerung `0539` je Durchlauf, bis 34 000 mit der Zielsuche `06D6`), die Schleife `0535:012B`
+mit allen Routinen, der Aufbau und die Feldhelfer `1E7E` (Befund [0D73_00D3_rechenzeit.md](../routines/0D73_00D3_rechenzeit.md),
+Differenztest je Routine). Im ganzen Spiel (Probe `ComputingTimeProbe`, Szenario `roboter`, Wochen 1–9) ist die Arbeit jedes
+Wartens der Aufstellung gleich der des Originals ohne Interrupts (Ausnahmen: einmal 2 und einmal 6 Befehle je Woche, einmal 180 in
+Woche 9); vorher fehlten je Durchlauf 279–983 Befehle, je Computerplanung bis 37 000.
+
+`roboter` (2500 s, Wochen 0–12; `h2-h6-partie` unverändert wie §7.4, dieser Ablauf enthält keine Roboterphase):
+
+| Ablauf | Bildwechsel RefEmu / Port | gepaart (gleiches Bild) | Abstände gleich | Bewegungen (Abstände, gleich) | größte Drift in einer Bewegung | Bewegungen mit Drift > 1 | Pausen ≠ (größte) |
+|---|---|---|---|---|---|---|---|
+| Roboterphase (Kauf, Feld) | 5142 / 4915 | 4915 (4915) | 4640 von 4905 | 38 (4839, 4588) | 5 (vorher 12) | 5: 5 (293), 4 (215), 3 (215) | 14 (+1) |
+| Roboterkampf | 2606 / 2508 | 2508 (2508) | 2424 von 2508 | 85 (1277, 1242) | 4 | 4: 4 (21), 4 (19), 3 (19) | 49 (+1) |
+
+Alle anderen Abläufe wie §7.4 (Anbau 3, Ernte 3, Katastrophen 3, Handel 2).
+
+**Rest in der Roboterphase (Drift 5): Interruptphase, nicht Spiellogik.** Die Bewegungen mit Drift > 1 liegen in der Aufstellung
+(Wochen 1, 2, 5, 6, 8; nach der Rechenpause des Kampffelds). Ihre gezählte Arbeit ist Warten für Warten gleich, die Bildzahl der
+Aufstellung je Woche RefEmu / Port: 553/549, 549/550, 550/551, 550/550, 553/550, 549/548, 549/548, 553/548, 550/550. Ein
+Durchlauf mit Computern kostet 42 400–43 500 Befehle, also genau an der Bildgrenze (42 856); ob er 1 oder 2 Bilder braucht,
+entscheiden die Zeitgeber-Interrupts in seinem Fenster. Deren Summe weicht je Woche um −35 % bis +37 % ab (Port eigene Phase,
+A066; vorheriger Handler mit Musik als Mittelwert, A073), in Woche 8 hat der Port 44 050 statt 67 279 Interruptbefehle in der
+Aufstellung. Weg, falls die Drift weg soll: die Interruptphase des Ports an die Zeit des Originals binden (Ladepausen des
+Originals als Zeit mitzählen) und die Musik-Ticks des Treibers zählen – Entscheidung Nutzer (A066 ist Klasse K).
+
+Offen bleibt A063 für Anbau (`0609:03E0` mit `0E9E:037A`, `047B`/`135D:000E`, `064D`, `1FE0`, `0EA1`, `215E`; Bildaufbau
+Warten 40: 27 000–31 000 Befehle zu wenig; Probe Szenario `roboterkauf`, Aufruf 8: je Durchlauf ohne Zug 546–554 Befehle zu
+wenig), Ernte, Katastrophen, Roboterkampf `0EDE` (nach der Aufstellung zuerst 21 400–21 800 Befehle zu wenig, dann je
+Durchlauf 1 133), Handel, Endbilder; `Fixes #429` daher noch nicht.

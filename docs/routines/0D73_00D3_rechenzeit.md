@@ -114,8 +114,19 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   42 856 je Bild) braucht darum im Port mal ein Bild mehr, mal eines weniger als im Original; über eine Woche gleicht sich das
   aus (Prüfung unten). Die Ton-Ticks laufen mit den Interrupts des Modells, auch die der Wartebilder schon beim Rücklauf; die
   Tonausgabe ordnet sie über ihre Ticknummer ein.
-- **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen (Anbau, Handel, Wettbewerb, Kampf u. a.); dort ist
-  der Port schneller, nie langsamer, wo sie einen Schritt über die Bildgrenze treibt (`h2-h6-partie` §7.2: Anbau 3, Endbild 5).
+- **Aufstellung im Aufruf 18** (Zusatz-Fortsetzung 2): die Lineup-KI `12C8` ganz (`003B` mit `005A`, `00B5`, `015C`, `024E`,
+  `02BB`, `02EA`, `030B`, `06D6`; `0539` mit `0621`, `08EA`) in `RobotLineupAi` und die Aufstellung `0535` in `Lineup`: Schleife
+  `012B` (mit dem Rumpf von `21FD:0245` ohne Pause), `027A`, `02C1`, `031E`, `0360`, `041F`, `05E8`, `0995`, `0A07`, `095C`,
+  `0AE1`, `0B3F`, `0CB3`, `0D04`, Aufbau `000A`, `00B4`, `0BFD`, `0C88`, `0B8D`, `063A`, dazu `21AF:0472/045E`, die eigenen
+  Befehle von `21FD:060D` und die Feldhelfer `1E7E:083F/0870/088D/0DB3` (`FieldCells.*Cost`); `0E9E:000E` zählt jetzt auch in
+  der Aufstellung. Der Kern zählt die eigenen Befehle der Zeichenroutinen von `0535` (Aufrufe eingeschlossen); die gerufenen
+  Treiber- und Listenroutinen zählen die Ausgabeschichten. `[APPROX]` (A074, A075): die Objektroutinen `21AF:022B/00CA`
+  (3 651) und `21AF:0412`, `21FD:026C` mit dem Beginn der Aufblende (5 567) als je ein gemessener Betrag. Die Toneffekte der
+  Aufstellung zählen mit `SoundCost.Effect`, ohne Stelle in der Arbeit (kein `ChargeSound`: die Stopps `(n, 0)` sind keine
+  Effektbefehle des Hosts).
+- **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen (Anbau, Ernte, Katastrophen, Handel, Roboterkampf
+  `0EDE`, Endbilder u. a.); dort ist der Port schneller, nie langsamer, wo sie einen Schritt über die Bildgrenze treibt
+  (Stand und Messwerte: `DOSBOX-VERGLEICH.md` §7.5).
 
 ## Prüfung
 - `tests/Traders.Tests/Timing/DriverCostTests.cs`: Befehlszahl des Ports gleich der des Originals (RefEmu, Interrupts
@@ -135,7 +146,17 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   (gleiche Bildzahl). Gegenprobe: ohne die Zählung des Kerns weichen über 100 Warten ab.
 - `ComputingTimeDifferentialTests.Robot_purchase_counts…` (Zusatz-Fortsetzung 1): Laden je Woche im Port mindestens so viele
   Bilder wie im Original und höchstens 2 mehr (Wochen 0–3: 477/475, 453/453, 550/550, 492/492); einzelne Schritte an der Grenze
-  ±1 (Interruptphase).
+  ±1 (Interruptphase). Seit Zusatz-Fortsetzung 2 darf eine Woche 1 Bild weniger haben (`ShopShort`, A066): Mit der gezählten
+  Aufstellung in Woche 1 verschiebt sich die Interruptphase des Ports, Woche 2 hat dann 549 statt 550 Bilder (ein Schritt an
+  der Grenze); die Arbeit je Warten bleibt gleich.
+- `tests/Traders.Tests/Timing/LineupCostTests.cs` (Zusatz-Fortsetzung 2): Befehlszahl je Routine für die Zufallszustände der
+  Differenztests: `12C8:003B`, `030B` (Grenzen), `0539`, `06D6` (`LineupCostTests`); `0535:0CB3`, `0D04`, `05E8`, `0360`, `027A`,
+  `031E`, `0A07`, `095C`, `02C1`, `0AE1`, `0B3F`, `041F` mit den Feldhelfern (`LineupLogicCostTests`, Ausgaberoutinen wie in
+  `LineupHarness` als `retf`, deren eine Anweisung abgezogen).
+- `ComputingTimeDifferentialTests.Lineup_counts_the_work_of_the_original`: Szenario `roboterkauf`, Wochen 1–3, jedes Warten der
+  Aufstellung (ab dem dritten nach dem Kampffeld bis vor den Kampf `0EDE`) mit der Arbeit des Originals ohne Interrupts gleich
+  (Toleranz 8 Befehle im ersten Durchlauf nach der Aufblende: dort fehlen dem Port 2). Bilder der Aufstellung RefEmu / Port:
+  554/550, 551/551, 552/552.
 - `tests/Traders.Tests/Timing/LogicCostTests.cs`: Befehlszahl je Routine für Zufallszustände: `0E9E:000E/0035/0264/0312`
   (Tastatur und Computer), `16D6:06F6` (mit `074B/08D6/0823`), `1C68:0A28`, `1C68:0641`.
 - Messproben: `RETRACE_PROBE_OUT=<datei> [RETRACE_PROBE_SCENARIO=<szenario>] [CALL_PROBE_LABEL=w0c26|23CD|ALL]
