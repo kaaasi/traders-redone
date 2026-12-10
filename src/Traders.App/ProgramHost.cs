@@ -2,6 +2,7 @@ using Traders.Assets;
 using Traders.Assets.Loading;
 using Traders.App.Deviations;
 using Traders.App.Sound;
+using Traders.App.Timing;
 using Traders.Core;
 using Traders.Core.Events;
 using Traders.Core.Menus;
@@ -338,38 +339,74 @@ public sealed class ProgramHost
     /// Display frames up to <paramref name="frame"/>: every frame after <see cref="LastFrame"/> is processed on its own, the
     /// core first (with the keys held now), then the scene steps its fade or flip and draws the menu events of that frame.
     /// A host that skipped frames (short stall) thus gets the same core state and picture as one that presented each frame.
+    /// With the computing time on (<see cref="Time"/>) <paramref name="frame"/> counts display frames, and only the frames in
+    /// which a retrace wait of the original ends are processed.
     /// </summary>
     public void Frame(long frame, IReadOnlyCollection<byte> held)
     {
-        while (Machine.LastFrame < frame && Machine.Status != ProgramStatus.Ended)
+        if (Time is { } time)
         {
-            // the scenes of the steps with retrace waits step first (a scene not presenting does nothing); the core's events
-            // of planting, catastrophes, stations, harvest, trade and extra phase reach them during Advance, those of the
-            // week report and the incidents before the first event of a later step in the same frame and after Advance
-            // (PlayEarlier)
-            Field.NextFrame(held);
-            Disasters.NextFrame(held);
-            Incidents.NextFrame();
-            Stations.NextFrame(held);
-            Harvest.NextFrame(held);
-            Trade.NextFrame(held);
-            Extra.NextFrame(held);
-            FatMike.NextFrame(held);
-            Purchase.NextFrame(held);
-            RobotShop.NextFrame(held);
-            Lineup.NextFrame(held);
-            Combat.NextFrame(held);
-            Ending.NextFrame(held);
-            Report.NextFrame();
-            Machine.Advance(new PhaseTick(Machine.LastFrame + 1, held, Makes(held)));
-            var events = Machine.DrainEvents();
-            Machine.DrainWeekEvents();
-            Sound.Flush();
-            if (MenuReturn?.Continue(Machine, events) is { } next) Machine = next;
-            Scene.NextFrame();
-            foreach (var e in Menu.DrainEvents()) Scene.Apply(e);
-            PlayEarlier();
+            // computing time (#429): display frames, a retrace only where the original's wait ends
+            while (time.VideoFrame < frame && Machine.Status != ProgramStatus.Ended)
+                if (time.NextFrame()) time.Retrace(() => Retrace(held));
+            return;
         }
+        while (Machine.LastFrame < frame && Machine.Status != ProgramStatus.Ended) Retrace(held);
+    }
+
+    /// <summary>
+    /// Computing time of the original (#429), null when off: <see cref="Frame"/> then counts display frames, and a retrace
+    /// whose work takes the original longer than a frame is followed by display frames without a retrace
+    /// (<see cref="ComputingTime"/>); <see cref="LastFrame"/> keeps counting retraces. Off by default (the frame differential
+    /// tests step retrace by retrace); the window host turns it on (<c>HostArguments.CreateProgram</c>).
+    /// </summary>
+    public ComputingTime? Time { get; private set; }
+
+    /// <summary>Turns the computing time on (see <see cref="Time"/>); before the first frame only.</summary>
+    public ComputingTime UseComputingTime()
+    {
+        if (LastFrame >= 0) throw new InvalidOperationException("computing time must be chosen before the first frame");
+        return Time ??= new ComputingTime(Driver, Layers.Dac.Registers);
+    }
+
+    /// <summary>Video memory of the picture on the screen (the frozen picture while the original computes).</summary>
+    public ModeXMemory ShownVram => Time?.Vram ?? Driver.Vram;
+
+    /// <summary>CRTC start of the picture on the screen.</summary>
+    public ushort ShownDisplayStart => Time?.DisplayStart ?? Driver.DisplayStart;
+
+    /// <summary>DAC of the picture on the screen.</summary>
+    public byte[] ShownDac => Time?.Dac ?? Layers.Dac.Registers;
+
+    /// <summary>One retrace: the core first (with the keys held now), then the scene steps its fade or flip and draws the menu events.</summary>
+    private void Retrace(IReadOnlyCollection<byte> held)
+    {
+        // the scenes of the steps with retrace waits step first (a scene not presenting does nothing); the core's events
+        // of planting, catastrophes, stations, harvest, trade and extra phase reach them during Advance, those of the
+        // week report and the incidents before the first event of a later step in the same frame and after Advance
+        // (PlayEarlier)
+        Field.NextFrame(held);
+        Disasters.NextFrame(held);
+        Incidents.NextFrame();
+        Stations.NextFrame(held);
+        Harvest.NextFrame(held);
+        Trade.NextFrame(held);
+        Extra.NextFrame(held);
+        FatMike.NextFrame(held);
+        Purchase.NextFrame(held);
+        RobotShop.NextFrame(held);
+        Lineup.NextFrame(held);
+        Combat.NextFrame(held);
+        Ending.NextFrame(held);
+        Report.NextFrame();
+        Machine.Advance(new PhaseTick(Machine.LastFrame + 1, held, Makes(held)));
+        var events = Machine.DrainEvents();
+        Machine.DrainWeekEvents();
+        Sound.Flush();
+        if (MenuReturn?.Continue(Machine, events) is { } next) Machine = next;
+        Scene.NextFrame();
+        foreach (var e in Menu.DrainEvents()) Scene.Apply(e);
+        PlayEarlier();
     }
 
     private readonly HashSet<byte> _held = [];

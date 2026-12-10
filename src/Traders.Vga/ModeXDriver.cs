@@ -83,8 +83,12 @@ public sealed partial class ModeXDriver
         return (byte)((v >> 1) | (v << 7));
     }
 
-    /// <summary>[ORIGINAL] 23CD:30D1: reset graphics controller (read map 0, write mode 0 defaults).</summary>
-    public void ResetGraphicsController() => Vram.ReadMap = 0;
+    /// <summary>[ORIGINAL] 23CD:30D1: reset graphics controller (read map 0, write mode 0 defaults); 16 instructions.</summary>
+    public void ResetGraphicsController()
+    {
+        Charge(16);
+        Vram.ReadMap = 0;
+    }
 
     // ------------------------------------------------------------------ page / state
 

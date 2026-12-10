@@ -44,14 +44,21 @@ public sealed partial class ModeXDriver
     /// <summary>[ORIGINAL] 23CD:06E9: save the background of and draw every active object 0…7 on page <paramref name="page"/>.</summary>
     public void DrawObjects(ushort page, IReadOnlyList<MovingObject> objects)
     {
+        // [ORIGINAL] 23CD:06E9 instruction count: frame 10 + 1 + 6 (the call of 23CD:30D1, its 16 instructions charged there), slot 4 (inactive) or 8 plus the object
+        Charge(17);
         for (int i = 0; i < 8; i++)
+        {
+            Charge(objects[i].Active != 0 ? 8 : 4);
             if (objects[i].Active != 0) DrawObject(page, objects[i]);
+        }
         ResetGraphicsController();
     }
 
     /// <summary>[ORIGINAL] 23CD:071C: write back the saved background of objects 7…0 (active or not) on page <paramref name="page"/>.</summary>
     public void RestoreObjects(ushort page, IReadOnlyList<MovingObject> objects)
     {
+        // [ORIGINAL] 23CD:071C instruction count: frame 11 + 1 + 6 (the call of 23CD:30D1, its 16 instructions charged there), 3 per slot plus the object
+        Charge(18 + 8 * 3);
         for (int i = 7; i >= 0; i--) RestoreObject(page, objects[i]);
         ResetGraphicsController();
     }
@@ -63,6 +70,8 @@ public sealed partial class ModeXDriver
     public void DrawObject(ushort page, MovingObject obj)
     {
         ushort height = obj.Height;
+        // [ORIGINAL] 23CD:3AAB instruction count: 353 (with 23CD:3162) + 120 per row + 5 per set mask bit (counted below)
+        Charge(353 + 120L * Rows(height));
         ushort di = PageAddr(obj.X, obj.Y);
         byte firstPlane = (byte)(obj.X & 3);
         obj.Restore[page] = new RestoreRecord { PageOffset = di, Plane = firstPlane, Valid = 1 };
@@ -101,6 +110,7 @@ public sealed partial class ModeXDriver
             do
             {
                 ushort ax = (ushort)((mask[b] << 8 | mask[(ushort)(b + 1)]) << n);
+                Charge(5 * System.Numerics.BitOperations.PopCount((uint)(ax & 0x8888)));
                 if ((ax & 0x8000) != 0) Vram.Write(Page(d), image[s]);
                 s++; d++;
                 if ((ax & 0x0800) != 0) Vram.Write(Page(d), image[s]);
@@ -132,6 +142,8 @@ public sealed partial class ModeXDriver
         byte dstPlane = rec.Plane;
         bool skip = rec.Plane == 0 && rec.Valid == 0;   // the word at +2 is tested, not only the flag
         obj.Restore[page] = rec with { Plane = 0, Valid = 0 };
+        // [ORIGINAL] 23CD:3C42 instruction count: 24 when skipped, else 165 + 24 per row
+        Charge(skip ? 24 : 165 + 24L * Rows(height));
         if (skip) return;
 
         var save = obj.SaveBuffers[page];

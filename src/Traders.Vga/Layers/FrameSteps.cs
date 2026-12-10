@@ -11,8 +11,9 @@ public sealed partial class GraphicsLayers
     /// <summary>[ORIGINAL] 0D73:00D3 as a step: one retrace wait, then the frame ends.</summary>
     private IEnumerable<int> RetraceStep()
     {
-        WaitRetrace();
+        Retrace.WaitForRetrace();
         yield return 0;
+        Driver.Charge(RetraceReturn);
     }
 
     private IEnumerable<int> RetraceSteps(int count)
@@ -26,9 +27,10 @@ public sealed partial class GraphicsLayers
     {
         BlendWorkPalette(rgb12, steps);
         if (!IsVga) yield break;
+        Driver.Charge(SetAllBeforeWait);
         foreach (int s in RetraceStep()) yield return s;
-        var palette = Ds.AsSpan(WorkPalette, 768);
-        for (int i = 0; i < 256; i++) Dac.Write((byte)i, palette[i * 3], palette[i * 3 + 1], palette[i * 3 + 2]);
+        WriteAllColorRegisters(Ds.AsSpan(WorkPalette, 768));
+        Driver.Charge(BlendAfterCall);
     }
 
     private IEnumerable<int> FadeInSteps(int wait)
