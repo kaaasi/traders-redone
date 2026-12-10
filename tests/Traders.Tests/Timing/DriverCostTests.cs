@@ -11,7 +11,7 @@ namespace Traders.Tests.Timing;
 public class DriverCostTests
 {
     /// <summary>Instructions of <see cref="DriverHarness.CallOriginal"/> around the routine: far call stub, pushes, retf.</summary>
-    private static long Overhead(DriverHarness h, int args)
+    internal static long Overhead(DriverHarness h, int args)
     {
         // 23CD:056B is "jmp far [cs:04]" to 23CD:30D1 (16 instructions with its retf): 1 + 16 inside the routine
         long before = h.Original.Machine.Cpu.InstructionCount;
@@ -20,16 +20,16 @@ public class DriverCostTests
     }
 
     /// <summary>No timer or keyboard interrupt inside a measured call (PIC mask): only the routine's own instructions count.</summary>
-    private static void MaskInterrupts(DriverHarness h) => h.Original.Machine.Out8(0x21, 0xFF);
+    internal static void MaskInterrupts(DriverHarness h) => h.Original.Machine.Out8(0x21, 0xFF);
 
-    private static long Original(DriverHarness h, ushort offset, params ushort[] args)
+    internal static long Original(DriverHarness h, ushort offset, params ushort[] args)
     {
         long before = h.Original.Machine.Cpu.InstructionCount;
         h.CallOriginal(offset, args);
         return h.Original.Machine.Cpu.InstructionCount - before;
     }
 
-    private static long Port(DriverHarness h, Action a)
+    internal static long Port(DriverHarness h, Action a)
     {
         long before = h.Port.Instructions;
         a();

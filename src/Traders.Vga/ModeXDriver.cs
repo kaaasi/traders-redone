@@ -108,6 +108,8 @@ public sealed partial class ModeXDriver
     /// <summary>[ORIGINAL] 23CD:31A6 (vector 10): filled rectangle in the current colour.</summary>
     public void FillRect(ushort x, ushort y, ushort w, ushort h)
     {
+        // [ORIGINAL] 23CD:31A6 instruction count: 1 (stub 069B) + 128 (with 23CD:3162 and 312D) + 24 per row (6 per row and plane)
+        Charge(129 + 24 * Rows(h));
         ushort di = PageAddr(x, y);
         var (bh, bl, cx) = Align(x, w);
         byte color = (byte)Color;
@@ -132,6 +134,9 @@ public sealed partial class ModeXDriver
     /// <summary>[ORIGINAL] 23CD:32D8 (vector 14): copy an atlas rectangle to the draw page.</summary>
     public void BlitAtlasToPage(ushort sx, ushort sy, ushort w, ushort h, ushort dx, ushort dy)
     {
+        // [ORIGINAL] 23CD:32D8 instruction count: 1 (stub 06A0) + 251 (with 23CD:3181, 3162, 312D) + 32 per row (8 per row
+        // and plane) + 4 per plane whose source starts one byte further (inc si)
+        Charge(252 + 32 * Rows(h));
         var (para, si) = AtlasAddr(sx, sy);
         ushort di = PageAddr(dx, dy);
         var (bh, bl, cx) = Align(dx, w);
@@ -144,7 +149,11 @@ public sealed partial class ModeXDriver
             bh = Ror8(bh, out cf);
             if (cf) d++;
             byte dl = (byte)(((k + 4 - (dx & 3)) & 3) + (sx & 3));
-            if ((dl & 4) != 0) s++;
+            if ((dl & 4) != 0)
+            {
+                s++;
+                Charge(4);
+            }
             dl &= 3;
             s = (ushort)(s + dl * 16);
             s = (ushort)(s + dl * 64);
@@ -161,13 +170,20 @@ public sealed partial class ModeXDriver
     }
 
     /// <summary>[ORIGINAL] 23CD:3A9A (vector 20): <see cref="BlitAtlasToPage"/> with width = units·8.</summary>
-    public void BlitAtlasToPageFixed(ushort sx, ushort sy, ushort units, ushort h, ushort dx, ushort dy) =>
+    public void BlitAtlasToPageFixed(ushort sx, ushort sy, ushort units, ushort h, ushort dx, ushort dy)
+    {
+        // [ORIGINAL] 23CD:3A9A instruction count: 6 up to its jmp to 23CD:32D8 (stub 06D4 instead of 06A0, counted there)
+        Charge(6);
         BlitAtlasToPage(sx, sy, (ushort)(units << 3), h, dx, dy);
+    }
 
     /// <summary>[ORIGINAL] 23CD:3386 (vector 38): OR an atlas rectangle onto the draw page.</summary>
     /// <remarks>The inner loop uses LOOP: a plane with zero bytes runs 65536 times (as the original).</remarks>
     public void OrAtlasToPage(ushort sx, ushort sy, ushort w, ushort h, ushort dx, ushort dy)
     {
+        // [ORIGINAL] 23CD:3386 instruction count: 1 (stub 06AA) + 278 (with 23CD:3181, 3162, 312D) + per plane 4 when the source
+        // starts one byte further and per row 7 + 5 per byte (LOOP, 0 bytes = 65536)
+        Charge(279);
         var (para, si) = AtlasAddr(sx, sy);
         ushort di = PageAddr(dx, dy);
         var (bh, bl, cx) = Align(dx, w);
@@ -180,12 +196,17 @@ public sealed partial class ModeXDriver
             bh = Ror8(bh, out cf);
             if (cf) d++;
             byte dl = (byte)(((k + 4 - (dx & 3)) & 3) + (sx & 3));
-            if ((dl & 4) != 0) s++;
+            if ((dl & 4) != 0)
+            {
+                s++;
+                Charge(4);
+            }
             dl &= 3;
             s = (ushort)(s + dl * 16);
             s = (ushort)(s + dl * 64);
             Vram.MapMask = ah;
             Vram.ReadMap = k;
+            Charge(Rows(h) * (7 + 5 * Rows(c)));
             ushort rows = h;
             do
             {
@@ -207,6 +228,9 @@ public sealed partial class ModeXDriver
     /// <summary>[ORIGINAL] 23CD:3449 (vector 3C): copy a rectangle inside the RAM atlas.</summary>
     public void CopyAtlasToAtlas(ushort sx, ushort sy, ushort w, ushort h, ushort dx, ushort dy)
     {
+        // [ORIGINAL] 23CD:3449 instruction count: 1 (stub 06AF) + 264 (with 23CD:3181 twice) + 8 (source and target plane wrap
+        // once each in four planes) + 5 per plane with one byte more (w mod 4 planes) + 32 per row (8 per row and plane)
+        Charge(1 + 264 + 8 + 5 * (w & 3) + 32 * Rows(h));
         var (dPara, dOff) = AtlasAddr(dx, dy);
         byte dp = (byte)(dx & 3);
         var (sPara, sOff) = AtlasAddr(sx, sy);
@@ -235,6 +259,9 @@ public sealed partial class ModeXDriver
     /// <summary>[ORIGINAL] 23CD:351E (vector 40): copy a rectangle inside the draw page, plane by plane.</summary>
     public void CopyPageToPage(ushort sx, ushort sy, ushort w, ushort h, ushort dx, ushort dy)
     {
+        // [ORIGINAL] 23CD:351E instruction count: 1 (stub 06B4) + 212 (with 23CD:3162 twice) + 8 (plane wraps) + 5 per plane
+        // with one byte more + 32 per row
+        Charge(1 + 212 + 8 + 5 * (w & 3) + 32 * Rows(h));
         ushort dOff = PageAddr(dx, dy);
         byte dp = (byte)(dx & 3);
         ushort sOff = PageAddr(sx, sy);
@@ -388,6 +415,8 @@ public sealed partial class ModeXDriver
     /// </summary>
     public void LatchCopy(ushort srcOff, ushort srcSeg, ushort dstOff, ushort dstSeg, ushort w, ushort h)
     {
+        // [ORIGINAL] 23CD:328E instruction count: 1 (stub 06B9) + 36 + 6 per row (23CD:30D1 charged there)
+        Charge(37 + 6 * Rows(h));
         ushort si = srcOff, di = dstOff, skip = (ushort)(80 - w);
         ushort rows = h;
         do
@@ -413,6 +442,9 @@ public sealed partial class ModeXDriver
         byte bh = StartSkip[x & 3];
         int cl = (4 - (x & 3)) & 3;
         byte color = (byte)Color;
+        // [ORIGINAL] 23CD:31FD instruction count: 134 (with 23CD:3162 and 312D) + 72 per row (18 per row and plane) + 4 per
+        // drawn pixel (counted below)
+        Charge(134 + 72 * (height == 0 ? 256 : height));
         for (byte ah = 1; ah != 0x10; ah <<= 1)
         {
             ushort d = di;
@@ -425,6 +457,7 @@ public sealed partial class ModeXDriver
             {
                 ushort dx = (ushort)(glyphs[si] << 8 | glyphs[si + 1]);
                 dx = (ushort)((dx << cl) | (dx >> (16 - cl)));
+                Charge(4 * System.Numerics.BitOperations.PopCount((uint)(dx & 0x8888)));
                 if ((dx & 0x8000) != 0) Vram.Write(Page(d), color);
                 d++;
                 if ((dx & 0x0800) != 0) Vram.Write(Page(d), color);
@@ -449,10 +482,15 @@ public sealed partial class ModeXDriver
         var font = Fonts[Font];
         ushort bx = x;
         ushort top = (ushort)(y - font.Height + 1);
+        // [ORIGINAL] 23CD:05DD instruction count: 35 (the call of 23CD:30D1 included, its 16 charged there) + 32 per character
+        // (the call of 23CD:31FD included). The branches for a far pointer beyond 64 KiB (jnc 05F3/0650, jnz 0604/0661) are
+        // taken for the game's fonts: their tables and glyphs lie below 800h in their segment, a glyph index · height < 64 KiB.
+        Charge(35);
         foreach (byte raw in text)
         {
             int c = raw & 0x7F;
             if (c == 0) break;
+            Charge(32);
             ushort index = (ushort)((ushort)(c - font.FirstChar) * 2);
             uint offset = (uint)index * font.Height;
             DrawGlyph(bx, top, font.Data, font.Offset + (int)offset, (byte)font.Height);
