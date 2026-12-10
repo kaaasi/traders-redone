@@ -66,6 +66,8 @@ public sealed partial class GraphicsLayers
     /// </summary>
     public IEnumerable<int> FlipPagesSteps()
     {
+        // instruction counts as in FlipPages, SelectPages, ShowPage0/1, WaitForRetrace and WaitRetraces
+        Driver.Charge(25);
         ushort draw = (ushort)(U16(DrawPageIndex) ^ 1);
         Set16(DrawPageIndex, draw);
         ushort shown = (ushort)(draw == 0 ? 1 : 0);
@@ -75,20 +77,49 @@ public sealed partial class GraphicsLayers
         Set16(CurrentDrawPage + 2, (ushort)(drawNumber >> 16));
         uint showNumber = U32(PageNumbers + (ushort)(shown << 2));
         // 0B67:0238(draw, show): show first (with its retrace), then the draw page
-        if (showNumber is 1 or 2)
-        {
-            int page = showNumber == 1 ? Page0 : Page1;
-            Set16(ShownPage, (ushort)(showNumber - 1));
-            Driver.SetDisplayStart(U16(page), U16(page + 2));
-            foreach (int s in RetraceStep()) yield return s;
-        }
+        Driver.Charge(2 + SelectTest(showNumber, 1));
+        if (showNumber == 1)
+            foreach (int s in ShowPageSteps(Page0, 0)) yield return s;
+        Driver.Charge(SelectTest(showNumber, 2));
+        if (showNumber == 2)
+            foreach (int s in ShowPageSteps(Page1, 1)) yield return s;
+        Driver.Charge(drawNumber >> 16 != 0 || drawNumber == 1 ? 4 : 8);
         if (drawNumber is 1 or 2)
         {
-            if (drawNumber == showNumber) DrawOnShownPage(); else DrawOnHiddenPage();
+            bool same = drawNumber == showNumber;
+            Driver.Charge(4 + (drawNumber >> 16 == showNumber >> 16 ? 2 : 0) + 2);
+            if (same) DrawOnShownPage(); else DrawOnHiddenPage();
+            if (same) Driver.Charge(1);
         }
+        Driver.Charge(2 + 3);
         if (Ds[NoFlipWait] == 0)
+        {
+            Driver.Charge(1 + 3);
             foreach (int s in RetraceStep()) yield return s;
+            Driver.Charge(2);
+        }
+        Driver.Charge(2);
         if (Ds[SlowFlip] != 0)
-            foreach (int s in RetraceSteps(4)) yield return s;
+        {
+            Driver.Charge(6 + 14);
+            for (int i = 0; i < 4; i++)
+            {
+                foreach (int s in RetraceStep()) yield return s;
+                Driver.Charge(i < 3 ? 10 : 12);
+            }
+            Driver.Charge(2);
+        }
+        Driver.Charge(2);
+    }
+
+    /// <summary>[ORIGINAL] 0B67:0196 / 01B5 as steps (see <see cref="ShowPage0"/>).</summary>
+    private IEnumerable<int> ShowPageSteps(int page, ushort shownPage)
+    {
+        Set16(ShownPage, shownPage);
+        Driver.Charge(ShowPageBeforeStart);
+        Driver.SetDisplayStart(U16(page), U16(page + 2));
+        Driver.Charge(ShowPageBeforeWait);
+        foreach (int s in RetraceStep()) yield return s;
+        Driver.Charge(ShowPageAfterWait);
     }
 }

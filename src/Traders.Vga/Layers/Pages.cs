@@ -69,29 +69,49 @@ public sealed partial class GraphicsLayers
     /// <summary>[ORIGINAL] 0B67:016B: show the other page, then keep drawing on the shown or hidden page as before.</summary>
     public void FlipShownPage()
     {
-        if (U16(ShownPage) == 0) ShowPage1(); else ShowPage0();
-        if (U16(DrawHidden) != 0) DrawOnHiddenPage(); else DrawOnShownPage();
+        // [ORIGINAL] 0B67:016B instruction count: 4 + 2 (page 1) or 1, then 2 + 2 (hidden) or 1, + 2
+        bool one = U16(ShownPage) == 0;
+        Driver.Charge(one ? 6 : 5);
+        if (one) ShowPage1(); else ShowPage0();
+        bool hidden = U16(DrawHidden) != 0;
+        Driver.Charge(hidden ? 4 : 3);
+        if (hidden) DrawOnHiddenPage(); else DrawOnShownPage();
+        Driver.Charge(2);
     }
 
     /// <summary>[ORIGINAL] 0B67:0196: show page 0 (CRTC start), then wait for the retrace.</summary>
     public void ShowPage0()
     {
         Set16(ShownPage, 0);
+        Driver.Charge(ShowPageBeforeStart);
         Driver.SetDisplayStart(U16(Page0), U16(Page0 + 2));
+        Driver.Charge(ShowPageBeforeWait);
         WaitRetrace();
+        Driver.Charge(ShowPageAfterWait);
     }
+
+    /// <summary>
+    /// [ORIGINAL] 0B67:0196 / 01B5 instruction count: 6 up to the call of 23CD:0575 (charged there), 3 up to the retrace
+    /// wait, 2 after it (the wait's retf charged there).
+    /// </summary>
+    private const int ShowPageBeforeStart = 6, ShowPageBeforeWait = 3, ShowPageAfterWait = 2;
 
     /// <summary>[ORIGINAL] 0B67:01B5: show page 1, then wait for the retrace.</summary>
     public void ShowPage1()
     {
         Set16(ShownPage, 1);
+        Driver.Charge(ShowPageBeforeStart);
         Driver.SetDisplayStart(U16(Page1), U16(Page1 + 2));
+        Driver.Charge(ShowPageBeforeWait);
         WaitRetrace();
+        Driver.Charge(ShowPageAfterWait);
     }
 
     /// <summary>[ORIGINAL] 0B67:01D4: draw on the page shown (DS:023A = 0).</summary>
     public void DrawOnShownPage()
     {
+        // [ORIGINAL] 0B67:01D4 instruction count 13 with page 0 shown, else 12 (23CD:0570 charged there); 0206 alike
+        Driver.Charge(U16(ShownPage) == 0 ? 13 : 12);
         Set16(DrawHidden, 0);
         int page = U16(ShownPage) == 0 ? Page0 : Page1;
         Driver.SetDrawPage(U16(page), U16(page + 2));
@@ -100,6 +120,7 @@ public sealed partial class GraphicsLayers
     /// <summary>[ORIGINAL] 0B67:0206: draw on the hidden page (DS:023A = 1).</summary>
     public void DrawOnHiddenPage()
     {
+        Driver.Charge(U16(ShownPage) == 0 ? 13 : 12);
         Set16(DrawHidden, 1);
         int page = U16(ShownPage) == 0 ? Page1 : Page0;
         Driver.SetDrawPage(U16(page), U16(page + 2));
@@ -112,16 +133,37 @@ public sealed partial class GraphicsLayers
     /// </summary>
     public void SelectPages(uint draw, uint show)
     {
+        // [ORIGINAL] 0B67:0238 instruction count: 2, per test of a long cmp/jnz of the high word and of the low word if the
+        // high word is 0, 2 per near call, 4 (+ 2 for equal high words) + 2 for the draw page, 1 for the jmp after 01D4, 2 at
+        // the end
+        Driver.Charge(2 + SelectTest(show, 1));
         if (show == 1) ShowPage0();
+        Driver.Charge(SelectTest(show, 2));
         if (show == 2) ShowPage1();
+        // draw tests: 4 for a high word ≠ 0 or the value 1, else 8
+        Driver.Charge(draw >> 16 != 0 || draw == 1 ? 4 : 8);
         if (draw is 1 or 2)
         {
-            if (draw == show) DrawOnShownPage(); else DrawOnHiddenPage();
+            bool same = draw == show;
+            Driver.Charge(4 + (draw >> 16 == show >> 16 ? 2 : 0) + 2);
+            if (same) DrawOnShownPage(); else DrawOnHiddenPage();
+            if (same) Driver.Charge(1);
         }
+        Driver.Charge(2);
     }
 
+    /// <summary>[ORIGINAL] 0B67:0238: cmp/jnz of the high word, cmp/jnz of the low word if it is 0, push cs + call when equal.</summary>
+    private static long SelectTest(uint value, uint wanted) =>
+        2 + (value >> 16 == 0 ? 2 + ((ushort)value == wanted ? 2 : 0) : 0);
+
     /// <summary>[ORIGINAL] 0B67:028F: wait for the retrace.</summary>
-    public void WaitForRetrace() => WaitRetrace();
+    public void WaitForRetrace()
+    {
+        // [ORIGINAL] 0B67:028F instruction count: 3 before the retrace wait, 2 after it
+        Driver.Charge(3);
+        WaitRetrace();
+        Driver.Charge(2);
+    }
 
     /// <summary>
     /// [ORIGINAL] 0B67:0299(direction): copy one page to the other with the latch copy 23CD:06B9 (VGA path 0B67:0313:
@@ -131,6 +173,8 @@ public sealed partial class GraphicsLayers
     {
         int src = direction == 1 ? Page0 : Page1, dst = direction == 1 ? Page1 : Page0;
         ushort mode = U16(CardMode);
+        // [ORIGINAL] 0B67:0299 instruction count on VGA: 41 for direction 1, else 40 (23CD:06B9 charged there)
+        if (mode == 1) Driver.Charge(direction == 1 ? 41 : 40);
         if (mode != 1)
         {
             if (mode is 0 or 2 or 0x63)
@@ -147,6 +191,9 @@ public sealed partial class GraphicsLayers
     /// </summary>
     public void FlipPages()
     {
+        // [ORIGINAL] 21FD:051F instruction count: 25 up to the call of 0B67:0238, 3 after it, 1 for the call of 0B67:028F,
+        // 2 for the slow-flip test, 8 with the call of 21FD:0185(4), 2 at the end
+        Driver.Charge(25);
         ushort draw = (ushort)(U16(DrawPageIndex) ^ 1);
         Set16(DrawPageIndex, draw);
         ushort shown = (ushort)(draw == 0 ? 1 : 0);
@@ -155,7 +202,19 @@ public sealed partial class GraphicsLayers
         Set16(CurrentDrawPage, (ushort)drawNumber);
         Set16(CurrentDrawPage + 2, (ushort)(drawNumber >> 16));
         SelectPages(drawNumber, U32(PageNumbers + (ushort)(shown << 2)));
-        if (Ds[NoFlipWait] == 0) WaitForRetrace();
-        if (Ds[SlowFlip] != 0) WaitRetraces(4);
+        Driver.Charge(3);
+        if (Ds[NoFlipWait] == 0)
+        {
+            Driver.Charge(1);
+            WaitForRetrace();
+        }
+        Driver.Charge(2);
+        if (Ds[SlowFlip] != 0)
+        {
+            Driver.Charge(6);
+            WaitRetraces(4);
+            Driver.Charge(2);
+        }
+        Driver.Charge(2);
     }
 }

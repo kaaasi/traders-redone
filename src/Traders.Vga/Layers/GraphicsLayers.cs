@@ -92,6 +92,13 @@ public sealed partial class GraphicsLayers
     /// </summary>
     public void WaitRetraces(int count)
     {
-        for (int i = 0; i < count; i++) WaitRetrace();
+        // [ORIGINAL] 21FD:0185 instruction count (high word 0): 13 + 1 for the call before the first wait, 2 + 7 + 1 between
+        // two waits, 2 + 7 + 3 after the last (16 for no wait)
+        Driver.Charge(count > 0 ? 14 : 16);
+        for (int i = 0; i < count; i++)
+        {
+            WaitRetrace();
+            Driver.Charge(i < count - 1 ? 10 : 12);
+        }
     }
 }

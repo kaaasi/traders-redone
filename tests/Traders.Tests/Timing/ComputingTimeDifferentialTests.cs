@@ -52,6 +52,23 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         return waits;
     }
 
+    internal void Probe(string scenario, int call, int weeks)
+    {
+        var (original, run) = Original(scenario);
+        var port = Port(scenario, run);
+        for (int w = 0; w < weeks; w++)
+        {
+            string label = $"w{w}c{call}";
+            var a = original.Where(x => x.Label.TrimEnd('k') == label).ToList();
+            var b = port.Where(x => x.Label == label).ToList();
+            output.WriteLine($"{label}: original {a.Count} waits, {a.Sum(x => x.Frames)} frames; port {b.Count} waits, {b.Sum(x => x.Frames)} frames");
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < Math.Min(a.Count, b.Count); i++)
+                if (a[i].Frames != b[i].Frames) sb.Append($"{i}{(a[i].Load ? "L" : "")}:{a[i].Frames}/{b[i].Frames} ");
+            output.WriteLine(sb.ToString());
+        }
+    }
+
     private void Compare(string scenario, int call, int weeks, int[] pending)
     {
         var (original, run) = Original(scenario);
@@ -87,5 +104,11 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     // [DIFFERENTIAL] 0D73:00D3 – Fat Mike (call 26) on the time axis, weeks 0 to 2
     // [DIFFERENTIAL] 1F63:000F – its moving sequences
     [GameDataFact]
-    public void Fat_Mike_takes_the_frames_of_the_original_retrace_by_retrace() => Compare("wochen", 26, 3, pending: [40, 74]);
+    public void Fat_Mike_takes_the_frames_of_the_original_retrace_by_retrace() => Compare("wochen", 26, 3, pending: []);
+}
+
+public class ScratchRobotProbe(ITestOutputHelper output)
+{
+    [GameDataFact]
+    public void Probe() => new ComputingTimeDifferentialTests(output).Probe("roboterkauf", 18, 4);
 }

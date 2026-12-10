@@ -68,7 +68,7 @@ public class DriverCostTests
     /// Instructions of calls in the RefEmu without the retrace waits inside them (from the entry of 0D73:00D3 to its end at
     /// 00F7, the retf excluded): the work the port charges.
     /// </summary>
-    private sealed class WaitFreeCounter
+    internal sealed class WaitFreeCounter
     {
         private readonly LayerHarness _h;
         private long _waiting, _entered;
