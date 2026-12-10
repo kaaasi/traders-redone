@@ -181,10 +181,10 @@ public sealed class HostSound : ISoundHost
     /// </summary>
     public const long Handler = 15;
 
-    /// <summary>[ORIGINAL] 27C6:041A: the empty callback (retf).</summary>
+    /// <summary>[ORIGINAL] 27C6:03E4 – its default callback 27C6:041A (retf).</summary>
     public const long EmptyCallback = 1;
 
-    /// <summary>[ORIGINAL] 27C6:0407–0409 instead of the EOI path (3 − 5) on the ticks passed on.</summary>
+    /// <summary>[ORIGINAL] 27C6:03E4 – 0407–0409 instead of the EOI path (3 − 5) on the ticks passed on.</summary>
     public const long Chain = 3 - 5;
 
     // [APPROX] The previous int 8 handler (FXDRIVER's, then the BIOS of the RefEmu) measured in the RefEmu with FXDRIVER

@@ -673,7 +673,7 @@ public sealed partial class EffectMachine
     private void RhythmLevel(RhythmLevelMode mode, byte bit, int baseLevel, int accumulated, int offset, byte register)
     {
         if ((AH & bit) == 0) return;
-        // [ORIGINAL] 0000:0ED5–0EEB / 0F79–0F8F (8), 101D–102F (7), with the calls
+        // [ORIGINAL] 0000:0ECD / 0000:0F71 / 0000:1015 – 0ED5–0EEB / 0F79–0F8F (8), 101D–102F (7), with the calls
         I(mode == RhythmLevelMode.Base ? 7 : 8);
         switch (mode)
         {

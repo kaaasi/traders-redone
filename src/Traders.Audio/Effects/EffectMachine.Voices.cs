@@ -65,7 +65,7 @@ public sealed partial class EffectMachine
     /// <summary>0000:0889–093B for one active voice (DI).</summary>
     private void StepVoice()
     {
-        // [ORIGINAL] 0000:0889–0899 (6); 089B–089E (2); 08A1–08AA (4); 08AC jmp (1); 08AF–08B2 (2)
+        // [ORIGINAL] 0000:0866 – 0889–0899 (6); 089B–089E (2); 08A1–08AA (4); 08AC jmp (1); 08AF–08B2 (2)
         I(6);
         _bx = ChannelOffsets;
         BL = (byte)(BL + B(CurrentVoice));
@@ -135,7 +135,7 @@ public sealed partial class EffectMachine
     /// <summary>0000:08D3 – reads one event: a note (AL &lt; 80h, AH = duration) or a command over the jump table CS:151E.</summary>
     private Next ReadEvent()
     {
-        // [ORIGINAL] 0000:08D3–08D6 (3)
+        // [ORIGINAL] 0000:0866 – 08D3–08D6 (3)
         I(3);
         Lodsw();
         if ((AL & 0x80) == 0)
@@ -536,7 +536,7 @@ public sealed partial class EffectMachine
     /// <summary>12CA/1308: above 3Fh (unsigned) becomes 0 when negative (signed), else 3Fh.</summary>
     private void ClampLevelByte()
     {
-        // [ORIGINAL] 0000:12CA–12CC / 1308–130A (2); 12CE–12D0 / 130C–130E (2); 12D6 / 1314 (1); 12D2–12D4 / 1310–1312 (2)
+        // [ORIGINAL] 0000:12A9 / 0000:12E1 – 12CA–12CC / 1308–130A (2); 12CE–12D0 / 130C–130E (2); 12D6 / 1314 (1); 12D2–12D4 / 1310–1312 (2)
         I(2);
         if (AL <= 0x3F) return;
         I((sbyte)AL < 0 ? 2 + 1 : 2 + 2);
