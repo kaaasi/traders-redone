@@ -59,23 +59,49 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
 
 ## C#-Umsetzung
 - `src/Traders.Vga/ModeXCost.cs`: `ModeXDriver.Instructions` zählt die Befehle des Originals, die die nachgebildeten Routinen
-  ausführen (`Charge`); Routinen ohne Zählung tragen 0 bei, der Port ist also nie langsamer als das Original. Gezählt (je
-  `[ORIGINAL]` am Code): `23CD:06E9/071C/3AAB/3C42` (Objekte), `23CD:30D1`, `21FD:03EB` (Blende), `2295:00C5` mit `27C6:042E`
-  (DAC), `0D73:00F7` (`retf` nach dem Warten).
+  ausführen (`Charge`), je Routine vom Sprungstummel (`23CD:069B …`, 1 Befehl) bzw. Einsprung bis zum Rücksprung; jede Zahl
+  trägt `[ORIGINAL]` am Code. Gezählt (Stand Fortsetzung 2):
+  - Treiber `23CD`: Objekte `06E9/071C/3AAB/3C42`, `30D1`, Text `05DD` mit Zeichen `31FD`, Füllen `31A6`, Blits
+    `32D8/3A9A/3386/3449/351E/328E`, maskiert `35DF/3CE8`, Pixel `373B/3764`, Linien `06BE/378B/38F2`, Zustand
+    `05C3/05B6/05D0/311A/30E9`.
+  - Befehlsliste `0A96`: `06A8` (13 + 9 je Eintrag), alle 17 Behandler (VGA und andere Karten), Eintragsroutinen
+    `0030 … 0686`, `001B`, `000A`, Text `0C68` mit `strlen` `0000:42E5`, Kacheln `0884`; Hilfsroutinen `0A69:000B … 0164`.
+  - Zahlen `2295:0001` mit `sprintf` (`0000:3382`, `__vprinter 0000:462E`, `__longtoa 0000:3E68`) für Breiten ≥ 0 als Formel
+    (Ziffern, Divisionen mit Hochwort ≠ 0, Füllzeichen, Sonderfälle 0, Tiefwort 0, ≥ 2³¹); negative Breiten `[APPROX]` (das Spiel
+    nutzt keine). `2295:0062`.
+  - Seiten `0B67:0196/01B5/01D4/0206/016B/028F/0238/0299`, Seitenwechsel `21FD:051F` (auch als Schritte), Warten `21FD:0185`,
+    Blende `21FD:03EB` mit `2295:00C5`/`27C6:042E`, `retf` des Wartens `0D73:00F7`.
+- Ruft eine Szene eine Routine, die **innerhalb** auf den Rücklauf wartet (z. B. `GraphicsLayers.Blend` bei den Blenden der
+  Szenen), endet das Bild des Hosts erst nach der Routine. Was die Routine nach dem Warten tut (DAC schreiben), zählt trotzdem
+  zum nächsten Bild wie im Original: `MarkWait`/`InstructionsBeforeWait` im Treiber, Übertrag in `ComputingTime`.
 - `src/Traders.App/Timing/ComputingTime.cs`: Regel oben; nach einem Rücklauf mit `C` Befehlen folgen `⌊…⌋` Bilder ohne
   Rücklauf, in denen das Bild des vorigen Rücklaufs stehen bleibt (das Original zeichnet auf die verdeckte Seite).
   `[APPROX]`: die letzte Abfrage der Warteschleife wird nicht gezählt; Tasten werden in Bildern ohne Rücklauf nicht abgefragt.
 - `ProgramHost.UseComputingTime`/`Frame`: `Frame` zählt dann Anzeigebilder; `LastFrame` zählt weiter Rückläufe. Der
   Fensterhost schaltet sie ein (`HostArguments.CreateProgram`, abschaltbar mit `--ohne-rechenzeit`); die
   Bild-für-Bild-Differenztests je Rücklauf bleiben ohne.
+- **Noch nicht gezählt** (A061, Klasse V; der Port ist dort schneller, nie langsamer): Spiellogik des Kerns und
+  Zeitgeber-Interrupts. Messung Roboterkauf (Probe `ComputingTimeProbe`, Szenario `roboterkauf`, Wochen 0–3): Je Schritt fehlen
+  dem Port nach Fortsetzung 2 zweigipflig rund 1 440 oder 3 350 Befehle (Ladenschleife `1C68:0681` 37–1 761, `1C68:0B51` 62–1 485,
+  `1C68:14B9/1824/04A9/0641`, KI `16D6:06F6` 160–320, Tasten `0E9E:000E` ~320, Pause `21FD:0245` 6); damit braucht der Port
+  bei 2er-Schritten des Originals oft 1 Bild. Vor dem Roboterkampf baut `1E7E:0004` das Feld (1 155 000 Befehle, darin je
+  Zelle `21FD:01BA` Zufall ~440, `1E7E:07AA`, `1E7E:0DB3`): Original 33 Bilder, Port 17 (eine Rechenpause, keine Bewegung).
+  Weg (Fortsetzung): Befehlszahl im Kern zählen (deterministisch, eigener Zähler, vom Host zur Treiberzahl addiert) und die
+  Interrupts als `[APPROX]` (Zeitgeber 72,8 Hz, Phase aus der Zeit des Ports, mittlere Länge aus der Probe).
 
 ## Prüfung
 - `tests/Traders.Tests/Timing/DriverCostTests.cs`: Befehlszahl des Ports gleich der des Originals (RefEmu, Interrupts
-  maskiert, Wartezeit abgezogen) für `23CD:06E9/071C` (40 Runden, acht Objekte, zufällige Lage, Höhe, Maske, Aktivität) und
-  `21FD:03EB` (VGA und andere Karte, zufällige Basispalette, Farbe und Stufe).
+  maskiert, Wartezeit abgezogen) für `23CD:06E9/071C` und die Blende `21FD:03EB` (VGA und andere Karte).
+- `tests/Traders.Tests/Timing/DriverRoutineCostTests.cs`: dasselbe je Treiberroutine (Füllen, Blits, Text, maskiert, Pixel,
+  Zustand, Linien) mit Zufallsargumenten wie `DriverDifferentialTests`.
+- `tests/Traders.Tests/Timing/CommandListCostTests.cs`: die Zufallsfolgen von `CommandListTests` (alle Eintragstypen,
+  Ausführung zweimal, VGA und andere Karte; Hilfsroutinen 0A69) mit Vergleich der Befehlszahl jedes Aufrufs.
+- `tests/Traders.Tests/Timing/PageCostTests.cs`: Seitenroutinen `0B67`, `21FD:051F` (auch als Schritte), `21FD:0185`.
 - `tests/Traders.Tests/Timing/ComputingTimeDifferentialTests.cs`: dieselbe Partie (Probe `wochen`, Wochen 0–2) im RefEmu und im
-  Port mit Rechenzeit; für jedes Warten von Fat Mike die Bildzahl gleich, außer Ladepausen (Port ≤) und den noch nicht gezählten
-  Wartestellen 40 (Bildaufbau über die Befehlsliste) und 74 (Zahlen der Anzeige), dort Port ≤. Gegenprobe (lokal): Objekte
+  Port mit Rechenzeit; für **jedes** Warten von Fat Mike die Bildzahl gleich, außer Ladepausen (Port ≤). Die Wartestellen 40
+  (Bildaufbau über die Befehlsliste) und 74 (Zahlen der Anzeige) sind seit Fortsetzung 2 gleich. Gegenprobe (lokal): Objekte
   ohne Zählung → rot an der ersten Bewegung.
-- Messprobe: `RETRACE_PROBE_OUT=<datei> [RETRACE_PROBE_SCENARIO=<szenario>] [CALL_PROBE_LABEL=w0c26|23CD|ALL]
-  TR_REQUIRE_GAMEDATA=1 dotnet test tests/Traders.Tests -c Release --filter RetraceCost`.
+- Messproben: `RETRACE_PROBE_OUT=<datei> [RETRACE_PROBE_SCENARIO=<szenario>] [CALL_PROBE_LABEL=w0c26|23CD|ALL]
+  TR_REQUIRE_GAMEDATA=1 dotnet test tests/Traders.Tests -c Release --filter RetraceCost`; Zeitachse je Warten RefEmu gegen Port:
+  `RETRACE_PROBE_OUT=1 PROBE_WORK_OUT=<csv> [RETRACE_PROBE_SCENARIO=roboterkauf RETRACE_PROBE_CALL=18 RETRACE_PROBE_WEEKS=4]
+  … --filter ComputingTimeProbe`.

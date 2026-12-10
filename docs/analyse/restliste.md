@@ -23,14 +23,14 @@ Abdeckungsüberblicks ([abdeckung-grafik/](abdeckung-grafik/README.md)): Klasse 
 
 <!-- BEGIN generiert: tools/markerliste.py – nicht von Hand ändern -->
 
-**Zählung:** 44 Dateien, 57 Markerzeilen (= `grep -rc '\[APPROX\]' src/ | awk -F: '$2>0{n++;s+=$2}END{print n,s}'`); 4 IDs entfallen.
+**Zählung:** 45 Dateien, 58 Markerzeilen (= `grep -rc '\[APPROX\]' src/ | awk -F: '$2>0{n++;s+=$2}END{print n,s}'`); 5 IDs entfallen.
 
 | Klasse | Bedeutung | Stellen |
 |---|---|---:|
 | V | v1.0-Blocker | 1 |
 | D | nur DOSBox/Video | 1 |
 | E | bewusst | 33 |
-| K | kosmetisch | 22 |
+| K | kosmetisch | 23 |
 | X | Marker veraltet | 0 |
 | – | unklassifiziert | 0 |
 
@@ -92,8 +92,9 @@ Stelle relativ zu `src/`; Schlüssel = Datei + Wortlaut (`tools/markerliste.py`,
 | A048 | `Traders.Presentation/Field/FieldScene.Output.cs:294` | `2359461bc2` | [APPROX] Effect only, from the resource source instead of 186C (lane programm), like MenuScene.LoadPicture; t… | neu | E | Grafik | Bilder laden (Spielfeld) | Nur die Wirkung, aus der Ressourcenquelle statt über 186C; das Zwischenspeichern des Laders ist nicht nachgebildet. | Plattformersatz (Ressourcen aus Dateien, Spur programm), docs/routines/186C_ressourcenlader.md |  |  |
 | A049 | `Traders.Presentation/Menus/MenuScene.cs:125` | `b035bcfadb` | [APPROX] Port of the effect only, from the resource source instead of 186C (lane programm); the caching of th… | neu | E | Grafik | Bilder laden (Menü) | Nur die Wirkung, aus der Ressourcenquelle statt über 186C; Ressourcentabelle DS:09CE und EMS-/Diskettenzustand sind nicht nachgebildet. | Plattformersatz (Ressourcen aus Dateien, Spur programm), docs/routines/186C_ressourcenlader.md |  |  |
 | A050 | `Traders.Presentation/Stations/StationScene.cs:356` | `145bfd3178` | [APPROX] Effect only, from the resource source instead of 186C (lane programm), like FieldScene.LoadPicture;… | neu | E | Grafik | Bilder laden (Stationen) | Nur die Wirkung, aus der Ressourcenquelle statt über 186C; das Zwischenspeichern des Laders ist nicht nachgebildet. | Plattformersatz (Ressourcen aus Dateien, Spur programm), docs/routines/186C_ressourcenlader.md |  |  |
-| A061 | `Traders.Vga/ModeXCost.cs:10` | `572d8a83f2` | [APPROX] Only some routines charge their count yet (objects 23CD:06E9/071C, 21FD:03EB with 2295:00C5, 23CD:30… | neu | V | Programmablauf | Rechenzeit (#429) | Nur ein Teil der Routinen zählt seine Befehle (Objekte, Palettenblende, DAC); Befehlsliste, Text, Linien, Blits, Zahlen, Spiellogik und Interrupts zählen noch nicht. Wo sie einen Schritt über ein Bild treiben, ist der Port schneller (Bildaufbau Fat Mike, Roboterkauf, Bilanz u. a.). | docs/routines/0D73_00D3_rechenzeit.md; DOSBOX-VERGLEICH.md §7; Kommentar ModeXCost.cs |  | L |
-| A051 | `Traders.Vga/ModeXDriver.cs:62` | `fe4e995daa` | Big-endian mask word at offset &lt;paramref name="off"/&gt; of the mask segment. [APPROX] Bytes past the end of | neu | K | Grafik | Masken hinter dem Ende | Bytes hinter dem Ende des Maskensegments liest der Port nicht wie das Original. | Kommentar ModeXDriver.cs; kommt mit den Originalmasken nicht vor |  |  |
+| A062 | `Traders.Vga/Layers/CommandList.cs:301` | `73a304cbe3` | [APPROX] negative widths (left-justified, not used by the game) are charged like width 0 | neu | K | Programmablauf | Rechenzeit (#429) | Zahlen mit negativer Breite (linksbündig, 2295:0001) zählen wie Breite 0; das Spiel nutzt keine negative Breite. | Messung sprintf-Befehlszahl (CommandListCostTests nur Breiten ≥ 0); Kommentar CommandList.cs |  |  |
+| A063 | `Traders.Vga/ModeXCost.cs:10` | `b54dfda3c4` | [APPROX] The drawing routines charge their count (driver 23CD, command list 0A96, helpers 0A69, numbers 2295,… | neu | V | Programmablauf | Rechenzeit (#429) | Die Zeichenroutinen zählen ihre Befehle (Treiber 23CD, Befehlsliste 0A96, Hilfen 0A69, Zahlen 2295, Seiten 0B67, Seitenwechsel und Blenden 21FD); Spiellogik des Kerns und Zeitgeber-Interrupts zählen noch nicht. Wo sie einen Schritt über ein Bild treiben, ist der Port schneller (Roboterkauf: 2er-Schritte oft 1 Bild; Aufbau des Roboterkampffelds 1E7E:0004 17 statt 33 Bilder). | docs/routines/0D73_00D3_rechenzeit.md (C#-Umsetzung, noch nicht gezählt); Differenztests der Befehlszahl je Routine; ComputingTimeDifferentialTests (Fat Mike Bild für Bild gleich) |  | M |
+| A051 | `Traders.Vga/ModeXDriver.cs:68` | `fe4e995daa` | Big-endian mask word at offset &lt;paramref name="off"/&gt; of the mask segment. [APPROX] Bytes past the end of | neu | K | Grafik | Masken hinter dem Ende | Bytes hinter dem Ende des Maskensegments liest der Port nicht wie das Original. | Kommentar ModeXDriver.cs; kommt mit den Originalmasken nicht vor |  |  |
 | A052 | `Traders.Vga/ModeXMemory.cs:27` | `ce30a50e38` | [APPROX] Draw offsets that run past AFFFFh (or a page segment outside A000h) leave video memory and reach | neu | K | Grafik | Zeichnen außerhalb des Videospeichers | Zeichenversätze hinter AFFFFh erreichen im Original normalen Speicher; der Port hält dafür eigenen, anfangs leeren Speicher. | Kommentar ModeXMemory.cs; wie der RefEmu |  |  |
 | A053 | `Traders.Vga/ModeXMemory.cs:111` | `a45918d507` | Bytes behind the end of &lt;see cref="Data"/&gt; that the driver wrote. [APPROX] The driver addresses the atlas wit… | neu | K | Grafik | Atlas hinter dem Ende | Bytes, die der Treiber hinter das Ende des Atlas schreibt, hält der Port getrennt. | Kommentar ModeXMemory.cs |  |  |
 | A054 | `Traders.Vga/ModeXSetup.cs:28` | `fba28d0235` | [APPROX] Effect of INT 10h mode 13h as modelled by the RefEmu BIOS stub: all four planes cleared, map mask 0F… | neu | D | Grafik | Moduswechsel INT 10h | Die Wirkung des BIOS-Moduswechsels (Ebenen gelöscht, Map Mask 0Fh) folgt dem BIOS-Stub des RefEmu. | Kommentar ModeXSetup.cs; nur auf echter VGA bzw. DOSBox belegbar |  |  |
@@ -108,5 +109,6 @@ IDs ohne Markerzeile (aus dem vorigen Block).
 | A025 | `Traders.Core/Menus/MenuRunner.cs:71 (zuletzt im Block)` | `7b44478596` | Wortlaut geändert oder entfernt |  |
 | A026 | `Traders.Core/Phases/PhaseMachine.cs:135 (zuletzt im Block)` | `982233162b` | Wortlaut geändert oder entfernt |  |
 | A032 | `Traders.Core/Phases/StepHandling.cs:75 (zuletzt im Block)` | `67c50f2c9b` | Wortlaut geändert oder entfernt |  |
+| A061 | `Traders.Vga/ModeXCost.cs:10 (zuletzt im Block)` | `572d8a83f2` | Wortlaut geändert oder entfernt |  |
 
 <!-- END generiert -->

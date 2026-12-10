@@ -83,7 +83,7 @@ public sealed partial class GraphicsLayers
         AddAmount(x, y, number, digits, color, 0xFFFF);
     }
 
-    /// <summary>[ORIGINAL] 0000:42E5 (strlen) instruction count: 16 for a segment ≠ 0, 18 for segment 0 and an offset ≠ 0.</summary>
+    /// <summary>[ORIGINAL] 0A69:0090 – instruction count of strlen 0000:42E5 as called by 0090, 00D3 and 0A96:0C68: 16 for a segment ≠ 0, 18 for segment 0 and an offset ≠ 0.</summary>
     private static int StrlenCost(ushort segment) => segment != 0 ? 16 : 18;
 
     private ushort CenteredX(ushort x, ushort w, ushort textOffset, ushort textSegment)

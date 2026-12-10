@@ -317,7 +317,7 @@ public sealed partial class GraphicsLayers
     {
         if (segment != 0x0A96 && segment != (ushort)(DataSegment - 0x28DC + 0x0A96))
             throw new NotSupportedException($"Handler {segment:X4}:{offset:X4} outside 0A96.");
-        // [ORIGINAL] 0A96:06E4 … 0C3E instruction counts of the handlers (VGA; other cards 9 more for the colour map), the driver
+        // [ORIGINAL] 0A96:06A8 – instruction counts of its handlers 06E4 … 0C3E (VGA; other cards 9 more for the colour map), the driver
         // routines charged there: 06E4, 0720, 075C, 0848 18; 0798 22; 07E4 25; 094F, 0987, 09BF 18; 09F7 23; 0A51 53; 0B20 23;
         // 0B7A 17 and 0BB2 18 (with 0C68 charged there); 0BE9 8; 0BFB 17; 0884 below
         Driver.Charge(offset switch
