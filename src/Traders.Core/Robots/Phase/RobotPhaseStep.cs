@@ -104,7 +104,7 @@ public sealed class RobotPhaseStep : IHaltingWeekStepHandler
         _outputPages = outputPages;
         _purchase = new RobotPurchaseStep(devices, outputs.Purchase, files, cost);
         _cost = cost;
-        _lineupHost = new LineupHost(outputs.Lineup, outputs.Shared, devices);
+        _lineupHost = new LineupHost(outputs.Lineup, outputs.Shared, devices, cost);
     }
 
     /// <summary>The battle field of the current or last call (diagnostics).</summary>

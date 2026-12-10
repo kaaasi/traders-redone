@@ -1,4 +1,5 @@
 using Traders.Core.Field;
+using Traders.Core.Phases;
 using Traders.Core.State;
 
 namespace Traders.Core.Robots.Lineup;
@@ -49,6 +50,9 @@ public sealed record LineupEvent(LineupEventKind Kind, params short[] Args)
 public interface ILineupOutput : IFieldOutput
 {
     void Emit(LineupEvent e);
+
+    /// <summary>Computing time of the lineup logic (#429), or null.</summary>
+    LogicCost? Cost => null;
 }
 
 /// <summary>

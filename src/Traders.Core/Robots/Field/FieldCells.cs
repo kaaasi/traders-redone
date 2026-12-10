@@ -11,6 +11,22 @@ namespace Traders.Core.Robots.Field;
 /// </summary>
 public static class FieldCells
 {
+    /// <summary>Instructions of 1E7E:0DB3 for row <paramref name="y"/> from its entry to its return (#429).</summary>
+    // [ORIGINAL] 1E7E:0DB3 instruction count: 13 (+ 1 when 8·y − 4 is negative) + 2, then 5 (y = 0) or 2 (+ 1 for y = 19h),
+    // + 23 with the call of 0A96:0311
+    public static long CellCost(ushort y) =>
+        13 + ((short)unchecked((ushort)((y << 3) + 0xFFFC)) < 0 ? 1 : 0) + 2 + (y == 0 ? 5 : 2 + (y == 0x19 ? 1 : 0)) + 23;
+
+    /// <summary>Instructions of 1E7E:083F, 0870 and 088D with their 0DB3 (#429).</summary>
+    // [ORIGINAL] 1E7E:083F instruction count: 23 + 0DB3
+    public static long PlaceKindCost(ushort y) => 23 + CellCost(y);
+
+    // [ORIGINAL] 1E7E:0870 instruction count: 14 + 0DB3
+    public static long PlaceBlockCost(ushort y) => 14 + CellCost(y);
+
+    // [ORIGINAL] 1E7E:088D instruction count: 19 + 0DB3
+    public static long PlaceMarkerCost(ushort y) => 19 + CellCost(y);
+
     /// <summary>
     /// [ORIGINAL] 1E7E:0DB3(sx, sy, x, y, value) – one cell: 0A96:0311 blits the 8-pixel-wide tile from (sx, sy) to
     /// (8·x + 38h, max(8·y − 4, 0)), 8 lines high (4 in the half rows y = 0, where the source starts 4 lines lower, and

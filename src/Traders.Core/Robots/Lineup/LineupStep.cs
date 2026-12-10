@@ -74,8 +74,12 @@ public sealed class LineupStep : IWeekStepHandler
 /// <param name="lineup">Receiver of the lineup's own drawing requests (the scene).</param>
 /// <param name="field">Receiver of the shared requests (the scene, the sound).</param>
 /// <param name="devices">Control devices besides the key table (joystick, mouse); keyboard only if null.</param>
-public sealed class LineupHost(Action<LineupEvent> lineup, Action<FieldEvent> field, IControlDevices? devices = null) : ILineupHost
+/// <param name="cost">Receiver of the computing time of the lineup logic (#429), or null.</param>
+public sealed class LineupHost(Action<LineupEvent> lineup, Action<FieldEvent> field, IControlDevices? devices = null,
+    LogicCost? cost = null) : ILineupHost
 {
+    public LogicCost? Cost => cost;
+
     private readonly IControlDevices _devices = devices ?? KeyboardOnlyDevices.Instance;
 
     public void Emit(LineupEvent e) => lineup(e);
@@ -86,7 +90,7 @@ public sealed class LineupHost(Action<LineupEvent> lineup, Action<FieldEvent> fi
         throw new InvalidOperationException("0535 calls no computer turn of the field (135D:000E).");
 
     // 0E9E:000E – ControlReader.ReadAll
-    public void ReadControls(Dgroup d) => ControlReader.ReadAll(d, _devices);
+    public void ReadControls(Dgroup d) => ControlReader.ReadAll(d, _devices, cost);
 
     // 21FD:0245 – Planting.Pause
     public IEnumerable<FieldWait> PauseCheck(Dgroup d) => Planting.Pause(d);

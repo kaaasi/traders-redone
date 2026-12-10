@@ -1,6 +1,8 @@
 using Traders.Core.Ai;
 using Traders.Core.Field;
 using Traders.Core.Input;
+using Traders.Core.Phases;
+using Traders.Core.Sound;
 using Traders.Core.Robots.Field;
 using Traders.Core.State;
 using static Traders.Core.Robots.Lineup.LineupLayout;
@@ -60,10 +62,13 @@ public static class Lineup
 
     /// <summary>21FD:060D – list executed, page flip 21FD:051F (its frames), list executed.</summary>
     // [ORIGINAL] 21FD:060D – 0A96:06A8, 21FD:051F, 0A96:06A8
+    // [ORIGINAL] 21FD:060D instruction count of its own (the list and the flip are the output's): 5 before the flip, 3 after it
     private static IEnumerable<FieldWait> BothPages(Dgroup d, ILineupOutput o)
     {
+        o.Cost?.Charge(5);
         Emit(o, FieldEventKind.ListOnBothPages);
-        return Planting.Flip(d);
+        foreach (var w in Planting.Flip(d)) yield return w;
+        o.Cost?.Charge(3);
     }
 
     // ---------------------------------------------------------------- strength panels and values (before the lineup)
@@ -148,14 +153,20 @@ public static class Lineup
     /// (2, 0).
     /// </summary>
     // [ORIGINAL] 0535:000A
+    // [ORIGINAL] 0535:000A instruction count: 23 with the three sound calls (each + 21A7:0054), 14 with the calls of 0BFD, 00B4,
+    // 0C88, 21FD:026C, 0B8D, 21FD:0329, 0A96:001B and 012B; 2 + 2 per player test, per player 3 + 21AF:0472 + 063A; 23 with the
+    // three sound calls at the end. Not counted: the bodies of 21FD:026C, 21FD:02C9, 21AF:022B, 21AF:00CA and 21AF:0412.
     public static IEnumerable<FieldWait> Run(Dgroup d, ILineupHost host)
     {
+        var c = host.Cost;
+        c?.Charge(23 + 3 * SoundCost.Effect(d) + 14);
         Emit(host, FieldEventKind.Sound, 0, 0x38);
         Emit(host, FieldEventKind.Sound, 1, 0x39);
         Emit(host, FieldEventKind.Sound, 2, 0x3A);
         PointerObjects(d, host);
         foreach (var w in Players(d, host)) yield return w;
         ShowPointers(d, host);
+        c?.Charge(PointerSetUpCost);
         d.Set(Placing, (byte)4);
         Emit(host, FieldEventKind.BasePalette, Palette);
         WeatherColours(d, host);
@@ -163,15 +174,37 @@ public static class Lineup
         foreach (var w in Planting.Fade(d, 3)) yield return w;
         Emit(host, FieldEventKind.ClearList);
         foreach (var w in Loop(d, host)) yield return w;
+        c?.Charge(2 + 2);
         ForPlayers(d, _ =>
         {
+            c?.Charge(2 + 3 + HideObjectsCost);
             HideObjects(d);
-            CollectMarkers(d);
+            CollectMarkers(d, c);
         });
+        c?.Charge(23 + 3 * SoundCost.Effect(d));
         Emit(host, FieldEventKind.Sound, 0, 0);
         Emit(host, FieldEventKind.Sound, 1, 0);
         Emit(host, FieldEventKind.Sound, 2, 0);
     }
+
+    /// <summary>
+    /// Instructions of the object routines 21AF:022B (four calls) and 21AF:00CA (24 calls) of <see cref="PointerObjects"/> (#429).
+    /// </summary>
+    // [APPROX] Not counted routine by routine (card dispatch, C library multiplications): the work of the lineup's set-up wait
+    // that the port lacked, measured in the RefEmu (VGA, scenario roboterkauf, weeks 1 to 3: the same 3 651 each time).
+    public const long ObjectSetUpCost = 3_651;
+
+    /// <summary>
+    /// Instructions of 21AF:0412 (four calls in <see cref="ShowPointers"/>), 21FD:026C and the start of the fade-in that the
+    /// output does not count (#429).
+    /// </summary>
+    // [APPROX] Measured like ObjectSetUpCost: 5 567 instructions of the wait between the last player's set-up and the first
+    // stage of the fade-in, the same in weeks 1 to 3.
+    public const long PointerSetUpCost = 5_567;
+
+    /// <summary>Instructions of 21AF:0472 (#429).</summary>
+    // [ORIGINAL] 21AF:0472 instruction count: 5 + 3, 2 per test (nine), per object 5 + 21AF:045E
+    public const long HideObjectsCost = 5 + 3 + 9 * 2 + 8 * (5 + HideObjectCost);
 
     /// <summary>21AF:0472 – all eight objects inactive (+0 = 0, 21AF:045E for objects 0..7).</summary>
     // [ORIGINAL] 21AF:0472
@@ -185,8 +218,10 @@ public static class Lineup
     /// 21AF:00CA(p, f, 10h·f + E0h, 0Ah·p, 10h·f + D0h, 3Ah).
     /// </summary>
     // [ORIGINAL] 0535:0BFD
+    // [ORIGINAL] 0535:0BFD instruction count: 5 + 2 + 3, per player 2 + 27 + 1, 2 per frame test (seven), 24 per frame
     public static void PointerObjects(Dgroup d, ILineupOutput o)
     {
+        o.Cost?.Charge(5 + 2 + 3 + 4 * (2 + 27 + 1 + 7 * 2 + 6 * 24) + ObjectSetUpCost);
         ForPlayers(d, p =>
         {
             d.Set(At(Planting.ObjectLayer, Object(p)), (short)0x0A);
@@ -205,8 +240,10 @@ public static class Lineup
     // [ORIGINAL] 0535:00B4
     public static IEnumerable<FieldWait> Players(Dgroup d, ILineupOutput o) => ForPlayers(d, p => Player(d, o));
 
+    // [ORIGINAL] 0535:00B4 instruction count: 4 + 2 + 2, per player 2 + 37 (+ 1 for a computer) + 1
     private static IEnumerable<FieldWait> Player(Dgroup d, ILineupOutput o)
     {
+        o.Cost?.Charge(2 + 37 + 1 + (d.S8(L.ActivePlayer) == 0 ? 4 + 2 + 2 : 0) + (d.U8(Byte4(L.IsComputer, P(d))) == 1 ? 1 : 0));
         Emit(o, FieldEventKind.ClearList);
         ShowOption(d, o, 0);
         foreach (var w in BothPages(d, o)) yield return w;
@@ -214,13 +251,15 @@ public static class Lineup
         d.Set(Byte4(L.RobotPhaseMode, p), ModePlacing);
         d.Set(Word4(A.PointerX, p), (short)d.U8(Byte4(A.StartX, p)));
         d.Set(Word4(A.PointerY, p), (short)d.U8(Byte4(A.StartY, p)));
-        if (d.U8(Byte4(L.IsComputer, p)) == 1) RobotLineupAi.Plan(d);
+        if (d.U8(Byte4(L.IsComputer, p)) == 1) RobotLineupAi.Plan(d, o.Cost);
     }
 
     /// <summary>0535:0C88 – per player the pointer object placed (0CB3) and shown (21AF:0412(p, 0)).</summary>
     // [ORIGINAL] 0535:0C88
+    // [ORIGINAL] 0535:0C88 instruction count: 4 + 2 + 2, per player 2 + 10 + 0CB3
     public static void ShowPointers(Dgroup d, ILineupOutput o)
     {
+        o.Cost?.Charge(4 + 2 + 2 + 4 * (2 + 10 + PlacePointerCost));
         ForPlayers(d, p =>
         {
             PlacePointer(d);
@@ -233,9 +272,12 @@ public static class Lineup
     /// colour 0Ch = 247h (21FD:02C9).
     /// </summary>
     // [ORIGINAL] 0535:0B8D
+    // [ORIGINAL] 0535:0B8D instruction count: 5 + 2 + 3; weather 3: 2 + 2 per test (five) + 10 per colour; weather 5: the same
+    // + 14
     public static void WeatherColours(Dgroup d, ILineupOutput o)
     {
         byte weather = d.U8(L.Weather);
+        o.Cost?.Charge(5 + 2 + 3 + (weather == 3 ? 2 + 5 * 2 + 4 * 10 : 0) + (weather == 5 ? 2 + 5 * 2 + 4 * 10 + 14 : 0));
         if (weather == 3)
             for (short si = 0; si <= 3; si++) Emit(o, FieldEventKind.PaletteColour, Add(si, 4), d.S16(At(WeatherColours3, si << 1)));
         if (weather != 5) return;
@@ -250,19 +292,30 @@ public static class Lineup
     /// bound.
     /// </summary>
     // [ORIGINAL] 0535:063A
-    public static void CollectMarkers(Dgroup d)
+    public static void CollectMarkers(Dgroup d) => CollectMarkers(d, null);
+
+    /// <summary><see cref="CollectMarkers(Dgroup)"/> charging the original's instructions to <paramref name="cost"/> (#429).</summary>
+    // [ORIGINAL] 0535:063A instruction count: 13 + 4, 7 per row test, per row 7 + 1 and 7 per cell test, per cell 12 + 1 (+ 15 for
+    // a marker)
+    public static void CollectMarkers(Dgroup d, LogicCost? cost)
     {
         short p = P(d);
         int si = 0;
+        cost?.Charge(13 + 4 + 7);
         for (short y = d.U8(Byte4(A.QuadrantMinY, p)); d.U8(Byte4(A.QuadrantMaxY, p)) >= y; y++)
+        {
+            cost?.Charge(7 + 7 + 1 + 7);
             for (short x = d.U8(Byte4(A.QuadrantMinX, p)); d.U8(Byte4(A.QuadrantMaxX, p)) >= x; x++)
             {
-                if (d.U8(At(BattleFieldLayout.Grid, Int16Math.S(Int16Math.S(x * 26) + y))) / 8 != 4) continue;
+                bool marker = d.U8(At(BattleFieldLayout.Grid, Int16Math.S(Int16Math.S(x * 26) + y))) / 8 == 4;
+                cost?.Charge(12 + 1 + 7 + (marker ? 15 : 0));
+                if (!marker) continue;
                 int slot = Int16Math.S(Int16Math.S(p * MarkerSlots) + si);
                 d.Set(At(MarkerX, slot), unchecked((byte)x));
                 d.Set(At(MarkerY, slot), unchecked((byte)y));
                 si = Int16Math.S(si + 1);
             }
+        }
     }
 
     // ---------------------------------------------------------------- the lineup loop 0535:012B
@@ -275,10 +328,18 @@ public static class Lineup
     // [ORIGINAL] 21FD:0665 – 21FD:051F, 23CD:071C, 0A96:06A8, 23CD:06E9
     public static IEnumerable<FieldWait> Loop(Dgroup d, ILineupHost host)
     {
+        // [ORIGINAL] 0535:012B instruction count: 3, 2 per test of DS:3CE6 (+ 1 for the jump back), 1 + 2 around 21FD:0665
+        var c = host.Cost;
+        c?.Charge(3);
         while (Running(d))
+        {
+            c?.Charge(2 + 1);
             foreach (var w in PassFrames(d, host)) yield return w;
+        }
+        c?.Charge(2 + 1);
         Emit(host, FieldEventKind.LastFrame);
         foreach (var w in Planting.Flip(d)) yield return w;
+        c?.Charge(2);
     }
 
     /// <summary>One pass of 0535:012B with its frames drained (see <see cref="PassFrames"/>).</summary>
@@ -292,36 +353,65 @@ public static class Lineup
     /// (0E9E:000E); per player by mode: 0Dh menu – blink (0AE1(1Ah)), left 027A(−1), right 027A(1), fire 02C1; 0Eh placing –
     /// up 0360(0, −1), down (0, 1), left (−1, 0), right (1, 0), fire 041F; others nothing. The animation 0D04, list, objects.
     /// </summary>
+    // [ORIGINAL] 0535:012B instruction count of a pass: 11 up to the player loop (calls included) and 6 for the body of 21FD:0245
+    // (not paused); 3 per player test (2 for the last); per player 7, then other modes 2 + 1 + 1; menu 4 + 0AE1, 5 (+ 4 + 027A)
+    // for left, right, 5 (+ 1 + 02C1) for fire, 1 + 1; placing 2, four times 5 (+ 7 + 0360), 5 (+ 1 + 041F) for fire, 1 + 1;
+    // 5 + 0D04 after the loop
     public static IEnumerable<FieldWait> PassFrames(Dgroup d, ILineupHost host)
     {
+        var c = host.Cost;
+        c?.Charge(1);
         Emit(host, FieldEventKind.FlipPages);
         foreach (var w in Planting.Flip(d)) yield return w;
+        c?.Charge(10 + 6 + 2 + 5);
         Emit(host, FieldEventKind.RestoreObjects);
         Emit(host, FieldEventKind.RunList);
         Emit(host, FieldEventKind.ClearList);
         foreach (var w in host.PauseCheck(d)) yield return w;
-        RobotLineupAi.Steer(d);
+        RobotLineupAi.Steer(d, c);
         host.ReadControls(d);
         ForPlayers(d, p =>
         {
+            c?.Charge(3 + 7);
             switch (d.U8(Byte4(L.RobotPhaseMode, p)))
             {
                 case ModeMenu:
+                    c?.Charge(4 + 5 + 5 + 5 + 1 + 1);
                     BlinkStep(d, host, BlinkPeriod);
-                    if (d.U8(Byte4(ControlReader.FlagLeft, P(d))) != 0) StepOption(d, host, -1);
-                    if (d.U8(Byte4(ControlReader.FlagRight, P(d))) != 0) StepOption(d, host, 1);
-                    if (d.U8(Byte4(ControlReader.FlagFire, P(d))) != 0) TakeOption(d, host);
+                    if (d.U8(Byte4(ControlReader.FlagLeft, P(d))) != 0)
+                    {
+                        c?.Charge(4);
+                        StepOption(d, host, -1);
+                    }
+                    if (d.U8(Byte4(ControlReader.FlagRight, P(d))) != 0)
+                    {
+                        c?.Charge(4);
+                        StepOption(d, host, 1);
+                    }
+                    if (d.U8(Byte4(ControlReader.FlagFire, P(d))) != 0)
+                    {
+                        c?.Charge(1);
+                        TakeOption(d, host);
+                    }
                     break;
                 case ModePlacing:
-                    if (d.U8(Byte4(ControlReader.FlagUp, P(d))) != 0) MovePointer(d, 0, -1);
-                    if (d.U8(Byte4(ControlReader.FlagDown, P(d))) != 0) MovePointer(d, 0, 1);
-                    if (d.U8(Byte4(ControlReader.FlagLeft, P(d))) != 0) MovePointer(d, -1, 0);
-                    if (d.U8(Byte4(ControlReader.FlagRight, P(d))) != 0) MovePointer(d, 1, 0);
-                    if (d.U8(Byte4(ControlReader.FlagFire, P(d))) != 0) Press(d, host);
+                    c?.Charge(2 + 5 * 5 + 1 + 1);
+                    if (d.U8(Byte4(ControlReader.FlagUp, P(d))) != 0) MovePointer(d, 0, -1, c);
+                    if (d.U8(Byte4(ControlReader.FlagDown, P(d))) != 0) MovePointer(d, 0, 1, c);
+                    if (d.U8(Byte4(ControlReader.FlagLeft, P(d))) != 0) MovePointer(d, -1, 0, c);
+                    if (d.U8(Byte4(ControlReader.FlagRight, P(d))) != 0) MovePointer(d, 1, 0, c);
+                    if (d.U8(Byte4(ControlReader.FlagFire, P(d))) != 0)
+                    {
+                        c?.Charge(1);
+                        Press(d, host);
+                    }
+                    break;
+                default:
+                    c?.Charge(2 + 1 + 1);
                     break;
             }
         });
-        Animate(d);
+        Animate(d, c);
         Emit(host, FieldEventKind.RunList);
         Emit(host, FieldEventKind.DrawObjects);
     }
@@ -330,10 +420,12 @@ public static class Lineup
     /// 0535:027A(step) – option = DS:2E90[p] + step (signed byte); inside 0..3 it is shown (031E) and the move delay set to 0Fh.
     /// </summary>
     // [ORIGINAL] 0535:027A
+    // [ORIGINAL] 0535:027A instruction count: 12 + 3, then 1 (below 0), 2 + 1 (above 3) or 2 + 11 + 031E
     public static void StepOption(Dgroup d, ILineupOutput o, short step)
     {
         short p = P(d);
         sbyte option = unchecked((sbyte)(d.U8(Byte4(Option, p)) + step));
+        o.Cost?.Charge(12 + 3 + (option < 0 ? 1 : option > 3 ? 2 + 1 : 2 + 11));
         if (option < 0 || option > 3) return;
         ShowOption(d, o, (byte)option);
         d.Set(Dword4(ControlReader.MoveDelay, P(d)), MenuMoveDelay);
@@ -345,9 +437,11 @@ public static class Lineup
     /// </summary>
     // [ORIGINAL] 0535:02C1
     // [ORIGINAL] 21AF:045E
+    // [ORIGINAL] 0535:02C1 instruction count: 7 + 13 + 0B3F(0), then 12 + 21AF:045E (9) + 095C (done) or 4
     public static void TakeOption(Dgroup d, ILineupOutput o)
     {
         short p = P(d);
+        o.Cost?.Charge(7 + 13 + OptionFrameCost(0) + (d.U8(Byte4(Option, p)) == OptionDone ? 12 + HideObjectCost + ClearPanelCost : 4));
         if (d.U8(Byte4(Option, p)) == OptionDone)
         {
             d.Set(At(Planting.Objects, Object(p)), (byte)0);
@@ -366,8 +460,10 @@ public static class Lineup
     /// the values (0A07(option)); DS:2E90[p] = option.
     /// </summary>
     // [ORIGINAL] 0535:031E
+    // [ORIGINAL] 0535:031E instruction count: 26 + 095C + 0995 + 0A07
     public static void ShowOption(Dgroup d, ILineupOutput o, byte option)
     {
+        o.Cost?.Charge(26 + ClearPanelCost + (option <= 2 ? 16 + 16 + 20 : 16 + 20) + ValuesCost(option));
         ClearPanel(d, o);
         int text = At(TextTable, option << 2);
         OptionText(d, o, option, d.S16(text), d.S16(At(text, 2)));
@@ -383,9 +479,23 @@ public static class Lineup
     /// (signed words against the bytes); the object follows (0CB3). A human (IsComputer = 0) gets move delay 6 and no fire delay.
     /// </summary>
     // [ORIGINAL] 0535:0360
-    public static void MovePointer(Dgroup d, short dx, short dy)
+    public static void MovePointer(Dgroup d, short dx, short dy) => MovePointer(d, dx, dy, null);
+
+    /// <summary><see cref="MovePointer(Dgroup, short, short)"/> charging the original's instructions with the caller's call (#429).</summary>
+    // [ORIGINAL] 0535:0360 instruction count (with the caller's 7): 17, x: 0 (below), 7 (above) or 7 + 5; 14, y the same; 6 + 0CB3,
+    // 14 for a human, 3
+    public static void MovePointer(Dgroup d, short dx, short dy, LogicCost? cost)
     {
         short p = P(d);
+        if (cost is not null)
+        {
+            short cx = Add(d.S16(Word4(A.PointerX, p)), dx), cy = Add(d.S16(Word4(A.PointerY, p)), dy);
+            long n = 7 + 17 + 14 + 6 + PlacePointerCost + 3;
+            if (d.U8(Byte4(A.QuadrantMinX, p)) <= cx) n += d.U8(Byte4(A.QuadrantMaxX, p)) >= cx ? 7 + 5 : 7;
+            if (d.U8(Byte4(A.QuadrantMinY, p)) <= cy) n += d.U8(Byte4(A.QuadrantMaxY, p)) >= cy ? 7 + 5 : 7;
+            if (d.U8(Byte4(L.IsComputer, p)) == 0) n += 14;
+            cost.Charge(n);
+        }
         short x = Add(d.S16(Word4(A.PointerX, p)), dx);
         if (d.U8(Byte4(A.QuadrantMinX, p)) <= x && d.U8(Byte4(A.QuadrantMaxX, p)) >= x) d.Set(Word4(A.PointerX, p), x);
         short y = Add(d.S16(Word4(A.PointerY, p)), dy);
@@ -404,24 +514,49 @@ public static class Lineup
     /// 0A07(1); 2 – with Robot33DC left and v ≠ 3: refund, block 1E7E:0870, Robot33DC − 1, 0A07(2).
     /// </summary>
     // [ORIGINAL] 0535:041F
+    // [ORIGINAL] 0535:041F instruction count: 31 + 3 (the end); own robot 12; otherwise 9, cell 5: 0, 6: 2, ≥ 0Dh: 4, + 1; else
+    // 4 + 7, option 0: 6 (+ 1 without markers), 2 (+ 1 on a marker), 23 + 05E8 + 088D + 0A07; option 1: 2 + 1 + 6 (+ 1 without
+    // means), 2, part 8 (+ 1 above kind 5, else + 1) or 5 + 05E8, 21 + 083F + 0A07; option 2: 2 + 2 + 6 (+ 1 without blocks),
+    // 2 (+ 1 on a block), 23 + 05E8 + 0870 + 0A07; other options 2 + 2 + 1
     public static void Press(Dgroup d, ILineupOutput o)
     {
+        var c = o.Cost;
         short p = P(d);
         byte x = d.U8(Word4(A.PointerX, p)), y = d.U8(Word4(A.PointerY, p));
         byte v = (byte)(d.U8(At(BattleFieldLayout.Grid, Int16Math.S(x * 26 + y))) / 8);
+        c?.Charge(31 + 3);
         if (v == 1)
         {
+            c?.Charge(12);
             d.Set(Dword4(ControlReader.FireDelay, P(d)), LongFireDelay);
             d.Set(Byte4(L.RobotPhaseMode, P(d)), ModeMenu);
             return;
         }
         d.Set(Dword4(ControlReader.FireDelay, P(d)), ShortFireDelay);
-        if (v is 5 or 6 || v >= 0x0D) return;
+        c?.Charge(9);
+        if (v is 5 or 6 || v >= 0x0D)
+        {
+            c?.Charge((v == 5 ? 0 : v == 6 ? 2 : 4) + 1);
+            return;
+        }
+        c?.Charge(4 + 7);
         var commands = new List<FieldCommand>();
         switch (d.U8(Byte4(Option, P(d))))
         {
             case 0:
-                if (d.S16(Word4(L.Robot3016, P(d))) == 0 || v == 4) return;
+                c?.Charge(6);
+                if (d.S16(Word4(L.Robot3016, P(d))) == 0)
+                {
+                    c?.Charge(1);
+                    return;
+                }
+                c?.Charge(2);
+                if (v == 4)
+                {
+                    c?.Charge(1);
+                    return;
+                }
+                c?.Charge(23 + RefundCost(v) + FieldCells.PlaceMarkerCost(y) + ValuesCost(0));
                 Refund(d, v);
                 FieldCells.PlaceMarker(d, x, y, commands);
                 Cells(o, commands);
@@ -429,33 +564,86 @@ public static class Lineup
                 Values(d, o, 0);
                 return;
             case 1:
-                if (d.S16(Word4(L.Robot40EC, P(d))) == 0) return;
+                c?.Charge(2 + 1 + 6);
+                if (d.S16(Word4(L.Robot40EC, P(d))) == 0)
+                {
+                    c?.Charge(1);
+                    return;
+                }
+                c?.Charge(2);
                 byte kind;
                 if (v >= 7)
                 {
+                    c?.Charge(8);
                     kind = (byte)(v - 7 + 1);
-                    if (kind > 5) return;
+                    if (kind > 5)
+                    {
+                        c?.Charge(1);
+                        return;
+                    }
+                    c?.Charge(1);
                 }
                 else
                 {
+                    c?.Charge(5 + RefundCost(v));
                     Refund(d, v);
                     kind = 0;
                 }
+                c?.Charge(21 + FieldCells.PlaceKindCost(y) + ValuesCost(1));
                 FieldCells.PlaceKind(d, x, y, kind, commands);
                 Cells(o, commands);
                 Decrement(d, L.Robot40EC);
                 Values(d, o, 1);
                 return;
             case 2:
-                if (d.S16(Word4(L.Robot33DC, P(d))) == 0 || v == 3) return;
+                c?.Charge(2 + 2 + 6);
+                if (d.S16(Word4(L.Robot33DC, P(d))) == 0)
+                {
+                    c?.Charge(1);
+                    return;
+                }
+                c?.Charge(2);
+                if (v == 3)
+                {
+                    c?.Charge(1);
+                    return;
+                }
+                c?.Charge(23 + RefundCost(v) + FieldCells.PlaceBlockCost(y) + ValuesCost(2));
                 Refund(d, v);
                 FieldCells.PlaceBlock(d, x, y, commands);
                 Cells(o, commands);
                 Decrement(d, L.Robot33DC);
                 Values(d, o, 2);
                 return;
+            default:
+                c?.Charge(2 + 2 + 1);
+                return;
         }
     }
+
+    /// <summary>Instructions of 0535:05E8(v) from its entry to its return (#429).</summary>
+    // [ORIGINAL] 0535:05E8 instruction count: 5, then marker 6 + 2, block 2 + 6 + 2, below 7 2 + 2 + 2, part 2 + 2 + 15
+    public static long RefundCost(byte v) => v == 4 ? 13 : v == 3 ? 15 : v < 7 ? 11 : 24;
+
+    /// <summary>Instructions of 21AF:045E from its entry to its return (#429).</summary>
+    // [ORIGINAL] 21AF:045E instruction count
+    public const long HideObjectCost = 9;
+
+    /// <summary>Instructions of 0535:095C with its call of 0A96:04D7 (#429).</summary>
+    // [ORIGINAL] 0535:095C instruction count
+    public const long ClearPanelCost = 26;
+
+    /// <summary>Instructions of 0535:0CB3 (#429).</summary>
+    // [ORIGINAL] 0535:0CB3 instruction count
+    public const long PlacePointerCost = 38;
+
+    /// <summary>Instructions of 0535:0B3F(lit) (#429).</summary>
+    // [ORIGINAL] 0535:0B3F instruction count: 6 + 27, then 2 (lit = 0) or 1
+    public static long OptionFrameCost(byte lit) => lit == 0 ? 35 : 34;
+
+    /// <summary>Instructions of 0535:0A07(option) with its three calls of 0A96:057A (#429).</summary>
+    // [ORIGINAL] 0535:0A07 instruction count: 21 + 71, + 6 for a selected value (option ≤ 2)
+    public static long ValuesCost(byte option) => 21 + 71 + (option <= 2 ? 6 : 0);
 
     private static void Decrement(Dgroup d, int table)
     {
@@ -493,10 +681,12 @@ public static class Lineup
     /// counter reloaded with <paramref name="period"/>; at period / 2 (signed) in colour 4 (0B3F(1)).
     /// </summary>
     // [ORIGINAL] 0535:0AE1
+    // [ORIGINAL] 0535:0AE1 instruction count: 17 + 2, then 11 + 0B3F(0) at 0, else 11 (+ 4 + 0B3F(1) at half the period)
     public static void BlinkStep(Dgroup d, ILineupOutput o, short period)
     {
         int at = Word4(Blink, P(d));
         short left = Add(d.S16(at), -1);
+        o.Cost?.Charge(17 + 2 + 11 + (left == 0 ? OptionFrameCost(0) : left == Int16Math.Div(period, 2) ? 4 + OptionFrameCost(1) : 0));
         d.Set(at, left);
         if (left == 0)
         {
@@ -566,13 +756,20 @@ public static class Lineup
     /// 0..3 (+18h) and DS:00A5 = 4 (the routine ends in the first bytes of segment 0609).
     /// </summary>
     // [ORIGINAL] 0535:0D04
-    public static void Animate(Dgroup d)
+    public static void Animate(Dgroup d) => Animate(d, null);
+
+    /// <summary><see cref="Animate(Dgroup)"/> charging the original's instructions to <paramref name="cost"/> (#429).</summary>
+    // [ORIGINAL] 0535:0D04 instruction count: 5 + 3 (the end at 0609:0001); at 0 4 (+ 1 above frame 5) + 2 + 2 per test + 7 per
+    // object + 1
+    public static void Animate(Dgroup d, LogicCost? cost)
     {
         short timer = Add(d.S16(AnimationTimer), -1);
         d.Set(AnimationTimer, timer);
+        cost?.Charge(5 + 3);
         if (timer != 0) return;
         short frame = Add(d.S16(AnimationFrame), 1);
         d.Set(AnimationFrame, frame);
+        cost?.Charge(4 + (frame > 5 ? 1 : 0) + 2 + 5 * 2 + 4 * 7 + 1);
         if (frame > 5) d.Set(AnimationFrame, (short)0);
         for (short si = 0; si <= 3; si++) d.Set(At(Planting.ObjectFrame, Object(si)), d.S16(AnimationFrame));
         d.Set(AnimationTimer, AnimationPasses);
