@@ -207,6 +207,9 @@ public class SnapshotTests(MarkerSnapshotFixture fx) : IClassFixture<MarkerSnaps
                 "<Files>k__BackingField",
                 // observers only (not part of the run)
                 "<Log>k__BackingField", "_portLogCount", "_hookMap", "_hooks",
+                // interrupt accounting (#429, observation only)
+                "_irqReturn", "_irqDepth", "_irqStart", "<InterruptInstructions>k__BackingField", "<Interrupts>k__BackingField",
+                "<InterruptEnded>k__BackingField",
             ],
             [typeof(Cpu286)] =
             [
