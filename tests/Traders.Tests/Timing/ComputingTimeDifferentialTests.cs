@@ -15,7 +15,7 @@ namespace Traders.Tests.Timing;
 /// </summary>
 public class ComputingTimeDifferentialTests(ITestOutputHelper output)
 {
-    private sealed record Wait(string Label, long Frames, bool Load, long Work = 0, long OwnWork = 0);
+    private sealed record Wait(string Label, long Frames, bool Load, long Work = 0, long OwnWork = 0, long Interrupts = 0);
 
     /// <summary>The RefEmu of the last <see cref="Original"/> run (diagnostics).</summary>
     private static Traders.RefEmu.Machine.PcMachine? Machine;
@@ -71,7 +71,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             time.Waited = frames =>
             {
                 waits.Add(new Wait(host.Machine.WeekMachine is { } wm ? $"w{wm.Week}c{wm.NextStep}" : $"p{host.Machine.NextStep}",
-                    frames, false, time.LastWork));
+                    frames, false, time.LastWork, Interrupts: time.LastInterruptWork));
                 if (host.Robots?.Field is { } f && f.Draws != LastDraws) FieldDraws.Add(LastDraws = f.Draws);
             };
         });
@@ -98,7 +98,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             output.WriteLine(sb.ToString());
             if (Environment.GetEnvironmentVariable("PROBE_WORK_OUT") is { Length: > 0 } path)
                 File.AppendAllLines(path, Enumerable.Range(0, Math.Min(a.Count, b.Count)).Select(i =>
-                    $"{label},{i},{a[i].Frames},{b[i].Frames},{a[i].Work},{b[i].Work},{(a[i].Load ? 1 : 0)}"));
+                    $"{label},{i},{a[i].Frames},{b[i].Frames},{a[i].Work},{b[i].Work},{(a[i].Load ? 1 : 0)},{a[i].OwnWork},{b[i].Interrupts}"));
         }
     }
 
@@ -144,11 +144,15 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// for every wait of the shop (up to its last flip) the counted work of the port equals the original's work without hardware
     /// interrupts; the
     /// set-up (an [APPROX] amount) and the battle field 1E7E:0004 ([APPROX] per random number) take the original's frames (±1).
-    /// The frames of the shop steps themselves are only reported: the timer interrupts are a model (finding
-    /// 0D73_00D3_rechenzeit.md: the FXDRIVER handler is long while effects sound, so in the original about a quarter of the steps
-    /// take one frame more).
+    /// The shop's frames in each week are at least the original's and at most <see cref="ShopSlack"/> more (A065): the timer
+    /// interrupts run the effect machine's ticks with their exact instruction counts and the effects from their point in the
+    /// work on, but the interrupts' phase is the port's own, so single steps at the frame boundary may take a frame more or
+    /// less than in the original.
+    /// Counter-check (local, #429 A065): interrupts of a fixed pattern instead of the effect machine's counts → week 0 445
+    /// frames (30 fewer); effects at the end of the work instead of their point → week 0 510 frames.
     /// </summary>
     // [DIFFERENTIAL] 1C68:00FC – instruction count per frame in the whole game (weeks 0 to 3)
+    // [DIFFERENTIAL] 27C6:03E4 – timer interrupts with the effect machine's ticks in the shop's frames
     // [DIFFERENTIAL] 1E7E:0004 – frames of the battle field
     [GameDataFact]
     public void Robot_purchase_counts_the_work_of_the_original_in_four_weeks()
@@ -173,6 +177,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             output.WriteLine($"{label}: shop waits 1–{shopEnd - 1}: original {fa} frames, port {fb}; set-up {a[SetUpWait].Frames}/{b[SetUpWait].Frames}" +
                              (field < 0 ? "" : $"; battle field {a[field].Frames}/{b[field].Frames}"));
             Assert.True(wrong.Count == 0, $"{label}: {wrong.Count} shop waits differ in the counted work: {string.Join(", ", wrong.Take(20))}");
+            Assert.True(fb >= fa && fb - fa <= ShopSlack, $"{label}: shop {fa} frames in the original, {fb} in the port");
             Assert.True(a[SetUpWait].Frames == b[SetUpWait].Frames, $"{label}: set-up {a[SetUpWait].Frames}/{b[SetUpWait].Frames} frames");
             if (field >= 0)
             {
@@ -182,6 +187,9 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         }
         Assert.True(battles >= 2, $"only {battles} battle fields");
     }
+
+    /// <summary>Frames the port's shop may take more than the original's in a week (interrupt phase, A065).</summary>
+    private const int ShopSlack = 2;
 
     /// <summary>Index of the set-up wait of the robot shop (after the picture load and eight fade-out stages of five waits).</summary>
     private const int SetUpWait = 40;

@@ -79,6 +79,52 @@ public sealed class HostSound : ISoundHost
 
     public void Execute(IReadOnlyList<SoundCommand> commands)
     {
+        if (!Defer)
+        {
+            ExecuteNow(commands);
+            return;
+        }
+        if (commands.Any(c => c.Kind == SoundCommandKind.Driver))
+        {
+            // the music driver's answer may be read at once: everything waiting first, then these
+            RunDeferred(long.MaxValue);
+            ExecuteNow(commands);
+            return;
+        }
+        foreach (var c in commands)
+        {
+            long at = c.Kind == SoundCommandKind.Effect && EffectPoints.TryDequeue(out long p) ? p : _lastPoint;
+            _lastPoint = at;
+            _deferred.Add((c, at));
+        }
+    }
+
+    /// <summary>
+    /// Holds effect, effect-stop and callback commands back until <see cref="RunDeferred"/> (computing time, #429): the
+    /// effect machine then ticks with the reference's timer interrupts and sees an effect from its point in the work on.
+    /// </summary>
+    public bool Defer { get; set; }
+
+    /// <summary>Points in the work (driver counts) of the effects issued and not yet executed, oldest first.</summary>
+    public Queue<long> EffectPoints { get; } = new();
+
+    private readonly List<(SoundCommand Command, long At)> _deferred = [];
+    private long _lastPoint = long.MinValue;
+
+    /// <summary>Executes the held commands whose point is at most <paramref name="until"/>, in order.</summary>
+    public void RunDeferred(long until)
+    {
+        int n = 0;
+        while (n < _deferred.Count && _deferred[n].At <= until) n++;
+        if (n == 0) return;
+        var run = _deferred.GetRange(0, n).Select(d => d.Command).ToList();
+        _deferred.RemoveRange(0, n);
+        ExecuteNow(run);
+        if (_deferred.Count == 0) _lastPoint = long.MinValue;
+    }
+
+    private void ExecuteNow(IReadOnlyList<SoundCommand> commands)
+    {
         foreach (var c in commands)
         {
             Executed.Add(c);
@@ -116,6 +162,37 @@ public sealed class HostSound : ISoundHost
     {
         _tick = tick;
         if (EffectsTicking) Effects.Tick(tick);
-        if (chained && Music is { TimerActive: true } music) music.Tick(tick);
+        bool music = chained && Music is { TimerActive: true };
+        if (music) Music!.Tick(tick);
+        long n = Handler + (EffectsTicking ? Effects.TickInstructions : EmptyCallback);
+        if (chained) n += Chain + (music ? PreviousHandlerWithMusic : PreviousHandler);
+        LastInterrupt = n;
     }
+
+    /// <summary>
+    /// Instructions of the reference for the last timer tick (27C6:03E4 with the effect callback and, on the ticks passed on, the
+    /// previous handler), for the computing time (#429, <see cref="Timing.ComputingTime.TimerTick"/>).
+    /// </summary>
+    public long LastInterrupt { get; private set; }
+
+    /// <summary>
+    /// [ORIGINAL] 27C6:03E4 without the callback's own instructions: push, push, call far, the counters, jz (10), then EOI, pops
+    /// and iret (5).
+    /// </summary>
+    public const long Handler = 15;
+
+    /// <summary>[ORIGINAL] 27C6:041A: the empty callback (retf).</summary>
+    public const long EmptyCallback = 1;
+
+    /// <summary>[ORIGINAL] 27C6:0407–0409 instead of the EOI path (3 − 5) on the ticks passed on.</summary>
+    public const long Chain = 3 - 5;
+
+    // [APPROX] The previous int 8 handler (FXDRIVER's, then the BIOS of the RefEmu) measured in the RefEmu with FXDRIVER
+    // (scenario roboterkauf, #429): 5 instructions while no music plays, 1 394 on average with music (474–15 100; the music
+    // driver's instructions are not counted per tick, A065).
+    /// <summary>The previous handler while no music plays (RefEmu, FXDRIVER resident).</summary>
+    public const long PreviousHandler = 5;
+
+    /// <summary>The previous handler with the music driver's tick, mean of the RefEmu (main menu).</summary>
+    public const long PreviousHandlerWithMusic = 1_394;
 }

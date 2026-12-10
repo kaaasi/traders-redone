@@ -42,7 +42,7 @@ public sealed class RobotShop
     /// <summary>The sound effect 21A7:0054 (its body; the caller's pushes and call are in the caller's count).</summary>
     private void Sound(short channel, short sound)
     {
-        Charge(SoundCost.Effect(_d));
+        Cost?.ChargeSound(SoundCost.Effect(_d));
         Emit(PurchaseCall.Sound, channel, sound);
     }
 

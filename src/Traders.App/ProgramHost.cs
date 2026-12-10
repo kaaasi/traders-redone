@@ -374,8 +374,37 @@ public sealed class ProgramHost
     public ComputingTime UseComputingTime()
     {
         if (LastFrame >= 0) throw new InvalidOperationException("computing time must be chosen before the first frame");
-        return Time ??= new ComputingTime(Driver, Layers.Dac.Registers);
+        if (Time is null)
+        {
+            Time = new ComputingTime(Driver, Layers.Dac.Registers);
+            if (SoundHost is HostSound sound)
+            {
+                // the sound ticks with the model's timer interrupts (their lengths are the effect machine's counts, #429)
+                var timer = new TimerTicks();
+                long tick = 0;
+                Time.TimerTick = () =>
+                {
+                    sound.Tick(++tick, timer.Tick());
+                    return sound.LastInterrupt;
+                };
+                // the effects from their point in the work on (the shop charges 21A7:0054 where the original queues them)
+                sound.Defer = true;
+                Logic.SoundIssued = () => sound.EffectPoints.Enqueue(Driver.Instructions);
+                Time.RunSound = until =>
+                {
+                    sound.RunDeferred(until);
+                    if (until == long.MaxValue) sound.EffectPoints.Clear();
+                };
+            }
+        }
+        return Time;
     }
+
+    /// <summary>
+    /// True when the program ticks its sound host itself (computing time on with <see cref="HostSound"/>): the host's own timer
+    /// then must not tick it (<see cref="HostSound.Tick"/>).
+    /// </summary>
+    public bool TicksSound => Time?.TimerTick is not null;
 
     /// <summary>Video memory of the picture on the screen (the frozen picture while the original computes).</summary>
     public ModeXMemory ShownVram => Time?.Vram ?? Driver.Vram;

@@ -96,11 +96,13 @@ public sealed class HostGame : Game
     {
         var step = gameTime.ElapsedGameTime < MaxStep ? gameTime.ElapsedGameTime : MaxStep;
         var (ticks, frames) = _clock.Advance(step);
-        for (int i = 0; i < ticks; i++)
-        {
-            bool chained = Timer.Tick();
-            Sound?.Tick(++_tick, chained);
-        }
+        // with the computing time the program ticks its sound with the reference's timer interrupts (ProgramHost.TicksSound)
+        if (_program?.TicksSound != true)
+            for (int i = 0; i < ticks; i++)
+            {
+                bool chained = Timer.Tick();
+                Sound?.Tick(++_tick, chained);
+            }
 
         _scancodes.Clear();
         if (IsActive) Edges.Update(Keyboard.GetState().GetPressedKeys(), _scancodes);

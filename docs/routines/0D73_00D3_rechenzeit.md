@@ -96,13 +96,24 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
 - `[APPROX]` **Kampffeld** `1E7E:0004` (`BattleFieldStep.BuildCost`): 251 200 + 450 je Zufallszahl, angepasst an die drei
   Kampffelder des Szenarios `roboterkauf` (958–1 309 Zufallszahlen, Rest −113 bis +340 von 0,68–0,84 Mio. Befehlen). Vorher
   Port 17/19/16 statt 33/38/32 Bilder.
-- `[APPROX]` **Zeitgeber-Interrupts** (`ComputingTime`): 72,8 Hz (PIT-Teiler 4000h), Phase des Ports; jeder 24. Interrupt
-  2 900 Befehle, die übrigen 205 (Mittel 317). Gemessen im RefEmu mit FXDRIVER (`PcMachine.InterruptInstructions`,
-  `InterruptEnded`): 65 484 Interrupts, Mittel 315,9; 70 % 150–199 Befehle, rund 4 % 1 450–15 100 (die Musikarbeit des
-  Treibers). Ein Interrupt in der Arbeit eines Schritts verlängert ihn; liegt der Schritt an der Grenze (Roboterkauf: 39 390 bis
-  44 786 Befehle), entscheidet im Original die Lage der langen Interrupts, ob er 2 oder 3 Bilder braucht. Bild für Bild ist
-  das nicht nachbildbar (die Phase hängt an der Zeit seit dem Start, kürzere Ladepausen verschieben sie); das Muster trifft
-  die Häufigkeit.
+- **Zeitgeber-Interrupts** (`ComputingTime`, Zusatz-Fortsetzung 1, A065): Je Interrupt des Modells (72,8 Hz, PIT-Teiler 4000h)
+  läuft der Ton-Tick des Hosts (`HostSound.Tick`: Effektmaschine `0000:0732`, auf jedem vierten Tick der Musiktreiber), und
+  seine Länge ist die Interruptlänge: `27C6:03E4` 15 Befehle `[ORIGINAL]` (bei Weitergabe 13 + vorheriger Handler), dazu der
+  Rückruf – mit Effektmaschine deren **genaue** Befehlszahl des Ticks (`EffectMachine.TickInstructions`, jede Zahl mit Adressbereich
+  am Code, Differenztest je Tick in `EffectsDifferentialTests`/`EffectsSequenceTests`), sonst `27C6:041A` (1). Der vorherige
+  Handler `[APPROX]`: 5 Befehle ohne Musik, 1 394 im Mittel mit Musik (RefEmu mit FXDRIVER gemessen; die Befehle des
+  Musiktreibers je Tick sind nicht gezählt). Gemessen im RefEmu (Szenario `roboterkauf`, 65 483 Interrupts): ohne Effektrückruf
+  16, mit ihm 15 + Tick, bei Weitergabe ohne Musik 18 + Tick – das Modell trifft jede dieser Längen.
+  Effekte zählen ab ihrer Stelle in der Arbeit: Die Ladenlogik meldet den Aufruf `21A7:0054` (`LogicCost.ChargeSound`), der Host
+  hält die Effektbefehle des Rücklaufs zurück (`HostSound.Defer`) und führt jeden vor dem ersten Interrupt aus, der nach seiner
+  Stelle liegt (im Original liegt der Aufruf bei rund 18 000 von 42 000 Befehlen eines Schritts; ein Interrupt davor ist kurz).
+  Ohne das (alle Effekte am Ende der Arbeit) war der Port in Woche 0 langsamer (510 statt 475 Bilder), mit dem alten Muster
+  (jeder 24. Interrupt 2 900) schneller (445).
+  `[APPROX]` **Phase**: Die Interrupts liegen in einer eigenen Phase des Ports (die des Originals hängt an der Zeit seit dem Start,
+  die mit kürzeren Ladepausen abweicht). Ein Schritt an der Bildgrenze (Roboterkauf: 41 800–42 700 gezählte Befehle gegen
+  42 856 je Bild) braucht darum im Port mal ein Bild mehr, mal eines weniger als im Original; über eine Woche gleicht sich das
+  aus (Prüfung unten). Die Ton-Ticks laufen mit den Interrupts des Modells, auch die der Wartebilder schon beim Rücklauf; die
+  Tonausgabe ordnet sie über ihre Ticknummer ein.
 - **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen (Anbau, Handel, Wettbewerb, Kampf u. a.); dort ist
   der Port schneller, nie langsamer, wo sie einen Schritt über die Bildgrenze treibt (`h2-h6-partie` §7.2: Anbau 3, Endbild 5).
 
@@ -122,6 +133,9 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   `RobotShopFrameDifferentialTests`, für jedes Warten die Arbeit davor gleich (Original ohne Hardware-Interrupts, Port: Kern,
   Szene, Schichten) – vier Robotwochen der Computer, ein einkaufender Mensch; Ausnahmen nur Ladepause (Port ≤) und Aufbau
   (gleiche Bildzahl). Gegenprobe: ohne die Zählung des Kerns weichen über 100 Warten ab.
+- `ComputingTimeDifferentialTests.Robot_purchase_counts…` (Zusatz-Fortsetzung 1): Laden je Woche im Port mindestens so viele
+  Bilder wie im Original und höchstens 2 mehr (Wochen 0–3: 477/475, 453/453, 550/550, 492/492); einzelne Schritte an der Grenze
+  ±1 (Interruptphase).
 - `tests/Traders.Tests/Timing/LogicCostTests.cs`: Befehlszahl je Routine für Zufallszustände: `0E9E:000E/0035/0264/0312`
   (Tastatur und Computer), `16D6:06F6` (mit `074B/08D6/0823`), `1C68:0A28`, `1C68:0641`.
 - Messproben: `RETRACE_PROBE_OUT=<datei> [RETRACE_PROBE_SCENARIO=<szenario>] [CALL_PROBE_LABEL=w0c26|23CD|ALL]

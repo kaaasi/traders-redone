@@ -326,7 +326,7 @@ public static class DosboxProbe
         {
             var (ticks, frames) = clock.Advance(TimeSpan.FromTicks(TimeSpan.TicksPerSecond / 70));
             now = clock.Clocks / (double)HostClock.PitHz;
-            for (int i = 0; i < ticks; i++) sound.Tick(++tick, timer.Tick());
+            if (!host.TicksSound) for (int i = 0; i < ticks; i++) sound.Tick(++tick, timer.Tick());
             if (frames > 0) host.Frame(HostGame.TargetFrame(clock), held);
             for (; commands < sound.Executed.Count; commands++)
             {

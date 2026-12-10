@@ -33,15 +33,16 @@ public sealed class ComputingTime
     private const double TimerInstructions = (double)HostClock.TimerDivisor * InstructionsPerSecond / HostClock.PitHz;
 
     /// <summary>
-    /// Instructions of a timer interrupt of the reference (handler 27C6:037A with FXDRIVER): every
-    /// <see cref="LongTimerEvery"/>-th a long one (the driver's music work), the others short.
+    /// Runs one timer interrupt of the model – the host's sound tick (effect machine, music driver) at the time the reference
+    /// takes it – and returns its instructions (<c>HostSound.LastInterrupt</c>); null: every interrupt
+    /// <see cref="IdleInterrupt"/> long and the host ticks its sound by its own clock.
     /// </summary>
-    // [APPROX] Lengths measured in the RefEmu with FXDRIVER (#429, scenario roboterkauf, 65 484 interrupts, mean 315,9): 70 %
-    // take 150–199 instructions, about 4 % 1 450–15 100 (mean about 2 900), the rest between. The port does not run the
-    // handler; this pattern keeps the mean (317) and the long ones that push a step at the boundary into the next frame.
-    public const long ShortTimerInterrupt = 205, LongTimerInterrupt = 2_900, LongTimerEvery = 24;
+    public Func<long>? TimerTick { get; set; }
 
-    private long _timerInterrupts;
+    /// <summary>Length of a timer interrupt without the host's sound: 27C6:03E4 with the empty callback 27C6:041A (16).</summary>
+    public const long IdleInterrupt = 16;
+
+    private long NextInterrupt() => TimerTick?.Invoke() ?? IdleInterrupt;
 
     /// <summary>Instructions of the reference from the start of the current retrace to the next timer interrupt.</summary>
     private double _nextTimer = TimerInstructions / 2;
@@ -51,24 +52,37 @@ public sealed class ComputingTime
     /// interrupt in its course adds its instructions and so may push it into the next frame.
     /// </summary>
     // [APPROX] Timer interrupts of the reference at 72,8 Hz with a phase of the port's own (the original's phase depends on the
-    // time since the start, which differs with shorter load pauses); on average the port loses the same time to them.
-    private long WithInterrupts(long work)
+    // time since the start, which differs with shorter load pauses). Each runs the host's sound tick there, so its length is the
+    // effect machine's exact count for that tick (EffectMachine.TickInstructions, #429 A065); the sound commands of a retrace
+    // are all executed before its interrupts (the original may take an interrupt before a command late in its work).
+    private long WithInterrupts(long work, long workStart)
     {
         double end = work, tick = _nextTimer;
+        long interrupts = 0;
         while (tick < end)
         {
-            end += ++_timerInterrupts % LongTimerEvery == 0 ? LongTimerInterrupt : ShortTimerInterrupt;
+            // the sound commands of the work done before this interrupt first (the original queues an effect at its point)
+            RunSound?.Invoke(workStart + (long)(tick - interrupts));
+            long n = NextInterrupt();
+            interrupts += n;
+            end += n;
             tick += TimerInstructions;
         }
         _pendingTimer = tick;
         return (long)end;
     }
 
+    /// <summary>
+    /// Runs the sound commands of the retrace issued up to the given driver count (<see cref="ModeXDriver.Instructions"/>;
+    /// <see cref="long.MaxValue"/>: all of them, after the retrace's interrupts); null: the host runs them at once.
+    /// </summary>
+    public Action<long>? RunSound { get; set; }
+
     private double _pendingTimer;
 
     /// <summary>
     /// Moves the timer phase on by <paramref name="frames"/> frames (the next retrace starts then); the interrupts during the
-    /// wait count in the pattern too.
+    /// wait run their sound ticks too (ahead of the display frames; the sound output schedules them by their tick).
     /// </summary>
     private void AdvanceTimer(long frames)
     {
@@ -76,7 +90,7 @@ public sealed class ComputingTime
         while (t < next)
         {
             t += TimerInstructions;
-            _timerInterrupts++;
+            NextInterrupt();
         }
         _nextTimer = t - next;
     }
@@ -112,6 +126,9 @@ public sealed class ComputingTime
     /// <summary>Instructions charged between the last two retraces (the work of the last wait); diagnostics.</summary>
     public long LastWork => _work;
 
+    /// <summary>Instructions of the timer interrupts in the work of the last wait (diagnostics).</summary>
+    public long LastInterruptWork { get; private set; }
+
     /// <summary>Called after every retrace with the frames its wait takes (1 + display frames without a retrace); diagnostics.</summary>
     public Action<long>? Waited { get; set; }
 
@@ -146,9 +163,14 @@ public sealed class ComputingTime
         // a routine that waited for the retrace inside this frame (the scene yields after it): the work after its wait counts
         // to the next retrace
         long end = _driver.InstructionsBeforeWait;
+        // the work began with the carry of the retrace before
+        long workStart = before - _carry;
         _work = end - before + _carry;
         _carry = _driver.Instructions - end;
-        long frames = Frames(TimerInterrupts ? WithInterrupts(_work) : _work);
+        long withInterrupts = TimerInterrupts ? WithInterrupts(_work, workStart) : _work;
+        RunSound?.Invoke(long.MaxValue);
+        LastInterruptWork = withInterrupts - _work;
+        long frames = Frames(withInterrupts);
         if (TimerInterrupts) AdvanceTimer(frames);
         Waited?.Invoke(frames);
         _liveFrom = VideoFrame + frames - 1;

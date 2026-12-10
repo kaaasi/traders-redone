@@ -25,11 +25,19 @@ public sealed partial class EffectMachine
     /// <summary>0000:0866 – steps the voices 9…0 (CS:03EF) while the machine is active.</summary>
     private void StepVoices()
     {
-        if (B(Active) == 0) return;
+        // [ORIGINAL] 0000:0866–086B (2); 086D ret (1); 086E (1)
+        I(2);
+        if (B(Active) == 0)
+        {
+            I(1);
+            return;
+        }
+        I(1);
         SetB(CurrentVoice, 9);
         while (true)
         {
-            // 0873
+            // 0873–0884 (7); idle voice: 0886 jmp (1)
+            I(7);
             BL = B(CurrentVoice);
             BH = 0;
             BL = (byte)(BL << 1);
@@ -44,9 +52,12 @@ public sealed partial class EffectMachine
                     return;
                 }
             }
-            // 093C
+            else I(1);
+            // 093C–0940 (2); 0945 ret (1); 0942 jmp (1)
+            I(2);
             byte v = (byte)(B(CurrentVoice) - 1);
             SetB(CurrentVoice, v);
+            I(1);
             if ((sbyte)v < 0) return;
         }
     }
@@ -54,61 +65,101 @@ public sealed partial class EffectMachine
     /// <summary>0000:0889–093B for one active voice (DI).</summary>
     private void StepVoice()
     {
-        // 0889
+        // [ORIGINAL] 0000:0889–0899 (6); 089B–089E (2); 08A1–08AA (4); 08AC jmp (1); 08AF–08B2 (2)
+        I(6);
         _bx = ChannelOffsets;
         BL = (byte)(BL + B(CurrentVoice));
         AL = B(_bx);
         SetB(ChannelOffset, AL);
         if (V(0x40) != 0)
         {
+            I(2);
             AL = B(SpeedShared);
             SetV(0x25, AL);
         }
+        I(4);
         int sum = V(0x26) + V(0x25);
         AL = (byte)sum;
         SetV(0x26, AL);
         Next next;
-        if (sum < 0x100) next = Next.Routines;
+        if (sum < 0x100)
+        {
+            I(1);
+            next = Next.Routines;
+        }
         else
         {
-            // 08AF
+            I(2);
             byte count = (byte)(V(0x05) - 1);
             SetV(0x05, count);
             if (count != 0)
             {
+                // 08B4–08BA (3), 08BC call (1), 08BF–08C2 (2), 08C4–08C9 (2), 08CB call (1), 08CE jmp (1)
+                I(3);
                 AL = V(0x05);
-                if (AL == V(0x21)) KeyOff();
-                if (AL == V(0x35) && B(CurrentVoice) != 9) KeyOff();
+                if (AL == V(0x21))
+                {
+                    I(1);
+                    KeyOff();
+                }
+                I(2);
+                if (AL == V(0x35))
+                {
+                    I(2);
+                    if (B(CurrentVoice) != 9)
+                    {
+                        I(1);
+                        KeyOff();
+                    }
+                }
+                I(1);
                 next = Next.Routines;
             }
             else
             {
-                // 08D0
+                I(1); // 08D0
                 _si = W(_di + 0x03);
                 next = Next.Read;
             }
         }
         while (next == Next.Read) next = ReadEvent();
         if (next == Next.NextVoice) return;
-        // 0936
+        // 0936, 0939: call [DI+29h], call [DI+2Bh] (1 each)
+        I(1);
         CallRoutine(W(_di + 0x29), 0x0939);
         if (_voiceLoopAborted) return;
+        I(1);
         CallRoutine(W(_di + 0x2B), 0x093C);
     }
 
     /// <summary>0000:08D3 – reads one event: a note (AL &lt; 80h, AH = duration) or a command over the jump table CS:151E.</summary>
     private Next ReadEvent()
     {
+        // [ORIGINAL] 0000:08D3–08D6 (3)
+        I(3);
         Lodsw();
         if ((AL & 0x80) == 0)
         {
-            // 08DA: note
+            // 08DA–08E7: three calls, cmp, jz (5); 08E9 jnz (1) or 08EB–08EF (2)
+            I(5);
             SetNote();
             KeyOn();
             SetDuration();
-            if (W(_di + 0x32) != 0 || W(_di + 0x33) != 0)
+            bool velocity;
+            if (W(_di + 0x32) != 0)
             {
-                // 08F1
+                I(1);
+                velocity = true;
+            }
+            else
+            {
+                I(2);
+                velocity = W(_di + 0x33) != 0;
+            }
+            if (velocity)
+            {
+                // 08F1–0902 (7), 0905–0912 (5)
+                I(7 + 5);
                 Lodsb();
                 SetV(0x34, AL);
                 CarrierLevel();
@@ -120,15 +171,23 @@ public sealed partial class EffectMachine
                 AH = (byte)(B(ChannelOffset) + 0x40);
                 Opl();
             }
-            // 0915
+            // 0915–091A (3); 091C–091F (2)
+            I(3);
             AL = B(NoteDuration);
             if (AL == 0) return Next.Read;
+            I(2);
             SetW(_di + 0x03, _si);
             return Next.Routines;
         }
-        // 0921
+        // 08D8 jmp (1), 0921–0925 (3); 0927 jmp (1); 092A–0934 (5)
+        I(1 + 3);
         AL &= 0x7F;
-        if ((sbyte)AL > 0x70) return EndSequence();
+        if ((sbyte)AL > 0x70)
+        {
+            I(1);
+            return EndSequence();
+        }
+        I(5);
         BL = (byte)(AL << 1);
         BH = 0;
         _bx = W(_bx + JumpTable);
@@ -140,7 +199,7 @@ public sealed partial class EffectMachine
     {
         switch (address)
         {
-            case 0x1407: return;
+            case 0x1407: I(1); return;
             case 0x1408: Vibrato(); return;
             case 0x1461: TableStep(); return;
             case 0x148A: Slide(returnAddress); return;
@@ -155,6 +214,8 @@ public sealed partial class EffectMachine
     /// <summary>0000:131F – clears bytes 03h…42h of the voice block DI, sets speed FFh, priority 0, routines 1407h, 35h = 1.</summary>
     private void ClearVoice()
     {
+        // [ORIGINAL] 0000:131F–1351 (23 with its ret)
+        I(23);
         for (int i = 0; i < 0x40; i++) SetB(_di + 0x03 + i, 0);
         SetV(0x25, 0xFF);
         SetV(0x08, 0);
@@ -167,7 +228,18 @@ public sealed partial class EffectMachine
     /// <summary>0000:13BE – mutes the channel of voice CL (release FFh, key off, then B0h+v = 20h) unless rhythm mode owns it.</summary>
     private void MuteChannel()
     {
-        if (B(Rhythm) != 0 && (sbyte)CL >= 6) return;
+        // [ORIGINAL] 0000:13BE–13C3 (2); 13C5–13C8 (2); 13CA ret (1); 13CB–1406 (27 with six calls and ret)
+        I(2);
+        if (B(Rhythm) != 0)
+        {
+            I(2);
+            if ((sbyte)CL >= 6)
+            {
+                I(1);
+                return;
+            }
+        }
+        I(27);
         _bx = ChannelOffsets;
         CH = CL;
         BL = (byte)(BL + CL);
@@ -197,6 +269,10 @@ public sealed partial class EffectMachine
     /// </summary>
     private void NoteFrequency(int entry)
     {
+        // [ORIGINAL] 0000:10B5–10CC (11) / 0CBD–0CD7 (12); 10D9–10DB (2); 10CE–10D0 (2); 10D2–10D7 (3); 10DE–10FE (14); 1100 jl
+        // (1, 10B5 only); 1102–1121 (15); 1123–1141 (14) / 0D2C–0D4C (15 with its jmp); 1143–115A (10), 115D–1165 (4) with the
+        // OPL calls; 1168–1169 (2) / 0D73–0D74 (2)
+        I(entry == 0x10B5 ? 11 : 12);
         CH = AL;
         CH &= 0xF0;
         BL = V(0x07);
@@ -206,14 +282,21 @@ public sealed partial class EffectMachine
         AL = (byte)(AL + BL);
         if ((sbyte)AL >= 0x0C)
         {
+            I(2);
             AL = (byte)(AL - 0x0C);
             CH = (byte)(CH + 0x10);
         }
-        else if ((sbyte)AL < 0)
+        else
         {
-            AL = (byte)(AL + 0x0C);
-            CH = (byte)(CH - 0x10);
+            I(2);
+            if ((sbyte)AL < 0)
+            {
+                I(3);
+                AL = (byte)(AL + 0x0C);
+                CH = (byte)(CH - 0x10);
+            }
         }
+        I(14);
         BL = AL;
         BH = 0;
         BL = (byte)(BL << 1);
@@ -232,6 +315,7 @@ public sealed partial class EffectMachine
         }
         else if (bend >= 0)
         {
+            I(entry == 0x10B5 ? 1 + 15 : 15);
             BH = 0;
             BL = V(0x41);
             BL &= 0x0F;
@@ -246,6 +330,7 @@ public sealed partial class EffectMachine
         }
         else
         {
+            I(entry == 0x10B5 ? 1 + 14 : 15);
             BH = 0;
             BL = V(0x41);
             BL &= 0x0F;
@@ -260,6 +345,7 @@ public sealed partial class EffectMachine
             _cx -= _ax;
         }
         // 1143 / 0D4E
+        I(10 + 4 + 2);
         AH = 0xA0;
         AL = V(0x28);
         AL &= 0x20;
@@ -278,6 +364,8 @@ public sealed partial class EffectMachine
     /// <summary>0000:116A – key on (B0h+v with bit 20h) and vibrato start values from the frequency.</summary>
     private void KeyOn()
     {
+        // [ORIGINAL] 0000:116A–1179 (7 with the OPL call), 117C–1199 (13 with its ret)
+        I(7 + 13);
         ushort saved = _ax;
         AH = (byte)(0xB0 + B(CurrentVoice));
         AL = (byte)(V(0x28) | 0x20);
@@ -300,8 +388,20 @@ public sealed partial class EffectMachine
     /// <summary>0000:119A – key off of the current voice (B0h+v without bit 20h), not for voice 9 and not in rhythm mode for 6…8.</summary>
     private void KeyOff()
     {
-        if (B(Rhythm) != 0 && (sbyte)B(CurrentVoice) >= 6) return;
+        // [ORIGINAL] 0000:119A–119F (2); 11A1–11A6 (2); 11A8 ret (1); 11A9–11AE (2); 11C1 ret (1); 11B0–11BE (6 with the call)
+        I(2);
+        if (B(Rhythm) != 0)
+        {
+            I(2);
+            if ((sbyte)B(CurrentVoice) >= 6)
+            {
+                I(1);
+                return;
+            }
+        }
+        I(2 + 1);
         if (B(CurrentVoice) == 9) return;
+        I(6);
         AH = (byte)(0xB0 + B(CurrentVoice));
         AL = (byte)(V(0x28) & 0xDF);
         SetV(0x28, AL);
@@ -312,18 +412,24 @@ public sealed partial class EffectMachine
     /// <summary>0000:11C2 – duration AH into CS:03EC and [DI+5]; random length ([DI+36h]) or key-off point ([DI+2Dh]).</summary>
     private void SetDuration()
     {
+        // [ORIGINAL] 0000:11C2–11CC (4); 11CE call (1), 11D1–11D9 (4); 11DA–11DE (2); 11E0–11ED (7), loop 11EF–11F1 (2 each),
+        // 11F3 (1); 11F6–11F9 (2)
+        I(4);
         SetB(NoteDuration, AH);
         BL = AH;
         if (V(0x36) != 0)
         {
+            I(1 + 4);
             Random();
             AL &= V(0x36);
             BL = (byte)(BL + AL);
             SetV(0x05, BL);
             return;
         }
+        I(2 + 2);
         if (V(0x2D) != 0)
         {
+            I(7 + 2 * V(0x2D) + 1);
             BL = AH;
             AH = (byte)(AH >> 3);
             CL = V(0x2D);
@@ -343,14 +449,27 @@ public sealed partial class EffectMachine
     /// <summary>0000:120B – clamps AX to 0…3Fh (signed) into AL.</summary>
     private void ClampLevel()
     {
-        if ((short)_ax < 0) AL = 0;
-        else if ((short)_ax > 0x3F) AL = 0x3F;
+        // [ORIGINAL] 0000:120B–120E (2); 1216–1218 (2); 1210–1213 (2); 1219–121B (2); 1215 ret (1)
+        I(2);
+        if ((short)_ax < 0)
+        {
+            I(2);
+            AL = 0;
+        }
+        else if ((short)_ax > 0x3F)
+        {
+            I(2 + 2);
+            AL = 0x3F;
+        }
+        else I(2 + 1);
     }
 
     // [ORIGINAL] 0000:127A
     /// <summary>0000:127A – rewrites the carrier level (43h+ch) and, for additive voices, the modulator level (40h+ch).</summary>
     private void WriteLevels()
     {
+        // [ORIGINAL] 0000:127A–128B (7 with the calls); 128E–1292 (2); 12A8 ret (1); 1294–12A5 (7 with the calls)
+        I(7 + 2 + 1);
         CarrierLevel();
         _bx = ChannelOffsets;
         BL = (byte)(BL + B(CurrentVoice));
@@ -358,6 +477,7 @@ public sealed partial class EffectMachine
         AH = (byte)(CL + 0x43);
         Opl();
         if (V(0x31) == 0) return;
+        I(7);
         ModulatorLevel();
         _bx = ChannelOffsets;
         BL = (byte)(BL + B(CurrentVoice));
@@ -370,9 +490,12 @@ public sealed partial class EffectMachine
     /// <summary>0000:12A9 – carrier level: [2Fh] &amp; 3Fh + [20h] + [0] + [30h] − ([34h] &lt;&lt; ([33h]+1)).high, clamped, with KSL bits.</summary>
     private void CarrierLevel()
     {
+        // [ORIGINAL] 0000:12A9–12BA (7); 12BC–12C8 (6); 12CA–12D6 (clamp); 12D8–12E0 (4 with its ret)
+        I(7 + 4);
         AL = (byte)((V(0x2F) & 0x3F) + V(0x20) + V(0x00) + V(0x30));
         if (V(0x33) != 0)
         {
+            I(6);
             CL = (byte)(V(0x33) + 1);
             BH = 0;
             BL = V(0x34);
@@ -388,10 +511,17 @@ public sealed partial class EffectMachine
     /// <summary>0000:12E1 – modulator level: like the carrier for additive voices ([31h] ≠ 0), else only [2Eh] − bend of [32h].</summary>
     private void ModulatorLevel()
     {
+        // [ORIGINAL] 0000:12E1–12EA (4); 12EC–12F1 (3); 12F4–12F8 (2); 12FA–1306 (6); 1308–1314 (clamp); 1316–131E (4 with its ret)
+        I(4 + 2 + 4);
         AL = (byte)(V(0x2E) & 0x3F);
-        if (V(0x31) != 0) AL = (byte)(AL + V(0x20) + V(0x00) + V(0x30));
+        if (V(0x31) != 0)
+        {
+            I(3);
+            AL = (byte)(AL + V(0x20) + V(0x00) + V(0x30));
+        }
         if (V(0x32) != 0)
         {
+            I(6);
             CL = (byte)(V(0x32) + 1);
             BH = 0;
             BL = V(0x34);
@@ -406,7 +536,10 @@ public sealed partial class EffectMachine
     /// <summary>12CA/1308: above 3Fh (unsigned) becomes 0 when negative (signed), else 3Fh.</summary>
     private void ClampLevelByte()
     {
+        // [ORIGINAL] 0000:12CA–12CC / 1308–130A (2); 12CE–12D0 / 130C–130E (2); 12D6 / 1314 (1); 12D2–12D4 / 1310–1312 (2)
+        I(2);
         if (AL <= 0x3F) return;
+        I((sbyte)AL < 0 ? 2 + 1 : 2 + 2);
         AL = (sbyte)AL < 0 ? (byte)0 : (byte)0x3F;
     }
 
@@ -414,6 +547,8 @@ public sealed partial class EffectMachine
     /// <summary>0000:1352 – loads the instrument at SI into operator slots CL (and CL+3) and feedback register C0h+voice.</summary>
     private void LoadInstrument()
     {
+        // [ORIGINAL] 0000:1352–13BD (51 with the calls and its ret)
+        I(51);
         AH = (byte)(0x20 + CL); Lodsb(); Opl();
         AH = (byte)(0x23 + CL); Lodsb(); Opl();
         AH = (byte)(0xC0 + B(CurrentVoice)); Lodsb(); Opl();
@@ -439,6 +574,8 @@ public sealed partial class EffectMachine
     /// <summary>0000:150E – generator of the effect machine: CS:03F8 = ror3(CS:03F8 + 9248h), result in AX.</summary>
     private void Random()
     {
+        // [ORIGINAL] 0000:150E–151D (7 with its ret)
+        I(7);
         _ax = (ushort)(W(RandomState) + 0x9248);
         _ax = (ushort)((_ax >> 3) | (_ax << 13));
         SetW(RandomState, _ax);
@@ -448,20 +585,31 @@ public sealed partial class EffectMachine
     /// <summary>0000:1408 – vibrato: after the delay [1Fh], add [1Dh] to [1Eh]; on carry move the frequency by ±[17h].</summary>
     private void Vibrato()
     {
+        // [ORIGINAL] 0000:1408–140C (2); 140E–1411 (2); 1412–141B (4); 141D ret (1); 141E–1424 (3); 1426–1430 (5); 1433–1451
+        // (12), 1454–145D (4), 1460 ret (1)
+        I(2);
         if (V(0x1F) != 0)
         {
+            I(2);
             SetV(0x1F, (byte)(V(0x1F) - 1));
             return;
         }
+        I(4);
         int sum = V(0x1E) + V(0x1D);
         CL = (byte)sum;
         SetV(0x1E, CL);
-        if (sum < 0x100) return;
+        if (sum < 0x100)
+        {
+            I(1);
+            return;
+        }
+        I(3 + 12 + 4 + 1);
         _bx = W(_di + 0x17);
         byte count = (byte)(V(0x1A) - 1);
         SetV(0x1A, count);
         if (count == 0)
         {
+            I(5);
             _bx ^= 0xFFFF;
             _bx++;
             SetW(_di + 0x17, _bx);
@@ -488,14 +636,22 @@ public sealed partial class EffectMachine
     /// <summary>0000:1461 – table step: on carry of [3Ah] += [39h] write table entry [3Eh][[3Ch]] to register [3Dh] + channel.</summary>
     private void TableStep()
     {
+        // [ORIGINAL] 0000:1461–146A (4); 146C ret (1); 146D–1470 (2); 1472–1475 (2); 1478–1486 (6), 1489 ret (1)
+        I(4);
         int sum = V(0x3A) + V(0x39);
         AL = (byte)sum;
         SetV(0x3A, AL);
-        if (sum < 0x100) return;
+        if (sum < 0x100)
+        {
+            I(1);
+            return;
+        }
+        I(2 + 6 + 1);
         byte index = (byte)(V(0x3C) - 1);
         SetV(0x3C, index);
         if ((sbyte)index < 0)
         {
+            I(2);
             AL = V(0x3B);
             SetV(0x3C, AL);
         }
@@ -514,10 +670,18 @@ public sealed partial class EffectMachine
     /// </summary>
     private void Slide(ushort returnAddress)
     {
+        // [ORIGINAL] 0000:148A–1493 (4); 1495 ret (1); 1496–14AF (10); 14B1–14B7 (3); 14B9–14C0 (4); 14C2–14C3 (2); 14C4–14CB (4);
+        // 14CD–14D3 (3); 14D5–14DC (4); 14DE–14DF (2); 14E0–14E4 (3); 14E7–14F5 (6), 14F8–1507 (7), 150A–150D (2 with its ret)
+        I(4);
         int sum = V(0x14) + V(0x13);
         CL = (byte)sum;
         SetV(0x14, CL);
-        if (sum < 0x100) return;
+        if (sum < 0x100)
+        {
+            I(1);
+            return;
+        }
+        I(10);
         BL = V(0x27);
         BH = V(0x28);
         BH &= 0x03;
@@ -528,25 +692,38 @@ public sealed partial class EffectMachine
         _cx = W(_di + 0x15);
         if ((short)_cx >= 0)
         {
+            I(3);
             _bx += _cx;
             if ((short)_bx >= 0x02DE)
             {
+                I(4 + 4);
                 _bx >>= 1;
-                if ((_bx & 0x03FF) == 0) PopReturnAddress(returnAddress);
+                if ((_bx & 0x03FF) == 0)
+                {
+                    I(2);
+                    PopReturnAddress(returnAddress);
+                }
                 DL = (byte)((DL + 4) & 0x1C);
             }
         }
         else
         {
+            I(3);
             _bx += _cx;
             if ((short)_bx <= 0x0184)
             {
+                I(4 + 3);
                 _bx <<= 1;
-                if ((_bx & 0x03FF) == 0) PopReturnAddress(returnAddress);
+                if ((_bx & 0x03FF) == 0)
+                {
+                    I(2);
+                    PopReturnAddress(returnAddress);
+                }
                 DL = (byte)((DL - 4) & 0x1C);
             }
         }
         // 14E7
+        I(6 + 7 + 2);
         _bx &= 0x03FF;
         _cx = _dx;
         AH = (byte)(0xA0 + B(CurrentVoice));

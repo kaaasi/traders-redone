@@ -21,4 +21,17 @@ public sealed class LogicCost
         Instructions += instructions;
         Charged?.Invoke(instructions);
     }
+
+    /// <summary>
+    /// Charges the sound effect call 21A7:0054 (<paramref name="instructions"/>) and marks the point of the work where the
+    /// original queues the effect (<see cref="SoundIssued"/>), at which the effect machine's next tick sees it.
+    /// </summary>
+    public void ChargeSound(long instructions)
+    {
+        Charge(instructions);
+        SoundIssued?.Invoke();
+    }
+
+    /// <summary>Called after the charge of every sound effect call (the host notes its point in the work).</summary>
+    public Action? SoundIssued { get; set; }
 }
