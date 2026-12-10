@@ -36,4 +36,13 @@ public class CommandListCostTests
         }
         Assert.True(run.CostDiffs!.Count == 0, string.Join("\n", run.CostDiffs));
     }
+
+    // [DIFFERENTIAL] 0A69:000B – instruction count of the helpers 000B, 002C, 004D, 0090, 00D3, 011B, 0164
+    [GameDataFact]
+    public void Helpers_cost_the_instructions_of_the_original()
+    {
+        var run = CommandListTests.Start(410, cost: true);
+        CommandListTests.Helpers(run);
+        Assert.True(run.CostDiffs!.Count == 0, string.Join("\n", run.CostDiffs));
+    }
 }

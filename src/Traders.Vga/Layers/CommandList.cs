@@ -423,7 +423,7 @@ public sealed partial class GraphicsLayers
             Driver.Charge(14);
             return;
         }
-        Driver.Charge(26 + (IsVga ? 0 : (short)shadow >= 0 ? 20 : 11) + ((short)shadow >= 0 ? textSegment != 0 ? 43 : 45 : 0));
+        Driver.Charge(26 + (IsVga ? 0 : (short)shadow >= 0 ? 20 : 11) + ((short)shadow >= 0 ? 27 + StrlenCost(textSegment) : 0));
         if (!IsVga)
         {
             color = MapColor(color);

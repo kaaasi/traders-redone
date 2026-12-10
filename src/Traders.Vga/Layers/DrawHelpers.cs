@@ -7,12 +7,20 @@ public sealed partial class GraphicsLayers
     public const int FontAdvance = 0x3CA8;
 
     /// <summary>[ORIGINAL] 0A69:000B(x, y, w, colour): horizontal line from x to x + w − 1.</summary>
-    public void AddHorizontalLine(ushort x, ushort y, ushort w, ushort color) =>
+    public void AddHorizontalLine(ushort x, ushort y, ushort w, ushort color)
+    {
+        // [ORIGINAL] 0A69:000B instruction count 14 (0A96:0433 charged there)
+        Driver.Charge(14);
         AddLine(x, y, (ushort)(x + w - 1), y, color);
+    }
 
     /// <summary>[ORIGINAL] 0A69:002C(x, y, h, colour): vertical line from y to y + h − 1.</summary>
-    public void AddVerticalLine(ushort x, ushort y, ushort h, ushort color) =>
+    public void AddVerticalLine(ushort x, ushort y, ushort h, ushort color)
+    {
+        // [ORIGINAL] 0A69:002C instruction count 14
+        Driver.Charge(14);
         AddLine(x, y, x, (ushort)(y + h - 1), color);
+    }
 
     /// <summary>
     /// [ORIGINAL] 0A69:004D(x, y, far text, colour, shadow colour, ox, oy): the text first at (x + ox, y + oy) in the
@@ -21,6 +29,8 @@ public sealed partial class GraphicsLayers
     public void AddShadowText(ushort x, ushort y, ushort textOffset, ushort textSegment, ushort color, ushort shadowColor,
         ushort ox, ushort oy)
     {
+        // [ORIGINAL] 0A69:004D instruction count 26 (both calls of 0A96:0525 charged there)
+        Driver.Charge(26);
         AddText((ushort)(x + ox), (ushort)(y + oy), textOffset, textSegment, shadowColor, 0xFFFF);
         AddText(x, y, textOffset, textSegment, color, 0xFFFF);
     }
@@ -31,7 +41,13 @@ public sealed partial class GraphicsLayers
     /// </summary>
     public void AddCenteredText(ushort x, ushort y, ushort w, ushort textOffset, ushort textSegment, ushort color, ushort shadow)
     {
-        if (textOffset == 0 && textSegment == 0) return;
+        // [ORIGINAL] 0A69:0090 instruction count: 7 for a null pointer, else 27 + strlen (0000:42E5)
+        if (textOffset == 0 && textSegment == 0)
+        {
+            Driver.Charge(7);
+            return;
+        }
+        Driver.Charge(27 + StrlenCost(textSegment));
         AddText(CenteredX(x, w, textOffset, textSegment), y, textOffset, textSegment, color, shadow);
     }
 
@@ -39,13 +55,21 @@ public sealed partial class GraphicsLayers
     public void AddCenteredShadowText(ushort x, ushort y, ushort w, ushort textOffset, ushort textSegment, ushort color,
         ushort shadowColor, ushort ox, ushort oy)
     {
-        if (textOffset == 0 && textSegment == 0) return;
+        // [ORIGINAL] 0A69:00D3 instruction count: 7 for a null pointer, else 30 + strlen (004D charged there)
+        if (textOffset == 0 && textSegment == 0)
+        {
+            Driver.Charge(7);
+            return;
+        }
+        Driver.Charge(30 + StrlenCost(textSegment));
         AddShadowText(CenteredX(x, w, textOffset, textSegment), y, textOffset, textSegment, color, shadowColor, ox, oy);
     }
 
     /// <summary>[ORIGINAL] 0A69:011B(x, y, number, digits, colour, shadow colour, ox, oy): number (057A) shadowed like 004D.</summary>
     public void AddShadowNumber(ushort x, ushort y, uint number, ushort digits, ushort color, ushort shadowColor, ushort ox, ushort oy)
     {
+        // [ORIGINAL] 0A69:011B instruction count 28 (both calls of 0A96:057A charged there)
+        Driver.Charge(28);
         AddNumber((ushort)(x + ox), (ushort)(y + oy), number, digits, shadowColor, 0xFFFF);
         AddNumber(x, y, number, digits, color, 0xFFFF);
     }
@@ -53,9 +77,14 @@ public sealed partial class GraphicsLayers
     /// <summary>[ORIGINAL] 0A69:0164: like 011B with "$" (05FB).</summary>
     public void AddShadowAmount(ushort x, ushort y, uint number, ushort digits, ushort color, ushort shadowColor, ushort ox, ushort oy)
     {
+        // [ORIGINAL] 0A69:0164 instruction count 28
+        Driver.Charge(28);
         AddAmount((ushort)(x + ox), (ushort)(y + oy), number, digits, shadowColor, 0xFFFF);
         AddAmount(x, y, number, digits, color, 0xFFFF);
     }
+
+    /// <summary>[ORIGINAL] 0000:42E5 (strlen) instruction count: 16 for a segment ≠ 0, 18 for segment 0 and an offset ≠ 0.</summary>
+    private static int StrlenCost(ushort segment) => segment != 0 ? 16 : 18;
 
     private ushort CenteredX(ushort x, ushort w, ushort textOffset, ushort textSegment)
     {

@@ -10,7 +10,7 @@ namespace Traders.Tests.Vga;
 /// </summary>
 public class CommandListTests
 {
-    private const ushort List = 0x0A96, Helpers = 0x0A69, Numbers = 0x2295;
+    private const ushort List = 0x0A96, HelperSegment = 0x0A69, Numbers = 0x2295;
 
     /// <summary>Texts in the data segment (zero-terminated), offsets returned.</summary>
     private const ushort TextArea = 0xC000;
@@ -249,9 +249,10 @@ public class CommandListTests
     // [DIFFERENTIAL] 0A69:011B
     // [DIFFERENTIAL] 0A69:0164
     [GameDataFact]
-    public void Helpers_0A69_match_original()
+    public void Helpers_0A69_match_original() => Helpers(Start(310));
+
+    internal static void Helpers(Run run)
     {
-        var run = Start(310);
         var h = run.H;
         ushort ds = h.Original.Dgroup;
         for (int round = 0; round < 5; round++)
@@ -272,35 +273,35 @@ public class CommandListTests
                     case 0:
                     {
                         ushort len = h.Next(1, 320 - x);   // lines stay on the screen (the driver's line routine divides)
-                        run.Both(Helpers, 0x000B, [x, y, len, c], l => l.AddHorizontalLine(x, y, len, c), what);
+                        run.Both(HelperSegment, 0x000B, [x, y, len, c], l => l.AddHorizontalLine(x, y, len, c), what);
                         break;
                     }
                     case 1:
                     {
                         ushort len = h.Next(1, 200 - y);
-                        run.Both(Helpers, 0x002C, [x, y, len, c], l => l.AddVerticalLine(x, y, len, c), what);
+                        run.Both(HelperSegment, 0x002C, [x, y, len, c], l => l.AddVerticalLine(x, y, len, c), what);
                         break;
                     }
                     case 2:
                         if (seg == 0) break;
-                        run.Both(Helpers, 0x004D, [x, y, text, seg, c, s, ox, oy], l => l.AddShadowText(x, y, text, seg, c, s, ox, oy), what);
+                        run.Both(HelperSegment, 0x004D, [x, y, text, seg, c, s, ox, oy], l => l.AddShadowText(x, y, text, seg, c, s, ox, oy), what);
                         break;
                     case 3:
                     {
                         ushort shadow = h.Rng.Next(2) == 0 ? (ushort)0xFFFF : s;
-                        run.Both(Helpers, 0x0090, [x, y, w, text, seg, c, shadow], l => l.AddCenteredText(x, y, w, text, seg, c, shadow), what);
+                        run.Both(HelperSegment, 0x0090, [x, y, w, text, seg, c, shadow], l => l.AddCenteredText(x, y, w, text, seg, c, shadow), what);
                         break;
                     }
                     case 4:
-                        run.Both(Helpers, 0x00D3, [x, y, w, text, seg, c, s, ox, oy],
+                        run.Both(HelperSegment, 0x00D3, [x, y, w, text, seg, c, s, ox, oy],
                             l => l.AddCenteredShadowText(x, y, w, text, seg, c, s, ox, oy), what);
                         break;
                     case 5:
-                        run.Both(Helpers, 0x011B, [x, y, (ushort)n, (ushort)(n >> 16), digits, c, s, ox, oy],
+                        run.Both(HelperSegment, 0x011B, [x, y, (ushort)n, (ushort)(n >> 16), digits, c, s, ox, oy],
                             l => l.AddShadowNumber(x, y, n, digits, c, s, ox, oy), what);
                         break;
                     default:
-                        run.Both(Helpers, 0x0164, [x, y, (ushort)n, (ushort)(n >> 16), digits, c, s, ox, oy],
+                        run.Both(HelperSegment, 0x0164, [x, y, (ushort)n, (ushort)(n >> 16), digits, c, s, ox, oy],
                             l => l.AddShadowAmount(x, y, n, digits, c, s, ox, oy), what);
                         break;
                 }
@@ -428,14 +429,14 @@ public class CommandListTests
         ushort text = run.Texts[4];
         foreach (var (wait, final) in new (ushort, ushort)[] { (0, 0), (2, 3), (0xFFFF, 0xFFFE), (1, 0) })
         {
-            run.Both(Helpers, 0x01AD, [10, 40, 0xC400, ds, 15, wait, final], l => l.Typewriter(10, 40, 0xC400, ds, 15, wait, final), $"01AD {wait}");
+            run.Both(HelperSegment, 0x01AD, [10, 40, 0xC400, ds, 15, wait, final], l => l.Typewriter(10, 40, 0xC400, ds, 15, wait, final), $"01AD {wait}");
             run.H.AssertScreenEqual($"01AD {wait}");
-            run.Both(Helpers, 0x01AD, [10, 40, 0, 0, 15, wait, final], l => l.Typewriter(10, 40, 0, 0, 15, wait, final), $"01AD null {wait}");
-            run.Both(Helpers, 0x0243, [0, 80, 320, text, ds, 9, wait, final], l => l.CenteredTypewriter(0, 80, 320, text, ds, 9, wait, final), $"0243 {wait}");
+            run.Both(HelperSegment, 0x01AD, [10, 40, 0, 0, 15, wait, final], l => l.Typewriter(10, 40, 0, 0, 15, wait, final), $"01AD null {wait}");
+            run.Both(HelperSegment, 0x0243, [0, 80, 320, text, ds, 9, wait, final], l => l.CenteredTypewriter(0, 80, 320, text, ds, 9, wait, final), $"0243 {wait}");
             run.H.AssertScreenEqual($"0243 {wait}");
-            run.Both(Helpers, 0x0243, [0, 80, 320, 0, 0, 9, wait, final], l => l.CenteredTypewriter(0, 80, 320, 0, 0, 9, wait, final), $"0243 null {wait}");
+            run.Both(HelperSegment, 0x0243, [0, 80, 320, 0, 0, 9, wait, final], l => l.CenteredTypewriter(0, 80, 320, 0, 0, 9, wait, final), $"0243 null {wait}");
         }
-        run.Both(Helpers, 0x0288, [5, 100, 300, 0xC500, ds, 3, 7, 1], l => l.TypewriterLines(5, 100, 300, 0xC500, ds, 3, 7, 1), "0288");
+        run.Both(HelperSegment, 0x0288, [5, 100, 300, 0xC500, ds, 3, 7, 1], l => l.TypewriterLines(5, 100, 300, 0xC500, ds, 3, 7, 1), "0288");
         run.H.AssertScreenEqual("0288");
         Assert.True(sounds > 0);
         Assert.Equal(sounds, effects.Sounds);
