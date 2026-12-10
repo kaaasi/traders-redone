@@ -77,6 +77,7 @@ public sealed partial class GraphicsLayers
     public void WaitRetrace()
     {
         Retrace.WaitForRetrace();
+        Driver.MarkWait();
         Driver.Charge(RetraceReturn);
     }
 

@@ -15,7 +15,7 @@ namespace Traders.Tests.Timing;
 /// </summary>
 public class ComputingTimeDifferentialTests(ITestOutputHelper output)
 {
-    private sealed record Wait(string Label, long Frames, bool Load);
+    private sealed record Wait(string Label, long Frames, bool Load, long Work = 0);
 
     private static (List<Wait> Waits, DosboxProbe.Output Run) Original(string scenario)
     {
@@ -28,11 +28,14 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             // a load pause: the resource loader brings a picture (186C:0002) or a file (186C:0AB1) in the work before the wait
             m.AddCodeHook(p.Segment(0x186C), 0x0002, _ => load = true);
             m.AddCodeHook(p.Segment(0x186C), 0x0AB1, _ => load = true);
+            long exitInstr = 0, entryInstr = 0;
+            m.AddCodeHook(p.Segment(0x0D73), 0x00D3, mm => entryInstr = mm.Cpu.InstructionCount);
             m.AddCodeHook(p.Segment(0x0D73), 0x00F7, mm =>
             {
                 long frame = mm.FrameNumber;
-                if (exitFrame >= 0) waits.Add(new Wait(o.Label, frame - exitFrame, load));
+                if (exitFrame >= 0) waits.Add(new Wait(o.Label, frame - exitFrame, load, entryInstr - exitInstr));
                 exitFrame = frame;
+                exitInstr = mm.Cpu.InstructionCount;
                 load = false;
             });
         });
@@ -47,7 +50,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         {
             var time = host.Time ?? throw new InvalidOperationException("computing time off");
             time.Waited = frames => waits.Add(new Wait(
-                host.Machine.WeekMachine is { } wm ? $"w{wm.Week}c{wm.NextStep}" : $"p{host.Machine.NextStep}", frames, false));
+                host.Machine.WeekMachine is { } wm ? $"w{wm.Week}c{wm.NextStep}" : $"p{host.Machine.NextStep}", frames, false, time.LastWork));
         });
         return waits;
     }
@@ -66,10 +69,13 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             for (int i = 0; i < Math.Min(a.Count, b.Count); i++)
                 if (a[i].Frames != b[i].Frames) sb.Append($"{i}{(a[i].Load ? "L" : "")}:{a[i].Frames}/{b[i].Frames} ");
             output.WriteLine(sb.ToString());
+            if (Environment.GetEnvironmentVariable("PROBE_WORK_OUT") is { Length: > 0 } path)
+                File.AppendAllLines(path, Enumerable.Range(0, Math.Min(a.Count, b.Count)).Select(i =>
+                    $"{label},{i},{a[i].Frames},{b[i].Frames},{a[i].Work},{b[i].Work},{(a[i].Load ? 1 : 0)}"));
         }
     }
 
-    private void Compare(string scenario, int call, int weeks, int[] pending)
+    private void Compare(string scenario, int call, int weeks)
     {
         var (original, run) = Original(scenario);
         var port = Port(scenario, run);
@@ -84,7 +90,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             Assert.True(a.Count == b.Count, $"{label}: {a.Count} waits in the original, {b.Count} in the port");
             var wrong = new List<string>();
             for (int i = 0; i < a.Count; i++)
-                if (a[i].Load || pending.Contains(i) ? b[i].Frames > a[i].Frames : a[i].Frames != b[i].Frames)
+                if (a[i].Load ? b[i].Frames > a[i].Frames : a[i].Frames != b[i].Frames)
                     wrong.Add($"{i}{(a[i].Load ? " (load)" : "")}: {a[i].Frames}/{b[i].Frames}");
             output.WriteLine($"{label} differing waits (original/port frames): {string.Join(", ", wrong)}");
             Assert.True(wrong.Count == 0, $"{label}: {wrong.Count} waits differ: {string.Join(", ", wrong.Take(20))}");
@@ -96,19 +102,28 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
 
     /// <summary>
     /// Fat Mike in weeks 0 to 2: every wait equal, the moving sequences of #429 (3 frames per step: the objects 23CD:071C and
-    /// 06E9 of the large figure) included. Still shorter in the port (pending, the port charges nothing yet for the command
-    /// list 0A96:06A8 and the numbers of 1F63:01B2): wait 40 (the scene's picture built by the command list, 5 frames in the
-    /// original) and wait 74 (the indicator texts, 2 frames).
-    /// Counter-check (local): the objects charged nothing → red at the first step of the sequence.
+    /// 06E9 of the large figure) and the picture built by the command list (wait 40) and the indicator texts (wait 74)
+    /// included; only load pauses may be shorter.
+    /// Counter-check (local): the objects charged nothing → red at the first step of the sequence; before the command list,
+    /// the page routines and the numbers were charged, waits 40 and 74 were shorter in the port.
     /// </summary>
     // [DIFFERENTIAL] 0D73:00D3 – Fat Mike (call 26) on the time axis, weeks 0 to 2
     // [DIFFERENTIAL] 1F63:000F – its moving sequences
     [GameDataFact]
-    public void Fat_Mike_takes_the_frames_of_the_original_retrace_by_retrace() => Compare("wochen", 26, 3, pending: []);
+    public void Fat_Mike_takes_the_frames_of_the_original_retrace_by_retrace() => Compare("wochen", 26, 3);
 }
 
-public class ScratchRobotProbe(ITestOutputHelper output)
+/// <summary>
+/// Measuring probe for the time axis of other week calls (only with RETRACE_PROBE_OUT set, not a check): RefEmu and port as
+/// in <see cref="ComputingTimeDifferentialTests"/>, the waits that differ per week, and with PROBE_WORK_OUT one CSV row per
+/// wait (label, index, frames original/port, work original/port, load). RETRACE_PROBE_SCENARIO (default roboterkauf),
+/// RETRACE_PROBE_CALL (default 18), RETRACE_PROBE_WEEKS (default 4).
+/// </summary>
+public class ComputingTimeProbe(ITestOutputHelper output)
 {
-    [GameDataFact]
-    public void Probe() => new ComputingTimeDifferentialTests(output).Probe("roboterkauf", 18, 4);
+    [RetraceProbeFact]
+    public void Record() => new ComputingTimeDifferentialTests(output).Probe(
+        Environment.GetEnvironmentVariable("RETRACE_PROBE_SCENARIO") ?? "roboterkauf",
+        int.Parse(Environment.GetEnvironmentVariable("RETRACE_PROBE_CALL") ?? "18"),
+        int.Parse(Environment.GetEnvironmentVariable("RETRACE_PROBE_WEEKS") ?? "4"));
 }

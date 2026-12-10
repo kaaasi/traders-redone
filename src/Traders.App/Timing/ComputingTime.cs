@@ -28,7 +28,7 @@ public sealed class ComputingTime
     private readonly ModeXMemory _frozenVram = new();
     private readonly byte[] _frozenDac = new byte[768];
     private ushort _frozenStart;
-    private long _work;
+    private long _work, _carry;
 
     public ComputingTime(ModeXDriver driver, byte[] liveDac)
     {
@@ -47,6 +47,9 @@ public sealed class ComputingTime
 
     /// <summary>Display frames without a retrace so far (the original still computing).</summary>
     public long WaitedFrames { get; private set; }
+
+    /// <summary>Instructions charged between the last two retraces (the work of the last wait); diagnostics.</summary>
+    public long LastWork => _work;
 
     /// <summary>Called after every retrace with the frames its wait takes (1 + display frames without a retrace); diagnostics.</summary>
     public Action<long>? Waited { get; set; }
@@ -77,8 +80,13 @@ public sealed class ComputingTime
         _liveDac.AsSpan(0, 768).CopyTo(_frozenDac);
         _frozenStart = _driver.DisplayStart;
         long before = _driver.Instructions;
+        _driver.ClearWaitMark();
         retrace();
-        _work = _driver.Instructions - before;
+        // a routine that waited for the retrace inside this frame (the scene yields after it): the work after its wait counts
+        // to the next retrace
+        long end = _driver.InstructionsBeforeWait;
+        _work = end - before + _carry;
+        _carry = _driver.Instructions - end;
         long frames = Frames(_work);
         Waited?.Invoke(frames);
         _liveFrom = VideoFrame + frames - 1;
