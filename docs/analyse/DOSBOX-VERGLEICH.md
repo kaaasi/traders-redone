@@ -11,7 +11,8 @@ das RefEmu bzw. Port auch spielen. Der Bildtakt an den festen Wartestellen ist g
 Abweichungen des Ports sind belegt: fehlende Rechen- und Ladezeit des Originals (#426) und Effekt-Doppelaufrufe in einem
 Tick (#427). Die vier Auffälligkeiten aus #424 verhalten sich im Port wie im Original.
 Nachtrag `fix/ladepausen` (§7): Nicht nur Ladepausen sind kürzer. Auch einzelne Bewegungen sind im Original langsamer, am deutlichsten
-Fat Mike mit 3 statt 2 Bildern je Schritt. Befund #429 (P2), daher kein E-Eintrag für #426.
+Fat Mike mit 3 statt 2 Bildern je Schritt. Befund #429 (P2). Nachtrag Fortsetzung 3 (§7.3): E-Eintrag nur für die Ladepausen
+(A064, Nutzerentscheidung zu #426); die Rechenzeit ist #429.
 
 ## 1. Verfahren
 
@@ -309,3 +310,34 @@ Fat Mike läuft in den Wochen 0–2 Warten für Warten wie im RefEmu, auch Bilda
 `16D6:06F6` und Tasten `0E9E:000E`, daher noch viele 2er-Schritte des Originals mit 1 Bild; vor dem Roboterkampf rechnet
 `1E7E:0004` das Feld (Original 33 Bilder, Port 17). Restdrift Anbau 3 und Endbild 5 ebenfalls Spiellogik (nicht einzeln
 belegt). Der Lauf `roboter` (2500 s) ist in dieser Fortsetzung nicht wiederholt.
+
+### 7.3 Stand nach Fixlauf #429, Fortsetzung 3 (Spiellogik Roboterladen, Kampffeld, Interrupts) – Endstand dieses Fixlaufs
+
+Gezählt ist jetzt auch die Spiellogik des Roboterladens (Kern: `1C68`-Ladenschleife mit allen Unterroutinen, KI `16D6:06F6`,
+Steuerung `0E9E:000E`, Ton `21A7:0054`; Szene: die eigenen Befehle der Zeichenroutinen von `1C68`; Blendenschleifen `21FD:0185`,
+`037D/0329/03B4`), der Aufbau des Kampffelds `1E7E:0004` und der Ladenaufbau als `[APPROX]`-Beträge, die Zeitgeber-Interrupts
+als `[APPROX]`-Muster im Host (Befund [0D73_00D3_rechenzeit.md](../routines/0D73_00D3_rechenzeit.md)).
+
+Roboterkauf, Szenario `roboterkauf` (FXDRIVER, Probe `ComputingTimeProbe`, Wochen 0–3), Bilder der Wochenaufrufe 18 ohne die
+Ladepause am Anfang:
+
+| Woche | Laden (Warten 1 bis zum letzten Seitenwechsel) RefEmu / Port | Ladenaufbau | Kampffeld `1E7E:0004` | Arbeit je Warten im Laden (ohne Interrupts) |
+|---|---|---|---|---|
+| 0 | 475 / 445 | 7 / 7 | – (kein Kampf) | gleich (421 Warten) |
+| 1 | 453 / 453 | 7 / 7 | 33 / 33 (vorher 17) | gleich (433) |
+| 2 | 550 / 547 | 7 / 7 | 38 / 39 (vorher 19) | gleich (531) |
+| 3 | 492 / 490 | 7 / 7 | 32 / 32 (vorher 16) | gleich (471) |
+
+Nicht gezählt zwischen Laden und Kampffeld: die Übernahme `1C68:03C8`, `21AF:0472`, `006B` und `1C68:000B` selbst (842 Befehle
+in der ersten Stufe der Abblende, ohne Wirkung auf die Bildzahl).
+
+Vorher (Fortsetzung 2): Woche 0 im Laden 475 / 430, Kampffelder 33/17, 38/19, 32/16. Belegt ist: Im Laden ist die gezählte
+Arbeit jedes Schritts gleich der des Originals ohne Interrupts (Differenztest Wochen 0–3 im Spiel, Bild für Bild in
+`RobotShopCostTests`). Der Rest (Woche 0: 30 Bilder, rund jeder vierte Doppelschritt; Wochen 2–3: 3 und 2) kommt von der Länge der
+FXDRIVER-Interrupts: Solange Effekte klingen (Laufgeräusch, Kaufgeräusche), ist der Interrupt rund 2 100 Befehle lang und schiebt
+Schritte mit 42 200–42 700 gezählten Befehlen über die Bildgrenze. Das Muster des Ports (jeder 24. Interrupt lang) trifft das
+nur im Mittel; in Woche 0 ist der Port damit an dieser Stelle **noch schneller** (A065, Klasse V). Weg: die Befehle der
+Effektmaschine des Ports (`Traders.Audio.Effects.EffectMachine`, `0000:0732`) je Tick zählen und als Interruptlänge nehmen.
+
+`h2-h6-partie` und der Lauf `roboter` (`vergleich.py ablaeufe`) sind in Fortsetzung 3 nicht wiederholt (Zeit); die Werte aus
+§7.2 gelten für alle Abläufe außer dem Roboterkauf, dessen Spiellogik erst jetzt zählt.

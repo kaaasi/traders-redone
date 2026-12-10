@@ -46,8 +46,8 @@ oder ein Zeitgeber-Interrupt fällt in die Abfrageschleife; dann verschiebt sich
 **Grenze der Nachbildung.** Der Port kann die Befehlszahl seiner nachgebildeten Routinen genau zählen, nicht aber die
 Interrupts des Originals: Wann der Zeitgeber feuert, hängt an der Zeit seit dem Start, und die darf sich im Port verschieben
 (kürzere Ladepausen sind erlaubt, Nutzer zu #426). Wo ein Schritt wie im Roboterkauf auf wenige hundert Befehle an der
-Grenze liegt, ist Bild für Bild darum nicht für jeden Schritt erreichbar; dort hilft nur eine Mittelung (Zeitgeber-Interrupts
-des Ports mit mittlerer Länge zählen) – **offen**, siehe Übergabe in PR #430.
+Grenze liegt, ist Bild für Bild darum nicht für jeden Schritt erreichbar; dort hilft nur ein Modell der Interrupts mit der
+gemessenen Verteilung (C#-Umsetzung, Fortsetzung 3) und die Prüfung der Summe über mehrere Wochen (Abschnitt Prüfung).
 
 ## Zustand
 | DS-Offset | Breite | Vorzeichen | Bedeutung | gelesen/geschrieben |
@@ -80,14 +80,31 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
 - `ProgramHost.UseComputingTime`/`Frame`: `Frame` zählt dann Anzeigebilder; `LastFrame` zählt weiter Rückläufe. Der
   Fensterhost schaltet sie ein (`HostArguments.CreateProgram`, abschaltbar mit `--ohne-rechenzeit`); die
   Bild-für-Bild-Differenztests je Rücklauf bleiben ohne.
-- **Noch nicht gezählt** (A061, Klasse V; der Port ist dort schneller, nie langsamer): Spiellogik des Kerns und
-  Zeitgeber-Interrupts. Messung Roboterkauf (Probe `ComputingTimeProbe`, Szenario `roboterkauf`, Wochen 0–3): Je Schritt fehlen
-  dem Port nach Fortsetzung 2 zweigipflig rund 1 440 oder 3 350 Befehle (Ladenschleife `1C68:0681` 37–1 761, `1C68:0B51` 62–1 485,
-  `1C68:14B9/1824/04A9/0641`, KI `16D6:06F6` 160–320, Tasten `0E9E:000E` ~320, Pause `21FD:0245` 6); damit braucht der Port
-  bei 2er-Schritten des Originals oft 1 Bild. Vor dem Roboterkampf baut `1E7E:0004` das Feld (1 155 000 Befehle, darin je
-  Zelle `21FD:01BA` Zufall ~440, `1E7E:07AA`, `1E7E:0DB3`): Original 33 Bilder, Port 17 (eine Rechenpause, keine Bewegung).
-  Weg (Fortsetzung): Befehlszahl im Kern zählen (deterministisch, eigener Zähler, vom Host zur Treiberzahl addiert) und die
-  Interrupts als `[APPROX]` (Zeitgeber 72,8 Hz, Phase aus der Zeit des Ports, mittlere Länge aus der Probe).
+- **Spiellogik des Roboterladens** (Fortsetzung 3): `Traders.Core.Phases.LogicCost` ist der deterministische Zähler des Kerns;
+  `ProgramHost.Logic` leitet jede Ladung an `ModeXDriver.Charge` weiter (über `WeekScreenInputs.Cost` an `RobotPhaseStep`,
+  `RobotPurchaseStep`, `BattleFieldStep`). Gezählt je Zweig mit `[ORIGINAL]`: Ladenschleife `1C68:00FC`, `00A5` (Rest),
+  `04A9`, `0515`, `0641`, `0681`, `0812`, `099D`, `0A28`/`0AB0`, `0B02`, `0B51`, `1824`, `14B9` mit `14D7/152E/15BB/1617/16F4`;
+  KI `16D6:06F6` mit `074B`, `08D6`, `0823`; Steuerung `0E9E:000E` mit `0035` (Tastatur, Computer), `0264`, `0312`; Pause
+  `21FD:0245` (ohne Pause); Ton `21A7:0054` (`SoundCost`, Geräteroutinen der C-Bibliothek/des Treibers `0000:06FE/0750`,
+  `218B:0153`, `27C6:041B` als gemessene Konstanten `[APPROX]`). Die Szene zählt die eigenen Befehle der Zeichenroutinen von
+  `1C68` (`0D8C`, `0DEA`, `0E87`, `0EF6`, `0F41`, `0FA3`, `0FE9`, `1061`, `10A3`, `10DC`, `129F`, `1372`, `1422`), die Schichten
+  `21FD:0185` (`WaitRetracesSteps`), die Blenden `0329/0353/03B4`, `04DA`, `21AF:04CD`, die Feldszene `037D` und `0665`.
+  Ergebnis: Im Roboterladen ist die Arbeit vor **jedem** Warten gleich (RefEmu ohne Interrupts), außer dem Laden des Bildes
+  (Ladepause) und dem Aufbau zwischen Ab- und Aufblende.
+- `[APPROX]` **Aufbau des Ladens** (`RobotShop.SetUpCost`): Kaufplan `16D6:000E`, die eigenen Befehle von `0B75`, `17FE`, Palette
+  als Betrag je Computer (6 291) + 7 779, gemessen mit drei und vier Computern; dieselbe Bildzahl (7).
+- `[APPROX]` **Kampffeld** `1E7E:0004` (`BattleFieldStep.BuildCost`): 251 200 + 450 je Zufallszahl, angepasst an die drei
+  Kampffelder des Szenarios `roboterkauf` (958–1 309 Zufallszahlen, Rest −113 bis +340 von 0,68–0,84 Mio. Befehlen). Vorher
+  Port 17/19/16 statt 33/38/32 Bilder.
+- `[APPROX]` **Zeitgeber-Interrupts** (`ComputingTime`): 72,8 Hz (PIT-Teiler 4000h), Phase des Ports; jeder 24. Interrupt
+  2 900 Befehle, die übrigen 205 (Mittel 317). Gemessen im RefEmu mit FXDRIVER (`PcMachine.InterruptInstructions`,
+  `InterruptEnded`): 65 484 Interrupts, Mittel 315,9; 70 % 150–199 Befehle, rund 4 % 1 450–15 100 (die Musikarbeit des
+  Treibers). Ein Interrupt in der Arbeit eines Schritts verlängert ihn; liegt der Schritt an der Grenze (Roboterkauf: 39 390 bis
+  44 786 Befehle), entscheidet im Original die Lage der langen Interrupts, ob er 2 oder 3 Bilder braucht. Bild für Bild ist
+  das nicht nachbildbar (die Phase hängt an der Zeit seit dem Start, kürzere Ladepausen verschieben sie); das Muster trifft
+  die Häufigkeit.
+- **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen (Anbau, Handel, Wettbewerb, Kampf u. a.); dort ist
+  der Port schneller, nie langsamer, wo sie einen Schritt über die Bildgrenze treibt (`h2-h6-partie` §7.2: Anbau 3, Endbild 5).
 
 ## Prüfung
 - `tests/Traders.Tests/Timing/DriverCostTests.cs`: Befehlszahl des Ports gleich der des Originals (RefEmu, Interrupts
@@ -101,6 +118,12 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Port mit Rechenzeit; für **jedes** Warten von Fat Mike die Bildzahl gleich, außer Ladepausen (Port ≤). Die Wartestellen 40
   (Bildaufbau über die Befehlsliste) und 74 (Zahlen der Anzeige) sind seit Fortsetzung 2 gleich. Gegenprobe (lokal): Objekte
   ohne Zählung → rot an der ersten Bewegung.
+- `tests/Traders.Tests/Timing/RobotShopCostTests.cs` (Fortsetzung 3): der Roboterladen Bild für Bild wie
+  `RobotShopFrameDifferentialTests`, für jedes Warten die Arbeit davor gleich (Original ohne Hardware-Interrupts, Port: Kern,
+  Szene, Schichten) – vier Robotwochen der Computer, ein einkaufender Mensch; Ausnahmen nur Ladepause (Port ≤) und Aufbau
+  (gleiche Bildzahl). Gegenprobe: ohne die Zählung des Kerns weichen über 100 Warten ab.
+- `tests/Traders.Tests/Timing/LogicCostTests.cs`: Befehlszahl je Routine für Zufallszustände: `0E9E:000E/0035/0264/0312`
+  (Tastatur und Computer), `16D6:06F6` (mit `074B/08D6/0823`), `1C68:0A28`, `1C68:0641`.
 - Messproben: `RETRACE_PROBE_OUT=<datei> [RETRACE_PROBE_SCENARIO=<szenario>] [CALL_PROBE_LABEL=w0c26|23CD|ALL]
   TR_REQUIRE_GAMEDATA=1 dotnet test tests/Traders.Tests -c Release --filter RetraceCost`; Zeitachse je Warten RefEmu gegen Port:
   `RETRACE_PROBE_OUT=1 PROBE_WORK_OUT=<csv> [RETRACE_PROBE_SCENARIO=roboterkauf RETRACE_PROBE_CALL=18 RETRACE_PROBE_WEEKS=4]

@@ -81,6 +81,7 @@ public sealed class RobotPhaseStep : IHaltingWeekStepHandler
     private readonly RobotPhaseOutputs _outputs;
     private readonly IWeekStepHandler? _battle;
     private readonly RobotPurchaseStep _purchase;
+    private readonly LogicCost? _cost;
     private readonly LineupHost _lineupHost;
     private readonly Func<ReadOnlyMemory<byte>>? _outputPages;
     private IWeekStepHandler? _current;
@@ -102,8 +103,12 @@ public sealed class RobotPhaseStep : IHaltingWeekStepHandler
         _battle = battle;
         _outputPages = outputPages;
         _purchase = new RobotPurchaseStep(devices, outputs.Purchase, files, cost);
+        _cost = cost;
         _lineupHost = new LineupHost(outputs.Lineup, outputs.Shared, devices);
     }
+
+    /// <summary>The battle field of the current or last call (diagnostics).</summary>
+    public BattleFieldStep? Field { get; private set; }
 
     /// <summary>The purchase of the current or last call (its shop, AL of 006B).</summary>
     public RobotPurchaseStep Purchase => _purchase;
@@ -204,7 +209,7 @@ public sealed class RobotPhaseStep : IHaltingWeekStepHandler
     {
         RobotPhasePart.Purchase => _purchase,
         RobotPhasePart.FadeOut => new FadeOutStep(_outputs.Shared),
-        RobotPhasePart.Field => new BattleFieldStep(_outputs.Field),
+        RobotPhasePart.Field => Field = new BattleFieldStep(_outputs.Field, _cost),
         RobotPhasePart.Preparation => new RobotBattlePreparationStep(),
         RobotPhasePart.LineupMarks => LineupStep.ResetMarks(),
         RobotPhasePart.StrengthPanels => LineupStep.StrengthPanels(_lineupHost),

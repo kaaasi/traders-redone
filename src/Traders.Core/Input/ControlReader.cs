@@ -152,7 +152,7 @@ public static class ControlReader
     // [ORIGINAL] 0E9E:0035 – cases at 006F (cursor keys) and 00C1 (letter keys): right before left, up before down.
     private static byte KeyBits(Dgroup d, int right, int left, int up, int down, int fire, LogicCost? cost = null)
     {
-        // [ORIGINAL] 0E9E:006F/00C1 instruction count: per pair 6 for the first key, 7 for the second, 4 for none; 2 + 3 for
+        // [ORIGINAL] 0E9E:0035 instruction count of the cases at 006F/00C1: per pair 6 for the first key, 7 for the second, 4 for none; 2 + 3 for
         // the fire key (2 without it), 1 for the jump to 023C
         byte bits = 0;
         long n = 3;

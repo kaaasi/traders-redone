@@ -295,8 +295,18 @@ public sealed partial class PcMachine : IIoBus
         {
             _irqDepth--;
             Interrupts++;
+            if (_irqDepth == 0)
+            {
+                InterruptEnded?.Invoke(InterruptInstructions - _irqStart);
+                _irqStart = InterruptInstructions;
+            }
         }
     }
+
+    private long _irqStart;
+
+    /// <summary>Called when an outermost hardware interrupt returns, with its instructions (nested ones included); observation only.</summary>
+    public Action<long>? InterruptEnded { get; set; }
 
     /// <summary>Runs until emulated time has advanced by <paramref name="seconds"/>.</summary>
     public StopReason RunFor(double seconds, Func<PcMachine, bool>? stopWhen = null)
