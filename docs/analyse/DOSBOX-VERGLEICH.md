@@ -281,3 +281,31 @@ Fat Mike: Die Folge mit 3 statt 2 Bildern je Schritt läuft jetzt Bild für Bild
 Bildaufbau über die Befehlsliste (5 statt 2 Bilder) und die Zahlen der Anzeige (2 statt 1). **Offen** (Fortsetzung): Befehlsliste
 `0A96:06A8` mit Blits, Text `23CD:05DD`, Linien `23CD:06BE` (Wochenbilanz), Zahlen `2295:0001`, Spiellogik; Roboterkauf an der
 Grenze (siehe Befund).
+
+### 7.2 Stand nach Fixlauf #429, Fortsetzung 2 (Zeichenroutinen gezählt)
+
+Gezählt sind jetzt alle Zeichenroutinen: Treiber `23CD` (Text, Blits, Füllen, maskiert, Linien, Pixel, Zustand), Befehlsliste
+`0A96` mit Ausführenden und Eintragsroutinen, Hilfen `0A69`, Zahlen `2295:0001` (mit `sprintf`), Seiten `0B67`, Seitenwechsel
+und Warten `21FD:051F/0185` – je mit Differenztest der Befehlszahl (Befund
+[0D73_00D3_rechenzeit.md](../routines/0D73_00D3_rechenzeit.md)). Arbeit nach einem Rücklaufwarten innerhalb einer Routine
+(DAC nach der Blende) zählt wie im Original zum nächsten Bild.
+
+`h2-h6-partie` nach der Änderung (Werkzeug und Spalten wie oben):
+
+| Ablauf | Bewegungen (Abstände, gleich) | größte Drift in einer Bewegung | Bewegungen mit Drift > 1 |
+|---|---|---|---|
+| Wochenbilanz | 4 (21, 18) | **0** (vorher 10) | 0 |
+| Anbau (Feld) | 8 (297, 274) | 3 | 2: 3 (98), 2 (151) |
+| Stationen, Rakete, Piraten | 9 (213, 207) | 1 | 0 |
+| Ernte | 10 (132, 125) | 1 | 0 |
+| Handel | 17 (740, 740) | **0** | 0 |
+| Fat Mike | 4 (138, 135) | **0** (vorher 4) | 0 |
+| Einkauf | 2 (16, 16) | 0 | 0 |
+| Endprüfung, Endbilder, Rang | 14 (1250, 1227) | 5 (vorher 24) | 1: 5 (468) |
+
+Fat Mike läuft in den Wochen 0–2 Warten für Warten wie im RefEmu, auch Bildaufbau und Anzeige (Differenztest ohne Ausnahmen).
+**Offen** (Fortsetzung): Spiellogik des Kerns und Zeitgeber-Interrupts. Roboterkauf (Szenario `roboterkauf`, Probe
+`ComputingTimeProbe`, Wochen 0–3): dem Port fehlen je Schritt rund 1 440 oder 3 350 Befehle der Ladenschleife `1C68`, KI
+`16D6:06F6` und Tasten `0E9E:000E`, daher noch viele 2er-Schritte des Originals mit 1 Bild; vor dem Roboterkampf rechnet
+`1E7E:0004` das Feld (Original 33 Bilder, Port 17). Restdrift Anbau 3 und Endbild 5 ebenfalls Spiellogik (nicht einzeln
+belegt). Der Lauf `roboter` (2500 s) ist in dieser Fortsetzung nicht wiederholt.
