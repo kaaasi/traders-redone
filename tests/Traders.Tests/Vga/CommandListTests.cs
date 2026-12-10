@@ -15,24 +15,50 @@ public class CommandListTests
     /// <summary>Texts in the data segment (zero-terminated), offsets returned.</summary>
     private const ushort TextArea = 0xC000;
 
-    private sealed class Run(LayerHarness h)
+    internal sealed class Run(LayerHarness h)
     {
         public LayerHarness H { get; } = h;
         public List<ushort> Texts { get; } = [];
 
+        /// <summary>
+        /// When set, every call also compares the instruction count (computing time, #429): the original's from the routine's
+        /// entry to its return (interrupts masked, the test's call subtracted) with what the port charges.
+        /// </summary>
+        public List<string>? CostDiffs { get; set; }
+
+        private readonly Dictionary<int, long> _overhead = [];
+
+        private long Overhead(int args)
+        {
+            if (_overhead.TryGetValue(args, out long o)) return o;
+            // 23CD:056B is "jmp far [cs:04]" to 23CD:30D1: 17 instructions inside the call
+            var m = H.Original.Machine;
+            long before = m.Cpu.InstructionCount;
+            H.Call(0x23CD, 0x056B, new ushort[args]);
+            return _overhead[args] = m.Cpu.InstructionCount - before - 17;
+        }
+
         public void Both(ushort segment, ushort offset, ushort[] args, Action<GraphicsLayers> port, string what)
         {
+            long overhead = CostDiffs is null ? 0 : Overhead(args.Length);
+            var m = H.Original.Machine;
+            long before = m.Cpu.InstructionCount, portBefore = H.Port.Driver.Instructions;
             H.Call(segment, offset, args);
+            long original = m.Cpu.InstructionCount - before - overhead;
             port(H.Port);
+            long charged = H.Port.Driver.Instructions - portBefore;
+            if (CostDiffs is not null && original != charged)
+                CostDiffs.Add($"{segment:X4}:{offset:X4} {what}: original {original}, port {charged}");
             H.AssertStateEqual(what);
         }
     }
 
-    private static Run Start(int seed, ushort cardMode = 1)
+    internal static Run Start(int seed, ushort cardMode = 1, bool cost = false)
     {
         var h = new LayerHarness(seed, cardMode);
+        if (cost) h.Original.Machine.Out8(0x21, 0xFF);
         h.Driver.SetFont((ushort)h.Rng.Next(2));
-        var run = new Run(h);
+        var run = new Run(h) { CostDiffs = cost ? [] : null };
         ushort at = TextArea;
         for (int i = 0; i < 12; i++)
         {
@@ -47,7 +73,7 @@ public class CommandListTests
     }
 
     /// <summary>One random entry of the given type (0…16) through its enqueue routine; 17 = 02D6, 18–19 numbers.</summary>
-    private static void AddRandom(Run run, int kind, int i)
+    internal static void AddRandom(Run run, int kind, int i)
     {
         var h = run.H;
         ushort ds = h.Original.Dgroup;
@@ -132,7 +158,8 @@ public class CommandListTests
                 uint n = h.Rng.Next(3) switch { 0 => (uint)h.Rng.Next(0, 1000), 1 => 0, _ => (uint)h.Rng.NextInt64(0, 0x1_0000_0000) };
                 bool dollar = kind == 18;
                 // more digits run over the entry's type word at + 1Ah (the original then calls a garbage handler)
-                ushort digits = h.Rng.Next(6) == 0 ? (ushort)0xFFFF : W(0, dollar ? 6 : 7);
+                // the cost runs leave out negative widths (charged approximately, not used by the game)
+                ushort digits = run.CostDiffs is null && h.Rng.Next(6) == 0 ? (ushort)0xFFFF : W(0, dollar ? 6 : 7);
                 run.Both(List, dollar ? (ushort)0x05FB : (ushort)0x057A, [x, y, (ushort)n, (ushort)(n >> 16), digits, c, shadow],
                     l => { if (dollar) l.AddAmount(x, y, n, digits, c, shadow); else l.AddNumber(x, y, n, digits, c, shadow); }, what);
                 break;
@@ -158,7 +185,7 @@ public class CommandListTests
         }
     }
 
-    private static void ExecuteTwice(Run run, string what)
+    internal static void ExecuteTwice(Run run, string what)
     {
         for (int k = 0; k < 2; k++)
         {
