@@ -219,4 +219,23 @@ public class DriverRoutineCostTests
                 : ("Start", (ushort)0x0575, [0, seg], () => h.Port.SetDisplayStart(0, seg));
         });
     }
+    // [DIFFERENTIAL] 23CD:06BE – instruction count (23CD:378B solid, 23CD:38F2 patterned)
+    [GameDataFact]
+    public void Lines_cost_the_instructions_of_the_original()
+    {
+        var h = new DriverHarness(113);
+        Check(h, 4, i =>
+        {
+            h.RandomPage();
+            h.SetLinePattern(i % 2 == 0 ? (ushort)0xFFFF : h.Next(0, 0xFFFE));
+            ushort x1 = h.Next(0, 319), y1 = h.Next(0, 199), x2 = h.Next(0, 319), y2 = h.Next(0, 199);
+            switch (i % 8)
+            {
+                case 2 or 3: x2 = x1; break;
+                case 4 or 5: y2 = y1; break;
+                case 6: y2 = (ushort)Math.Clamp(y1 + x2 - x1, 0, 199); break;
+            }
+            return ($"Line({x1},{y1},{x2},{y2}) pattern {h.Port.LinePattern:X4}", 0x06BE, [x1, y1, x2, y2], () => h.Port.DrawLine(x1, y1, x2, y2));
+        });
+    }
 }

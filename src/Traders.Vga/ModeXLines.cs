@@ -9,6 +9,8 @@ public sealed partial class ModeXDriver
     /// </summary>
     public void DrawLine(ushort x1, ushort y1, ushort x2, ushort y2)
     {
+        // [ORIGINAL] 23CD:06BE instruction count: 7 to the solid line, 4 to the patterned one
+        Charge(LinePattern == 0xFFFF ? 7 : 4);
         if (LinePattern == 0xFFFF) DrawLineSolid(x1, y1, x2, y2);
         else DrawLinePatterned(x1, y1, x2, y2);
     }
@@ -34,9 +36,16 @@ public sealed partial class ModeXDriver
             return pattern is null || cf;
         }
         byte color = (byte)Color;
+        bool solid = pattern is null;
+        // [ORIGINAL] 23CD:378B / 38F2 instruction counts (with 23CD:3162), the parts per pixel below:
+        // vertical 51 / 54, horizontal 53 / 56, otherwise 67 / 71 + 1 for the jmp short after the loop (not after a steep line
+        // whose last pixel steps in x); 5 more for a vertical or horizontal line drawn backwards,
+        // otherwise 10 more for x2 < x1, 5 for y2 < y1 and 5 for a steep line
+        bool drawn;
 
         if (x1 == x2)
         {
+            Charge(solid ? 51 : 54);
             // vertical: unsigned compare of the y values (sub, jnc)
             ushort di = PageAddr(x1, y1);
             Vram.MapMask = (byte)(1 << (x1 & 3));
@@ -46,11 +55,15 @@ public sealed partial class ModeXDriver
             {
                 count = (ushort)-count;
                 step = unchecked((ushort)-80);
+                Charge(5);
             }
             count++;
             do
             {
-                if (Next()) Vram.Write(Page(di), color);
+                // solid 3 (mov, add, loop); patterned 4, 4 more when drawn
+                drawn = Next();
+                Charge(solid ? 3 : drawn ? 8 : 4);
+                if (drawn) Vram.Write(Page(di), color);
                 di = (ushort)(di + step);
             } while (--count != 0);
         }
@@ -59,17 +72,22 @@ public sealed partial class ModeXDriver
             // horizontal: unsigned compare of the x values; drawing starts at the smaller x
             ushort start = x1;
             ushort count = (ushort)(x2 - x1);
+            Charge(solid ? 53 : 56);
             if (x2 < x1)
             {
                 count = (ushort)-count;
                 start = x2;
+                Charge(5);
             }
             count++;
             ushort di = PageAddr(start, y1);
             byte planes = Rol8((byte)0x11, start & 3);
             do
             {
-                if (Next())
+                // solid 7; patterned 5, 7 more when drawn
+                drawn = Next();
+                Charge(solid ? 7 : drawn ? 12 : 5);
+                if (drawn)
                 {
                     Vram.MapMask = (byte)(planes & 0x0F);
                     Vram.Write(Page(di), color);
@@ -82,9 +100,11 @@ public sealed partial class ModeXDriver
         {
             // Bresenham with signed 16-bit differences (sub, jns); points are swapped so that x grows
             ushort ystep = 80;
+            Charge(solid ? 67 : 71);
             short dx = (short)(x2 - x1);
             if (dx < 0)
             {
+                Charge(10);
                 dx = (short)-dx;
                 (x1, x2) = (x2, x1);
                 (y1, y2) = (y2, y1);
@@ -94,8 +114,11 @@ public sealed partial class ModeXDriver
             {
                 dy = (short)-dy;
                 ystep = unchecked((ushort)-80);
+                Charge(5);
             }
             bool yMajor = dy > dx;
+            if (yMajor) Charge(5);
+            bool setMask = true;   // the steep loop re-enters at the map mask write only after a step in x
             short major = dx, minor = dy;
             if (yMajor) (major, minor) = (minor, major);
             short incMinorOnly = (short)(minor << 1);
@@ -108,7 +131,10 @@ public sealed partial class ModeXDriver
             {
                 if (!yMajor)
                 {
-                    if (Next())
+                    // solid 8 + 5 (error < 0) or 3; patterned 6 + 7 when drawn + 6 or 4
+                    drawn = Next();
+                    Charge((solid ? 8 : drawn ? 13 : 6) + (err < 0 ? solid ? 5 : 6 : solid ? 3 : 4) + (count == 1 ? 1 : 0));
+                    if (drawn)
                     {
                         Vram.MapMask = (byte)(planes & 0x0F);
                         Vram.Write(Page(di), color);
@@ -124,8 +150,14 @@ public sealed partial class ModeXDriver
                 }
                 else
                 {
+                    // solid 3 for the map mask when entered at the top + 4 + 5 (error < 0) or 4; patterned 3 + 5 + 4 when
+                    // drawn + 6 or 5
+                    drawn = Next();
+                    Charge((setMask ? 3 : 0) + (solid ? 4 : drawn ? 9 : 5) + (err < 0 ? solid ? 5 : 6 : solid ? 4 : 5));
+                    setMask = err >= 0;
+                    if (count == 1 && err < 0) Charge(1);
                     Vram.MapMask = (byte)(planes & 0x0F);
-                    if (Next()) Vram.Write(Page(di), color);
+                    if (drawn) Vram.Write(Page(di), color);
                     di = (ushort)(di + ystep);
                     if (err < 0) err = (short)(err + incMinorOnly);
                     else
