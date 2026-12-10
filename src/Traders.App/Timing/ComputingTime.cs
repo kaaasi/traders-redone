@@ -23,6 +23,53 @@ public sealed class ComputingTime
     public static long Frames(long instructions) =>
         1 + instructions * HostClock.PitHz / InstructionsPerSecond / HostClock.FramePeriod;
 
+    /// <summary>Instructions of the reference in one frame (17 045 PIT clocks).</summary>
+    private const double FrameInstructions = (double)HostClock.FramePeriod * InstructionsPerSecond / HostClock.PitHz;
+
+    /// <summary>Instructions of the reference between two timer interrupts (PIT divisor 4000h, 72,8 Hz, set by 27C6:041B).</summary>
+    private const double TimerInstructions = (double)HostClock.TimerDivisor * InstructionsPerSecond / HostClock.PitHz;
+
+    /// <summary>Instructions of one timer interrupt of the reference (handler 27C6:037A with FXDRIVER), see <see cref="Retrace"/>.</summary>
+    // [APPROX] The mean measured in the RefEmu with FXDRIVER (#429, finding 0D73_00D3_rechenzeit.md); its length varies with the
+    // music, the port does not run the handler.
+    public const long TimerInterrupt = TimerInterruptMean;
+
+    private const long TimerInterruptMean = 316;
+
+    /// <summary>Instructions of the reference from the start of the current retrace to the next timer interrupt.</summary>
+    private double _nextTimer = TimerInstructions / 2;
+
+    /// <summary>
+    /// The work of a retrace with the timer interrupts that fall into it: the work begins at the start of the retrace, each
+    /// interrupt in its course adds <see cref="TimerInterrupt"/> instructions and so may push it into the next frame.
+    /// </summary>
+    // [APPROX] Timer interrupts of the reference at 72,8 Hz with a phase of the port's own (the original's phase depends on the
+    // time since the start, which differs with shorter load pauses); on average the port loses the same time to them.
+    private long WithInterrupts(long work)
+    {
+        double end = work, tick = _nextTimer;
+        while (tick < end)
+        {
+            end += TimerInterrupt;
+            tick += TimerInstructions;
+        }
+        _pendingTimer = tick;
+        return (long)end;
+    }
+
+    private double _pendingTimer;
+
+    /// <summary>Moves the timer phase on by <paramref name="frames"/> frames (the next retrace starts then).</summary>
+    private void AdvanceTimer(long frames)
+    {
+        double t = _pendingTimer - frames * FrameInstructions;
+        while (t < 0) t += TimerInstructions;
+        _nextTimer = t;
+    }
+
+    /// <summary>Timer interrupts on (default) or off (tests that compare the counted work alone).</summary>
+    public bool TimerInterrupts { get; set; } = true;
+
     private readonly ModeXDriver _driver;
     private readonly byte[] _liveDac;
     private readonly ModeXMemory _frozenVram = new();
@@ -87,7 +134,8 @@ public sealed class ComputingTime
         long end = _driver.InstructionsBeforeWait;
         _work = end - before + _carry;
         _carry = _driver.Instructions - end;
-        long frames = Frames(_work);
+        long frames = Frames(TimerInterrupts ? WithInterrupts(_work) : _work);
+        if (TimerInterrupts) AdvanceTimer(frames);
         Waited?.Invoke(frames);
         _liveFrom = VideoFrame + frames - 1;
         NextRetrace = VideoFrame + frames;

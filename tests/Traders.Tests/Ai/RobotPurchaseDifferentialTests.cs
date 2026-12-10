@@ -31,7 +31,7 @@ public class RobotPurchaseDifferentialTests
     };
 
     /// <summary>A random but terminating state: positive prices for the stock items 1..7, finite limits.</summary>
-    private static Dgroup Arrange(RobotPurchaseHarness h, Random r)
+    internal static Dgroup Arrange(RobotPurchaseHarness h, Random r)
     {
         var d = h.Reset();
         sbyte player = (sbyte)r.Next(4);

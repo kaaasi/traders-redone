@@ -94,13 +94,14 @@ public sealed class RobotPhaseStep : IHaltingWeekStepHandler
     /// The output's data segment image when the battle field begins (<see cref="WeekScreenInputs.OutputPages"/>), or null when the
     /// core's data segment already holds the output's page state (a test that takes over the original's data segment).
     /// </param>
+    /// <param name="cost">Receiver of the computing time of the game logic (#429), or null.</param>
     public RobotPhaseStep(IControlDevices devices, RobotPhaseOutputs outputs, Func<int, ImageFileLengths> files,
-        IWeekStepHandler? battle = null, Func<ReadOnlyMemory<byte>>? outputPages = null)
+        IWeekStepHandler? battle = null, Func<ReadOnlyMemory<byte>>? outputPages = null, LogicCost? cost = null)
     {
         _outputs = outputs;
         _battle = battle;
         _outputPages = outputPages;
-        _purchase = new RobotPurchaseStep(devices, outputs.Purchase, files);
+        _purchase = new RobotPurchaseStep(devices, outputs.Purchase, files, cost);
         _lineupHost = new LineupHost(outputs.Lineup, outputs.Shared, devices);
     }
 

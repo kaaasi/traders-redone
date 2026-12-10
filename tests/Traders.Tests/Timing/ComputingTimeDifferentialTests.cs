@@ -17,6 +17,9 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
 {
     private sealed record Wait(string Label, long Frames, bool Load, long Work = 0);
 
+    /// <summary>The RefEmu of the last <see cref="Original"/> run (diagnostics).</summary>
+    private static Traders.RefEmu.Machine.PcMachine? Machine;
+
     private static (List<Wait> Waits, DosboxProbe.Output Run) Original(string scenario)
     {
         var waits = new List<Wait>();
@@ -30,6 +33,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             m.AddCodeHook(p.Segment(0x186C), 0x0AB1, _ => load = true);
             long exitInstr = 0, entryInstr = 0;
             m.AddCodeHook(p.Segment(0x0D73), 0x00D3, mm => entryInstr = mm.Cpu.InstructionCount);
+            Machine = m;
             m.AddCodeHook(p.Segment(0x0D73), 0x00F7, mm =>
             {
                 long frame = mm.FrameNumber;
@@ -58,6 +62,8 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     internal void Probe(string scenario, int call, int weeks)
     {
         var (original, run) = Original(scenario);
+        output.WriteLine($"RefEmu: {Machine!.Interrupts} hardware interrupts, {Machine.InterruptInstructions} instructions, " +
+                         $"mean {Machine.InterruptInstructions / (double)Math.Max(1, Machine.Interrupts):F1}, timer period {Machine.Pit.Channel0Period}");
         var port = Port(scenario, run);
         for (int w = 0; w < weeks; w++)
         {

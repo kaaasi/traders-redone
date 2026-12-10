@@ -1,4 +1,5 @@
 using Traders.Core.Input;
+using Traders.Core.Phases;
 using Traders.Core.Robots.Shared;
 using Traders.Core.Rules;
 using Traders.Core.State;
@@ -245,6 +246,13 @@ public static class RobotPurchase
     /// (signed, slot = (item − 12) / 7); else 0.
     /// </summary>
     // [ORIGINAL] 16D6:0823
+    /// <summary>
+    /// [ORIGINAL] 16D6:0823 instruction count: 8 to the first test, then 21 + 2 + 4 (item &lt; 8), 2 + 11 + 2 + 4 (&lt; 12), or
+    /// 2 + 26 + 2 + 4 with 1C68:0B02 (38).
+    /// </summary>
+    private static long DoneCost(Dgroup d, short item) =>
+        8 + (item < 8 ? 21 + 2 + 4 : item < 12 ? 2 + 11 + 2 + 4 : 2 + 26 + RobotHelpers.PartPairAverageCost + 2 + 4);
+
     public static byte Done(Dgroup d, short item)
     {
         short p = P(d);
@@ -262,17 +270,30 @@ public static class RobotPurchase
     /// RobotPhaseMode 0Bh (walking) <see cref="Walk"/>, 0Ch (at a counter) <see cref="AtShop"/>.
     /// </summary>
     // [ORIGINAL] 16D6:06F6
-    public static void Control(Dgroup d)
+    public static void Control(Dgroup d, LogicCost? cost = null)
     {
+        // [ORIGINAL] 16D6:06F6 instruction count: 4 to the loop, per player 2 for the test, 5 for the computer test, 1 for the
+        // increment, for a computer 11 more and 2 (mode 0Bh), 4 (0Ch) or 3 (other); 2 + 2 at the end
+        cost?.Charge(4 + 2 + 2);
         for (sbyte p = 0; p < DgroupLayout.PlayerCount; p = (sbyte)(d.S8(DgroupLayout.ActivePlayer) + 1))
         {
             d.Set(DgroupLayout.ActivePlayer, p);
+            cost?.Charge(2 + 5 + 1);
             if (d.U8(At(DgroupLayout.IsComputer + p)) != 1) continue;
             d.Set(At(ControlReader.Bits + p), (byte)0);
             switch (d.U8(At(RobotPhaseMode + p)))
             {
-                case 0x0C: AtShop(d); break;
-                case 0x0B: Walk(d); break;
+                case 0x0C:
+                    cost?.Charge(11 + 4);
+                    AtShop(d, cost);
+                    break;
+                case 0x0B:
+                    cost?.Charge(11 + 2);
+                    Walk(d, cost);
+                    break;
+                default:
+                    cost?.Charge(11 + 3);
+                    break;
             }
         }
         d.Set(DgroupLayout.ActivePlayer, (sbyte)DgroupLayout.PlayerCount);
@@ -284,29 +305,44 @@ public static class RobotPurchase
     /// else the next list entry.
     /// </summary>
     // [ORIGINAL] 16D6:074B
-    public static void AtShop(Dgroup d)
+    public static void AtShop(Dgroup d, LogicCost? cost = null)
     {
+        // [ORIGINAL] 16D6:074B instruction count: 7 to the player test (+ 1 + 3 for another player), 16 to the first edge,
+        // 6 to the last, 5 + 3 for bit 8, 6 + 5 + 3 for bit 1, 2 + 1 + 3 for item 0, 7 + 0823 + 5 + 3 for bit 10h, else 28 + 3
         short p = P(d);
-        if (p != d.S16(RobotDrawPlayer)) return;
+        if (p != d.S16(RobotDrawPlayer))
+        {
+            cost?.Charge(7 + 1 + 3);
+            return;
+        }
         sbyte target = d.S8(At(TargetItem + p));
         sbyte shop = d.S8(At(RobotShop + p));
         int bits = At(ControlReader.Bits + p);
         if (d.S8(At(ShopFirstItem + shop)) > target || d.S8(At(ShopLastItem + shop)) < target)
         {
+            cost?.Charge(7 + 16 + (d.S8(At(ShopFirstItem + shop)) > target ? 0 : 6) + 5 + 3);
             d.Set(bits, (byte)0x08);
             return;
         }
         if (d.S8(At(RobotItem + p)) != target)
         {
+            cost?.Charge(7 + 16 + 6 + 6 + 5 + 3);
             d.Set(bits, (byte)0x01);
             return;
         }
-        if (target == 0) return;
+        if (target == 0)
+        {
+            cost?.Charge(7 + 16 + 6 + 6 + 2 + 1 + 3);
+            return;
+        }
+        cost?.Charge(7 + 16 + 6 + 6 + 2 + 7 + DoneCost(d, target));
         if (Done(d, target) == 0)
         {
+            cost?.Charge(5 + 3);
             d.Set(bits, (byte)0x10);
             return;
         }
+        cost?.Charge(28 + 3);
         byte index = unchecked((byte)(d.U8(At(ListIndex + p)) + 1));
         d.Set(At(ListIndex + p), index);
         d.Set(At(TargetItem + p), d.U8(At(ShoppingList + Int16Math.S(p * 12) + unchecked((sbyte)index))));
@@ -318,8 +354,11 @@ public static class RobotPurchase
     /// while moving, bit 4 once the pointer x equals TargetX.
     /// </summary>
     // [ORIGINAL] 16D6:08D6
-    public static void Walk(Dgroup d)
+    public static void Walk(Dgroup d, LogicCost? cost = null)
     {
+        // [ORIGINAL] 16D6:08D6 instruction count: 14 to the step test; moving 1 + 14 (+ 4 when at TargetX) + 3; standing 4,
+        // per counter 9 (first edge fails) or 15 (last edge fails), the matching one 13, then 72 and 9 (bit 2), 22 (bit 1) or
+        // 18 (none)
         short p = P(d);
         sbyte target = d.S8(At(TargetItem + p));
         int bits = At(ControlReader.Bits + p);
@@ -327,17 +366,28 @@ public static class RobotPurchase
         short x = d.S16(At(ObjectX + Int16Math.S(p * ObjectStride)));
         if (d.U8(At(RobotStep + p)) != 0)
         {
+            cost?.Charge(14 + 1 + 14 + 3 + (x == d.S16(targetX) ? 4 : 0));
             if (x == d.S16(targetX)) d.Set(bits, (byte)0x04);
             return;
         }
+        long n = 14 + 4 + 72;
         sbyte shop = 0;
         for (; shop <= 4; shop++)
-            if (d.S8(ShopFirstItem + shop) <= target && d.S8(ShopLastItem + shop) >= target) break;
+        {
+            if (d.S8(ShopFirstItem + shop) > target) n += 9;
+            else if (d.S8(ShopLastItem + shop) < target) n += 15;
+            else
+            {
+                n += 13;
+                break;
+            }
+        }
         d.Set(At(TargetShop + p), unchecked((byte)shop));
         short left = d.S16(At(ShopLeft + (shop << 2))), right = d.S16(At(ShopRight + (shop << 2)));
         short step = Int16Math.S(Int16Math.Div(Int16Math.S(right - left), 5) * Int16Math.S(p + 1));
         d.Set(targetX, Int16Math.S(Int16Math.S(left + step) & 0xFFFE));
         short wanted = d.S16(targetX);
+        cost?.Charge(n + (x > wanted ? 9 : x < wanted ? 22 : 18));
         if (x > wanted) d.Set(bits, (byte)0x02);
         else if (x < wanted) d.Set(bits, (byte)0x01);
     }

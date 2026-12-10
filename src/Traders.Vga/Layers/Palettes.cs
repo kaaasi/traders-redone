@@ -164,7 +164,12 @@ public sealed partial class GraphicsLayers
     }
 
     /// <summary>[ORIGINAL] 21FD:04DA(rgb12): DS:10D8 = blend colour.</summary>
-    public void SetBlendColor(ushort rgb12) => Set16(BlendColor, rgb12);
+    public void SetBlendColor(ushort rgb12)
+    {
+        // [ORIGINAL] 21FD:04DA instruction count: 6
+        Driver.Charge(6);
+        Set16(BlendColor, rgb12);
+    }
 
     /// <summary>[ORIGINAL] 21AF:04A2(i): both restore records of object <paramref name="i"/> at DS:33E4 + 8·i = 0.</summary>
     public void InvalidateRestoreRecords(ushort i)
@@ -176,6 +181,8 @@ public sealed partial class GraphicsLayers
     /// <summary>[ORIGINAL] 21AF:04CD: 04A2 for entries 0…7.</summary>
     public void InvalidateAllRestoreRecords()
     {
+        // [ORIGINAL] 21AF:04CD instruction count: 5 + 9 loop tests of 2 + 8 · (3 + 04A2 (18) + 2) + 3
+        Driver.Charge(5 + 9 * 2 + 8 * (3 + 18 + 2) + 3);
         for (ushort i = 0; i < 8; i++) InvalidateRestoreRecords(i);
     }
 

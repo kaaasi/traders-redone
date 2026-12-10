@@ -16,7 +16,9 @@ namespace Traders.Core.Robots.Purchase;
 /// <param name="devices">Control devices of the humans (0E9E:000E).</param>
 /// <param name="output">Receiver of the output calls (scene, sound).</param>
 /// <param name="files">Lengths of the picture files (as for the planting phase).</param>
-public sealed class RobotPurchaseStep(IControlDevices devices, Action<PurchaseEvent> output, Func<int, ImageFileLengths> files)
+/// <param name="cost">Receiver of the computing time of the shop logic (#429), or null.</param>
+public sealed class RobotPurchaseStep(IControlDevices devices, Action<PurchaseEvent> output, Func<int, ImageFileLengths> files,
+    LogicCost? cost = null)
     : IWeekStepHandler
 {
     private IEnumerator<FieldWait>? _run;
@@ -40,6 +42,7 @@ public sealed class RobotPurchaseStep(IControlDevices devices, Action<PurchaseEv
         var d = context.State;
         Shop = new RobotShop(d, context.Random, devices)
         {
+            Cost = cost,
             Output = e =>
             {
                 // [ORIGINAL] 186C:0002 – the picture table entry and DS:09C8 (ImageTable.RecordLoad); unpacking is the output's

@@ -31,6 +31,9 @@ public static class RobotHelpers
     /// <c>(RobotParts[p*6+2*slot]/10 + RobotParts[p*6+2*slot+1]/10) / 2</c>, truncated (signed idiv).
     /// </summary>
     // [ORIGINAL] 1C68:0B02
+    /// <summary>[ORIGINAL] 1C68:0B02 instruction count (straight-line code, push bp … retf).</summary>
+    public const long PartPairAverageCost = 38;
+
     public static short PartPairAverage(Dgroup d, short slot) =>
         Int16Math.Div(Int16Math.S(PartTenth(d, slot, 0) + PartTenth(d, slot, 1)), 2);
 
@@ -40,6 +43,13 @@ public static class RobotHelpers
     /// that byte is 0xFF; otherwise with t = (sbyte)(item - 12): <c>(sbyte)((t % 7) &lt;&lt; 1) * 75 - PartPairValue(t / 7)</c>.
     /// </summary>
     // [ORIGINAL] 1C68:0A28
+    /// <summary>
+    /// [ORIGINAL] 1C68:0A28 instruction count: 7 to the first test, 18 in all for item &lt; 8, 27 for 8…11 without an upgrade
+    /// (FFh) and 32 with one, 81 for parts (with 1C68:0AB0, 40).
+    /// </summary>
+    public static long ItemPriceCost(Dgroup d, short item) =>
+        item < 8 ? 18 : item < 12 ? (d.U8(Int16Math.U(OwnedUpgrade + d.S8(DgroupLayout.ActivePlayer))) == 0xFF ? 27 : 32) : 81;
+
     public static short ItemPrice(Dgroup d, short item)
     {
         if (item < 8)

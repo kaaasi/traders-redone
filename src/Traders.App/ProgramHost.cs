@@ -115,9 +115,10 @@ public sealed class ProgramHost
         var masks = PowerPacker.Decrunch(Load(ResourceTable.Masks));
         var fonts = PowerPacker.Decrunch(Load(ResourceTable.Fonts));
         RuleFont[] ruleFonts = [.. DriverFonts.Select(f => RuleFontOf(fonts, f))];
+        Logic = new LogicCost();
         Screens = new WeekScreens(
             new WeekScreenInputs(Lengths, Picture, masks, CurrentFont, () => Start.TextBuffer, OutputPages: () => EarlierPlayed(Layers!).Ds,
-                Fonts: () => ruleFonts, Sound: Sound),
+                Fonts: () => ruleFonts, Sound: Sound, Cost: Logic),
             new WeekScreenOutputs(Output<Core.Disasters.DisasterEvent>(e => Disasters!.Apply(e)),
                 Output<Core.Stations.StationEvent>(e => Stations!.Apply(e)), Output<Core.Field.FieldEvent>(e => Harvest!.Apply(e)),
                 Output<Core.Harvest.HarvestEvent>(e => Harvest!.Apply(e)), Output<Core.Trade.TradeEvent>(e => Trade!.Apply(e)),
@@ -151,6 +152,7 @@ public sealed class ProgramHost
         MenuReturn = returnToMenu ? new MenuAfterGameOver(Core, random, steps, Week.Handlers, Sound) : null;
 
         Driver = new ModeXDriver();
+        Logic.Charged = Driver.Charge;
         Driver.Fonts = [.. DriverFonts.Select(f => new FontDescriptor(fonts, f.Offset, (ushort)f.Height, (ushort)f.Advance, (ushort)f.First))];
         Driver.Masks = masks;
         var ds = new byte[0x10000];
@@ -361,6 +363,12 @@ public sealed class ProgramHost
     /// tests step retrace by retrace); the window host turns it on (<c>HostArguments.CreateProgram</c>).
     /// </summary>
     public ComputingTime? Time { get; private set; }
+
+    /// <summary>
+    /// Computing time of the core's game logic (#429): what the core charges goes to the driver's count
+    /// (<see cref="ModeXDriver.Instructions"/>), which <see cref="Time"/> turns into frames.
+    /// </summary>
+    public LogicCost Logic { get; }
 
     /// <summary>Turns the computing time on (see <see cref="Time"/>); before the first frame only.</summary>
     public ComputingTime UseComputingTime()

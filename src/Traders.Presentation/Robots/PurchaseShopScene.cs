@@ -103,6 +103,9 @@ public sealed class PurchaseShopScene
         }
     }
 
+    /// <summary>Computing time of the drawing routines of 1C68 that the scene mirrors (#429): their own instructions.</summary>
+    private void Charge(long instructions) => _gfx.Driver.Charge(instructions);
+
     private void Shared(FieldEventKind kind, short[] args) => _output.Apply(new FieldEvent(kind, args));
 
     /// <summary>DS:37AA, the player the drawing routines work for.</summary>
@@ -173,6 +176,8 @@ public sealed class PurchaseShopScene
     /// </summary>
     private void DrawTypeFrame(short x, short y)
     {
+        // [ORIGINAL] 1C68:0D8C instruction count: 5 + 3 loop tests of 2 + 2 passes of 36 + 3
+        Charge(5 + 3 * 2 + 2 * 36 + 3);
         for (int i = 0; i <= 1; i++)
         {
             Rect(x - 1, y + (i << 3) + 1, 0x1A, 5, 0x0B);
@@ -186,6 +191,8 @@ public sealed class PurchaseShopScene
     /// </summary>
     private void DrawType(int p, short x, short y, short n)
     {
+        // [ORIGINAL] 1C68:0DEA instruction count: 60 (straight-line)
+        Charge(60);
         Rect(x, y, 0xF, 0xF, PanelColour(p));
         _gfx.AddMaskFill(W((n << 5) + 0xD0), 0x44, 0xF, 7, W(x), W(y), 0x0B);
         _gfx.AddMaskFill(W((n << 5) + 0xE0), 0x44, 0xF, 7, W(x), W(y + 8), 0x0B);
@@ -198,6 +205,8 @@ public sealed class PurchaseShopScene
     /// </summary>
     private void DrawPart(short level, short x, short y, short pair)
     {
+        // [ORIGINAL] 1C68:0E87 instruction count: 29 with 0B02 (38), + 17 for level 0, 4 at the end
+        Charge(29 + Traders.Core.Robots.Shared.RobotHelpers.PartPairAverageCost + (level == 0 ? 17 : 0) + 4);
         ushort dy = W(y + _state.U8(Int16Math.U(S.PartOffsetY + pair)));
         ushort h = _state.U8(Int16Math.U(S.PartHeight + pair));
         _gfx.AddBlit40(_state.U16(Int16Math.U(S.PartSourceX + Int16Math.S(level << 1))), _state.U8(Int16Math.U(S.PartSourceY + pair)),
@@ -208,6 +217,8 @@ public sealed class PurchaseShopScene
     /// <summary>[ORIGINAL] 1C68:0EF6: budget DS:4BF4[p] with "$" (0A96:05FB) at (x + 63h, y + 45h), 5 digits, colour 0Bh, shadow 1.</summary>
     private void DrawBudget(int p)
     {
+        // [ORIGINAL] 1C68:0EF6 instruction count: 33 (straight-line)
+        Charge(33);
         int at = Int16Math.U(L.RobotBudget + Int16Math.S(p << 2));
         _gfx.AddAmount(W(PanelX(p) + 0x63), W(PanelY(p) + 0x45), _state.U32(at), 5, 0x0B, 1);
     }
@@ -218,15 +229,21 @@ public sealed class PurchaseShopScene
     /// </summary>
     private void DrawStock(int p)
     {
+        // [ORIGINAL] 1C68:0F41 instruction count: 46 (straight-line)
+        Charge(46);
         int bx = Int16Math.U(Int16Math.S(p << 4) + Int16Math.S(_state.S8(Int16Math.U(L.RobotItem + p)) << 1));
         _gfx.AddNumber(W(PanelX(p) + 0x68), W(PanelY(p) + 0x35), _state.U16(Int16Math.U(L.RobotStock + bx)), 3, 0x0B,
             PanelColour(p));
     }
 
     /// <summary>[ORIGINAL] 1C68:0FA3: text (0A96:0525) far DS:3B58 at (x + 63h, y + 35h), colour 0Bh, shadow the panel colour.</summary>
-    private void DrawItemZeroText(int p) =>
+    private void DrawItemZeroText(int p)
+    {
+        // [ORIGINAL] 1C68:0FA3 instruction count: 30 (straight-line)
+        Charge(30);
         _gfx.AddText(W(PanelX(p) + 0x63), W(PanelY(p) + 0x35), _state.U16(S.ItemZeroText), Segment(_state.U16(S.ItemZeroText + 2)),
             0x0B, PanelColour(p));
+    }
 
     /// <summary>
     /// [ORIGINAL] 1C68:0FE9: text (0A96:0525) of the type DS:2F01[p] (signed; −1: DS:0F1B, otherwise far DS:0EAD[type]) at
@@ -235,6 +252,8 @@ public sealed class PurchaseShopScene
     private void DrawTypeText(int p)
     {
         int type = _state.S8(Int16Math.U(L.RobotType + p));
+        // [ORIGINAL] 1C68:0FE9 instruction count: 12 + 3 (no type) or 5, + 32
+        Charge(12 + (type == -1 ? 3 : 5) + 32);
         ushort offset, segment;
         if (type == -1)
         {
@@ -251,10 +270,20 @@ public sealed class PurchaseShopScene
     }
 
     /// <summary>[ORIGINAL] 1C68:1061: rectangle (x + 5Eh, y + 2Ch) 2Eh × 14h in the panel colour.</summary>
-    private void ClearPanel(int p) => Rect(PanelX(p) + 0x5E, PanelY(p) + 0x2C, 0x2E, 0x14, PanelColour(p));
+    // [ORIGINAL] 1C68:1061 instruction count: 30 (straight-line)
+    private void ClearPanel(int p)
+    {
+        Charge(30);
+        Rect(PanelX(p) + 0x5E, PanelY(p) + 0x2C, 0x2E, 0x14, PanelColour(p));
+    }
 
     /// <summary>[ORIGINAL] 1C68:10A3: rectangle (x + 60h, y + 3) 28h × 27h colour 0Bh.</summary>
-    private void DrawEmptyPanel(int p) => Rect(PanelX(p) + 0x60, PanelY(p) + 3, 0x28, 0x27, 0x0B);
+    // [ORIGINAL] 1C68:10A3 instruction count: 26 (straight-line)
+    private void DrawEmptyPanel(int p)
+    {
+        Charge(26);
+        Rect(PanelX(p) + 0x60, PanelY(p) + 3, 0x28, 0x27, 0x0B);
+    }
 
     /// <summary>
     /// [ORIGINAL] 1C68:10DC with item = DS:44C2[p] (unsigned). Item &lt; 0Ch: its text (0: 0FA3, &lt; 8: 0F41, else 0FE9), the
@@ -268,8 +297,12 @@ public sealed class PurchaseShopScene
         byte item = _state.U8(Int16Math.U(L.RobotItem + p));
         short x = PanelX(p), y = PanelY(p);
         ushort dx = W(x + 0x60), dx8 = W(x + 0x80), dy = W(y + 0x0D);
+        // [ORIGINAL] 1C68:10DC instruction count: 22; item < 0Ch: 2 + 3 (item 0), 2 + 3 (stock) or 2 + 2 (type), then 45;
+        // parts: 1 + 2 + 2 (t = 0), 2 + 2 (1) or 2 + 1 (2), 27, 20 (r ≠ 0) or 14, 2 (+ 14 for t = 2), 16; 6 at the end
+        Charge(22 + 6);
         if (item < 0x0C)
         {
+            Charge(2 + (item == 0 ? 3 : 2 + (item < 8 ? 3 : 2)) + 45);
             if (item == 0) DrawItemZeroText(p);
             else if (item < 8) DrawStock(p);
             else DrawTypeText(p);
@@ -283,6 +316,7 @@ public sealed class PurchaseShopScene
             short t = item < 0x13 ? (short)0 : item < 0x1A ? (short)1 : (short)2;
             short n = Int16Math.S(item + 0xFFF4);
             short r = Int16Math.S(n % 7);
+            Charge(1 + 2 + (t == 0 ? 2 : t == 1 ? 4 : 3) + 27 + (r != 0 ? 20 : 14) + 2 + (t == 2 ? 14 : 0) + 16);
             ushort sx = _state.U16(Int16Math.U(S.PartSourceX + Int16Math.S(r << 1)));
             ushort sy = _state.U8(Int16Math.U(S.PartSourceY + t));
             _gfx.AddBlit32(sx, sy, 0x18, dx, dy);
@@ -306,7 +340,13 @@ public sealed class PurchaseShopScene
         int price = _state.S32(Int16Math.U(L.RobotPrice + pp));
         short low = unchecked((short)price), high = unchecked((short)(price >> 16));
         short shown = low < 0 ? Int16Math.S(-low) : low;
-        ushort colour = _state.S32(Int16Math.U(L.RobotBudget + pp)) >= price ? (ushort)6 : (ushort)8;
+        int budget = _state.S32(Int16Math.U(L.RobotBudget + pp));
+        ushort colour = budget >= price ? (ushort)6 : (ushort)8;
+        // [ORIGINAL] 1C68:129F instruction count: 18 (+ 3 for a negative low word), 9, the colour test 1 (high words less),
+        // 3 (greater) or 4/5 (equal, low words less/not), 28, then 0 (high word > 0), 1 + 22 (< 0) or 1 + 2 (0), 5
+        short budgetHigh = unchecked((short)(budget >> 16));
+        long colourTest = budgetHigh < high ? 1 : budgetHigh > high ? 3 : (ushort)budget < (ushort)price ? 4 : 5;
+        Charge(18 + (low < 0 ? 3 : 0) + 9 + colourTest + 28 + (high > 0 ? 0 : high < 0 ? 1 + 22 : 1 + 2) + 5);
         short x = PanelX(p), y = PanelY(p);
         _gfx.AddAmount(W(x + 0x64), W(y + 8), unchecked((uint)(int)shown), 5, colour, 0x0B);
         if (high < 0) _gfx.AddText(W(x + 0x6A), W(y + 8), S.NegativePriceText, _gfx.DataSegment, colour, 0x0B);
@@ -320,10 +360,13 @@ public sealed class PurchaseShopScene
     {
         short x = Int16Math.S(PanelX(p) + 0x36);
         short y = Int16Math.S(PanelY(p) + Int16Math.S(pair * 0x18) + 8);
+        // [ORIGINAL] 1C68:1372 instruction count: 27 + 2, per byte 28 (+ 12 for a bar) + 4 + 2, 5 at the end
+        Charge(27 + 2 + 5);
         for (int h = 0; h < 2; h++)
         {
             int bx = Int16Math.U(Int16Math.S(pair << 1) + h + Int16Math.S(p * 6));
             short v = Int16Math.S(_state.U8(Int16Math.U(L.RobotParts + bx)) / 10 << 2);
+            Charge(28 + (v > 0 ? 12 : 0) + 4 + 2);
             Rect(x, y, 0x18, 3, 1);
             if (v > 0) Rect(x, y, v, 3, _state.U8(Int16Math.U(S.PartBarColour + Int16Math.S(pair << 1) + h)));
             y = Int16Math.S(y + 8);
@@ -339,6 +382,8 @@ public sealed class PurchaseShopScene
         short x = Int16Math.S(PanelX(p) + 0x62);
         short y = Int16Math.S(PanelY(p) + 0x30);
         short v = Int16Math.S((n % 7) << 2);
+        // [ORIGINAL] 1C68:1422 instruction count: 28 + 2, per bar 12 (+ 16 for v > 0) + 4 + 2, 5 at the end
+        Charge(28 + 2 + 5 + 2 * (12 + (v > 0 ? 16 : 0) + 4 + 2));
         for (int h = 0; h < 2; h++)
         {
             Rect(x, y, 0x18, 3, 1);

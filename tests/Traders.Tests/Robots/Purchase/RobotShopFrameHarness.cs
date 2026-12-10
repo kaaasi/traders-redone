@@ -130,7 +130,15 @@ internal static class RobotShopFrameHarness
 
     /// <summary>Result of a run (diagnostics and coverage of the scenarios).</summary>
     public sealed record Result(int Retraces, int Passes, long RandomCalls, bool Fights, List<string> Events, byte[] DataSegment,
-        List<string> Log, int PicturesCompared, int DistinctPictures);
+        List<string> Log, int PicturesCompared, int DistinctPictures)
+    {
+        /// <summary>
+        /// Per retrace wait the work before it (#429): instructions of the original from the end of the previous wait to the
+        /// entry of this one without those of hardware interrupts, and the instructions the port charges in between (driver
+        /// and core); the first wait counts from the entry of 1C68:00A5.
+        /// </summary>
+        public List<(long Original, long Port)> Work { get; init; } = [];
+    }
 
     /// <summary>
     /// Counter-tests: a mutation of the port (core frames or input) or of what the scene is given (an item panel 10DC left
@@ -145,7 +153,16 @@ internal static class RobotShopFrameHarness
 
         public List<long> Frames { get; } = [];
 
-        public void WaitForRetrace() => Frames.Add(CurrentFrame);
+        /// <summary>Instructions charged by the port (driver and core) at every wait (#429).</summary>
+        public List<long> Charged { get; } = [];
+
+        public Func<long>? Instructions { get; set; }
+
+        public void WaitForRetrace()
+        {
+            Frames.Add(CurrentFrame);
+            Charged.Add(Instructions?.Invoke() ?? 0);
+        }
     }
 
     /// <summary>Picture resources (186C:0002) from the original files.</summary>
@@ -244,11 +261,21 @@ internal static class RobotShopFrameHarness
     /// </summary>
     private static bool FromPurchase(ushort retIp) => retIp is < 0x0B75 or >= 0x14B9;
 
+    /// <summary>Measuring probes only: called with the original right after it is resumed.</summary>
+    internal static Action<OriginalProgram>? Probe { get; set; }
+
+    /// <summary>Counter-check of the computing time: the core charges nothing.</summary>
+    internal static bool DropLogicCost { get; set; }
+
+    /// <summary>Measuring probes only: instructions the scene charged for each output call.</summary>
+    internal static Action<PurchaseEvent, long>? PortEventCost { get; set; }
+
     public static Result Run(Script script, Mutation mutation = Mutation.None)
     {
         var o = OriginalProgram.Resume(TestGameData.DosDir, Games.At(script.Game, script.Week));
         var m = o.Machine;
         Assert.True(o.IsAt(Seg1C68, 0x00A5), "snapshot not at 1C68:00A5");
+        Probe?.Invoke(o);
         foreach (var seat in script.Humans)
         {
             o.WriteByte((ushort)(ControlReader.IsComputer + seat.Player), 0);
@@ -278,11 +305,16 @@ internal static class RobotShopFrameHarness
         var random = new OriginalRandom(new RecordedClock([]), core.U32(L.RandomSeed));
         var portEvents = new List<string>();
         var output = SetUpOutput(o, core);
+        var cost = new LogicCost();
+        long portStart = output.Driver.Instructions;
+        output.Retraces.Instructions = () => output.Driver.Instructions + cost.Instructions - portStart;
         var step = new RobotPurchaseStep(KeyboardOnlyDevices.Instance, e =>
         {
             portEvents.Add(e.ToString());
+            long before = output.Driver.Instructions;
             if (ForScene(e, mutation) is PurchaseEvent given) output.Scene.Apply(given);
-        }, ProgramStartDifferentialTests.Files);
+            PortEventCost?.Invoke(e, output.Driver.Instructions - before);
+        }, ProgramStartDifferentialTests.Files, DropLogicCost ? null : cost);
         IWeekStepHandler handler = mutation == Mutation.DoubleFrame ? new DoubleTick(step, 300) : step;
         var machine = new PhaseMachine(core, random, new Dictionary<int, IWeekStepHandler> { [18] = handler }, nextStep: 18);
         var shoppers = script.Humans.Select(h => new Shopper(h)).ToList();
@@ -345,12 +377,16 @@ internal static class RobotShopFrameHarness
         pictures++;
         Assert.Equal(retraces, step.Retraces);
         Assert.Equal(0, step.Polls);
+        var work = new List<(long, long)>();
+        for (int i = 0; i < run.Work.Count; i++)
+            work.Add((run.Work[i], output.Retraces.Charged[i] - (i == 0 ? 0 : output.Retraces.Charged[i - 1])));
         foreach (var s in shoppers)
         {
             Assert.True(s.AllWishesTried, $"player {s.Player}: the scripted human did not try all his wishes");
             Assert.True(core.U8(L.RobotShop + s.Player) == 0, $"player {s.Player}: the scripted human did not leave by the exit");
         }
-        return new Result(retraces, step.Shop!.Passes, random.Calls, fights, portEvents, core.Bytes, log, pictures, distinct.Count);
+        return new Result(retraces, step.Shop!.Passes, random.Calls, fights, portEvents, core.Bytes, log, pictures, distinct.Count)
+            { Work = work };
     }
 
     private static string FirstDifference(List<string> a, List<string> b)
@@ -482,11 +518,19 @@ internal static class RobotShopFrameHarness
             _retCs = retCs;
             _retIp = retIp;
             _retraceCs = o.Segment(SegRetrace);
+            _workFrom = Own();
             o.Machine.AddCodeHook(o.Segment(Seg21FD), 0x01BA, _ => RandomCalls++);
             o.Machine.AddCodeHook(o.Segment(0x0E9E), 0x000E, _ => _controlReads.Add((_retraceIndex, Keys())));
         }
 
         public long RandomCalls { get; private set; }
+
+        /// <summary>Work before every retrace wait: own instructions (no hardware interrupts) since the end of the one before.</summary>
+        public List<long> Work { get; } = [];
+
+        private long _workFrom;
+
+        private long Own() => _o.Machine.Cpu.InstructionCount - _o.Machine.InterruptInstructions;
 
         private byte[] Keys() => _o.Machine.Mem.ReadBlock(_o.Dgroup, L.KeyState, KeyTable.Length);
 
@@ -514,6 +558,7 @@ internal static class RobotShopFrameHarness
             Assert.False(m.Exited, "original exited");
             if (At(_retraceCs, 0x00D3))
             {
+                Work.Add(Own() - _workFrom);
                 _retraceIndex++;
                 return true;
             }
@@ -527,6 +572,7 @@ internal static class RobotShopFrameHarness
             var m = _o.Machine;
             m.Run(4_000_000, mm => mm.Cpu.Cs == _retraceCs && mm.Cpu.IP == 0x00F7);
             Assert.True(At(_retraceCs, 0x00F7), "retrace wait did not end");
+            _workFrom = Own();
         }
 
         /// <summary>Every control read of the original since the last check saw the keys the port got for that frame.</summary>

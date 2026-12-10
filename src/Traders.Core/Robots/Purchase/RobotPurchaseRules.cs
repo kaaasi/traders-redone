@@ -1,4 +1,5 @@
 using Traders.Core.Rules;
+using Traders.Core.Phases;
 using Traders.Core.State;
 using L = Traders.Core.State.DgroupLayout;
 
@@ -107,10 +108,15 @@ public static class RobotPurchaseRules
     /// 1C68:0641 – pointer of player DS:37AA: x + step (16 bit, step with sign); stored only if 0 ≤ x &lt; 12Dh.
     /// </summary>
     // [ORIGINAL] 1C68:0641
-    public static void MovePointer(Dgroup d)
+    public static void MovePointer(Dgroup d) => MovePointer(d, null);
+
+    /// <summary>The same, charging its computing time to <paramref name="cost"/> (#429).</summary>
+    public static void MovePointer(Dgroup d, LogicCost? cost)
     {
         int at = L.ObjectX + Int16Math.S(Player(d) * L.ObjectStride);
         short x = Int16Math.S(d.S16(at) + d.S8(L.RobotStep + Player(d)));
+        // [ORIGINAL] 1C68:0641 instruction count: 20 + 3, + 2 for x ≥ 0, + 6 for the store
+        cost?.Charge(20 + 3 + (x >= 0 ? 2 : 0) + (x >= 0 && x < PointerLimit ? 6 : 0));
         if (x >= 0 && x < PointerLimit) d.Set(at, x);
     }
 }
