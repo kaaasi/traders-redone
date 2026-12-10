@@ -31,12 +31,18 @@ public sealed partial class ModeXDriver
     public ushort PageSegment { get; set; } = 0xA000;
     /// <summary>Draw page offset (CS:0000); stored by 23CD:311A but never used for addressing.</summary>
     public ushort PageOffset { get; set; }
-    /// <summary>Current colour (CS:0588, set by [ORIGINAL] 23CD:05C3); drawing uses the low byte.</summary>
-    public ushort Color { get; set; }
-    /// <summary>Current font number (CS:0586, set by [ORIGINAL] 23CD:05B6).</summary>
-    public ushort Font { get; set; }
-    /// <summary>Line pattern (CS:04F4, set by [ORIGINAL] 23CD:05D0); FFFFh = solid.</summary>
-    public ushort LinePattern { get; set; } = 0xFFFF;
+    /// <summary>
+    /// Current colour (CS:0588, set by [ORIGINAL] 23CD:05C3); drawing uses the low byte. Setting it is a call of 05C3:
+    /// [ORIGINAL] 23CD:05C3 instruction count 6.
+    /// </summary>
+    public ushort Color { get => _color; set { Charge(6); _color = value; } }
+    private ushort _color;
+    /// <summary>Current font number (CS:0586, set by [ORIGINAL] 23CD:05B6; instruction count 6).</summary>
+    public ushort Font { get => _font; set { Charge(6); _font = value; } }
+    private ushort _font;
+    /// <summary>Line pattern (CS:04F4, set by [ORIGINAL] 23CD:05D0; instruction count 6); FFFFh = solid.</summary>
+    public ushort LinePattern { get => _linePattern; set { Charge(6); _linePattern = value; } }
+    private ushort _linePattern = 0xFFFF;
     /// <summary>CRTC start address (registers 0C/0D) as last set by 23CD:30E9.</summary>
     public ushort DisplayStart { get; private set; }
 
@@ -95,13 +101,19 @@ public sealed partial class ModeXDriver
     /// <summary>[ORIGINAL] 23CD:311A: select the page drawn to.</summary>
     public void SetDrawPage(ushort offset, ushort segment)
     {
+        // [ORIGINAL] 23CD:311A instruction count: 1 (stub 0570) + 8
+        Charge(9);
         PageSegment = segment;
         PageOffset = offset;
     }
 
     /// <summary>[ORIGINAL] 23CD:30E9: CRTC start address = (segment − A000h)·16 + offset.</summary>
-    public void SetDisplayStart(ushort offset, ushort segment) =>
+    public void SetDisplayStart(ushort offset, ushort segment)
+    {
+        // [ORIGINAL] 23CD:30E9 instruction count: 1 (stub 0575) + 24
+        Charge(25);
         DisplayStart = (ushort)(((segment - 0xA000) << 4) + offset);
+    }
 
     // ------------------------------------------------------------------ primitives
 
@@ -297,6 +309,10 @@ public sealed partial class ModeXDriver
     /// <remarks>A plane with zero bytes (width &lt; 4) runs 65536 bytes per row, as in the original.</remarks>
     public void MaskedBlit(ushort sx, ushort sy, ushort w, ushort h, ushort dx, ushort dy, ushort mx, ushort my)
     {
+        // [ORIGINAL] 23CD:35DF instruction count: 1 (stub 06A5) + 280 (with 23CD:3162, 3181, 054B; plane wraps once each) + 5 per
+        // plane with one byte more; per row 15 (14 in a plane's last row) + 7 per mask word + 6 per byte, 5 more per drawn
+        // byte, 3 more per byte in the first three slots of a mask word that is not the row's last (counted below)
+        Charge(281 + 5 * (w & 3));
         ushort dOff = PageAddr(dx, dy);
         byte dp = (byte)(dx & 3);
         var (para, sOff) = AtlasAddr(sx, sy);
@@ -313,6 +329,7 @@ public sealed partial class ModeXDriver
             if (rest != 0) { n++; rest--; }
             int cl = iter;
             ushort rows = h;
+            Charge(15 * Rows(h) - 1);
             do
             {
                 ushort cnt = n;
@@ -321,12 +338,19 @@ public sealed partial class ModeXDriver
                 {
                     ushort ax = (ushort)(MaskWord(bx) << cl);
                     bx += 2;
-                    foreach (ushort bit in MaskBits)
+                    Charge(7);
+                    for (int slot = 0; slot < 4; slot++)
                     {
-                        if ((ax & bit) != 0) Vram.Write(Page(d), AtlasRead(para, s));
+                        Charge(6);
+                        if ((ax & MaskBits[slot]) != 0)
+                        {
+                            Vram.Write(Page(d), AtlasRead(para, s));
+                            Charge(5);
+                        }
                         s++;
                         d++;
                         if (--cnt == 0) { done = true; break; }
+                        if (slot < 3) Charge(3);
                     }
                 }
                 s = (ushort)(s - n);
@@ -350,6 +374,10 @@ public sealed partial class ModeXDriver
     /// <remarks>A plane with zero bytes (width &lt; 4) runs 65536 bytes per row, as in the original.</remarks>
     public void MaskFill(ushort mx, ushort my, ushort w, ushort h, ushort dx, ushort dy, ushort color)
     {
+        // [ORIGINAL] 23CD:3CE8 instruction count: 1 (stub 06E3) + 169 (with 23CD:3162, 054B; the plane wraps once) + 5 per plane
+        // with one byte more; per row 12 + 5 per mask word + 5 per byte, 4 more per drawn byte, 3 more per byte in the first
+        // three slots of a mask word that is not the row's last (counted below)
+        Charge(170 + 5 * (w & 3));
         ushort dOff = PageAddr(dx, dy);
         byte dp = (byte)(dx & 3);
         ushort mOff = MaskAddr(mx, my);
@@ -364,6 +392,7 @@ public sealed partial class ModeXDriver
             if (rest != 0) { n++; rest--; }
             int cl = iter;
             ushort rows = h;
+            Charge(12 * Rows(h));
             do
             {
                 ushort cnt = n;
@@ -372,11 +401,18 @@ public sealed partial class ModeXDriver
                 {
                     ushort ax = (ushort)(MaskWord(si) << cl);
                     si += 2;
-                    foreach (ushort bit in MaskBits)
+                    Charge(5);
+                    for (int slot = 0; slot < 4; slot++)
                     {
-                        if ((ax & bit) != 0) Vram.Write(Page(d), bh);
+                        Charge(5);
+                        if ((ax & MaskBits[slot]) != 0)
+                        {
+                            Vram.Write(Page(d), bh);
+                            Charge(4);
+                        }
                         d++;
                         if (--cnt == 0) { done = true; break; }
+                        if (slot < 3) Charge(3);
                     }
                 }
                 d = (ushort)(d - n);
@@ -393,6 +429,8 @@ public sealed partial class ModeXDriver
     /// <summary>[ORIGINAL] 23CD:373B (vector 30): set one pixel. Leaves the map mask at FFh.</summary>
     public void SetPixel(ushort x, ushort y, ushort color)
     {
+        // [ORIGINAL] 23CD:373B instruction count: 1 (stub 06D9) + 37 (with 23CD:3162)
+        Charge(38);
         ushort di = PageAddr(x, y);
         Vram.MapMask = (byte)(1 << (x & 3));
         Vram.Write(Page(di), (byte)color);
@@ -402,6 +440,8 @@ public sealed partial class ModeXDriver
     /// <summary>[ORIGINAL] 23CD:3764 (vector 34): read one pixel of the draw page.</summary>
     public byte GetPixel(ushort x, ushort y)
     {
+        // [ORIGINAL] 23CD:3764 instruction count: 1 (stub 06DE) + 36 (with 23CD:3162; 23CD:30D1 charged there)
+        Charge(37);
         ushort di = PageAddr(x, y);
         Vram.ReadMap = (byte)(x & 3);
         byte v = Vram.Read(Page(di));

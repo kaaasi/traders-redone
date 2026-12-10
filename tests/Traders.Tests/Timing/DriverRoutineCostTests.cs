@@ -144,4 +144,79 @@ public class DriverRoutineCostTests
             return ($"Text({x},{y},font {font},{text.Length} chars)", 0x05DD, [x, y, 0, DriverHarness.ScratchSeg], () => h.Port.DrawText(x, y, str));
         });
     }
+    // [DIFFERENTIAL] 23CD:35DF – instruction count
+    [GameDataFact]
+    public void Masked_blit_costs_the_instructions_of_the_original()
+    {
+        var h = new DriverHarness(109);
+        Check(h, 8, i =>
+        {
+            h.RandomPage();
+            ushort w = h.Next(4, 96), hh = h.Next(1, 60);
+            ushort sx = h.Next(0, 320 - w), sy = h.Next(0, 256 - hh), mx = h.Next(0, 304 - w), my = h.Next(0, 200 - hh);
+            ushort dx = h.Next(0, 319), dy = h.Next(0, 199);
+            return ($"Masked({sx},{sy},{w},{hh},{dx},{dy},{mx},{my})", 0x06A5, [sx, sy, w, hh, dx, dy, mx, my],
+                () => h.Port.MaskedBlit(sx, sy, w, hh, dx, dy, mx, my));
+        });
+    }
+
+    // [DIFFERENTIAL] 23CD:3CE8 – instruction count
+    [GameDataFact]
+    public void Mask_fill_costs_the_instructions_of_the_original()
+    {
+        var h = new DriverHarness(110);
+        Check(h, 7, i =>
+        {
+            h.RandomPage();
+            ushort w = h.Next(4, 96), hh = h.Next(1, 60);
+            ushort mx = h.Next(0, 304 - w), my = h.Next(0, 200 - hh), dx = h.Next(0, 319), dy = h.Next(0, 199), c = h.Next(0, 255);
+            return ($"MaskFill({mx},{my},{w},{hh},{dx},{dy},{c})", 0x06E3, [mx, my, w, hh, dx, dy, c], () => h.Port.MaskFill(mx, my, w, hh, dx, dy, c));
+        });
+    }
+
+    // [DIFFERENTIAL] 23CD:373B – instruction count
+    // [DIFFERENTIAL] 23CD:3764 – instruction count
+    [GameDataFact]
+    public void Pixels_cost_the_instructions_of_the_original()
+    {
+        var h = new DriverHarness(111);
+        Check(h, 3, i =>
+        {
+            ushort x = h.Next(0, 319), y = h.Next(0, 199), c = h.Next(0, 255);
+            return ($"SetPixel({x},{y})", 0x06D9, [x, y, c], () => h.Port.SetPixel(x, y, c));
+        });
+        Check(h, 2, i =>
+        {
+            ushort x = h.Next(0, 319), y = h.Next(0, 199);
+            return ($"GetPixel({x},{y})", 0x06DE, [x, y], () => h.Port.GetPixel(x, y));
+        });
+    }
+
+    // [DIFFERENTIAL] 23CD:05C3 – instruction count
+    // [DIFFERENTIAL] 23CD:05B6 – instruction count
+    // [DIFFERENTIAL] 23CD:05D0 – instruction count
+    // [DIFFERENTIAL] 23CD:311A – instruction count
+    // [DIFFERENTIAL] 23CD:30E9 – instruction count
+    [GameDataFact]
+    public void State_setters_cost_the_instructions_of_the_original()
+    {
+        var h = new DriverHarness(112);
+        Check(h, 1, i =>
+        {
+            ushort v = (ushort)h.Rng.Next(2);
+            return (i % 3) switch
+            {
+                0 => ("Color", (ushort)0x05C3, [v], () => h.Port.Color = v),
+                1 => ("Font", (ushort)0x05B6, [v], () => h.Port.Font = v),
+                _ => ("Pattern", (ushort)0x05D0, [v], () => h.Port.LinePattern = v),
+            };
+        });
+        Check(h, 2, i =>
+        {
+            ushort seg = h.Rng.Next(2) == 0 ? (ushort)0xA000 : (ushort)0xA400;
+            return i % 2 == 0
+                ? ("Page", (ushort)0x0570, [0, seg], () => h.Port.SetDrawPage(0, seg))
+                : ("Start", (ushort)0x0575, [0, seg], () => h.Port.SetDisplayStart(0, seg));
+        });
+    }
 }
