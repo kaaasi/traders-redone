@@ -311,7 +311,7 @@ Fat Mike läuft in den Wochen 0–2 Warten für Warten wie im RefEmu, auch Bilda
 `1E7E:0004` das Feld (Original 33 Bilder, Port 17). Restdrift Anbau 3 und Endbild 5 ebenfalls Spiellogik (nicht einzeln
 belegt). Der Lauf `roboter` (2500 s) ist in dieser Fortsetzung nicht wiederholt.
 
-### 7.3 Stand nach Fixlauf #429, Fortsetzung 3 (Spiellogik Roboterladen, Kampffeld, Interrupts) – Endstand dieses Fixlaufs
+### 7.3 Stand nach Fixlauf #429, Fortsetzung 3 (Spiellogik Roboterladen, Kampffeld, Interrupts)
 
 Gezählt ist jetzt auch die Spiellogik des Roboterladens (Kern: `1C68`-Ladenschleife mit allen Unterroutinen, KI `16D6:06F6`,
 Steuerung `0E9E:000E`, Ton `21A7:0054`; Szene: die eigenen Befehle der Zeichenroutinen von `1C68`; Blendenschleifen `21FD:0185`,
@@ -341,3 +341,58 @@ Effektmaschine des Ports (`Traders.Audio.Effects.EffectMachine`, `0000:0732`) je
 
 `h2-h6-partie` und der Lauf `roboter` (`vergleich.py ablaeufe`) sind in Fortsetzung 3 nicht wiederholt (Zeit); die Werte aus
 §7.2 gelten für alle Abläufe außer dem Roboterkauf, dessen Spiellogik erst jetzt zählt.
+
+### 7.4 Stand nach Fixlauf #429, Zusatz-Fortsetzung 1 (Interrupts mit der Effektmaschine, A065)
+
+Die Zeitgeber-Interrupts des Modells führen jetzt den Ton-Tick des Hosts aus; ihre Länge ist `27C6:03E4` mit der **gezählten**
+Befehlszahl der Effektmaschine je Tick (`0000:0732`, Differenztest je Tick), und ein Effekt wirkt ab seiner Stelle in der Arbeit
+(Befund [0D73_00D3_rechenzeit.md](../routines/0D73_00D3_rechenzeit.md)). Roboterkauf (Szenario `roboterkauf`, Laden je Woche,
+RefEmu / Port): Woche 0 **475 / 477** (vorher 445), Woche 1 453 / 453, Woche 2 550 / 550 (vorher 547), Woche 3 492 / 492 (vorher
+490). Einzelne Schritte an der Bildgrenze liegen ±1 Bild (eigene Interruptphase des Ports, A066); in keiner Woche ist der Port
+im Laden schneller.
+
+`h2-h6-partie` (Werkzeug und Spalten wie oben; dieser Ablauf enthält keine Roboterphase, Werte wie §7.2):
+
+| Ablauf | Bildwechsel RefEmu / Port | gepaart (gleiches Bild) | Abstände gleich | Bewegungen (Abstände, gleich) | größte Drift in einer Bewegung | Bewegungen mit Drift > 1 | Pausen ≠ (größte) |
+|---|---|---|---|---|---|---|---|
+| Wochenbilanz | 79 / 39 | 37 (37) | 29 von 35 | 4 (21, 18) | 0 | 0 | 3 (+1) |
+| Anbau (Feld) | 328 / 322 | 322 (322) | 289 von 320 | 8 (297, 274) | 3 | 2: 3 (98), 2 (151) | 8 (+2) |
+| Stationen, Rakete, Piraten | 274 / 261 | 260 (260) | 248 von 258 | 9 (213, 207) | 1 | 0 | 4 (+4) |
+| Ernte | 170 / 156 | 156 (156) | 143 von 154 | 10 (132, 125) | 1 | 0 | 4 (+1) |
+| Handel | 1058 / 982 | 882 (590) | 872 von 881 | 17 (740, 740) | 0 | 0 | 9 (+114) |
+| Fat Mike | 166 / 158 | 158 (158) | 153 von 157 | 4 (138, 135) | 0 | 0 | 1 (+1) |
+| Einkauf | 50 / 42 | 42 (42) | 39 von 41 | 2 (16, 16) | 0 | 0 | 2 (+1) |
+| Endprüfung, Endbilder, Rang | 1740 / 1496 | 1496 (1496) | 1441 von 1495 | 14 (1250, 1227) | 5 | 1: 5 (468) | 31 (+140) |
+
+`roboter` (2500 s, Wochen 0–12):
+
+| Ablauf | Bildwechsel RefEmu / Port | gepaart (gleiches Bild) | Abstände gleich | Bewegungen (Abstände, gleich) | größte Drift in einer Bewegung | Bewegungen mit Drift > 1 | Pausen ≠ (größte) |
+|---|---|---|---|---|---|---|---|
+| Wochenbilanz | 447 / 228 | 216 (216) | 171 von 205 | 22 (128, 107) | 0 | 0 | 13 (+1) |
+| Katastrophen | 576 / 543 | 543 (543) | 524 von 541 | 28 (437, 433) | 3 | 2: 3 (8), 3 (8) | 13 (+137) |
+| Anbau (Feld) | 2269 / 2209 | 2209 (2209) | 2071 von 2198 | 44 (2080, 1996) | 3 | 4: 3 (90), 2 (196), 2 (75) | 43 (+2) |
+| Wochenereignisse | 161 / 147 | 147 (147) | 143 von 145 | 14 (98, 96) | 0 | 0 | 0 (+0) |
+| Stationen, Rakete, Piraten | 2110 / 1990 | 1982 (1982) | 1831 von 1971 | 72 (1640, 1531) | 1 | 0 | 31 (+5) |
+| Ernte | 1644 / 1755 | 1567 (1567) | 1493 von 1556 | 54 (1431, 1389) | 3 | 3: 3 (90), 2 (154), 2 (73) | 21 (+1) |
+| Roboterphase (Kauf, Feld) | 5142 / 4915 | 4915 (4915) | 4610 von 4905 | 38 (4839, 4559) | 12 | 14: 12 (293), 11 (215), 10 (215) | 15 (+1) |
+| Roboterkampf | 2606 / 2508 | 2508 (2508) | 2421 von 2508 | 85 (1277, 1242) | 4 | 4: 4 (21), 4 (19), 3 (19) | 52 (+1) |
+| Handel | 10353 / 9626 | 8407 (5691) | 8282 von 8397 | 179 (6865, 6827) | 2 | 5: 2 (113), 2 (113), 2 (113) | 77 (+114) |
+| Zusatzphase | 242 / 235 | 235 (235) | 229 von 234 | 6 (196, 194) | 1 | 0 | 3 (+2) |
+| Fat Mike | 1924 / 1838 | 1837 (1837) | 1776 von 1827 | 50 (1587, 1549) | 1 | 0 | 13 (+136) |
+| Einkauf | 1333 / 1241 | 1241 (1241) | 1216 von 1231 | 34 (949, 949) | 0 | 0 | 15 (+2) |
+| Wettbewerb | 623 / 584 | 584 (584) | 525 von 581 | 25 (501, 463) | 1 | 0 | 18 (+137) |
+
+**Rückstand des Originals in Bewegungen (Drift > 1), Ursache je Ablauf** (Probe `ComputingTimeProbe`/`RetraceCostScenarioProbe`
+mit `CALL_PROBE_LABEL`, Arbeit je Warten RefEmu ohne Interrupts gegen Port):
+
+- **Roboterphase** (Drift 12, vorher 48): Der Laden ist ausgeglichen; die Drift kommt aus dem Roboterkampf danach, der noch im
+  Wochenaufruf 18 läuft (`0535:000A`): je Schritt `12C8:003B` (31 700–37 100 Befehle), `12C8:0539` (bis 33 800), `0535:041F`
+  (1 904 je Roboter), `0535:031E` (2 126–2 388) ungezählt – dort braucht das Original 2 Bilder, der Port 1.
+- **Anbau** (Drift 3): je Schritt `0E9E:037A` (370), `0609:047B` (Cursor, mit dem Zug des Computers `135D:000E` bis 13 500),
+  `0609:064D` (bis 2 900), `0609:1FE0` (128) ungezählt; Bildaufbau (Warten 40) 27 000 Befehle zu wenig.
+- **Ernte** (Drift 3 in `roboter`, 1 in `h2-h6-partie`), **Katastrophen** (3), **Roboterkampf** (4), **Handel** (2 in `roboter`),
+  **Endbilder/Rang** (5): Spiellogik der Phasen (nicht einzeln belegt); die Endmusik ist es nicht (Gegenprobe lokal: Länge der
+  Musik-Interrupts 5 statt 1 394 ändert die Drift nicht).
+
+Gleich schnell (Drift ≤ 1 in beiden Läufen): Wochenbilanz, Stationen, Fat Mike, Einkauf, Wettbewerb, Wochenereignisse,
+Zusatzphase. Offen bleibt A063 (Spiellogik der übrigen Phasen); `Fixes #429` daher noch nicht.
