@@ -85,7 +85,8 @@ Einsprünge von `1777` ✅; der Host spielt die Roboterphase).
   nach verarbeitet (Nachholen im Kern, alte Nummern ohne Wirkung). Ein laufender Bildschirmschritt bekommt je Bild einen `Tick`;
   seine Zufallsziehungen in diesem Bild stehen im Ereignis `Frame` (F3 = A). `[APPROX]`: ein Takt = ein 70-Hz-Bild; die Gleichung
   ist durch die Bild-für-Bild-Differenztests der Schritte und Szenen (`*FrameDifferentialTests`) in allen portierten Phasen
-  bestätigt, eine eigene Messung der Warteschleifen gegen den Bildwechsel steht aus.
+  bestätigt, die Warteschleifen gegen den Bildwechsel sind gemessen (`docs/analyse/DOSBOX-VERGLEICH.md` §3, A059). Bilder, die
+  das Original über einen Rücklauf hinaus rechnet, ergänzt der Host als Rechenzeit ([0D73_00D3_rechenzeit.md](0D73_00D3_rechenzeit.md)).
 - **Befehle:** `Submit(IPlayerCommand)`, übergeben an den laufenden Schritt mit dem nächsten Bild.
 - **Ausstehende Schritte:** Aufrufe ohne Handler blockieren die Maschine (`Blocked`, Ereignis `StepPending`); nichts wird
   übersprungen. Marken sind leer und werden vom Kern selbst durchlaufen (`MarkerPassed`).

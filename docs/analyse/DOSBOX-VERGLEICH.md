@@ -130,7 +130,8 @@ an der Bildgrenze, 70 Hz) und im Port (je Host-Bild), gleiche Zählung wie `bild
 | Wechsel insgesamt (RefEmu–Port, 135 s, dieselbe Partie) | – | 1218 | 1380; 725 gleich in Abstand und Zeilen |
 
 **Ergebnis:** An den festen Wartestellen (Blenden, Warteschleifen, Schreibmaschinentext, Wochenschritte) sind die Abstände
-in Bildern im Port gleich dem RefEmu; der RefEmu gleich DOSBox. Die 6er bei DOSBox (≈ 10 %) und die 6/4-Paare im RefEmu entstehen,
+in Bildern im Port gleich dem RefEmu. Die DOSBox-Aufnahme zeigt dieselben Abstände bis auf +1 Bild an einzelnen Stellen
+(Deutung: langsamere Rechnung, nicht nachgestellt; Review R12 P3-2). Die 6er bei DOSBox (≈ 10 %) und die 6/4-Paare im RefEmu entstehen,
 wenn die Arbeit einer Schleife über einen Rücklauf hinausreicht – das hängt an der Rechengeschwindigkeit (DOSBox mit
 `cycles=fixed 3000` ist etwas langsamer als der RefEmu mit 3 000 000 Befehlen/s: lange Wartestellen beim Start 17/15, 19/16,
 29/24, 866/851 Bilder). **A059 bestätigt:** Ein Tick als 70-Hz-Bild ergibt dieselben Abstände; Klasse E in
@@ -249,3 +250,34 @@ DOSBOX_PROBE_OUT=<p> DOSBOX_PROBE_ONLY=roboter DOSBOX_PROBE_KEYS=30:40,33:3B,36:
 python3 -I tools/dosbox/vergleich.py ablaeufe <p>/refemu-h2-h6-partie-bildwechsel.csv <p>/port-h2-h6-partie-bildwechsel.csv \
   <p>/refemu-roboter-bildwechsel.csv <p>/port-roboter-bildwechsel.csv --folgen 3   # --details N: abweichende Abstände
 ```
+
+### 7.1 Stand nach Fixlauf #429, Fortsetzung 1 (Rechenzeit im Host)
+
+Ursache belegt ([docs/routines/0D73_00D3_rechenzeit.md](../routines/0D73_00D3_rechenzeit.md)): Ein Rücklaufwarten endet
+`1 + ⌊Befehle seit dem vorigen / Bild⌋` Bilder nach dem vorigen (102 269 Warten in drei Läufen, Abweichungen nur an der Grenze).
+Der Host bildet das nach (`ComputingTime`, Standard im Fenster, `--ohne-rechenzeit` schaltet ab); die Befehle zählen bisher die
+Objekte `23CD:06E9/071C`, die Palettenblende `21FD:03EB` mit `2295:00C5` und `23CD:30D1` (je Differenztest gleich dem Original).
+Routinen ohne Zählung tragen nichts bei (A061, Klasse V): Dort ist der Port weiter schneller, nie langsamer.
+
+`h2-h6-partie` nach der Änderung (Werkzeug und Spalten wie oben):
+
+| Ablauf | Bewegungen (Abstände, gleich) | größte Drift in einer Bewegung | Bewegungen mit Drift > 1 |
+|---|---|---|---|
+| Wochenbilanz | 4 (21, 12) | 10 | 2: 10 (7), 5 (4) |
+| Anbau (Feld) | 8 (297, 271) | 4 | 3: 4 (98), 2 (151), 2 (7) |
+| Stationen, Rakete, Piraten | 9 (213, 206) | 2 | 1: 2 (10) |
+| Ernte | 10 (132, 123) | 4 | 2: 4 (40), 3 (19) |
+| Handel | 17 (740, 737) | 3 | 3: 3 (120), 2 (120), 2 (120) |
+| **Fat Mike** | 4 (138, 133) | **4** (vorher 38–40) | 1: 4 (101) |
+| Einkauf | 2 (16, 15) | 1 | 0 |
+| Endprüfung, Endbilder, Rang | 14 (1250, 1222) | 24 | 2: 24 (8), 5 (468) |
+
+`roboter` (2500 s) nach der Änderung: Fat Mike größte Drift 4 (vorher 40; 10 Bewegungen > 1, je an denselben zwei
+Wartestellen), Roboterphase unverändert 48 (Befehlsliste und Steuerung noch ohne Zählung, Schritte an der Grenze), Wochenbilanz
+10, Wettbewerb und Roboterkampf 5, übrige 2–4 wie vorher.
+
+Fat Mike: Die Folge mit 3 statt 2 Bildern je Schritt läuft jetzt Bild für Bild wie im RefEmu (Differenztest
+`ComputingTimeDifferentialTests`, Wochen 0–2). Die Drift 4 stammt aus zwei Wartestellen davor, die der Port noch nicht zählt:
+Bildaufbau über die Befehlsliste (5 statt 2 Bilder) und die Zahlen der Anzeige (2 statt 1). **Offen** (Fortsetzung): Befehlsliste
+`0A96:06A8` mit Blits, Text `23CD:05DD`, Linien `23CD:06BE` (Wochenbilanz), Zahlen `2295:0001`, Spiellogik; Roboterkauf an der
+Grenze (siehe Befund).

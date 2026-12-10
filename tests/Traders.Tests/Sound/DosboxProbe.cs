@@ -54,6 +54,9 @@ public static class DosboxProbe
             new End(double.Parse(Environment.GetEnvironmentVariable("DOSBOX_PROBE_LANG") ?? "1500", CultureInfo.InvariantCulture))],
         // computing time (#429): weeks 0 to 2 of the default game with four computers
         "wochen" => [new Key(30.000, MenuKeys.Enter, 0.102), new End(700)],
+        // and with ROBOT BATTLE (level 3 over F6, F1, RETURN twice as "roboter" in §7 of DOSBOX-VERGLEICH.md): weeks 0 to 3
+        "roboterkauf" => [new Key(30, MenuKeys.F6, 0.102), new Key(33, MenuKeys.F1, 0.102), new Key(36, MenuKeys.Enter, 0.102),
+            new Key(39, MenuKeys.Enter, 0.102), new End(900)],
         "lang" => [new Key(30.000, MenuKeys.Enter, 0.102), new End(double.Parse(Environment.GetEnvironmentVariable("DOSBOX_PROBE_LANG") ?? "1500", CultureInfo.InvariantCulture))],
         _ => throw new ArgumentException(name),
     };

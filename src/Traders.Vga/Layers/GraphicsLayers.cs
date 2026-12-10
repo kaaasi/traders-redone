@@ -81,7 +81,7 @@ public sealed partial class GraphicsLayers
     }
 
     /// <summary>
-    /// [ORIGINAL] 0D73:00F7: the retf of the retrace wait runs after the retrace has begun, so it counts to the work after
+    /// [ORIGINAL] 0D73:00D3: the retf at 00F7 of the retrace wait runs after the retrace has begun, so it counts to the work after
     /// the wait (computing time, <see cref="ModeXDriver.Instructions"/>).
     /// </summary>
     private const int RetraceReturn = 1;

@@ -111,4 +111,24 @@ public class HostArgumentsTests
         Assert.Equal("0.9.0", HostArguments.VersionText);
         Assert.Equal("0.9", HostArguments.ShortVersionText);
     }
+
+    /// <summary>
+    /// #429: the computing time of the original is on unless <c>--ohne-rechenzeit</c> is given, and the program the window host
+    /// runs then has it (<see cref="ProgramHost.Time"/>). Counter-check: option ignored or default false → red.
+    /// </summary>
+    [Theory]
+    [InlineData(new string[0], true)]
+    [InlineData(new[] { "--ohne-rechenzeit" }, false)]
+    [InlineData(new[] { "dos", "--ohne-rechenzeit", "--aspect" }, false)]
+    public void The_computing_time_is_on_unless_switched_off(string[] args, bool on)
+    {
+        Assert.Equal(on, HostArguments.Parse(args).ComputingTime);
+    }
+
+    [GameDataFact]
+    public void The_window_host_runs_the_program_with_the_computing_time()
+    {
+        Assert.NotNull(HostArguments.Parse([]).CreateProgram(TestGameData.DosDir, new RecordedClock([0])).Time);
+        Assert.Null(HostArguments.Parse([HostArguments.WithoutComputingTime]).CreateProgram(TestGameData.DosDir, new RecordedClock([0])).Time);
+    }
 }

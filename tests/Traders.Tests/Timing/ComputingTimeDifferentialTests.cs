@@ -1,0 +1,91 @@
+using Traders.App;
+using Traders.Tests.Sound;
+using Xunit.Abstractions;
+
+namespace Traders.Tests.Timing;
+
+/// <summary>
+/// The time axis of the moving sequences (#429, finding docs/routines/0D73_00D3_rechenzeit.md): the same game in the RefEmu
+/// (3 000 000 instructions per second, FXDRIVER resident, as <see cref="DosboxProbe"/>) and in the port as the window host runs
+/// it (computing time on, <see cref="HostArguments.CreateProgram"/>), driven by <see cref="DosboxProbe"/> (same clock value, the
+/// menu keys after as many menu passes). For every retrace wait 0D73:00D3 of a week call the number of display frames it
+/// takes – 1 + the frames the original computes before it – is equal, retrace by retrace, so every picture of a movement comes
+/// on the same frame relative to the one before. Only a wait whose work loads a file (a load pause, user decision on #426)
+/// may take the port fewer frames.
+/// </summary>
+public class ComputingTimeDifferentialTests(ITestOutputHelper output)
+{
+    private sealed record Wait(string Label, long Frames, bool Load);
+
+    private static (List<Wait> Waits, DosboxProbe.Output Run) Original(string scenario)
+    {
+        var waits = new List<Wait>();
+        var run = DosboxProbe.RefEmu(TestGameData.DosDir, Path.GetTempPath(), scenario, (p, o) =>
+        {
+            var m = p.Machine;
+            long exitFrame = -1;
+            bool load = false;
+            // a load pause: the resource loader brings a picture (186C:0002) or a file (186C:0AB1) in the work before the wait
+            m.AddCodeHook(p.Segment(0x186C), 0x0002, _ => load = true);
+            m.AddCodeHook(p.Segment(0x186C), 0x0AB1, _ => load = true);
+            m.AddCodeHook(p.Segment(0x0D73), 0x00F7, mm =>
+            {
+                long frame = mm.FrameNumber;
+                if (exitFrame >= 0) waits.Add(new Wait(o.Label, frame - exitFrame, load));
+                exitFrame = frame;
+                load = false;
+            });
+        });
+        return (waits, run);
+    }
+
+    private static List<Wait> Port(string scenario, DosboxProbe.Output original)
+    {
+        var waits = new List<Wait>();
+        var gates = original.PassesAtKey.Where(k => DosboxProbe.Scenario(scenario)[k.Key] is DosboxProbe.Key).ToDictionary();
+        DosboxProbe.Port(TestGameData.DosDir, Path.GetTempPath(), scenario, original.Clock, gates, (host, _) =>
+        {
+            var time = host.Time ?? throw new InvalidOperationException("computing time off");
+            time.Waited = frames => waits.Add(new Wait(
+                host.Machine.WeekMachine is { } wm ? $"w{wm.Week}c{wm.NextStep}" : $"p{host.Machine.NextStep}", frames, false));
+        });
+        return waits;
+    }
+
+    private void Compare(string scenario, int call, int weeks, int[] pending)
+    {
+        var (original, run) = Original(scenario);
+        var port = Port(scenario, run);
+        int checkedWeeks = 0;
+        for (int w = 0; w < weeks; w++)
+        {
+            string label = $"w{w}c{call}";
+            var a = original.Where(x => x.Label == label).ToList();
+            var b = port.Where(x => x.Label == label).ToList();
+            if (a.Count == 0) break;
+            output.WriteLine($"{label}: original {a.Count} waits, {a.Sum(x => x.Frames)} frames; port {b.Count} waits, {b.Sum(x => x.Frames)} frames");
+            Assert.True(a.Count == b.Count, $"{label}: {a.Count} waits in the original, {b.Count} in the port");
+            var wrong = new List<string>();
+            for (int i = 0; i < a.Count; i++)
+                if (a[i].Load || pending.Contains(i) ? b[i].Frames > a[i].Frames : a[i].Frames != b[i].Frames)
+                    wrong.Add($"{i}{(a[i].Load ? " (load)" : "")}: {a[i].Frames}/{b[i].Frames}");
+            output.WriteLine($"{label} differing waits (original/port frames): {string.Join(", ", wrong)}");
+            Assert.True(wrong.Count == 0, $"{label}: {wrong.Count} waits differ: {string.Join(", ", wrong.Take(20))}");
+            checkedWeeks++;
+        }
+        Assert.True(checkedWeeks >= 2, $"only {checkedWeeks} weeks of call {call}");
+        // the port is never slower than the original: it charges only instructions the original executes
+    }
+
+    /// <summary>
+    /// Fat Mike in weeks 0 to 2: every wait equal, the moving sequences of #429 (3 frames per step: the objects 23CD:071C and
+    /// 06E9 of the large figure) included. Still shorter in the port (pending, the port charges nothing yet for the command
+    /// list 0A96:06A8 and the numbers of 1F63:01B2): wait 40 (the scene's picture built by the command list, 5 frames in the
+    /// original) and wait 74 (the indicator texts, 2 frames).
+    /// Counter-check (local): the objects charged nothing → red at the first step of the sequence.
+    /// </summary>
+    // [DIFFERENTIAL] 0D73:00D3 – Fat Mike (call 26) on the time axis, weeks 0 to 2
+    // [DIFFERENTIAL] 1F63:000F – its moving sequences
+    [GameDataFact]
+    public void Fat_Mike_takes_the_frames_of_the_original_retrace_by_retrace() => Compare("wochen", 26, 3, pending: [40, 74]);
+}

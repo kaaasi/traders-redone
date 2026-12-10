@@ -14,7 +14,7 @@ namespace Traders.App.Timing;
 public sealed class ComputingTime
 {
     /// <summary>Instructions per second of the reference (RefEmu, <c>MachineOptions.InstructionsPerSecond</c>).</summary>
-    // [ORIGINAL] bezug: the RefEmu's speed, decision of the user on #426 (10.12.2026)
+    // the speed of the RefEmu, the reference fixed by the user on #426 (10.12.2026)
     public const long InstructionsPerSecond = 3_000_000;
 
     /// <summary>Frames a retrace wait takes after <paramref name="instructions"/> of work since the previous one ends.</summary>
