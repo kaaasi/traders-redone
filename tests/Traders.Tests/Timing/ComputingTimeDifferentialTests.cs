@@ -259,12 +259,15 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// 0609:03E0 with 0E9E:037A, 21FD:0245, 0609:047B (with its routines and 21FD:01BA), 064D (without its handlers), 1FE0 and
     /// the waiting computer turn 135D:000E, and the wait loop 21FD:0004 (mode 1) count the original's work. For every wait
     /// that loads nothing the port's work is at most the original's (it charges only what the original executes), and the
-    /// share of waits with exactly the original's work is at least <see cref="PlantingEqualShare"/>. Not counted yet (A063):
-    /// the computer's choice 135D:000E (00AC, 02BD, 04F5, 0A59, 0480, about 11 000–13 000 instructions), the handlers of 064D,
-    /// the field's set-up (wait 40: 0609:1BE5 with 1C83 and 13C5, 0825:06CB, 21FD:026C). Those take a frame less than in the
-    /// original in at most <see cref="PlantingShortWaits"/> waits per week.
+    /// share of waits with exactly the original's work is at least <see cref="PlantingEqualShare"/>. Counted since PR #432
+    /// continuation 1: the computer's choice 135D:000E, the handlers of 064D with their drawing routines. Not counted yet
+    /// (A063): the field's set-up (wait 40: 0609:1BE5 with 1C83 and 13C5, 0825:06CB, 21FD:026C) and the own instructions of the
+    /// status and panel pictures (waits 72–76, under 700 each). Those take a frame less than in the original in at most
+    /// <see cref="PlantingShortWaits"/> waits per week.
     /// </summary>
     // [DIFFERENTIAL] 0609:03E0 – instruction count per frame in the whole game (weeks 0 to 3)
+    // [DIFFERENTIAL] 135D:000E – instruction count per frame in the whole game (computer turns of the planting)
+    // [DIFFERENTIAL] 0609:064D – instruction count per frame in the whole game (with its handlers)
     // [DIFFERENTIAL] 21FD:0004 – instruction count per frame in the whole game (mode 1)
     [GameDataFact]
     public void Planting_counts_the_work_of_the_original()
@@ -297,10 +300,10 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     }
 
     /// <summary>Share of the planting's waits whose work the port counts exactly (rest: A063, see the test).</summary>
-    private const double PlantingEqualShare = 0.94;
+    private const double PlantingEqualShare = 0.99;
 
-    /// <summary>Waits of a week's planting that may take the port a frame less (set-up and the computers' choices, A063).</summary>
-    private const int PlantingShortWaits = 5;
+    /// <summary>Waits of a week's planting that may take the port a frame less (the field's set-up, A063).</summary>
+    private const int PlantingShortWaits = 1;
 
     /// <summary>Instructions the port's lineup may count less in a wait (not yet located, at most one wait per week).</summary>
     private const int LineupSlack = 8;

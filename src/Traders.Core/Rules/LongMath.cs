@@ -18,6 +18,41 @@ internal static class LongMath
         return Int16Math.L((long)a / b);
     }
 
+    /// <summary>
+    /// Instructions of LDIV 0000:4F89 (a / b) from its entry to its return (computing time, #429); b ≠ 0.
+    /// </summary>
+    // [ORIGINAL] 0000:4F89 instruction count: 2 to the body 4FA3, 11 to the divisor's high word test; with it 0 2 for the
+    // dividend's high word, 0 then 3 + 2 (DIV) + 4; else 2 for the low word; 2 for the routine's flags, 2 (dividend negative:
+    // 4 more), 2 (divisor negative: 4 more), 5, the shift-subtract loop 4FEE (32 bits: 7 when the remainder's high word is
+    // below the divisor's, 11 above, 10 equal with the low word below, 13 equal and subtracted), 3 + 2 (negative quotient:
+    // 3 more), 4 for the return
+    public static long DivCost(int a, int b)
+    {
+        if (b == 0) throw new DivideByZeroException();
+        long n = 2 + 11;
+        if ((b >> 16) == 0)
+        {
+            n += 2;
+            if ((a >> 16) == 0) return n + 3 + 2 + 4;
+            n += 2;
+        }
+        n += 2 + 2 + (a < 0 ? 4 : 0) + 2 + (b < 0 ? 4 : 0) + 5;
+        uint dividend = a < 0 ? unchecked((uint)-(long)a) : (uint)a, divisor = b < 0 ? unchecked((uint)-(long)b) : (uint)b;
+        ushort bp = (ushort)(divisor >> 16), bx = (ushort)divisor;
+        uint remainder = 0;
+        for (int i = 0; i < 32; i++)
+        {
+            remainder = (remainder << 1) | (dividend >> 31);
+            dividend <<= 1;
+            ushort di = (ushort)(remainder >> 16), si = (ushort)remainder;
+            if (di < bp) n += 7;
+            else if (di > bp) { n += 11; remainder -= divisor; }
+            else if (si < bx) n += 10;
+            else { n += 13; remainder -= divisor; }
+        }
+        return n + 3 + 2 + ((a < 0) != (b < 0) ? 3 : 0) + 4;
+    }
+
     public static int Mod(int a, int b)
     {
         if (b == 0) throw new DivideByZeroException();

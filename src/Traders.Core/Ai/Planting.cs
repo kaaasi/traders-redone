@@ -521,6 +521,46 @@ public static class PlantingAi
 
     // ---- 135D:0935 – append a candidate (from 0609:0961 in 07D6, mode 3 after buying a field) -----------------------
 
+    /// <summary>Instructions of 135D:0935 for the data segment before the call (computing time, #429).</summary>
+    // [ORIGINAL] 135D:0935 instruction count: 33 to the marked-player test, 5 to the Fat Mike test, 7 to the rocket count test;
+    // on the rocket path 3 + 11 to the quality test (not 3: 2 for a rocket base); else 19 to the yield test (none: 1 + 4),
+    // 2; 12 to the kind test (same: 1), 26 for the append; 4 for the return
+    public static long CommitCandidateCost(Dgroup d)
+    {
+        int p = P(d);
+        sbyte want = unchecked((sbyte)d.U16(Int16Math.U(WantKind + 2 * p)));
+        short lx = unchecked((sbyte)d.U16(Int16Math.U(PickX + 2 * p))), ly = unchecked((sbyte)d.U16(Int16Math.U(PickY + 2 * p)));
+        int cell = Cell(lx, ly);
+        long n = 33;
+        bool rocketPath = d.U8(CurrentPlayer) == d.U8(Marker4580);
+        if (!rocketPath)
+        {
+            n += 5;
+            rocketPath = d.U8(Int16Math.U(FatMike + p)) == 1;
+            if (!rocketPath)
+            {
+                n += 7;
+                rocketPath = d.S8(Int16Math.U(T2EEA + Int16Math.U(p << 2))) < 2;
+            }
+        }
+        sbyte cl;
+        if (rocketPath && (n += 3 + 11) > 0 && d.S8(Int16Math.U(FieldQuality + cell)) != 3)
+        {
+            n += 2;
+            cl = 3;
+        }
+        else
+        {
+            n += 19;
+            short q = d.S8(Int16Math.U(FieldQuality + cell));
+            if (d.S8(Int16Math.U(QualityTable + Int16Math.U(Int16Math.S(((byte)want) * 4) + q))) == 0) return n + 1 + 4;
+            n += 2;
+            cl = want;
+        }
+        n += 12;
+        return n + (d.S8(Int16Math.U(FieldKind + cell)) == cl ? 1 : 26) + 4;
+    }
+
     /// <summary>135D:0935 – decides the crop for the picked field and appends it to the player's candidate list.</summary>
     // [ORIGINAL] 135D:0935
     public static void CommitCandidate(Dgroup d)
@@ -558,6 +598,52 @@ public static class PlantingAi
     }
 
     // ---- 135D:0AB3 – choose the wanted crop kind (from 0609:0746, end of HQ build 069F) -----------------------------
+
+    /// <summary>Instructions of 135D:0AB3 for the data segment before the call (computing time, #429).</summary>
+    // [ORIGINAL] 135D:0AB3 instruction count: 5 + 4 * 5 + 5 * 2 for the sums, 7 to the rows; per row 13 for the test, 7, 12
+    // for the last column test and 1; per field 13 for the test and 1 for the increment, 11 + 0609:10A7 (outside: 1), 12 when
+    // owned, else 11 + 2 + 3 * 21 + 4 * 2; 12 for the last row test, 11, per kind 2 + 6 (higher: 11) + 1, 2, 3 for the return
+    public static long ChooseWantKindCost(Dgroup d)
+    {
+        int p = P(d);
+        Span<sbyte> sums = stackalloc sbyte[4];
+        sums.Clear();
+        long n = 5 + 4 * 5 + 5 * 2 + 7 + 12 + 11 + 2 + 3;
+        short hx = d.S8(Int16Math.U(HqX + p)), hy = d.S8(Int16Math.U(HqY + p));
+        for (short y = Int16Math.S(hy - 1); y <= Int16Math.S(hy + 1); y++)
+        {
+            n += 13 + 7 + 12 + 1;
+            for (short x = Int16Math.S(hx - 1); x <= Int16Math.S(hx + 1); x++)
+            {
+                n += 13 + 1 + 11 + FieldGrid.InsideCost(d, x, y);
+                if (!FieldGrid.Inside(d, x, y))
+                {
+                    n += 1;
+                    continue;
+                }
+                int cell = Cell(x, y);
+                if (d.U8(Int16Math.U(Owner + cell)) != 0xFF)
+                {
+                    n += 12;
+                    continue;
+                }
+                n += 11 + 2 + 3 * 21 + 4 * 2;
+                for (int j = 0; j <= 2; j++)
+                    sums[j] = unchecked((sbyte)(sums[j] + d.S8(Int16Math.U(QualityTable + Int16Math.S(j * 4) + d.S8(Int16Math.U(FieldQuality + cell))))));
+            }
+        }
+        sbyte best = sums[d.S16(Int16Math.U(WantKind + 2 * p)) & 3];
+        for (int j = 0; j <= 2; j++)
+        {
+            n += 2 + 6 + 1;
+            if (sums[j] > best)
+            {
+                n += 11;
+                best = sums[j];
+            }
+        }
+        return n;
+    }
 
     /// <summary>135D:0AB3 – recomputes the wanted kind DS:40F6[p] from the 3x3 field around the HQ (best quality sum).</summary>
     // [ORIGINAL] 135D:0AB3

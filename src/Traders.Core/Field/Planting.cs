@@ -1,3 +1,4 @@
+using Traders.Core.Ai;
 using Traders.Core.Phases;
 using Traders.Core.Sound;
 using Traders.Core.Rules;
@@ -579,7 +580,6 @@ public static class Planting
     /// <summary>The same, charging its own computing time to <paramref name="cost"/> (#429).</summary>
     // [ORIGINAL] 0609:064D instruction count: 7 to the action test, without fire 2 for the return; with fire 10 to the mode
     // test, a mode outside 2..5 then 2, else 2 + 1 for the call of the handler, 1 for the jump and 2 for the return.
-    // [APPROX] The handlers 069F, 07D6, 096A and 0AEF (one call per fire action) are not counted yet (#429 A063).
     public static void Action(Dgroup d, IPlantingHost host, LogicCost? cost)
     {
         int p = P(d);
@@ -591,10 +591,10 @@ public static class Planting
         cost?.Charge(7 + 10 + ((byte)(d.U8(At(Mode + p)) - 2) > 3 ? 2 : 2 + 1 + 1 + 2));
         switch (d.U8(At(Mode + p)))
         {
-            case 2: BuildHq(d, host); break;
-            case 3: FieldAction(d, host); break;
-            case 4: Plant(d, host); break;
-            case 5: TakeFreeField(d, host); break;
+            case 2: BuildHq(d, host, cost); break;
+            case 3: FieldAction(d, host, cost); break;
+            case 4: Plant(d, host, cost); break;
+            case 5: TakeFreeField(d, host, cost); break;
         }
     }
 
@@ -603,22 +603,39 @@ public static class Planting
     /// redrawn, sound (0, 7), mode 3; a computer is told (135D:0AB3).
     /// </summary>
     // [ORIGINAL] 0609:069F
-    public static void BuildHq(Dgroup d, IPlantingHost host)
+    public static void BuildHq(Dgroup d, IPlantingHost host) => BuildHq(d, host, null);
+
+    /// <summary>The same, charging the instructions of the original to <paramref name="c"/> (computing time, #429).</summary>
+    // [ORIGINAL] 0609:069F instruction count: 15 with the call of 074D, not allowed 1 + 2; else 58 with the calls of 10D2, 1C83
+    // and 21A7:0054, for a computer 1 + 135D:0AB3, 2 for the return
+    public static void BuildHq(Dgroup d, IPlantingHost host, LogicCost? c)
     {
         int p = P(d);
         d.Set(DgroupLayout.LoopX, d.U8(At(FieldCursor.CursorX + p)));
         d.Set(DgroupLayout.LoopY, d.U8(At(FieldCursor.CursorY + p)));
-        if (!host.CanPlaceHq(d)) return;
+        if (c is not null) c.Charge(15 + PlantingAiHelpers.CanPlantCost(d) + 2);
+        if (!host.CanPlaceHq(d))
+        {
+            c?.Charge(1);
+            return;
+        }
         p = P(d);
+        c?.Charge(58 + FieldGrid.SetCost(d, d.S8(DgroupLayout.LoopX), d.S8(DgroupLayout.LoopY), (short)p, 4));
         FieldGrid.Set(d, d.S8(DgroupLayout.LoopX), d.S8(DgroupLayout.LoopY), (short)p, 4);
         p = P(d);
         d.Set(At(DgroupLayout.HqX + p), d.U8(At(FieldCursor.CursorX + p)));
         d.Set(At(DgroupLayout.HqY + p), d.U8(At(FieldCursor.CursorY + p)));
+        if (c is not null) c.Charge(FieldPictureCost.Field(d, d.S8(DgroupLayout.LoopX), d.S8(DgroupLayout.LoopY)));
         Emit(host, FieldEventKind.DrawField, d.S8(DgroupLayout.LoopX), d.S8(DgroupLayout.LoopY));
+        if (c is not null) c.ChargeSound(SoundCost.Effect(d));
         Sound(host, 0, 7);
         p = P(d);
         d.Set(At(Mode + p), (byte)3);
-        if (d.U8(At(DgroupLayout.IsComputer + p)) == 1) host.ComputerPlacedHq(d);
+        if (d.U8(At(DgroupLayout.IsComputer + p)) == 1)
+        {
+            if (c is not null) c.Charge(1 + PlantingAi.ChooseWantKindCost(d));
+            host.ComputerPlacedHq(d);
+        }
     }
 
     /// <summary>
@@ -628,44 +645,85 @@ public static class Planting
     /// sound (0, 0Ah), field and neighbours drawn, flag cleared, marker drawn, a computer is told (135D:0935).
     /// </summary>
     // [ORIGINAL] 0609:07D6
-    public static void FieldAction(Dgroup d, IPlantingHost host)
+    public static void FieldAction(Dgroup d, IPlantingHost host) => FieldAction(d, host, null);
+
+    /// <summary>The same, charging the instructions of the original to <paramref name="c"/> (computing time, #429).</summary>
+    // [ORIGINAL] 0609:07D6 instruction count: 23 to the owner test (foreign: 1 more); own: 7 to each HQ coordinate test, on
+    // the HQ 41 with 0EDD, 21A7:0054, 1854 and LDIV 0000:4F89, 1; else 15 to the sale mark test, 7 for its row, 9 with 1C83 for
+    // a mark taken back, 9 with 21A7:0054 and 0C73; foreign: 7 with 100F (none: done), 6 for the owner test, 5 for the purchase
+    // test, 36 with 10D2, 21A7:0054, 1CB1 and 1A97, for a computer 1 + 135D:0935; 4 for the return
+    public static void FieldAction(Dgroup d, IPlantingHost host, LogicCost? c)
     {
         int p = P(d);
         short x = d.S8(At(FieldCursor.CursorX + p)), y = d.S8(At(FieldCursor.CursorY + p));
         int cell = Cell(x, y);
+        c?.Charge(23 + 4);
         if (d.U8(At(FieldGrid.Owner + cell)) == d.U8(FieldGrid.CurrentPlayer))
         {
-            if (d.S8(At(DgroupLayout.HqX + p)) == x && d.S8(At(DgroupLayout.HqY + p)) == y)
+            c?.Charge(7);
+            bool hq = d.S8(At(DgroupLayout.HqX + p)) == x;
+            if (hq)
             {
+                c?.Charge(7);
+                hq = d.S8(At(DgroupLayout.HqY + p)) == y;
+            }
+            if (hq)
+            {
+                if (c is not null) c.Charge(41 + 1 + FieldPictureCost.OutOfTime(d));
                 FieldCursor.OutOfTime(d, host);
+                if (c is not null) c.ChargeSound(SoundCost.Effect(d));
                 Sound(host, 0, 8);
                 p = P(d);
+                if (c is not null) c.Charge(FieldPictureCost.Rank(d));
                 Emit(host, FieldEventKind.DrawRank, Int16Math.S((p << 6) + 0x20), 6);
                 int cash = At(DgroupLayout.Cash + 4 * P(d));
+                if (c is not null) c.Charge(LongMath.DivCost(d.S32(cash), 50));
                 d.Set(cash, d.S32(cash) + LongMath.Div(d.S32(cash), 50));
                 return;
             }
+            c?.Charge(15 + 9);
             d.Set(At(Mode + p), (byte)4);
             d.Set(At(FieldCursor.Selection + P(d)), (sbyte)-1);
             p = P(d);
-            if (d.S8(At(SoldX + p)) == x && d.S8(At(SoldY + p)) == y)
+            bool mark = d.S8(At(SoldX + p)) == x;
+            if (mark)
             {
+                c?.Charge(7);
+                mark = d.S8(At(SoldY + p)) == y;
+            }
+            if (mark)
+            {
+                c?.Charge(9);
                 d.Set(At(SoldX + p), (sbyte)-1);
+                if (c is not null) c.Charge(FieldPictureCost.Field(d, x, y));
                 Emit(host, FieldEventKind.DrawField, x, y);
             }
+            if (c is not null) c.ChargeSound(SoundCost.Effect(d));
             Sound(host, 0, 9);
+            if (c is not null) c.Charge(FieldCursor.SelectionCost(d));
             Emit(host, FieldEventKind.DrawSelection);
             return;
         }
+        if (c is not null) c.Charge(1 + 7 + PlantingAiHelpers.HasOwnNeighbourCost(d, x, y));
         if (!host.HasOwnNeighbour(d, x, y)) return;
+        c?.Charge(6);
         if (d.S8(At(FieldGrid.Owner + cell)) != -1) return;
+        c?.Charge(5);
         if (d.U8(At(Purchase + P(d))) != 1) return;
+        if (c is not null) c.Charge(36 + FieldGrid.SetCost(d, x, y, d.S8(FieldGrid.CurrentPlayer), d.S8(At(FieldGrid.Kind + cell))));
         FieldGrid.Set(d, x, y, d.S8(FieldGrid.CurrentPlayer), d.S8(At(FieldGrid.Kind + cell)));
+        if (c is not null) c.ChargeSound(SoundCost.Effect(d));
         Sound(host, 0, 0x0A);
+        if (c is not null) c.Charge(FieldPictureCost.FieldAndNeighbours(d, x, y));
         Emit(host, FieldEventKind.DrawFieldAndNeighbours, x, y);
         d.Set(At(Purchase + P(d)), (byte)0);
+        c?.Charge(FieldPictureCost.PurchaseUsed);
         Emit(host, FieldEventKind.DrawPurchaseUsed);
-        if (d.U8(At(DgroupLayout.IsComputer + P(d))) == 1) host.ComputerBoughtField(d);
+        if (d.U8(At(DgroupLayout.IsComputer + P(d))) == 1)
+        {
+            if (c is not null) c.Charge(1 + PlantingAi.CommitCandidateCost(d));
+            host.ComputerBoughtField(d);
+        }
     }
 
     /// <summary>
@@ -675,43 +733,81 @@ public static class Planting
     /// when the cost cannot be paid: panel drawn and mode 3.
     /// </summary>
     // [ORIGINAL] 0609:096A
-    public static void Plant(Dgroup d, IPlantingHost host)
+    public static void Plant(Dgroup d, IPlantingHost host) => Plant(d, host, null);
+
+    /// <summary>The same, charging the instructions of the original to <paramref name="c"/> (computing time, #429).</summary>
+    // [ORIGINAL] 0609:096A instruction count: 22 to the test for no kind, then 8 with 21A7:0054; 5 to the test for kind 4, 29
+    // with 1C83, an old mark 6 with 1C83 (none: 1); 5 to the test for kind 3: 7 (no rocket: done), 6 + 8 (terrain 3: done),
+    // 7 + 6; else 9 (ware 3: 1 more), 15 (not enough: done), 14 + 13; 25 with 10D2, 1C83 and 21A7:0054; 5 with 1A03; 5 for
+    // the return
+    public static void Plant(Dgroup d, IPlantingHost host, LogicCost? c)
     {
         int p = P(d);
         short x = d.S8(At(FieldCursor.CursorX + p)), y = d.S8(At(FieldCursor.CursorY + p));
         short kind = d.S8(At(FieldCursor.Selection + p));
-        if (kind == -1) Sound(host, 0, 0x0B);
+        c?.Charge(22 + 5);
+        if (kind == -1)
+        {
+            if (c is not null) c.ChargeSound(8 + SoundCost.Effect(d));
+            Sound(host, 0, 0x0B);
+        }
         else if (kind == 4)
         {
             short oldX = d.S8(At(SoldX + p)), oldY = d.S8(At(SoldY + p));
             d.Set(At(SoldX + p), unchecked((byte)x));
             d.Set(At(SoldY + P(d)), unchecked((byte)y));
+            if (c is not null) c.Charge(5 + 29 + FieldPictureCost.Field(d, x, y));
             Emit(host, FieldEventKind.DrawField, x, y);
-            if (oldX != -1) Emit(host, FieldEventKind.DrawField, oldX, oldY);
+            if (oldX != -1)
+            {
+                if (c is not null) c.Charge(6 + FieldPictureCost.Field(d, oldX, oldY));
+                Emit(host, FieldEventKind.DrawField, oldX, oldY);
+            }
+            else c?.Charge(1);
         }
         else
         {
+            c?.Charge(5 + 5);
             if (kind == 3)
             {
                 int rockets = At(DgroupLayout.Rockets + 2 * p);
-                if (d.S16(rockets) == 0) return;
-                if (d.U8(At(FieldCursor.Terrain + Cell(x, y))) == 3) return;
+                if (d.S16(rockets) == 0)
+                {
+                    c?.Charge(7);
+                    return;
+                }
+                if (d.U8(At(FieldCursor.Terrain + Cell(x, y))) == 3)
+                {
+                    c?.Charge(6 + 8);
+                    return;
+                }
+                c?.Charge(6 + 7 + 6);
                 d.Set(rockets, Int16Math.S(d.S16(rockets) - 1));
             }
             else
             {
                 int ware = Int16Math.S(kind + 1);
+                c?.Charge(9 + (ware == 3 ? 1 : 0));
                 if (ware == 3) ware = 0;
                 int stock = At(Int16Math.S((p << 3) + (ware << 1)) + DgroupLayout.Stock);
                 short cost = d.S8(PlantCost);
-                if (d.S16(stock) < cost) return;
+                if (d.S16(stock) < cost)
+                {
+                    c?.Charge(15);
+                    return;
+                }
+                c?.Charge(14 + 13);
                 d.Set(stock, Int16Math.S(d.S16(stock) - cost));
             }
             p = P(d);
+            c?.Charge(25 + FieldGrid.SetCost(d, x, y, (short)p, d.S8(At(FieldCursor.Selection + p))));
             FieldGrid.Set(d, x, y, (short)p, d.S8(At(FieldCursor.Selection + p)));
+            if (c is not null) c.Charge(FieldPictureCost.Field(d, x, y));
             Emit(host, FieldEventKind.DrawField, x, y);
+            if (c is not null) c.ChargeSound(SoundCost.Effect(d));
             Sound(host, 0, 0x0C);
         }
+        if (c is not null) c.Charge(5 + PanelCost(d));
         Emit(host, FieldEventKind.DrawPanel);
         d.Set(At(Mode + P(d)), (byte)3);
     }
@@ -721,21 +817,42 @@ public static class Planting
     /// field and neighbours drawn, purchase flag cleared) and the player ends; on any other field nothing happens.
     /// </summary>
     // [ORIGINAL] 0609:0AEF
-    public static void TakeFreeField(Dgroup d, IFieldOutput output)
+    public static void TakeFreeField(Dgroup d, IFieldOutput output) => TakeFreeField(d, output, null);
+
+    /// <summary>The same, charging the instructions of the original to <paramref name="c"/> (computing time, #429).</summary>
+    // [ORIGINAL] 0609:0AEF instruction count: 23 to the HQ column test, 7 for its row, on the HQ 2 with 0EDD; else 7 for the
+    // owner test (owned: done), 6 + 31 with 21A7:0054, 10D2, 1CB1 and 0EDD; 4 for the return
+    public static void TakeFreeField(Dgroup d, IFieldOutput output, LogicCost? c)
     {
         int p = P(d);
         short x = d.S8(At(FieldCursor.CursorX + p)), y = d.S8(At(FieldCursor.CursorY + p));
-        if (d.S8(At(DgroupLayout.HqX + p)) == x && d.S8(At(DgroupLayout.HqY + p)) == y)
+        c?.Charge(23 + 4);
+        bool hq = d.S8(At(DgroupLayout.HqX + p)) == x;
+        if (hq)
         {
+            c?.Charge(7);
+            hq = d.S8(At(DgroupLayout.HqY + p)) == y;
+        }
+        if (hq)
+        {
+            if (c is not null) c.Charge(2 + FieldPictureCost.OutOfTime(d));
             FieldCursor.OutOfTime(d, output);
             return;
         }
         int cell = Cell(x, y);
-        if (d.S8(At(FieldGrid.Owner + cell)) != -1) return;
+        if (d.S8(At(FieldGrid.Owner + cell)) != -1)
+        {
+            c?.Charge(7);
+            return;
+        }
+        if (c is not null) c.ChargeSound(6 + 5 + SoundCost.Effect(d));
         Sound(output, 0, 0x0D);
+        if (c is not null) c.Charge(31 - 5 + FieldGrid.SetCost(d, x, y, d.S8(FieldGrid.CurrentPlayer), d.S8(At(FieldGrid.Kind + cell))));
         FieldGrid.Set(d, x, y, d.S8(FieldGrid.CurrentPlayer), d.S8(At(FieldGrid.Kind + cell)));
+        if (c is not null) c.Charge(FieldPictureCost.FieldAndNeighbours(d, x, y));
         Emit(output, FieldEventKind.DrawFieldAndNeighbours, x, y);
         d.Set(At(Purchase + P(d)), (byte)0);
+        if (c is not null) c.Charge(FieldPictureCost.OutOfTime(d));
         FieldCursor.OutOfTime(d, output);
     }
 

@@ -240,7 +240,6 @@ public static class FieldCursor
     // [ORIGINAL] 0609:0BEA instruction count: 7 to the test for kind 3, 7 more for the terrain test (1 to skip); 2 for the test
     // for kind 4, 3 + 0F0D + 4 for the neighbour test (1 to skip); 2 for the lower bound (below: 1), 2 for the upper (above:
     // 1); a new kind 20 with the sound call (and 21A7:0054); 3 for the return.
-    // [APPROX] The game's drawing routine 1854 (rank, in 0EDD) is not counted (#429 A063).
     public static void StepSelection(Dgroup d, short kind, short step, short x, short y, IFieldOutput output, LogicCost? cost)
     {
         kind = Int16Math.S(kind + step);
@@ -373,7 +372,7 @@ public static class FieldCursor
 
     /// <summary>The same, charging its computing time to <paramref name="cost"/> (#429).</summary>
     // [ORIGINAL] 0609:0EA1 instruction count: without time 8, without a limit 10; out of time 17 + 0EDD (21 + 21BA 9 + 21AF:045E
-    // 9; the rank's drawing 1854 not counted, A063); else 20 + 1B72
+    // 9 + 1854); else 20 + 1B72
     public static bool UseTime(Dgroup d, IFieldOutput output, LogicCost? cost)
     {
         if (d.U8(NoTime) == 1)
@@ -388,7 +387,7 @@ public static class FieldCursor
         }
         if (d.S16(At(TimeLeft + 2 * P(d))) == 0)
         {
-            cost?.Charge(17 + 21 + 9 + 9);
+            cost?.Charge(17 + FieldPictureCost.OutOfTime(d));
             OutOfTime(d, output);
             return false;
         }

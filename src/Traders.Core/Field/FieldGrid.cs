@@ -68,6 +68,18 @@ public static class FieldGrid
         d.Set(Int16Math.U(Kind + cell), unchecked((byte)kind));
     }
 
+    /// <summary>Instructions of 0609:10D2(x, y, owner, kind) for the data segment before the call (computing time, #429).</summary>
+    // [ORIGINAL] 0609:10D2 instruction count: 23 to the old owner test; free 2, else 3 and for a kind 0..3 2 + 4 (a kind above
+    // 3: 2); 2 to the new owner test; free 2, else 4 and for a kind 0..3 2 + 5 (above 3: 2); 18 for the stores and the return
+    public static long SetCost(Dgroup d, short x, short y, short owner, short kind)
+    {
+        int cell = Cell(x, y);
+        short oldOwner = d.S8(Int16Math.U(Owner + cell)), oldKind = d.S8(Int16Math.U(Kind + cell));
+        long n = 23 + (oldOwner == -1 ? 2 : 3 + (oldKind < 0 ? 0 : 2 + (oldKind > 3 ? 0 : 4))) + 2;
+        n += owner == -1 ? 2 : 4 + (kind < 0 ? 0 : 2 + (kind > 3 ? 0 : 5));
+        return n + 18;
+    }
+
     // inc/dec byte [offset] with the 16-bit wrap of the effective address.
     private static void Add(Dgroup d, int offset, int delta)
     {
