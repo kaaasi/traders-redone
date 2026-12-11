@@ -21,7 +21,7 @@ internal static class LongMath
     /// <summary>
     /// Instructions of LDIV 0000:4F89 (a / b) from its entry to its return (computing time, #429); b ≠ 0.
     /// </summary>
-    // [ORIGINAL] 0000:4F89 instruction count: 2 to the body 4FA3, 11 to the divisor's high word test; with it 0 2 for the
+    // [ORIGINAL] 0609:07D6 instruction count of its call of LDIV 0000:4F89 (body 0000:4FA3, shared with LUMOD of 21FD:01BA): 2 to the body 4FA3, 11 to the divisor's high word test; with it 0 2 for the
     // dividend's high word, 0 then 3 + 2 (DIV) + 4; else 2 for the low word; 2 for the routine's flags, 2 (dividend negative:
     // 4 more), 2 (divisor negative: 4 more), 5, the shift-subtract loop 4FEE (32 bits: 7 when the remainder's high word is
     // below the divisor's, 11 above, 10 equal with the low word below, 13 equal and subtracted), 3 + 2 (negative quotient:
