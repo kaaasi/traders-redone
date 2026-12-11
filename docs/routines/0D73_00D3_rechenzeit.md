@@ -211,7 +211,10 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
 - `ComputingTimeDifferentialTests.Report_wait_loop_takes_the_frames…` (A080): Wochenbilanz (Aufruf 3, Szenario `wochen`,
   Wochen 0–2) ab dem Warten nach dem Eintritt in `21FD:0004` jedes Warten mit der Bildzahl des Originals (je 352 Warten); davor
   (Rangliste, Bildaufbau, Wischblende) ist die Logik der Bilanz noch nicht gezählt (A063, Warten 2/3/10/11 weichen ab).
-  `Fat_Mike_takes_the_frames…` (Anzeiger in den Angeboten) bleibt mit gezählter Warteschleife grün. Gegenprobe nicht ausgeführt.
+  `Fat_Mike_takes_the_frames…` (Anzeiger in den Angeboten) bleibt mit gezählter Warteschleife grün. Gegenprobe (Fortsetzung 3):
+  ohne Zählung der Warteschleife (Zähler `null` in `ReportStep`) blieben die Bilder gleich; der Test vergleicht darum jetzt auch
+  die Arbeit je Warten (bis 16 Befehle Verschiebung zwischen Nachbarwarten, Summe ebenso) – ohne Zählung rot (306 Warten, z. B.
+  980/426).
 - `ComputingTimeDifferentialTests.Robot_purchase_counts…` (Zusatz-Fortsetzung 1, Bildgrenze bis Fortsetzung 2): Laden je Woche im Port mindestens so viele
   Bilder wie im Original und höchstens 2 mehr (Wochen 0–3: 477/475, 453/453, 550/550, 492/492); einzelne Schritte an der Grenze
   ±1 (Interruptphase). Seit Zusatz-Fortsetzung 2 darf eine Woche 1 Bild weniger haben (`ShopShort`, A066): Mit der gezählten

@@ -473,3 +473,48 @@ Port:
 
 Alle Wochen innerhalb der Spanne ±1; die feste Toleranz `ShopSlack`/`ShopShort` entfällt. Die Bewegungen mit Drift > 1 im
 Ablaufvergleich (§7.5) bleiben als Folge der Phase bestehen; sie sind durch die Entscheidung gedeckt.
+
+### 7.9 Spur `rechenzeit-rest`, Endstand (PR #432 Fortsetzung 3, Teil 4)
+
+Gezählt ist jetzt auch der Kopf des Roboterkampfs (`0EDE:0009` bis zum ersten Durchlauf, Befund
+[0D73_00D3_rechenzeit.md](../routines/0D73_00D3_rechenzeit.md)). Maßstab (Nutzer 11.12.2026): Bewegungen gegen den RefEmu
+±2 Bilder; wo das Original selbst mit der Interruptphase schwankt, dessen Spanne ±1 (Aufstellung, §7.8). Lauf wie §7
+(`vergleich.py ablaeufe … --folgen 3`), Stand Head dieser Fortsetzung:
+
+`h2-h6-partie`:
+
+| Ablauf | Bildwechsel RefEmu / Port | gepaart (gleiches Bild) | Abstände gleich | Bewegungen (Abstände, gleich) | größte Drift in einer Bewegung | Bewegungen mit Drift > 1 | Pausen ≠ (größte) |
+|---|---|---|---|---|---|---|---|
+| Wochenbilanz | 79 / 39 | 37 (37) | 29 von 35 | 4 (21, 18) | 0 | 0 | 3 (+1) |
+| Anbau (Feld) | 328 / 322 | 322 (322) | 291 von 320 | 8 (297, 274) | 1 | 0 | 6 (+1) |
+| Stationen, Rakete, Piraten | 274 / 261 | 260 (260) | 248 von 258 | 9 (213, 207) | 1 | 0 | 4 (+4) |
+| Ernte | 170 / 156 | 156 (156) | 143 von 154 | 10 (132, 125) | 1 | 0 | 4 (+1) |
+| Handel | 1058 / 982 | 882 (590) | 872 von 881 | 17 (740, 740) | 0 | 0 | 9 (+114) |
+| Fat Mike | 166 / 158 | 158 (158) | 153 von 157 | 4 (138, 135) | 0 | 0 | 1 (+1) |
+| Einkauf | 50 / 42 | 42 (42) | 39 von 41 | 2 (16, 16) | 0 | 0 | 2 (+1) |
+| Endprüfung, Endbilder, Rang | 1740 / 1496 | 1496 (1496) | 1441 von 1495 | 14 (1250, 1227) | 5 | 1: 5 (468) | 31 (+140) |
+
+`roboter` (2500 s, Wochen 0–12):
+
+| Ablauf | Bildwechsel RefEmu / Port | gepaart (gleiches Bild) | Abstände gleich | Bewegungen (Abstände, gleich) | größte Drift in einer Bewegung | Bewegungen mit Drift > 1 | Pausen ≠ (größte) |
+|---|---|---|---|---|---|---|---|
+| Wochenbilanz | 447 / 228 | 216 (216) | 171 von 205 | 22 (128, 107) | 0 | 0 | 13 (+1) |
+| Katastrophen | 576 / 543 | 543 (543) | 524 von 541 | 28 (437, 433) | 3 | 2: 3 (8), 3 (8) | 13 (+137) |
+| Anbau (Feld) | 2269 / 2209 | 2209 (2209) | 2082 von 2198 | 44 (2080, 2002) | 1 | 0 | 38 (+1) |
+| Wochenereignisse | 161 / 147 | 147 (147) | 143 von 145 | 14 (98, 96) | 0 | 0 | 0 (+0) |
+| Stationen, Rakete, Piraten | 2110 / 1990 | 1982 (1982) | 1831 von 1971 | 72 (1640, 1531) | 1 | 0 | 31 (+5) |
+| Ernte | 1644 / 1755 | 1567 (1567) | 1493 von 1556 | 54 (1431, 1389) | 3 | 3: 3 (90), 2 (154), 2 (73) | 21 (+1) |
+| Roboterphase (Kauf, Feld) | 5142 / 4915 | 4915 (4915) | 4618 von 4905 | 38 (4839, 4566) | 5 | 5: 5 (343), 3 (395), 3 (293) | 14 (+1) |
+| Roboterkampf | 2606 / 2508 | 2508 (2508) | 2437 von 2508 | 85 (1277, 1255) | 0 (vorher 4) | 0 | 49 (+1) |
+| Handel | 10353 / 9626 | 8407 (5691) | 8282 von 8397 | 179 (6865, 6827) | 2 | 5: 2 (113), 2 (113), 2 (113) | 77 (+114) |
+| Zusatzphase | 242 / 235 | 235 (235) | 229 von 234 | 6 (196, 194) | 1 | 0 | 3 (+2) |
+| Fat Mike | 1924 / 1838 | 1837 (1837) | 1776 von 1827 | 50 (1587, 1549) | 1 | 0 | 13 (+136) |
+| Einkauf | 1333 / 1241 | 1241 (1241) | 1216 von 1231 | 34 (949, 949) | 0 | 0 | 15 (+2) |
+| Wettbewerb | 623 / 584 | 584 (584) | 525 von 581 | 25 (501, 463) | 1 | 0 | 18 (+137) |
+
+**Gegen §7.4:** Anbau Drift 3 → 1 (Teil 2), Roboterkampf 4 → 0 (Kopf gezählt: die vier Panel-Warten sind wie im Original 2
+Bilder), Roboterphase 12 → 5 (Aufstellung gezählt, Rest Interruptphase – durch die Spanne §7.8 gedeckt).
+
+**Über ±2 bleiben** (Folgespur, A063): Ernte 3 (`roboter`), Katastrophen 3 (`roboter`), Endprüfung/Endbilder/Rang 5
+(`h2-h6-partie`, eine Folge von 468 Abständen). Ihre Spiellogik ist noch nicht gezählt, ebenso Handel (Drift 2, im Maß) und die
+Wochenbilanz vor ihrer Warteschleife (Drift 0, aber Bildaufbau und Wischblende je Warten ungleich, Restliste A063).

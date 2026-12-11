@@ -196,8 +196,11 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
 
     /// <summary>
     /// The week report (call 3) from its wait loop 21FD:0004 in mode 2 on (with the marks 0825:0686) in weeks 0 to 2 of the
-    /// scenario wochen: every wait takes the original's frames (#429 A080, PR #432). The indicator 1F63:113E (mode 4) runs in
-    /// the offers of Fat Mike (<see cref="Fat_Mike_takes_the_frames_of_the_original_retrace_by_retrace"/>).
+    /// scenario wochen: every wait takes the original's frames and has its work (up to <see cref="PollShift"/> instructions
+    /// between neighbouring waits) (#429 A080, PR #432). The indicator 1F63:113E (mode 4) runs in the offers of Fat Mike
+    /// (<see cref="Fat_Mike_takes_the_frames_of_the_original_retrace_by_retrace"/>). Counter-check (local, PR #432
+    /// continuation 3): without the wait loop's count (cost null in ReportStep) the frames stay equal – hence the work check –,
+    /// and the work check fails.
     /// </summary>
     // [DIFFERENTIAL] 21FD:0004 – instruction count per frame in the whole game (mode 2)
     [GameDataFact]
@@ -208,7 +211,28 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         var port = Port("wochen", run);
         // the report's own logic before its wait loop (ranking, screen, wipe) is not counted yet (A063): from the loop on
         Compare(original, port, 3, 3, label => loops.First(l => l.Label == label).Wait + 1);
+        // the frames alone do not show the loop's work (a mark costs 37 instructions): the counted work of every wait as well,
+        // up to a few instructions that move between neighbouring waits (the poll of 0D73:00D3 at the wait's end, sum kept)
+        for (int w = 0; w < 3; w++)
+        {
+            string label = $"w{w}c3";
+            var a = original.Where(x => x.Label == label).ToList();
+            var b = port.Where(x => x.Label == label).ToList();
+            var wrong = new List<string>();
+            long sum = 0;
+            for (int i = loops.First(l => l.Label == label).Wait + 1; i < a.Count; i++)
+            {
+                long diff = a[i].OwnWork - b[i].Work;
+                sum += diff;
+                if (Math.Abs(diff) > PollShift || Math.Abs(sum) > PollShift) wrong.Add($"{i}: {a[i].OwnWork}/{b[i].Work}");
+            }
+            output.WriteLine($"{label} waits with other work (original/port): {string.Join(", ", wrong.Take(20))}");
+            Assert.True(wrong.Count == 0, $"{label}: {wrong.Count} waits of the wait loop differ in their work: {string.Join(", ", wrong.Take(20))}");
+        }
     }
+
+    /// <summary>Instructions that may move between neighbouring waits of the report's wait loop (RefEmu: 4 to 13).</summary>
+    private const long PollShift = 16;
 
     /// <summary>
     /// The robot purchase (call 18) of the scenario roboterkauf in weeks 0 to 3 (FXDRIVER, the window host's computing time):
