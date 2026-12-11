@@ -79,6 +79,9 @@ public interface IFatMikeHost
     /// <summary>The segment's own drawing requests.</summary>
     void Emit(FatMikeEvent e);
 
+    /// <summary>Receiver of the computing time of the wait loop and the indicator 1F63:113E (#429 A080); null charges nothing.</summary>
+    Phases.LogicCost? Cost => null;
+
     /// <summary>0E9E:037A – reads the controls and writes the actions DS:3308 (ControlReader.ReadActions).</summary>
     void ReadControls(Dgroup d);
 

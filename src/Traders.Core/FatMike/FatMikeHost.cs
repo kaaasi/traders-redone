@@ -20,7 +20,7 @@ namespace Traders.Core.FatMike;
 /// The field's host for the contest's second field round 0609:0080 (<see cref="ContestFieldHost"/>); only the contest needs it.
 /// </param>
 public sealed class FatMikeHost(Action<FieldEvent> field, Action<FatMikeEvent> fatMike, Func<ushort, ushort, byte[]> farString,
-    IControlDevices? devices = null, IPlantingHost? secondRound = null) : IContestHost
+    IControlDevices? devices = null, IPlantingHost? secondRound = null, Phases.LogicCost? cost = null) : IContestHost
 {
     private readonly IControlDevices _devices = devices ?? KeyboardOnlyDevices.Instance;
 
@@ -32,6 +32,8 @@ public sealed class FatMikeHost(Action<FieldEvent> field, Action<FatMikeEvent> f
     public void Emit(FieldEvent e) => field(e);
 
     public void Emit(FatMikeEvent e) => fatMike(e);
+
+    public Phases.LogicCost? Cost => cost;
 
     // 0E9E:037A – ControlReader.ReadActions
     public void ReadControls(Dgroup d) => ControlReader.ReadActions(d, _devices);
@@ -49,7 +51,7 @@ public sealed class FatMikeHost(Action<FieldEvent> field, Action<FatMikeEvent> f
     // 21FD:0004 – Week.WaitLoop (lane bilanz), called from 1F63:08D1 with mode 0 and from 1F63:0C67 with mode 4
     public IEnumerable<FieldWait> WaitLoop(Dgroup d, OriginalRandom random, short mode)
     {
-        var loop = new WaitLoop(d, random, _devices, mode);
+        var loop = new WaitLoop(d, random, _devices, mode) { Cost = cost };
         foreach (var w in loop.Run())
         {
             Play(loop.DrainEvents());

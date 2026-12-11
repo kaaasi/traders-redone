@@ -1,6 +1,7 @@
 using Traders.Core;
 using Traders.Core.Field;
 using Traders.Core.State;
+using Traders.Core.Phases;
 using Traders.RefEmu;
 using Traders.Tests.Input;
 using C = Traders.Core.Field.FieldCursor;
@@ -147,12 +148,43 @@ public class PlantingDifferentialTests
         public int ControlReads { get; private set; }
         public void ComputerTurn(Dgroup d, short x, short y) => Calls.Add($"ComputerTurn({x}, {y})");
         // DrawBorder carries the random(1) results after the four arguments of 13C5; the call itself has four
-        public void Emit(FieldEvent e) =>
+        public void Emit(FieldEvent e)
+        {
             Calls.Add((e.Kind == FieldEventKind.DrawBorder ? e with { Args = e.Args[..4] } : e).ToString());
+            if (D is not { } d) return;
+            Drawn += e.Kind switch
+            {
+                FieldEventKind.DrawSelection => C.SelectionCost(d),
+                FieldEventKind.DrawPanel => P.PanelCost(d),
+                FieldEventKind.DrawField => FieldPictureCost.Field(d, e.Args[0], e.Args[1]),
+                FieldEventKind.DrawFieldAndNeighbours => FieldPictureCost.FieldAndNeighbours(d, e.Args[0], e.Args[1]),
+                FieldEventKind.DrawRank => FieldPictureCost.Rank(d),
+                FieldEventKind.DrawPurchaseUsed => FieldPictureCost.PurchaseUsed,
+                _ => 0,
+            };
+        }
+
+        /// <summary>The port's data segment, to note the own instructions of the stubbed 0C73 and 1A03 (<see cref="Drawn"/>).</summary>
+        public Dgroup? D { get; init; }
+
+        /// <summary>
+        /// Instructions the port charged for the calls the harness replaces by retf: the drawing routines (own instructions) and
+        /// 135D:0AB3/0935.
+        /// </summary>
+        public long Drawn { get; private set; }
         public bool CanPlaceHq(Dgroup d) => h.Helper(d, 0x074D) != 0;
         public bool HasOwnNeighbour(Dgroup d, short x, short y) => h.Helper(d, 0x100F, (ushort)x, (ushort)y) == 1;
-        public void ComputerPlacedHq(Dgroup d) => Calls.Add("ComputerPlacedHq()");
-        public void ComputerBoughtField(Dgroup d) => Calls.Add("ComputerBoughtField()");
+        public void ComputerPlacedHq(Dgroup d)
+        {
+            Calls.Add("ComputerPlacedHq()");
+            if (D is not null) Drawn += Traders.Core.Ai.PlantingAi.ChooseWantKindCost(d);
+        }
+
+        public void ComputerBoughtField(Dgroup d)
+        {
+            Calls.Add("ComputerBoughtField()");
+            if (D is not null) Drawn += Traders.Core.Ai.PlantingAi.CommitCandidateCost(d);
+        }
 
         public void ReadControls(Dgroup d)
         {
@@ -313,6 +345,285 @@ public class PlantingDifferentialTests
         foreach (var name in new[] { "DrawField", "DrawFieldAndNeighbours", "DrawPanel", "DrawPurchaseUsed", "DrawSelection",
                      "DrawRank", "Sound", "ComputerPlacedHq", "ComputerBoughtField" })
             Assert.Contains(name, seen);
+    }
+
+    /// <summary>
+    /// Instructions of a far call of the harness's RefEmu from its entry to its return, without the replaced calls (each a
+    /// retf) and hardware interrupts (#429); calibrated on the replaced 21FD:0245 (one retf).
+    /// </summary>
+    private static long CountWithoutStubs(Harness h, ushort offset)
+    {
+        var p = h.Program;
+        var m = p.Machine;
+        m.Out8(0x21, 0xFF);
+        long Raw(ushort s, ushort o)
+        {
+            long i = m.Cpu.InstructionCount, q = m.InterruptInstructions;
+            p.Call(s, o);
+            return m.Cpu.InstructionCount - i - (m.InterruptInstructions - q);
+        }
+        long overhead = Raw(0x21FD, 0x0245) - 1;
+        h.Calls.Clear();
+        long n = Raw(Seg, offset) - overhead;
+        return n - h.Calls.Count(c => Stubs.Concat(FireHandlers).Any(s => c.StartsWith(s.Name + "(")));
+    }
+
+    // [DIFFERENTIAL] 0609:0C73 – own instruction count (with 18E5, 193C, 1978, 0D02, 1912, 0DF9; list entries of 0A96 as retf)
+    // [DIFFERENTIAL] 0609:1A03 – own instruction count (with 1A61)
+    // [DIFFERENTIAL] 0609:1C83 – own instruction count (with 1540, 1CF4, 1E6B, 10A7)
+    // [DIFFERENTIAL] 0609:1CB1 – own instruction count
+    // [DIFFERENTIAL] 0609:1854 – own instruction count (with 1879, 1A61)
+    // [DIFFERENTIAL] 0609:1A97 – own instruction count
+    [GameDataFact]
+    public void Field_pictures_cost_the_own_instructions_of_the_original()
+    {
+        var p = OriginalProgram.LoadOnly(TestGameData.DosDir);
+        var initial = p.DataSegment();
+        int stubs = 0;
+        foreach (ushort off in new ushort[] { 0x0030, 0x0311, 0x0433, 0x04D7, 0x0525, 0x05FB, 0x0686, 0x013B })
+        {
+            p.Machine.AddCodeHook(p.Segment(0x0A96), off, _ => stubs++);
+            p.Machine.Mem.Write8(p.Segment(0x0A96), off, 0xCB);
+        }
+        var r = new Random(0x0C73);
+        var kinds = new HashSet<int>();
+        for (int n = 0; n < 2000; n++)
+        {
+            p.Machine.Mem.WriteBlock(Traders.RefEmu.Cpu.Memory.Linear(p.Dgroup, 0), initial);
+            int player = r.Next(4);
+            p.WriteByte(0x37AA, (byte)player);
+            int kind = r.Next(-1, 5);
+            kinds.Add(kind);
+            p.WriteByte((ushort)(C.Selection + player), unchecked((byte)kind));
+            p.WriteByte((ushort)(P.Purchase + player), (byte)r.Next(3));
+            p.WriteWord((ushort)(0x4BAC + 2 * player), (ushort)(r.Next(4) == 0 ? r.Next(-3, 3) : r.Next(0, 12)));
+            p.WriteByte(0x2F26, (byte)(r.Next(3) == 0 ? r.Next(1, 40) : 10));
+            p.WriteByte(0x48A2, (byte)r.Next(0, 60));
+            for (int i = 0; i < 4; i++)
+            {
+                p.WriteWord((ushort)(0x3CF4 + 8 * player + 2 * i), (ushort)(r.Next(3) == 0 ? r.Next(-50, 900) : r.Next(0, 300)));
+                p.WriteByte((ushort)(0x2EE7 + 4 * player + i), (byte)r.Next(0, 12));
+            }
+            var d = new Dgroup(p.DataSegment());
+            stubs = 0;
+            long original = Traders.Tests.Timing.LogicCostTests.Count(p, 0x0609, 0x0C73, []) - stubs;
+            Assert.True(original == C.SelectionCost(d), $"0C73 case {n} kind {kind}: original {original}, port {C.SelectionCost(d)}");
+            stubs = 0;
+            original = Traders.Tests.Timing.LogicCostTests.Count(p, 0x0609, 0x1A03, []) - stubs;
+            Assert.True(original == P.PanelCost(d), $"1A03 case {n}: original {original}, port {P.PanelCost(d)}");
+
+            // the field pictures 1C83/1CB1 and the rank 1854
+            int columns = r.Next(10) == 0 ? r.Next(0, 10) : r.Next(4, 10), rows = r.Next(10) == 0 ? r.Next(0, 7) : r.Next(3, 7);
+            p.WriteWord(F.Columns, (ushort)columns);
+            p.WriteWord(F.Rows, (ushort)rows);
+            for (int c = 0; c < 9 * 6; c++)
+            {
+                p.WriteByte((ushort)(F.Owner + c), unchecked((byte)r.Next(-1, 4)));
+                p.WriteByte((ushort)(F.Kind + c), unchecked((byte)new[] { -2, 0, 1, 2, 3, 4 }[r.Next(6)]));
+                p.WriteByte((ushort)(C.Terrain + c), (byte)r.Next(0, 4));
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                p.WriteByte((ushort)(P.SoldX + i), unchecked((byte)(r.Next(2) == 0 ? -1 : r.Next(0, 9))));
+                p.WriteByte((ushort)(P.SoldY + i), (byte)r.Next(0, 6));
+                p.WriteByte((ushort)(0x3D42 + i), (byte)(r.Next(3) == 0 ? 0 : r.Next(1, 5)));
+            }
+            short x = (short)r.Next(-2, 11), y = (short)r.Next(-2, 8);
+            d = new Dgroup(p.DataSegment());
+            stubs = 0;
+            if (FieldGrid.Inside(d, x, y))
+            {
+                stubs = 0;
+                long t = Traders.Tests.Timing.LogicCostTests.Count(p, 0x0609, 0x1540, [(ushort)x, (ushort)y]) - stubs;
+                Assert.True(t == FieldPictureCost.Tile(d, x, y), $"1540({x},{y}) case {n}: original {t}, port {FieldPictureCost.Tile(d, x, y)} terrain {d.S8(C.Terrain + x * 6 + y)} kind {d.S8(F.Kind + x * 6 + y)}");
+                stubs = 0;
+                t = Traders.Tests.Timing.LogicCostTests.Count(p, 0x0609, 0x1CF4, [(ushort)x, (ushort)y]) - stubs;
+                Assert.True(t == FieldPictureCost.Border(d, x, y), $"1CF4({x},{y}) case {n}: original {t}, port {FieldPictureCost.Border(d, x, y)}");
+            }
+            stubs = 0;
+            original = Traders.Tests.Timing.LogicCostTests.Count(p, 0x0609, 0x1C83, [(ushort)x, (ushort)y]) - stubs;
+            Assert.True(original == FieldPictureCost.Field(d, x, y), $"1C83({x},{y}) case {n}: original {original}, port {FieldPictureCost.Field(d, x, y)}");
+            stubs = 0;
+            original = Traders.Tests.Timing.LogicCostTests.Count(p, 0x0609, 0x1CB1, [(ushort)x, (ushort)y]) - stubs;
+            Assert.True(original == FieldPictureCost.FieldAndNeighbours(d, x, y), $"1CB1({x},{y}) case {n}");
+            stubs = 0;
+            original = Traders.Tests.Timing.LogicCostTests.Count(p, 0x0609, 0x1854, [(ushort)r.Next(0, 300), 6]) - stubs;
+            Assert.True(original == FieldPictureCost.Rank(d), $"1854 case {n}: original {original}, port {FieldPictureCost.Rank(d)}");
+            stubs = 0;
+            original = Traders.Tests.Timing.LogicCostTests.Count(p, 0x0609, 0x1A97, []) - stubs;
+            Assert.Equal(FieldPictureCost.PurchaseUsed, original);
+        }
+        Assert.Equal(6, kinds.Count);
+    }
+
+    // [DIFFERENTIAL] 0825:06CB – instruction count (with 0813, 086F, 088D, 08EB with LXMUL 0000:4F4E and LDIV 0000:4F89, 096D)
+    // [DIFFERENTIAL] 0609:0160 – instruction count
+    // [DIFFERENTIAL] 0609:032A – instruction count (second round with 1FCC)
+    // [DIFFERENTIAL] 0609:11E7 – instruction count (with 21FD:02C9)
+    // [DIFFERENTIAL] 21FD:026C – instruction count
+    // [DIFFERENTIAL] 0609:1AC0 – own instruction count
+    // [DIFFERENTIAL] 0609:1BE5 – own instruction count (with 1ED9, 1256, 1F04, 13C5 with 21FD:01BA, 1C83)
+    [GameDataFact]
+    public void Set_up_routines_cost_the_instructions_of_the_original()
+    {
+        var p = OriginalProgram.LoadOnly(TestGameData.DosDir);
+        var initial = p.DataSegment();
+        int stubs = 0;
+        foreach (ushort off in new ushort[] { 0x0030, 0x0267, 0x0311, 0x0433, 0x0686, 0x013B, 0x001B, 0x06A8, 0x0C3F })
+        {
+            p.Machine.AddCodeHook(p.Segment(0x0A96), off, _ => stubs++);
+            p.Machine.Mem.Write8(p.Segment(0x0A96), off, 0xCB);
+        }
+        var r = new Random(0x06CB);
+        var receiver = new Recorder(new Harness());
+        long Run(ushort seg, ushort off, params ushort[] args)
+        {
+            stubs = 0;
+            return Traders.Tests.Timing.LogicCostTests.Count(p, seg, off, args) - stubs;
+        }
+        for (int n = 0; n < 1500; n++)
+        {
+            p.Machine.Mem.WriteBlock(Traders.RefEmu.Cpu.Memory.Linear(p.Dgroup, 0), initial);
+            void B(int o, int v) => p.WriteByte((ushort)o, unchecked((byte)v));
+            void W(int o, int v) => p.WriteWord((ushort)o, unchecked((ushort)v));
+            int columns = r.Next(4, 10), rows = r.Next(3, 7);
+            W(F.Columns, columns);
+            W(F.Rows, rows);
+            W(MenuOriginX, r.Next(0, 80));
+            W(MenuOriginY, r.Next(50, 80));
+            B(L.GemTrading, r.Next(2));
+            B(L.OilConsumption, r.Next(2));
+            B(L.Weather, r.Next(0, 6));
+            B(P.NoTime, r.Next(2));
+            W(L.LandPrice, r.Next(100, 551));
+            W(L.RocketPrice, r.Next(0, 3000));
+            W(L.OilPrice, r.Next(1, 300));
+            p.WriteDword(L.BaseUnit, (uint)(r.Next(3) == 0 ? r.Next(int.MaxValue) : r.Next(100, 200000)));
+            p.WriteDword(L.GemPriceFactor, (uint)r.Next(40, 161));
+            for (int k = 0; k < 4; k++) W(L.WarePrice + 2 * k, r.Next(1, 300));
+            for (int i = 0; i < 4; i++)
+            {
+                p.WriteDword((ushort)(L.Cash + 4 * i), (uint)(r.Next(4) == 0 ? r.Next(int.MinValue, int.MaxValue) : r.Next(-5000, 300000)));
+                B(L.FieldCount + i, r.Next(0, 20));
+                B(L.Gems + i, r.Next(-2, 11));
+                W(L.GemCredit + 2 * i, r.Next(-100, 2001));
+                W(L.Rockets + 2 * i, r.Next(0, 12));
+                W(L.Oil + 2 * i, r.Next(0, 41));
+                for (int k = 0; k < 4; k++)
+                {
+                    W(L.Stock + 8 * i + 2 * k, r.Next(-50, 3000));
+                    B(L.FieldsByKind + 4 * i + k, r.Next(0, 6));
+                }
+                B(P.Mode + i, r.Next(4) == 0 ? 6 : r.Next(2, 6));
+                B(L.HqX + i, r.Next(3) == 0 ? -1 : r.Next(0, columns));
+                B(L.HqY + i, r.Next(0, rows));
+                B(C.CursorX + i, r.Next(0, columns));
+                B(C.CursorY + i, r.Next(0, rows));
+            }
+            for (int c = 0; c < 9 * 6; c++)
+            {
+                B(F.Owner + c, r.Next(-1, 4));
+                B(F.Kind + c, new[] { -2, 0, 1, 2, 3, 4 }[r.Next(6)]);
+                B(C.Terrain + c, r.Next(0, 4));
+            }
+            var d = new Dgroup(p.DataSegment());
+            var cost = new LogicCost();
+            Traders.Core.Rules.Ranking.Apply(new Dgroup(p.DataSegment()), cost);
+            long original = Run(0x0825, 0x06CB);
+            Assert.True(original == cost.Instructions, $"06CB case {n}: original {original}, port {cost.Instructions}");
+            Assert.Equal(Run(0x0609, 0x0160), P.StartPositionsCost(d));
+            Assert.Equal(Run(0x0609, 0x032A), P.PlaceCursorsCost(d));
+            Assert.Equal(Run(0x0609, 0x11E7), P.WeatherColoursCost(d));
+            Assert.Equal(P.PaletteCopyCost, Run(0x21FD, 0x026C, 0x5017, 0));
+            p.WriteByte(0x37AA, (byte)r.Next(4));
+            d = new Dgroup(p.DataSegment());
+            Assert.Equal(Run(0x0609, 0x1AC0), P.PlayerPictureCost(d));
+            // the board 1BE5 with its random draws (the scene's Board events need a receiver only)
+            d = new Dgroup(p.DataSegment());
+            var random = new OriginalRandom(new RecordedClock([]), d.U32(L.RandomSeed));
+            cost = new LogicCost();
+            foreach (var _ in P.BoardFrames(d, random, receiver, cost)) { }
+            original = Run(0x0609, 0x1BE5);
+            Assert.True(original == cost.Instructions, $"1BE5 case {n}: original {original}, port {cost.Instructions}");
+        }
+    }
+
+    /// <summary>The handlers of 0609:064D, replaced by retf in its cost test (not counted yet, #429 A063).</summary>
+    private static readonly (ushort Seg, ushort Off, int Args, string Name)[] FireHandlers =
+        [(0x0609, 0x069F, 0, "FieldLoop"), (0x0609, 0x07D6, 0, "FieldLoop"), (0x0609, 0x096A, 0, "FieldLoop"), (0x0609, 0x0AEF, 0, "FieldLoop")];
+
+    // [DIFFERENTIAL] 0609:1FE0 – instruction count (with 21A7:0054)
+    [GameDataFact]
+    public void Cursor_move_costs_the_instructions_of_the_original()
+    {
+        var h = new Harness();
+        var r = new Random(0x1FE1);
+        for (int n = 0; n < 1500; n++)
+        {
+            Arrange(h, r);
+            var d = new Dgroup(h.Program.DataSegment());
+            var cost = new LogicCost();
+            var rec = new Recorder(h) { D = d };
+            P.Move(d, rec, cost);
+            long port = cost.Instructions - Traders.Core.Sound.SoundCost.Effect(d) - rec.Drawn; // 21A7:0054, 1A03 replaced
+            long original = CountWithoutStubs(h, 0x1FE0);
+            Assert.True(original == port, $"1FE0 case {n}: original {original} instructions, port {port}");
+        }
+    }
+
+    // [DIFFERENTIAL] 0609:047B – instruction count (with 0B8E, 0BEA, 0F0D, 0F70, 10A7, 0EA1, 0EDD, 21BA, 21AF:045E, 1B72, 215E,
+    // 21FD:01BA; without 135D:000E)
+    [GameDataFact]
+    public void Cursor_step_costs_the_instructions_of_the_original()
+    {
+        var h = new Harness();
+        var r = new Random(0x047C);
+        for (int n = 0; n < 3000; n++)
+        {
+            Arrange(h, r);
+            var d = new Dgroup(h.Program.DataSegment());
+            var random = new OriginalRandom(new RecordedClock([]), d.U32(L.RandomSeed));
+            var cost = new LogicCost();
+            var rec = new Recorder(h) { D = d };
+            C.Step(d, random, rec, cost);
+            long sounds = rec.Calls.Count(c => c.Contains(nameof(FieldEventKind.Sound)));
+            long port = cost.Instructions - sounds * Traders.Core.Sound.SoundCost.Effect(d) - rec.Drawn; // 21A7:0054, 0C73 replaced
+            long original = CountWithoutStubs(h, 0x047B);
+            Assert.True(original == port, $"047B case {n}: original {original} instructions, port {port}");
+        }
+    }
+
+    // [DIFFERENTIAL] 0609:064D – instruction count (with 069F, 07D6, 096A, 0AEF, 0EDD, 10D2, LDIV 0000:4F89; drawing routines,
+    // 21A7:0054 and 135D:0AB3/0935 replaced in the harness, their charges subtracted)
+    [GameDataFact]
+    public void Field_action_costs_the_instructions_of_the_original()
+    {
+        var h = new Harness();
+        var r = new Random(0x064E);
+        var modes = new Dictionary<int, int>();
+        for (int n = 0; n < 4000; n++)
+        {
+            Arrange(h, r);
+            int cur = h.Program.ReadByte(0x37AA);
+            if (r.Next(3) > 0) h.Program.WriteByte((ushort)(C.Action + cur), 0x0A);
+            if (r.Next(4) == 0)
+            {
+                // the cursor on the own HQ
+                h.Program.WriteByte((ushort)(L.HqX + cur), h.Program.ReadByte((ushort)(C.CursorX + cur)));
+                h.Program.WriteByte((ushort)(L.HqY + cur), h.Program.ReadByte((ushort)(C.CursorY + cur)));
+            }
+            var d = new Dgroup(h.Program.DataSegment());
+            var cost = new LogicCost();
+            var rec = new Recorder(h) { D = d };
+            int mode = d.U8(P.Mode + cur);
+            modes[mode] = modes.GetValueOrDefault(mode) + 1;
+            P.Action(d, rec, cost);
+            long sounds = rec.Calls.Count(c => c.Contains(nameof(FieldEventKind.Sound)));
+            long port = cost.Instructions - sounds * Traders.Core.Sound.SoundCost.Effect(d) - rec.Drawn;
+            long original = CountWithoutStubs(h, 0x064D);
+            Assert.True(original == port, $"064D case {n} mode {mode}: original {original} instructions, port {port}; {string.Join(" ", rec.Calls)}");
+        }
+        for (int m = 2; m <= 5; m++) Assert.True(modes.GetValueOrDefault(m) > 200, $"mode {m}: {modes.GetValueOrDefault(m)} cases");
     }
 
     // [DIFFERENTIAL] 0609:1FE0

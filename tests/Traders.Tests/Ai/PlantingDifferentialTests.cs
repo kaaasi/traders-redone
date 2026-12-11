@@ -115,6 +115,81 @@ public class PlantingDifferentialTests
         for (int m = 2; m <= 5; m++) Assert.Contains(m, modesSeen);
     }
 
+    // [DIFFERENTIAL] 135D:000E – instruction count (with 00AC, 0240, 0263, 0284, 04F5, 0A59, 02BD, 0480, 05AF, 06A1, 0851 and
+    // 0609:074D, 100F, 1072, 10A7)
+    [GameDataFact]
+    public void ComputerTurn_costs_the_instructions_of_the_original()
+    {
+        var (p, initial) = Load();
+        var r = new Random(0x135D);
+        var modes = new Dictionary<int, int>();
+        for (int n = 0; n < 3000; n++)
+        {
+            Arrange(p, initial, r);
+            p.Machine.Out8(0x21, 0xFF);
+            int cur = p.ReadByte(Cur);
+            p.WriteByte((ushort)(Mode + cur), (byte)(r.Next(8) == 0 ? r.Next(0, 8) : r.Next(2, 6)));
+            short x = (short)(r.Next(10) == 0 ? r.Next(-2, 11) : r.Next(0, p.ReadWord(Cols)));
+            short y = (short)(r.Next(10) == 0 ? r.Next(-2, 9) : r.Next(0, p.ReadWord(Rows)));
+            int mode = p.ReadByte((ushort)(Mode + cur));
+            modes[mode] = modes.GetValueOrDefault(mode) + 1;
+            var ds = new Dgroup(p.DataSegment());
+            var cost = new Traders.Core.Phases.LogicCost();
+            PlantingAi.ComputerTurn(ds, x, y, cost);
+            long original = Traders.Tests.Timing.LogicCostTests.Count(p, Seg, 0x000E, [(ushort)x, (ushort)y]);
+            Assert.True(original == cost.Instructions,
+                $"000E case {n} mode {mode} ({x},{y}): original {original} instructions, port {cost.Instructions}");
+        }
+        for (int m = 2; m <= 5; m++) Assert.True(modes.GetValueOrDefault(m) > 300, $"mode {m}: {modes.GetValueOrDefault(m)} cases");
+    }
+
+    // [DIFFERENTIAL] 135D:0935 – instruction count
+    // [DIFFERENTIAL] 135D:0AB3 – instruction count
+    [GameDataFact]
+    public void Candidate_and_wanted_kind_cost_the_instructions_of_the_original()
+    {
+        var (p, initial) = Load();
+        var r = new Random(0x0935);
+        for (int n = 0; n < 2000; n++)
+        {
+            Arrange(p, initial, r);
+            p.Machine.Out8(0x21, 0xFF);
+            int cur = p.ReadByte(Cur);
+            p.WriteWord((ushort)(0x410A + 2 * cur), (ushort)r.Next(0, p.ReadWord(Cols)));
+            p.WriteWord((ushort)(0x4112 + 2 * cur), (ushort)r.Next(0, p.ReadWord(Rows)));
+            for (int k = 0; k < 12; k++) p.WriteByte((ushort)(0x0902 + k), (byte)r.Next(0, 3));
+            if (r.Next(2) == 0) p.WriteByte((ushort)(HqX + cur), (byte)r.Next(0, p.ReadWord(Cols)));
+            var ds = new Dgroup(p.DataSegment());
+            long commit = PlantingAi.CommitCandidateCost(ds), want = PlantingAi.ChooseWantKindCost(ds);
+            long original = Traders.Tests.Timing.LogicCostTests.Count(p, Seg, 0x0935, []);
+            Assert.True(original == commit, $"0935 case {n}: original {original}, port {commit}");
+            p.Machine.Mem.WriteBlock(Traders.RefEmu.Cpu.Memory.Linear(p.Dgroup, 0), ds.Bytes);
+            original = Traders.Tests.Timing.LogicCostTests.Count(p, Seg, 0x0AB3, []);
+            Assert.True(original == want, $"0AB3 case {n}: original {original}, port {want}");
+        }
+    }
+
+    // [DIFFERENTIAL] 0609:074D – instruction count
+    // [DIFFERENTIAL] 0609:100F – instruction count (with 1072, 10A7)
+    [GameDataFact]
+    public void Field_helpers_cost_the_instructions_of_the_original()
+    {
+        var (p, initial) = Load();
+        var r = new Random(0x074D);
+        for (int n = 0; n < 1500; n++)
+        {
+            Arrange(p, initial, r);
+            p.Machine.Out8(0x21, 0xFF);
+            short x = (short)r.Next(-2, 11), y = (short)r.Next(-2, 9);
+            p.WriteByte(0x2EB0, (byte)r.Next(0, p.ReadWord(Cols)));
+            p.WriteByte(0x2F00, (byte)r.Next(0, p.ReadWord(Rows)));
+            var ds = new Dgroup(p.DataSegment());
+            long plant = Traders.Core.Field.PlantingAiHelpers.CanPlantCost(ds), neighbour = Traders.Core.Field.PlantingAiHelpers.HasOwnNeighbourCost(ds, x, y);
+            Assert.Equal(Traders.Tests.Timing.LogicCostTests.Count(p, 0x0609, 0x074D, []), plant);
+            Assert.True(Traders.Tests.Timing.LogicCostTests.Count(p, 0x0609, 0x100F, [(ushort)x, (ushort)y]) == neighbour, $"100F({x},{y}) case {n}");
+        }
+    }
+
     // [DIFFERENTIAL] 135D:0935
     [GameDataFact]
     public void CommitCandidate_matches_the_original()

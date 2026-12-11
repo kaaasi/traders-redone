@@ -80,22 +80,41 @@ public static class Battle
     /// </summary>
     // [ORIGINAL] 0EDE:0009
     // [ORIGINAL] 21FD:0665 – 21FD:051F, 23CD:071C, 0A96:06A8, 23CD:06E9
+    // [ORIGINAL] 0EDE:0009 instruction count of the head (#429): 5 to the call of 21FD:03B4, 1 + 1 with the call of 20AC, 1
+    // with the call of 150F:004C, 1 with the call of 0388; 4 for the battle state, 1 with the call of 1CBB, 1 with the call of
+    // 21FD:0353; 1 + 1 to the loop test. The loop test 2 (BattleAlive ≠ 0), 4 (BattleFlags ≠ 0) or 6; 2 for the Esc test, 1 to
+    // leave. The routines of a pass other than the control reader and the pause check, and the end, are not counted (A063).
     public static IEnumerable<FieldWait> Run(Dgroup d, OriginalRandom random, ICombatHost host)
     {
+        var c = host.Cost;
+        c?.Charge(5);
         foreach (var w in FadeOut(d, host, 0)) yield return w;
+        c?.Charge(1 + 1 + ObjectsCost);
         Objects(d, host);
-        CombatAi.StartBattle(d, random);
+        c?.Charge(1);
+        CombatAi.StartBattle(d, random, c);
+        c?.Charge(1);
         foreach (var w in Start(d, random, host)) yield return w;
         d.Set(L.BattleFlags, (byte)0);
         d.Set(L.BattleAlive, (byte)0x0F);
         d.Set(L.BattleCountdown, (short)1);
         d.Set(L.RocketsInFlight, (byte)0);
+        c?.Charge(4 + 1);
         Palette(d, host);
+        c?.Charge(1);
         foreach (var w in FadeIn(d, host)) yield return w;
+        c?.Charge(1 + 1);
         Emit(host, FieldEventKind.ClearList);
-        while (Running(d))
+        while (true)
         {
-            if (d.U8(L.BattleEscKey) != 0) break;
+            c?.Charge(d.U8(L.BattleAlive) != 0 ? 2 : d.U8(L.BattleFlags) != 0 ? 4 : 6);
+            if (!Running(d)) break;
+            c?.Charge(2);
+            if (d.U8(L.BattleEscKey) != 0)
+            {
+                c?.Charge(1);
+                break;
+            }
             foreach (var w in PassFrames(d, random, host)) yield return w;
         }
         Emit(host, FieldEventKind.LastFrame);
@@ -147,8 +166,14 @@ public static class Battle
     /// (0 → 2710h); pause 21FD:0245; flags 0362; the AI's moves 150F:06E4; controls 0E9E:000E; BattleMoved = 0; moves and hits
     /// 00F1; move sound 23BA; field animation 1E7E:0BCA; list; objects 23CD:06E9.
     /// </summary>
+    // [ORIGINAL] 0EDE:0009 instruction count of a pass (own instructions, #429): 1 with the call of 21FD:051F; 3 + 1 + 1 with the
+    // calls of 23CD:071C, 0A96:06A8 and 001B, 5 for the countdown (+ 1 at 0), 1 with the call of 21FD:0245 (6 for its body
+    // without a pause), 1 with the call of 0362; 10 with the calls of 150F:06E4, 0E9E:000E, 00F1, 23BA, 1E7E:0BCA, 0A96:06A8
+    // and 23CD:06E9 and the store of BattleMoved
     public static IEnumerable<FieldWait> PassFrames(Dgroup d, OriginalRandom random, ICombatHost host)
     {
+        var c = host.Cost;
+        c?.Charge(1);
         Emit(host, FieldEventKind.FlipPages);
         foreach (var w in Planting.Flip(d)) yield return w;
         Emit(host, FieldEventKind.RestoreObjects);
@@ -157,8 +182,10 @@ public static class Battle
         short countdown = Int16Math.S(d.S16(L.BattleCountdown) - 1);
         d.Set(L.BattleCountdown, countdown);
         if (countdown == 0) d.Set(L.BattleCountdown, CountdownWrap);
+        c?.Charge(3 + 1 + 1 + 5 + (countdown == 0 ? 1 : 0) + 1 + (d.U8(L.KeyState + 0x19) == 0 ? Planting.PauseCheckCost : 0) + 1);
         foreach (var w in host.PauseCheck(d)) yield return w;
         foreach (var w in Flags(d, host)) yield return w;
+        c?.Charge(10);
         CombatAi.ChooseMoves(d, random);
         host.ReadControls(d);
         d.Set(L.BattleMoved, (byte)0);
@@ -206,18 +233,45 @@ public static class Battle
         });
     }
 
+    /// <summary>Instructions of 0EDE:20AC with the bodies of 21AF:022B (8 calls) and 21AF:00CA (108 calls) (#429).</summary>
+    // [ORIGINAL] 0EDE:20AC instruction count on VGA: 18 022 with the object routines, the same for every data segment (the loops
+    // run a fixed number of times, the object routines take the card mode's branch; BattleCostTests.Objects_cost…)
+    public const long ObjectsCost = 18_022;
+
+    /// <summary>Instructions of the body of 21FD:026C (the base palette of 0EDE:1CBB, 300h bytes) (#429).</summary>
+    // [ORIGINAL] 21FD:026C instruction count: 5 392, the same for every palette (BattleCostTests.Palette_costs…)
+    public const long BasePaletteCost = 5_392;
+
+    /// <summary>Instructions of the body of 21FD:02C9 (one colour of the palette buffer) (#429).</summary>
+    // [ORIGINAL] 21FD:02C9 instruction count: 45 (BattleCostTests.Palette_costs…)
+    public const long ColourCost = 45;
+
+    /// <summary>Instructions of 150F:18A0 for one computer at the start of the battle (#429).</summary>
+    // [APPROX] The target choice 150F:18A0 (18F1, 1A8E, 1AD8, 1BFE) is not counted routine by routine: the mean of the RefEmu
+    // over the start states of BattleCostTests (computers of a real battle, random parts and ranks); it falls into the wait
+    // after the last panel, whose work is far from a frame border (A063).
+    public const long TargetCost = 150;
+
     /// <summary>
     /// 0EDE:0388 – per player: pose 1D67(0), start cell 0489, RobotDirection = 0, panel 051C (one page flip), mode 0Fh,
     /// ShotState = 0, Robot37A6 = 0, HitFlash = 0, Robot3C98 (dword) = 0, FireDelay (dword) = 0, Robot3D22[0..3] = 0 (loop
     /// on DS:45D0, left at 4), Robot4BDA = 0. Then per computer (DS:0840 = 1) its orders 150F:000B(p) and target 150F:18A0.
     /// </summary>
     // [ORIGINAL] 0EDE:0388
+    // [ORIGINAL] 0EDE:0388 instruction count: 4 + 3 to the first player; per player 11 with the calls of 1D67(0), 0489 and
+    // 051C, 93 after 051C, 3 to the next player (2 after the last); 2, per seat 2 + 5, a computer 4 + 150F:000B (18) + 2 with
+    // 150F:18A0, 1 for the next seat; 2 + 2 for the return. 1D67: 10 with 22CF (26 when HitFlash[p] ≠ 0, else 27); 0489: 67
     public static IEnumerable<FieldWait> Start(Dgroup d, OriginalRandom random, ICombatOutput o)
     {
+        var c = o.Cost;
+        c?.Charge(4 + 3);
         foreach (var w in ForPlayers(d, () => StartPlayer(d, o))) yield return w;
+        c?.Charge(2 + 2 + 2);
         ForPlayers(d, () =>
         {
+            c?.Charge(2 + 5 + 1);
             if (d.U8(Byte4(L.IsComputer, P(d))) != 1) return;
+            c?.Charge(4 + 18 + 2 + TargetCost);
             CombatAi.ResetOrders(d, P(d));
             CombatAi.ChooseTarget(d, random);
         });
@@ -225,10 +279,12 @@ public static class Battle
 
     private static IEnumerable<FieldWait> StartPlayer(Dgroup d, ICombatOutput o)
     {
+        o.Cost?.Charge(11 + 10 + (d.U8(Byte4(L.HitFlash, P(d))) != 0 ? 26 : 27) + 67);
         CombatHelpers.SetTurn(d, 0);
         CombatHelpers.PlaceAtStart(d);
         d.Set(Word4(L.RobotDirection, P(d)), (short)0);
         foreach (var w in Panel(d, o)) yield return w;
+        o.Cost?.Charge(93 + (P(d) < 3 ? 3 : 2));
         d.Set(Byte4(L.RobotPhaseMode, P(d)), (byte)0x0F);
         d.Set(Word4(L.ShotState, P(d)), (short)0);
         d.Set(Byte4(L.Robot37A6, P(d)), (byte)0);
@@ -253,21 +309,39 @@ public static class Battle
     /// battle level 150F:1B56, then 21FD:060D (list on both pages, one page flip).
     /// </summary>
     // [ORIGINAL] 0EDE:051C
+    // [ORIGINAL] 0EDE:051C instruction count: 47 with the calls (six of 1DFF); 1DB2 29 with 0535:095C (26) and three calls of
+    // 1DCF (21 with 1C68:0E87: 29 with 1C68:0B02 (38), 17 more for level 0, 4); 1DFF 67, 10 more for a part of at least 10;
+    // 150F:1B56 16 (Robot376C[p] at most 5) or 74; 21FD:060D 5 before its flip and 3 after it; 3 for the return
     public static IEnumerable<FieldWait> Panel(Dgroup d, ICombatOutput o)
     {
+        if (o.Cost is { } c)
+        {
+            long n = 47 + 29 + 26 + 5;
+            for (short pair = 0; pair <= 2; pair++)
+                n += 21 + 29 + RobotHelpers.PartPairAverageCost + (RobotHelpers.PartPairAverage(d, pair) == 0 ? 17 : 0) + 4;
+            for (int part = 0; part <= 5; part++)
+                n += 67 + (d.U8(At(L.RobotParts + part, Int16Math.S(P(d) * 6))) >= 10 ? 10 : 0);
+            n += d.U16(Dword4(L.Robot376C, P(d))) <= 5 ? 16 : 74;
+            c.Charge(n);
+        }
         Emit(o, FieldEventKind.ClearList);
         var commands = new List<CombatCommand>();
         CombatHelpers.DrawPanel(d, commands);
         for (short si = 0; si <= 5; si++) CombatHelpers.DrawPartMark(d, si, commands);
         Emit(o, commands);
         RobotHelpers.UpdateBattleLevel(d);
-        return BothPages(d, o);
+        foreach (var w in BothPages(d, o)) yield return w;
+        o.Cost?.Charge(3 + 3);
     }
 
     /// <summary>0EDE:1CBB – base palette 21FD:026C(DS:0E4C), then the weather colours 0535:0B8D.</summary>
     // [ORIGINAL] 0EDE:1CBB
+    // [ORIGINAL] 0EDE:1CBB instruction count: 11 with the calls of 21FD:026C and 0535:0B8D; the bodies of 21FD:02C9 in 0B8D
+    // (four calls in weather 3, six in weather 5) 45 each
     public static void Palette(Dgroup d, ICombatOutput o)
     {
+        byte weather = d.U8(L.Weather);
+        o.Cost?.Charge(11 + BasePaletteCost + (weather == 3 ? 4 : weather == 5 ? 6 : 0) * ColourCost);
         Emit(o, FieldEventKind.BasePalette, Lineup.LineupLayout.Palette);
         Lineup.Lineup.WeatherColours(d, o);
     }

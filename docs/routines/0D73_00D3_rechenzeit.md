@@ -124,9 +124,67 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   (3 651) und `21AF:0412`, `21FD:026C` mit dem Beginn der Aufblende (5 567) als je ein gemessener Betrag. Die Toneffekte der
   Aufstellung zählen mit `SoundCost.Effect`, ohne Stelle in der Arbeit (kein `ChargeSound`: die Stopps `(n, 0)` sind keine
   Effektbefehle des Hosts).
-- **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen (Anbau, Ernte, Katastrophen, Handel, Roboterkampf
-  `0EDE`, Endbilder u. a.); dort ist der Port schneller, nie langsamer, wo sie einen Schritt über die Bildgrenze treibt
-  (Stand und Messwerte: `DOSBOX-VERGLEICH.md` §7.5).
+- **Phase der Zeitgeber-Interrupts** (Spur `rechenzeit-rest` Teil 1, A066, #432): Das Programm stellt den PIT nur einmal ein
+  (`27C6:03A7`–`03B2`, Teiler 4000h beim Einhängen; `27C6:03C3` stellt beim Ende zurück; `27C6:041B` setzt nur den Rückruf).
+  Die Phase der Interrupts im Original ist darum die ganze Zeit seit dem Start; ein Bild Unterschied irgendwo davor verschiebt
+  sie um 661 PIT-Takte (rund 1 660 Befehle, Schwebung 70 Hz gegen 72,8 Hz mit 25,8 Bildern). **Messung** (Probe
+  `TR_REF_PHASE=<PIT-Takte>`: der RefEmu legt am Beginn jeder Aufstellung `0535:000A` den nächsten Interrupt so viele PIT-Takte
+  hinter „jetzt“; Szenario `roboterkauf`, Bilder der Aufstellung Wochen 1/2/3): ungestört 554/551/552, um 2 000 PIT-Takte verschoben
+  554/550/555, 5 000 549/550/551, 8 000 550/551/552, 11 000 550/551/552, 14 000 551/552/553. Das Original selbst schwankt also
+  je Woche um bis zu 5 Bilder mit der Phase; den Ausschlag geben Durchläufe der Computer an der Bildgrenze (alle vier Warten,
+  42 400–42 550 Befehle + ein Tick 230–265), die ein zweiter Tick im Fenster (Schwebung) oder ein Musik-Tick (1 650–1 830)
+  über die Grenze schiebt. Der Port (eigene Phase, um 0, 7 000, …, 35 000 Befehle verschoben) liegt bei 550–551/550–551/552,
+  also beim häufigsten Wert des Originals. Eine an die Zeit des Originals gebundene Phase verlangt, dass **jedes** Warten seit
+  dem Start (auch Ladepausen, Menü, alle Phasen) Bild für Bild gleich ist; das ist mit kürzeren Ladepausen (A064, E) nicht
+  erreichbar. ±2 Bilder je Woche gegen einen RefEmu-Lauf ist für die Aufstellung daher nicht sicher erreichbar.
+  **Nutzerentscheidung 11.12.2026 (Weg a, PR #432):** Maßstab ist die Spanne des Originals über die Phase ±1 Bild je Woche;
+  A066 ist damit E. Gemessen wird sie, indem der RefEmu am Beginn jedes Ladens (Aufruf 18, Stelle in `1777`) und jeder
+  Aufstellung `0535:000A` eine Momentaufnahme nimmt und den Abschnitt mit N = 16 Phasen des nächsten Interrupts (0, 1/16, …,
+  15/16 der Periode von 16 384 PIT-Takten) wiederholt. Mehr Phasen können die Spanne nur verbreitern, weniger prüfen also
+  strenger; mit N = 32 (lokal, `TR_REF_PHASES=32`) wurde nur das Laden in Woche 0 breiter (475–478 statt 475–477).
+  Szenario `roboterwochen`, Bilder je Woche Spanne des Originals / Port: Laden Wochen 0–3 475–477/478, 453–454/454,
+  549–552/550, 492–494/492; Aufstellung Wochen 1–9 545–550/547, 546–550/546, 547–551/547, 545–549/545, 545–550/546,
+  545–550/545, 545–550/547, 756–761/757, 545–549/548 – alle innerhalb ±1 (`Robot_phase_takes_frames_within_the_span…`).
+  Dazu `[ORIGINAL] 0D73:00D3`: Läuft ein Interrupt aus der Abfrageschleife noch beim Beginn des Rücklaufs, endet das Warten erst
+  nach ihm (RefEmu: Warten 236 Befehle nach dem Rücklaufbeginn hinter einem Tick von 262); `ComputingTime` verkürzt das Fenster
+  der folgenden Arbeit entsprechend (ohne messbare Wirkung in den Tests oben).
+- **Spiellogik des Anbaus** (Spur `rechenzeit-rest` Teil 2, PR #432): `PlantingHost` bekommt den Zähler des Kerns
+  (`WeekSteps`/`WeekScreens`). Gezählt mit `[ORIGINAL]` je Zweig: Feldschleife `0609:03E0` (Durchlauf ohne die Ausgaberoutinen),
+  `0E9E:037A` (mit `000E`), `21FD:0245` ohne Pause (6), `0609:047B` mit `0B8E`, `0BEA`, `0F0D`, `0F70`, `10A7`, `0EA1`, `0EDD`,
+  `21BA`, `21AF:045E`, `1B72`, `215E`, `064D`, `1FE0` (Ton mit `ChargeSound`), `random` `21FD:01BA` mit `LXMUL 0000:4F4E`,
+  `LXRSH 0000:5058` und `LUMOD 0000:4FA0` (Schleife Bit für Bit, `OriginalRandom.Cost`) und die Warteschleife `21FD:0004` im
+  Modus 1 (mit `0609:1FCC` und `21AF:0412`). Seit Fortsetzung 1: die Computerwahl `135D:000E` ganz (`00AC`, `0240`, `0263`/`0284`,
+  `02BD`, `05AF`, `06A1`, `0851`, `0480`, `04F5`, `0A59`, Feldhelfer `0609:074D`, `100F`, `1072`, `10A7`), die Behandler von
+  `064D` (`069F`, `07D6`, `096A`, `0AEF`) mit `0EDD`, `10D2` (`FieldGrid.SetCost`), LDIV `0000:4F89` (`LongMath.DivCost`),
+  `135D:0935`/`0AB3`; die eigenen Befehle der Zeichenroutinen des Spiels (ohne die Listeneinträge von `0A96`, die die Ausgabe
+  zählt): `0C73` mit `18E5`, `193C`, `1978`, `0D02`, `1912`, `0DF9` (`FieldCursor.SelectionCost`), `1A03` mit `1A61`
+  (`PanelCost`), `1854` mit `1879`, `1A97`, `1AC0`, `1C83`/`1CB1` mit `1540`, `1CF4`, `1E6B` (`FieldPictureCost`); der Feldaufbau
+  `0609:00D6` mit `21FD:026C` (5 392), `11E7` mit `21FD:02C9`, Rangliste `0825:06CB` mit `0813`, `086F`, `088D`, `08EB` (LXMUL,
+  LDIV), `096D` (`Ranking.Apply(d, cost)`), `0160`, `1BE5` mit `1ED9`, `1256`, `1F04`, `13C5` (mit `random(1)`) und `1C83`,
+  `0204` (erste Runde), `1EA3`, `032A`, die eigenen Befehle von `21FD:060D` (5 + 3) und der Eintritt in die Feldschleife. In der
+  Ausgabe zählt jetzt `0A96:0C3F` seine 14 eigenen Befehle (`CommandList.CopyGamePage`). Ergebnis (Szenario `roboterkauf`,
+  Wochen 0–3): jedes Warten des Anbaus ohne Ladepause mit Arbeit und Bildzahl des Originals (4 583 Warten).
+  `[APPROX]` A082 (E): das Laden `186C:0002` und `0609:1F2D` vor der Abblende (Ladepause); A083 (V): die getippte Meldung der
+  zweiten Feldrunde in `0204`; A081 (K): Einheit `DS:2F26` 0 oder −1 (im Spiel nie).
+- **Warteschleife in den Modi 0/2/4** (A080, PR #432 Fortsetzung 2): `WaitLoop` zählt jetzt in jedem Modus (Ereignisse,
+  Wochenbilanz, Katastrophen, Zusatzphase, Fat Mike, Wettbewerb – die Hosts bekommen den Zähler aus `WeekScreens`/`WeekSteps`),
+  dazu `[ORIGINAL]` der Anzeiger `1F63:113E` mit `1F63:104B` und `random(200)` (auch in den Angeboten von Fat Mike) und die
+  Marke der Wochenbilanz `0825:0686` mit den eigenen Befehlen von `21FD:060D` (32 vor, 5 nach dem Seitenwechsel); die
+  Listenroutinen `0A96` und der Seitenwechsel zählen in der Ausgabe.
+- **Kopf des Roboterkampfs** (PR #432 Fortsetzung 3): `0EDE:0009` zählt seine eigenen Befehle (Kopf, Schleifentest, je
+  Durchlauf 23 bis zum Ende des Durchlaufs ohne die Unterroutinen), `0EDE:20AC` mit den Objektroutinen `21AF:022B/00CA`
+  (18 022, auf VGA fest), `150F:004C` ganz (Rangliste `0825:06CB`, LUDIV `0000:4F90` – neu `LongMath.UDivCost` –, LXMUL,
+  `random`), `0388` mit `1D67`/`22CF`, `0489`, `051C` (`1DB2` mit `0535:095C`, `1DCF` und `1C68:0E87`, `1DFF`, `150F:1B56`,
+  `21FD:060D`) und `150F:000B`, `1CBB` mit `21FD:026C` (5 392) und `02C9` (45 je Farbe) und `0535:0B8D`; je Durchlauf dazu
+  `0E9E:000E` und `21FD:0245`. Die Zielwahl `150F:18A0` zählt als Mittelwert (A084). Ergebnis (Szenario `roboterkauf`, Wochen
+  1–3): jedes Warten vom Eintritt bis zum ersten Durchlauf mit Arbeit und Bildzahl des Originals; vorher waren die vier
+  Panel-Warten 1 statt 2 Bilder (21 400–21 800 bzw. je 1 133 Befehle zu wenig), danach im Durchlauf je 800–1 100 statt
+  1 100–1 400 Befehle zu wenig.
+- **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen (Wochenbilanz vor der Warteschleife, Ernte,
+  Katastrophen, Handel, Endbilder u. a.), im Roboterkampf die Routinen eines Durchlaufs (`150F:06E4`, `00F1`, `23BA`,
+  `1E7E:0BCA`, `0362`) und das Ende, und die zweite Feldrunde (A083); dort ist der Port
+  schneller, nie langsamer, wo sie einen Schritt über die Bildgrenze treibt (Stand und Messwerte: `DOSBOX-VERGLEICH.md` §7.5,
+  §7.7).
 
 ## Prüfung
 - `tests/Traders.Tests/Timing/DriverCostTests.cs`: Befehlszahl des Ports gleich der des Originals (RefEmu, Interrupts
@@ -144,7 +202,20 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   `RobotShopFrameDifferentialTests`, für jedes Warten die Arbeit davor gleich (Original ohne Hardware-Interrupts, Port: Kern,
   Szene, Schichten) – vier Robotwochen der Computer, ein einkaufender Mensch; Ausnahmen nur Ladepause (Port ≤) und Aufbau
   (gleiche Bildzahl). Gegenprobe: ohne die Zählung des Kerns weichen über 100 Warten ab.
-- `ComputingTimeDifferentialTests.Robot_purchase_counts…` (Zusatz-Fortsetzung 1): Laden je Woche im Port mindestens so viele
+- `ComputingTimeDifferentialTests.Robot_phase_takes_frames_within_the_span_of_the_original_over_the_timer_phase` (PR #432
+  Fortsetzung 2, A066): Bilder des Ladens (Wochen 0–3) und der Aufstellung (Wochen 1–9) je Woche innerhalb der Spanne des
+  Originals über 16 Interruptphasen ±1 (oben); ersetzt die feste Toleranz `ShopShort`/`ShopSlack` von `Robot_purchase_counts…`.
+- `tests/Traders.Tests/Timing/WaitLoopCostTests.cs` (A080): `1F63:113E` für 3 000 Zustände (Zähler, Startwert), `0825:0686` je
+  Spieler; Listenroutinen und Seitenwechsel als `retf`, deren eine Anweisung abgezogen. Gegenprobe (lokal): `1F63:104B` ein
+  Befehl zu wenig → rot.
+- `ComputingTimeDifferentialTests.Report_wait_loop_takes_the_frames…` (A080): Wochenbilanz (Aufruf 3, Szenario `wochen`,
+  Wochen 0–2) ab dem Warten nach dem Eintritt in `21FD:0004` jedes Warten mit der Bildzahl des Originals (je 352 Warten); davor
+  (Rangliste, Bildaufbau, Wischblende) ist die Logik der Bilanz noch nicht gezählt (A063, Warten 2/3/10/11 weichen ab).
+  `Fat_Mike_takes_the_frames…` (Anzeiger in den Angeboten) bleibt mit gezählter Warteschleife grün. Gegenprobe (Fortsetzung 3):
+  ohne Zählung der Warteschleife (Zähler `null` in `ReportStep`) blieben die Bilder gleich; der Test vergleicht darum jetzt auch
+  die Arbeit je Warten (bis 16 Befehle Verschiebung zwischen Nachbarwarten, Summe ebenso) – ohne Zählung rot (306 Warten, z. B.
+  980/426).
+- `ComputingTimeDifferentialTests.Robot_purchase_counts…` (Zusatz-Fortsetzung 1, Bildgrenze bis Fortsetzung 2): Laden je Woche im Port mindestens so viele
   Bilder wie im Original und höchstens 2 mehr (Wochen 0–3: 477/475, 453/453, 550/550, 492/492); einzelne Schritte an der Grenze
   ±1 (Interruptphase). Seit Zusatz-Fortsetzung 2 darf eine Woche 1 Bild weniger haben (`ShopShort`, A066): Mit der gezählten
   Aufstellung in Woche 1 verschiebt sich die Interruptphase des Ports, Woche 2 hat dann 549 statt 550 Bilder (ein Schritt an
@@ -157,8 +228,33 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Aufstellung (ab dem dritten nach dem Kampffeld bis vor den Kampf `0EDE`) mit der Arbeit des Originals ohne Interrupts gleich
   (Toleranz 8 Befehle im ersten Durchlauf nach der Aufblende: dort fehlen dem Port 2). Bilder der Aufstellung RefEmu / Port:
   554/550, 551/551, 552/552.
-- `tests/Traders.Tests/Timing/LogicCostTests.cs`: Befehlszahl je Routine für Zufallszustände: `0E9E:000E/0035/0264/0312`
-  (Tastatur und Computer), `16D6:06F6` (mit `074B/08D6/0823`), `1C68:0A28`, `1C68:0641`.
+- `tests/Traders.Tests/Timing/LogicCostTests.cs`: Befehlszahl je Routine für Zufallszustände: `0E9E:000E/0035/0264/0312/037A`
+  (Tastatur und Computer), `16D6:06F6` (mit `074B/08D6/0823`), `1C68:0A28`, `1C68:0641`, `21FD:01BA` (6 000 Zustände,
+  Argumente 1 … 7FFFh und negative), `135D:000E` mit laufender Bewegungspause.
+- `tests/Traders.Tests/Field/PlantingDifferentialTests.cs` (`*_costs_*`): `0609:047B` (mit allen Unterroutinen außer
+  `135D:000E`), `064D` (Behandler als Stummel), `1FE0` je 1 500–3 000 Zufallszustände, Ausgaberoutinen als `retf` (je eine
+  Anweisung abgezogen), `21A7:0054` als Stummel (`SoundCost.Effect` abgezogen).
+- `ComputingTimeDifferentialTests.Planting_counts_the_work_of_the_original`: Anbau (Aufruf 8), Szenario `roboterkauf`, Wochen
+  0–3: jedes Warten ohne Ladepause mit der Arbeit des Originals (ohne Interrupts) und seiner Bildzahl (seit PR #432
+  Fortsetzung 1). Gegenprobe (lokal, Teil 2): je eine Zahl in `037A`, `1FE0` und `064D` (ein Lauf) bzw. in `0B8E`, `10A7` und
+  `21FD:01BA` (zweiter Lauf) um 1 erhöht → die Kostentests von `037A`, `1FE0`, `064D`, `047B` und `01BA` werden rot.
+- `tests/Traders.Tests/Ai/PlantingDifferentialTests.cs`: `ComputerTurn_costs…` (`135D:000E` mit allen Unterroutinen, 3 000
+  Zufallszustände, Modi 2–5), `Field_helpers_cost…` (`0609:074D`, `100F`), `Candidate_and_wanted_kind_cost…` (`135D:0935`,
+  `0AB3`); `tests/Traders.Tests/Field/PlantingDifferentialTests.cs`: `Field_action_costs…` (`064D` mit den Behandlern, 4 000
+  Zustände; Zeichenroutinen, `21A7:0054` und `135D` als Stummel, deren Ladungen abgezogen), `Field_pictures_cost…` (`0C73`,
+  `1A03`, `1540`, `1CF4`, `1C83`, `1CB1`, `1854`, `1A97` mit den Listeneinträgen als `retf`), `Set_up_routines_cost…`
+  (`0825:06CB`, `0160`, `032A`, `11E7`, `21FD:026C`, `1AC0`, `1BE5`). Erste Fehler beim Schreiben: `000E` Tabellensprung (16
+  statt 15), `1540` Gelände 3 (+2) – beide vom Test gefunden.
+- `tests/Traders.Tests/Robots/Combat/BattleCostTests.cs` (Fortsetzung 3): `0EDE:20AC` (sechs Zustände), `1CBB` (Wetter 0–6,
+  Zufallspalette), `0388` für 60 Zustände (Sitze, Teile, Munition, Ränge, Treffer-Blitz zufällig) **zwischen den
+  Seitenwechseln** gleich, `18A0` getrennt gemessen (Mittel und Spanne in der Ausgabe); `150F:004C` für 1 500 Zustände wie
+  `StartBattle_matches_the_original` (Kanten des Vergleichs, beide Zufallszweige). Ausgaberoutinen `0A96` und `21FD:051F` als
+  `retf`, deren eine Anweisung abgezogen. Beim Schreiben vom Test gefunden: `21FD:02C9` in `0B8D` (Wetter 3/5) fehlte.
+- `ComputingTimeDifferentialTests.Battle_head_counts_the_work_of_the_original` (Fortsetzung 3): Szenario `roboterkauf`,
+  Wochen 1–3, die 48 Warten nach dem Eintritt in `0EDE:0009` (Abblende, vier Panels, Palette, Aufblende, erster Durchlauf)
+  mit Arbeit und Bildzahl des Originals; nur im Warten nach dem letzten Panel darf die Arbeit um die Spanne von `18A0` abweichen
+  (A084). Gegenprobe: der Stand vor der Zählung (Probe zu `f770b86`) hatte in diesen Warten 21 369–21 840, je 1 133 und
+  6 212–6 273 Befehle und vier Bilder je Kampf weniger.
 - Messproben: `RETRACE_PROBE_OUT=<datei> [RETRACE_PROBE_SCENARIO=<szenario>] [CALL_PROBE_LABEL=w0c26|23CD|ALL]
   TR_REQUIRE_GAMEDATA=1 dotnet test tests/Traders.Tests -c Release --filter RetraceCost`; Zeitachse je Warten RefEmu gegen Port:
   `RETRACE_PROBE_OUT=1 PROBE_WORK_OUT=<csv> [RETRACE_PROBE_SCENARIO=roboterkauf RETRACE_PROBE_CALL=18 RETRACE_PROBE_WEEKS=4]

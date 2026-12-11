@@ -107,6 +107,9 @@ internal sealed class BattleHarness
         public List<string> Calls { get; } = [];
         public List<object> Events { get; } = [];
 
+        /// <summary>Computing time charged by the port (cost tests), or null.</summary>
+        public Traders.Core.Phases.LogicCost? Cost { get; set; }
+
         public void Clear()
         {
             Calls.Clear();

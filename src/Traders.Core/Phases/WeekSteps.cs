@@ -75,16 +75,18 @@ public sealed class WeekSteps
     /// <param name="fatMike">Handler for call 26 (null = pending).</param>
     /// <param name="purchase">Handler for call 29 (null = pending).</param>
     /// <param name="contest">Handler for call 30 (null = pending).</param>
+    /// <param name="cost">Receiver of the computing time of the planting phase's logic and the report's wait loop (#429); null
+    /// charges nothing.</param>
     public WeekSteps(Action<FieldEvent> planting, Func<int, ImageFileLengths> files, IControlDevices? devices = null,
         IWeekStepHandler? catastrophes = null, IWeekStepHandler? incidents = null, IWeekStepHandler? stations = null,
         IWeekStepHandler? harvest = null, IWeekStepHandler? robots = null, IWeekStepHandler? endRest = null,
         IWeekStepHandler? trade = null, IWeekStepHandler? extra = null, IWeekStepHandler? fatMike = null,
-        IWeekStepHandler? purchase = null, IWeekStepHandler? contest = null, ProgramSound? sound = null)
+        IWeekStepHandler? purchase = null, IWeekStepHandler? contest = null, ProgramSound? sound = null, LogicCost? cost = null)
     {
         devices ??= KeyboardOnlyDevices.Instance;
-        Report = new ReportStep(devices);
+        Report = new ReportStep(devices, cost: cost);
         var report = new ReportPictureStep(Report, files);
-        Planting = new PlantingStep(new PlantingHost(planting, devices), files);
+        Planting = new PlantingStep(new PlantingHost(planting, devices, cost), files);
         Handlers = WeekRuleSteps.Handlers();
         Handlers[ReportCall] = sound is null ? report
             : new SoundAfterStep(report, () => Report.Report?.Events is { } e ? [.. SoundRequests.Of(e)] : null, sound);

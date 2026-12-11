@@ -219,7 +219,7 @@ public sealed class Report
 /// it to its first wait, every <see cref="Tick"/> one frame further. The machine writes the key table and keeps DS:10D2 in
 /// sync; the abort key (DS:3D55) is evaluated by the week loop after the step (1777:020E).
 /// </summary>
-public sealed class ReportStep(IControlDevices? devices = null, int arg = 1) : IWeekStepHandler
+public sealed class ReportStep(IControlDevices? devices = null, int arg = 1, Phases.LogicCost? cost = null) : IWeekStepHandler
 {
     private IEnumerator<MenuWait>? _run;
 
@@ -228,6 +228,7 @@ public sealed class ReportStep(IControlDevices? devices = null, int arg = 1) : I
     public StepOutcome Begin(StepContext context)
     {
         Report = new Report(context.State, context.Random, devices ?? KeyboardOnlyDevices.Instance, arg);
+        Report.WaitLoop.Cost = cost;
         _run = Report.Run().GetEnumerator();
         return Tick(context);
     }

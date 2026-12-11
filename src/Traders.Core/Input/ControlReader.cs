@@ -53,20 +53,36 @@ public static class ControlReader
     /// humans, otherwise fire before up, down, right, left. A fire action arms the fire delay.
     /// </summary>
     // [ORIGINAL] 0E9E:037A
-    public static void ReadActions(Dgroup d, IControlDevices devices)
+    public static void ReadActions(Dgroup d, IControlDevices devices) => ReadActions(d, devices, null);
+
+    /// <summary>The same, charging its computing time to <paramref name="cost"/> (#429).</summary>
+    // [ORIGINAL] 0E9E:037A instruction count: 7 up to and with the call of 000E, 2 for the loop start, 2 per loop test (five
+    // tests); per player 5 to the computer test, a computer 2 more; a human 2 per flag tested and 2 for the flag found (left:
+    // 1), then 2, with fire 5 more, 3 to the next player; 4 for the return
+    public static void ReadActions(Dgroup d, IControlDevices devices, LogicCost? cost)
     {
-        ReadAll(d, devices);
+        cost?.Charge(7);
+        ReadAll(d, devices, cost);
+        cost?.Charge(2 + 2 * 5 + 4);
         for (int i = 0; i < DgroupLayout.PlayerCount; i++)
         {
             d.Set(Action + i, (sbyte)ControlAction.None);
-            if (d.U8(IsComputer + i) == 1) continue;
+            cost?.Charge(5);
+            if (d.U8(IsComputer + i) == 1)
+            {
+                cost?.Charge(2);
+                continue;
+            }
             var action = ControlAction.None;
-            if (d.U8(FlagFire + i) != 0) action = ControlAction.Fire;
-            else if (d.U8(FlagUp + i) != 0) action = ControlAction.Up;
-            else if (d.U8(FlagDown + i) != 0) action = ControlAction.Down;
-            else if (d.U8(FlagRight + i) != 0) action = ControlAction.Right;
-            else if (d.U8(FlagLeft + i) != 0) action = ControlAction.Left;
-            if (action == ControlAction.Fire) d.Set(FireDelay + 4 * i, FireRepeatDelay);
+            long n;
+            if (d.U8(FlagFire + i) != 0) { action = ControlAction.Fire; n = 2 + 2; }
+            else if (d.U8(FlagUp + i) != 0) { action = ControlAction.Up; n = 4 + 2; }
+            else if (d.U8(FlagDown + i) != 0) { action = ControlAction.Down; n = 6 + 2; }
+            else if (d.U8(FlagRight + i) != 0) { action = ControlAction.Right; n = 8 + 2; }
+            else if (d.U8(FlagLeft + i) != 0) { action = ControlAction.Left; n = 10 + 1; }
+            else n = 10;
+            if (action == ControlAction.Fire) { d.Set(FireDelay + 4 * i, FireRepeatDelay); n += 5; }
+            cost?.Charge(n + 2 + 3);
             d.Set(Action + i, (sbyte)action);
         }
     }

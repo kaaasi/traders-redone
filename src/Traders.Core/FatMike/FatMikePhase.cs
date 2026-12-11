@@ -72,7 +72,7 @@ public static class FatMikePhase
     public static IEnumerable<FieldWait> Run(Dgroup d, OriginalRandom random, IFatMikeHost host)
     {
         var h = new Listing(host);
-        var indicator = new WaitLoop(d, random, KeyboardOnlyDevices.Instance, 4);
+        var indicator = new WaitLoop(d, random, KeyboardOnlyDevices.Instance, 4) { Cost = host.Cost };
         Emit(h, FieldEventKind.LoadImage, d.S16(PictureNumber));
         Objects(d, h);
         Emit(h, FieldEventKind.FadeOut, 0);

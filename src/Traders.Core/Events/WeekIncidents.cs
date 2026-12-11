@@ -71,6 +71,9 @@ public sealed class WeekIncidents
     /// <param name="random">random() 21FD:01BA.</param>
     /// <param name="devices">Control devices of the wait loop 21FD:0004.</param>
     /// <param name="texts">Memory behind the text pointers DS:37CC (read by the typewriter, written by 2295:0001).</param>
+    /// <summary>Receiver of the computing time of the closing wait loop 21FD:0004(0) (#429 A080); null charges nothing.</summary>
+    public LogicCost? Cost { get; init; }
+
     public WeekIncidents(Dgroup state, OriginalRandom random, IControlDevices devices, ITextMemory texts)
     {
         _d = state;
@@ -408,7 +411,7 @@ public sealed class WeekIncidents
     /// <summary>End of every incident: wait loop 21FD:0004(0), then font 0 (21FD:05DB(0)).</summary>
     private IEnumerable<MenuWait> Close()
     {
-        _waitLoop = new WaitLoop(_d, _random, _devices, 0) { Frame = _frame };
+        _waitLoop = new WaitLoop(_d, _random, _devices, 0) { Frame = _frame, Cost = Cost };
         foreach (var w in _waitLoop.Run())
         {
             Merge();
@@ -477,7 +480,7 @@ public sealed class WeekIncidents
 /// them to their first wait, every <see cref="Tick"/> one frame further. Bound into the
 /// phase machine by Phases.WeekScreens (lane ernte, part 3).
 /// </summary>
-public sealed class WeekIncidentsStep(ITextMemory texts, IControlDevices? devices = null) : IWeekStepHandler
+public sealed class WeekIncidentsStep(ITextMemory texts, IControlDevices? devices = null, Phases.LogicCost? cost = null) : IWeekStepHandler
 {
     private IEnumerator<MenuWait>? _run;
 
@@ -485,7 +488,7 @@ public sealed class WeekIncidentsStep(ITextMemory texts, IControlDevices? device
 
     public StepOutcome Begin(StepContext context)
     {
-        Incidents = new WeekIncidents(context.State, context.Random, devices ?? KeyboardOnlyDevices.Instance, texts);
+        Incidents = new WeekIncidents(context.State, context.Random, devices ?? KeyboardOnlyDevices.Instance, texts) { Cost = cost };
         _run = Incidents.Run().GetEnumerator();
         return Tick(context);
     }

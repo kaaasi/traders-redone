@@ -32,9 +32,44 @@ public static class PlantingAiHelpers
         return true;
     }
 
+    /// <summary>Instructions of 0609:074D from its entry to its return for the data segment (computing time, #429).</summary>
+    // [ORIGINAL] 0609:074D instruction count: 13 to the quality test (not 3: 4 more); 11 to the owner test (taken: 4 more);
+    // 2 for the test of x above 0, then 11 for the left field (an HQ: 4 more); 6 for the test of x below columns - 1, then
+    // 11 for the right field; 4 for the result and the return
+    public static long CanPlantCost(Dgroup d)
+    {
+        short x = d.S8(LoopX), y = d.S8(LoopY);
+        int cell = Cell(x, y);
+        if (d.S8(Int16Math.U(DgroupLayout.FieldQuality + cell)) != 3) return 13 + 4;
+        if (d.U8(Int16Math.U(FieldGrid.Owner + cell)) != 0xFF) return 13 + 11 + 4;
+        long n = 13 + 11 + 2;
+        if (x > 0)
+        {
+            n += 11;
+            if (d.U8(Int16Math.U(KindLeft + cell)) == 4) return n + 4;
+        }
+        n += 6;
+        if (x < Int16Math.S(d.S16(FieldGrid.Columns) - 1)) n += 11;
+        return n + 4;
+    }
+
     /// <summary>0609:100F(x, y) – 1 if one of the four orthogonal neighbours (left, right, up, down) is owned by DS:37AA.</summary>
     // [ORIGINAL] 0609:100F
     public static bool HasOwnNeighbour(Dgroup d, short x, short y) =>
         FieldGrid.OwnedByCurrent(d, Int16Math.S(x - 1), y) || FieldGrid.OwnedByCurrent(d, Int16Math.S(x + 1), y) ||
         FieldGrid.OwnedByCurrent(d, x, Int16Math.S(y - 1)) || FieldGrid.OwnedByCurrent(d, x, Int16Math.S(y + 1));
+
+    /// <summary>Instructions of 0609:100F(x, y) from its entry to its return (computing time, #429).</summary>
+    // [ORIGINAL] 0609:100F instruction count: 11 to the first call of 1072, 5 to each further call, 4 after each call; 2 for
+    // the result and 4 for the return
+    public static long HasOwnNeighbourCost(Dgroup d, short x, short y)
+    {
+        long n = 11 - 5 + 2 + 4;
+        foreach (var (nx, ny) in new[] { (Int16Math.S(x - 1), y), (Int16Math.S(x + 1), y), (x, Int16Math.S(y - 1)), (x, Int16Math.S(y + 1)) })
+        {
+            n += 5 + FieldGrid.OwnedByCurrentCost(d, nx, ny) + 4;
+            if (FieldGrid.OwnedByCurrent(d, nx, ny)) break;
+        }
+        return n;
+    }
 }

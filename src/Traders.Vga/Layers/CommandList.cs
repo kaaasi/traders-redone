@@ -448,6 +448,9 @@ public sealed partial class GraphicsLayers
     {
         ushort mode = U16(CardMode);
         if (mode is 2 or 0x63) throw new NotSupportedException($"Display mode {mode}: only VGA is ported.");
+        // [ORIGINAL] 0A96:0C3F instruction count on VGA: 6 to the card tests, 5 with the call of 0B67:0299, 3 for the return
+        // (computing time, #429)
+        Driver.Charge(6 + 5 + 3);
         CopyPage(U16(PageNumbers + (ushort)(index << 2)));
     }
 }
