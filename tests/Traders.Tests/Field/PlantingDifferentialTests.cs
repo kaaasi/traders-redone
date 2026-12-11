@@ -451,7 +451,7 @@ public class PlantingDifferentialTests
             Assert.True(original == FieldPictureCost.Rank(d), $"1854 case {n}: original {original}, port {FieldPictureCost.Rank(d)}");
             stubs = 0;
             original = Traders.Tests.Timing.LogicCostTests.Count(p, 0x0609, 0x1A97, []) - stubs;
-            Assert.Equal(original, FieldPictureCost.PurchaseUsed);
+            Assert.Equal(FieldPictureCost.PurchaseUsed, original);
         }
         Assert.Equal(6, kinds.Count);
     }
