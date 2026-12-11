@@ -24,19 +24,34 @@ public static class Wealth
     }
 
     /// <summary>Instructions of 0825:0813 for the player in DS:37AA (computing time, #429).</summary>
-    // [ORIGINAL] 0825:0813 instruction count: 44 with the four calls; 086F 15; 088D 7 + 4 * 20 + 5 * 2 + 6; 08EB without gem
-    // trading 9, else 4 + 52 + 2 with LXMUL 0000:4F4E three times and LDIV 0000:4F89 twice; 096D 25, with oil 9 more, 6
-    public static long TotalCost(Dgroup d)
+    // [ORIGINAL] 0825:0813 instruction count: 44 with the four calls (086F, 088D, 08EB, 096D)
+    public static long TotalCost(Dgroup d) => 44 + LandCost + WaresCost + GemsCost(d) + OtherCost(d);
+
+    /// <summary>Instructions of 0825:086F (no branch).</summary>
+    // [ORIGINAL] 0825:086F instruction count: 15
+    public const long LandCost = 15;
+
+    /// <summary>Instructions of 0825:088D (four wares, no branch).</summary>
+    // [ORIGINAL] 0825:088D instruction count: 7 + 4 * 20 + 5 * 2 + 6
+    public const long WaresCost = 7 + 4 * 20 + 5 * 2 + 6;
+
+    /// <summary>Instructions of 0825:08EB for the player in DS:37AA.</summary>
+    // [ORIGINAL] 0825:08EB instruction count: without gem trading 9, else 4 + 52 + 2 with LXMUL 0000:4F4E three times and LDIV
+    // 0000:4F89 twice
+    public static long GemsCost(Dgroup d)
     {
-        long n = 44 + 15 + (7 + 4 * 20 + 5 * 2 + 6) + 25 + (d.U8(L.OilConsumption) == 1 ? 9 : 0) + 6;
-        if (d.U8(L.GemTrading) == 0) return n + 9;
+        if (d.U8(L.GemTrading) == 0) return 9;
         int p = Player(d), unit = d.S32(L.BaseUnit), factor = d.S32(L.GemPriceFactor);
         int stone = LongMath.Div(LongMath.Mul(unit, factor), 100);
         int credit = d.S16(L.GemCredit + 2 * p);
-        return n + 4 + 52 + 2 + LongMath.MulCost(factor, unit) + LongMath.DivCost(LongMath.Mul(unit, factor), 100)
+        return 4 + 52 + 2 + LongMath.MulCost(factor, unit) + LongMath.DivCost(LongMath.Mul(unit, factor), 100)
                + LongMath.MulCost(d.S8(L.Gems + p), stone) + LongMath.MulCost(unit, credit)
                + LongMath.DivCost(LongMath.Mul(unit, credit), 100);
     }
+
+    /// <summary>Instructions of 0825:096D.</summary>
+    // [ORIGINAL] 0825:096D instruction count: 25, with oil consumption 1 9 more, 6
+    public static long OtherCost(Dgroup d) => 25 + (d.U8(L.OilConsumption) == 1 ? 9 : 0) + 6;
 
     /// <summary>Land: fields owned * land price (low word) / 3.</summary>
     // [ORIGINAL] 0825:086F

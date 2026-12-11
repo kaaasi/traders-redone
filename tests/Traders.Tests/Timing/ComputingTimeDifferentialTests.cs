@@ -29,9 +29,6 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
 
     private static long LastDraws = -1;
 
-    /// <summary>Label and wait index at every entry of the wait loop 21FD:0004 in the last <see cref="Original"/> run.</summary>
-    private static readonly List<(string Label, int Wait)> LoopStarts = [];
-
     /// <summary>Key clicks of the last <see cref="Port"/> run, and those with effect points of the core waiting (review P3-3).</summary>
     private static int Clicks, ClicksWithPoints;
 
@@ -80,8 +77,6 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
                     mm.Mem.Read16(p.Dgroup, Traders.Core.State.DgroupLayout.Week), waits.Count(x => x.Label == o.Label), exitFrame,
                     Traders.RefEmu.Machine.MachineSnapshot.Capture(mm))));
             }
-            LoopStarts.Clear();
-            m.AddCodeHook(p.Segment(0x21FD), 0x0004, _ => LoopStarts.Add((o.Label, waits.Count(x => x.Label == o.Label))));
             Lengths.Clear();
             m.InterruptEnded = n => Lengths[n / 50 * 50] = Lengths.GetValueOrDefault(n / 50 * 50) + 1;
             m.AddCodeHook(p.Segment(0x0D73), 0x00F7, mm =>
@@ -195,23 +190,26 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     public void Fat_Mike_takes_the_frames_of_the_original_retrace_by_retrace() => Compare("wochen", 26, 3);
 
     /// <summary>
-    /// The week report (call 3) from its wait loop 21FD:0004 in mode 2 on (with the marks 0825:0686) in weeks 0 to 2 of the
-    /// scenario wochen: every wait takes the original's frames and has its work (up to <see cref="PollShift"/> instructions
-    /// between neighbouring waits) (#429 A080, PR #432). The indicator 1F63:113E (mode 4) runs in the offers of Fat Mike
-    /// (<see cref="Fat_Mike_takes_the_frames_of_the_original_retrace_by_retrace"/>). Counter-check (local, PR #432
-    /// continuation 3): without the wait loop's count (cost null in ReportStep) the frames stay equal – hence the work check –,
-    /// and the work check fails.
+    /// The week report (call 3) in weeks 0 to 2 of the scenario wochen, every wait from the load pause on: the opening wipe
+    /// 0825:09C9 (its palette steps 21FD:03EB in the frame of their retrace, the own instructions of the column loop), the
+    /// screen (0825:0072, 0178 with the wealth routines, 02D7, 0364, 047D, 0560, 21FD:026C), the fade-in and the wait loop
+    /// 21FD:0004 in mode 2 (with the marks 0825:0686): every wait takes the original's frames and has its work (up to
+    /// <see cref="PollShift"/> instructions between neighbouring waits) (#429 A063/A080, PR #432, rechenzeit-folge part 1);
+    /// only the load pause (wait 0) may be shorter. The indicator 1F63:113E (mode 4) runs in the offers of Fat Mike
+    /// (<see cref="Fat_Mike_takes_the_frames_of_the_original_retrace_by_retrace"/>). Counter-checks (local): without the wait
+    /// loop's count (cost null in ReportStep) the frames stay equal – hence the work check –, and the work check fails; with
+    /// the palette step's work in the frame after its retrace (the scene before part 1) waits 2, 3, 10 and 11 differ.
     /// </summary>
     // [DIFFERENTIAL] 21FD:0004 – instruction count per frame in the whole game (mode 2)
+    // [DIFFERENTIAL] 0825:000A – instruction count per frame of the whole report (weeks 0 to 2)
+    // [DIFFERENTIAL] 0825:09C9 – instruction count per frame of the opening wipe
     [GameDataFact]
     public void Report_wait_loop_takes_the_frames_of_the_original_retrace_by_retrace()
     {
         var (original, run) = Original("wochen");
-        var loops = LoopStarts.ToList();
         var port = Port("wochen", run);
-        // the report's own logic before its wait loop (ranking, screen, wipe) is not counted yet (A063): from the loop on
-        Compare(original, port, 3, 3, label => loops.First(l => l.Label == label).Wait + 1);
-        // the frames alone do not show the loop's work (a mark costs 37 instructions): the counted work of every wait as well,
+        Compare(original, port, 3, 3);
+        // the frames alone do not show all of the work (a mark costs 37 instructions): the counted work of every wait as well,
         // up to a few instructions that move between neighbouring waits (the poll of 0D73:00D3 at the wait's end, sum kept)
         for (int w = 0; w < 3; w++)
         {
@@ -220,14 +218,14 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             var b = port.Where(x => x.Label == label).ToList();
             var wrong = new List<string>();
             long sum = 0;
-            for (int i = loops.First(l => l.Label == label).Wait + 1; i < a.Count; i++)
+            for (int i = 1; i < a.Count; i++)
             {
                 long diff = a[i].OwnWork - b[i].Work;
                 sum += diff;
                 if (Math.Abs(diff) > PollShift || Math.Abs(sum) > PollShift) wrong.Add($"{i}: {a[i].OwnWork}/{b[i].Work}");
             }
             output.WriteLine($"{label} waits with other work (original/port): {string.Join(", ", wrong.Take(20))}");
-            Assert.True(wrong.Count == 0, $"{label}: {wrong.Count} waits of the wait loop differ in their work: {string.Join(", ", wrong.Take(20))}");
+            Assert.True(wrong.Count == 0, $"{label}: {wrong.Count} waits of the report differ in their work: {string.Join(", ", wrong.Take(20))}");
         }
     }
 

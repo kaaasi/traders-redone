@@ -180,7 +180,16 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   1–3): jedes Warten vom Eintritt bis zum ersten Durchlauf mit Arbeit und Bildzahl des Originals; vorher waren die vier
   Panel-Warten 1 statt 2 Bilder (21 400–21 800 bzw. je 1 133 Befehle zu wenig), danach im Durchlauf je 800–1 100 statt
   1 100–1 400 Befehle zu wenig.
-- **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen (Wochenbilanz vor der Warteschleife, Ernte,
+- **Wochenbilanz ganz gezählt** (Spur `rechenzeit-folge` Teil 1, PR #434): `Report` zählt mit `ReportCost` die eigenen Befehle von
+  `0825:000A`, des Wischers `09C9` (je Spaltenpaar bis zur Blendstufe und danach, VGA und andere Karten), `0072` mit `0609:1ED9`,
+  `1256`/`1F04`, `1879` und den eigenen Befehlen von `21FD:05DB`, `0178` mit `086F`, `088D`, `08EB`, `096D`, `0813` je Spieler
+  (`Wealth.*Cost`), `02D7` mit LDIV, `0364` mit LXMUL und LUDIV, `047D` mit LMOD (`LongMath.ModCost`, neu) und LXMUL, `0560` mit
+  LDIV, dazu `21FD:026C` (5 392), die Rangliste `06CB` und Ein- und Austritt der Warteschleife. In der Szene liegt die Arbeit der
+  Blendstufe `21FD:03EB` vor ihrem Rücklaufwarten jetzt im Bild dieses Wartens (`GraphicsLayers.BlendSteps`, vorher erst im
+  nächsten Bild: Warten 2/3/10/11 wichen ab), und `21FD:0590` läuft in Schritten mit seinen zwei Warten
+  (`DrawOnShownPageSteps`, mit seinen eigenen Befehlen). Ergebnis (Szenario `wochen`, Wochen 0–2): jedes Warten der Bilanz ab
+  der Ladepause mit Arbeit und Bildzahl des Originals (Warteschleife wie vorher bis 13 Befehle Verschiebung zwischen Nachbarn).
+- **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen (Ernte,
   Katastrophen, Handel, Endbilder u. a.), im Roboterkampf die Routinen eines Durchlaufs (`150F:06E4`, `00F1`, `23BA`,
   `1E7E:0BCA`, `0362`) und das Ende, und die zweite Feldrunde (A083); dort ist der Port
   schneller, nie langsamer, wo sie einen Schritt über die Bildgrenze treibt (Stand und Messwerte: `DOSBOX-VERGLEICH.md` §7.5,
@@ -208,9 +217,13 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
 - `tests/Traders.Tests/Timing/WaitLoopCostTests.cs` (A080): `1F63:113E` für 3 000 Zustände (Zähler, Startwert), `0825:0686` je
   Spieler; Listenroutinen und Seitenwechsel als `retf`, deren eine Anweisung abgezogen. Gegenprobe (lokal): `1F63:104B` ein
   Befehl zu wenig → rot.
-- `ComputingTimeDifferentialTests.Report_wait_loop_takes_the_frames…` (A080): Wochenbilanz (Aufruf 3, Szenario `wochen`,
-  Wochen 0–2) ab dem Warten nach dem Eintritt in `21FD:0004` jedes Warten mit der Bildzahl des Originals (je 352 Warten); davor
-  (Rangliste, Bildaufbau, Wischblende) ist die Logik der Bilanz noch nicht gezählt (A063, Warten 2/3/10/11 weichen ab).
+- `ComputingTimeDifferentialTests.Report_wait_loop_takes_the_frames…` (A080, seit `rechenzeit-folge` Teil 1 die ganze Bilanz):
+  Wochenbilanz (Aufruf 3, Szenario `wochen`, Wochen 0–2) jedes Warten ab der Ladepause mit der Bildzahl und der Arbeit des
+  Originals (je 352 Warten; vorher erst ab der Warteschleife, Warten 2/3/10/11 wichen ab). `tests/Traders.Tests/Timing/ReportCostTests.cs`:
+  `0825:0072`, `0178`, `02D7`, `0364`, `047D`, `0560` für 600 Zufallszustände (Rang, Vermögen, Woche −1…299, Verlauf, Maßstab
+  negativ bis 32 000, Ziel, Vermögensquellen), `000A` (Argument 0 und 1) und `09C9` (Karten 1, 0, 2), Ausgaberoutinen als `retf`.
+  `ComputingTimeTests` (Review-P3-1 zu #432): ein Interrupt über den Rücklaufbeginn verschiebt das Ende des Wartens und damit
+  die folgende Arbeit (`_exitDelay`); ohne die Nachbildung rot.
   `Fat_Mike_takes_the_frames…` (Anzeiger in den Angeboten) bleibt mit gezählter Warteschleife grün. Gegenprobe (Fortsetzung 3):
   ohne Zählung der Warteschleife (Zähler `null` in `ReportStep`) blieben die Bilder gleich; der Test vergleicht darum jetzt auch
   die Arbeit je Warten (bis 16 Befehle Verschiebung zwischen Nachbarwarten, Summe ebenso) – ohne Zählung rot (306 Warten, z. B.
