@@ -144,17 +144,25 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
 - **Spiellogik des Anbaus** (Spur `rechenzeit-rest` Teil 2, PR #432): `PlantingHost` bekommt den Zähler des Kerns
   (`WeekSteps`/`WeekScreens`). Gezählt mit `[ORIGINAL]` je Zweig: Feldschleife `0609:03E0` (Durchlauf ohne die Ausgaberoutinen),
   `0E9E:037A` (mit `000E`), `21FD:0245` ohne Pause (6), `0609:047B` mit `0B8E`, `0BEA`, `0F0D`, `0F70`, `10A7`, `0EA1`, `0EDD`,
-  `21BA`, `21AF:045E`, `1B72`, `215E`, `064D` ohne seine Behandler, `1FE0` (Ton mit `ChargeSound`), der wartende Computerzug
-  `135D:000E` (17/19), `random` `21FD:01BA` mit `LXMUL 0000:4F4E`, `LXRSH 0000:5058` und `LUMOD 0000:4FA0` (Schleife Bit für
-  Bit, `OriginalRandom.Cost`) und die Warteschleife `21FD:0004` im Modus 1 (mit `0609:1FCC` und `21AF:0412`). Im Spiel
-  (Szenario `roboterkauf`, Wochen 0–3) ist die Arbeit in 94–97 % der Warten des Anbaus gleich der des Originals, nie größer;
-  ein Bild weniger brauchen nur der Feldaufbau (Warten 40) und 3–4 Durchläufe mit einer Computerwahl je Woche.
-  `[APPROX]` A076–A080: Computerwahl `135D:000E` (11 000–13 000 Befehle je Aufruf), Behandler von `064D` (bis 5 500), die
-  Zeichenroutinen `0C73`/`1854`, die Warteschleife in den anderen Modi; Feldaufbau `1BE5` mit `1C83`/`13C5`, `0825:06CB`,
-  `21FD:026C` (29 000–31 000 Befehle) ungezählt.
+  `21BA`, `21AF:045E`, `1B72`, `215E`, `064D`, `1FE0` (Ton mit `ChargeSound`), `random` `21FD:01BA` mit `LXMUL 0000:4F4E`,
+  `LXRSH 0000:5058` und `LUMOD 0000:4FA0` (Schleife Bit für Bit, `OriginalRandom.Cost`) und die Warteschleife `21FD:0004` im
+  Modus 1 (mit `0609:1FCC` und `21AF:0412`). Seit Fortsetzung 1: die Computerwahl `135D:000E` ganz (`00AC`, `0240`, `0263`/`0284`,
+  `02BD`, `05AF`, `06A1`, `0851`, `0480`, `04F5`, `0A59`, Feldhelfer `0609:074D`, `100F`, `1072`, `10A7`), die Behandler von
+  `064D` (`069F`, `07D6`, `096A`, `0AEF`) mit `0EDD`, `10D2` (`FieldGrid.SetCost`), LDIV `0000:4F89` (`LongMath.DivCost`),
+  `135D:0935`/`0AB3`; die eigenen Befehle der Zeichenroutinen des Spiels (ohne die Listeneinträge von `0A96`, die die Ausgabe
+  zählt): `0C73` mit `18E5`, `193C`, `1978`, `0D02`, `1912`, `0DF9` (`FieldCursor.SelectionCost`), `1A03` mit `1A61`
+  (`PanelCost`), `1854` mit `1879`, `1A97`, `1AC0`, `1C83`/`1CB1` mit `1540`, `1CF4`, `1E6B` (`FieldPictureCost`); der Feldaufbau
+  `0609:00D6` mit `21FD:026C` (5 392), `11E7` mit `21FD:02C9`, Rangliste `0825:06CB` mit `0813`, `086F`, `088D`, `08EB` (LXMUL,
+  LDIV), `096D` (`Ranking.Apply(d, cost)`), `0160`, `1BE5` mit `1ED9`, `1256`, `1F04`, `13C5` (mit `random(1)`) und `1C83`,
+  `0204` (erste Runde), `1EA3`, `032A`, die eigenen Befehle von `21FD:060D` (5 + 3) und der Eintritt in die Feldschleife. In der
+  Ausgabe zählt jetzt `0A96:0C3F` seine 14 eigenen Befehle (`CommandList.CopyGamePage`). Ergebnis (Szenario `roboterkauf`,
+  Wochen 0–3): jedes Warten des Anbaus ohne Ladepause mit Arbeit und Bildzahl des Originals (4 583 Warten).
+  `[APPROX]` A082 (E): das Laden `186C:0002` und `0609:1F2D` vor der Abblende (Ladepause); A083 (V): die getippte Meldung der
+  zweiten Feldrunde in `0204`; A081 (K): Einheit `DS:2F26` 0 oder −1 (im Spiel nie).
 - **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen (Ernte, Katastrophen, Handel, Roboterkampf
-  `0EDE`, Endbilder u. a.) und der Rest des Anbaus (oben); dort ist der Port schneller, nie langsamer, wo sie einen Schritt
-  über die Bildgrenze treibt (Stand und Messwerte: `DOSBOX-VERGLEICH.md` §7.5).
+  `0EDE`, Endbilder u. a.), die Warteschleife in den Modi 0/2/4 (A080) und die zweite Feldrunde (A083); dort ist der Port
+  schneller, nie langsamer, wo sie einen Schritt über die Bildgrenze treibt (Stand und Messwerte: `DOSBOX-VERGLEICH.md` §7.5,
+  §7.7).
 
 ## Prüfung
 - `tests/Traders.Tests/Timing/DriverCostTests.cs`: Befehlszahl des Ports gleich der des Originals (RefEmu, Interrupts
@@ -192,9 +200,16 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   `135D:000E`), `064D` (Behandler als Stummel), `1FE0` je 1 500–3 000 Zufallszustände, Ausgaberoutinen als `retf` (je eine
   Anweisung abgezogen), `21A7:0054` als Stummel (`SoundCost.Effect` abgezogen).
 - `ComputingTimeDifferentialTests.Planting_counts_the_work_of_the_original`: Anbau (Aufruf 8), Szenario `roboterkauf`, Wochen
-  0–3: Arbeit je Warten nie größer als im Original, mindestens 94 % gleich, höchstens 5 Warten je Woche ein Bild kürzer
-  (A063, A076, A079). Gegenprobe (lokal): je eine Zahl in `037A`, `1FE0` und `064D` (ein Lauf) bzw. in `0B8E`, `10A7` und
+  0–3: jedes Warten ohne Ladepause mit der Arbeit des Originals (ohne Interrupts) und seiner Bildzahl (seit PR #432
+  Fortsetzung 1). Gegenprobe (lokal, Teil 2): je eine Zahl in `037A`, `1FE0` und `064D` (ein Lauf) bzw. in `0B8E`, `10A7` und
   `21FD:01BA` (zweiter Lauf) um 1 erhöht → die Kostentests von `037A`, `1FE0`, `064D`, `047B` und `01BA` werden rot.
+- `tests/Traders.Tests/Ai/PlantingDifferentialTests.cs`: `ComputerTurn_costs…` (`135D:000E` mit allen Unterroutinen, 3 000
+  Zufallszustände, Modi 2–5), `Field_helpers_cost…` (`0609:074D`, `100F`), `Candidate_and_wanted_kind_cost…` (`135D:0935`,
+  `0AB3`); `tests/Traders.Tests/Field/PlantingDifferentialTests.cs`: `Field_action_costs…` (`064D` mit den Behandlern, 4 000
+  Zustände; Zeichenroutinen, `21A7:0054` und `135D` als Stummel, deren Ladungen abgezogen), `Field_pictures_cost…` (`0C73`,
+  `1A03`, `1540`, `1CF4`, `1C83`, `1CB1`, `1854`, `1A97` mit den Listeneinträgen als `retf`), `Set_up_routines_cost…`
+  (`0825:06CB`, `0160`, `032A`, `11E7`, `21FD:026C`, `1AC0`, `1BE5`). Erste Fehler beim Schreiben: `000E` Tabellensprung (16
+  statt 15), `1540` Gelände 3 (+2) – beide vom Test gefunden.
 - Messproben: `RETRACE_PROBE_OUT=<datei> [RETRACE_PROBE_SCENARIO=<szenario>] [CALL_PROBE_LABEL=w0c26|23CD|ALL]
   TR_REQUIRE_GAMEDATA=1 dotnet test tests/Traders.Tests -c Release --filter RetraceCost`; Zeitachse je Warten RefEmu gegen Port:
   `RETRACE_PROBE_OUT=1 PROBE_WORK_OUT=<csv> [RETRACE_PROBE_SCENARIO=roboterkauf RETRACE_PROBE_CALL=18 RETRACE_PROBE_WEEKS=4]

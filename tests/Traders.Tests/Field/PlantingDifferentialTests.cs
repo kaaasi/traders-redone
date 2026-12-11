@@ -456,6 +456,98 @@ public class PlantingDifferentialTests
         Assert.Equal(6, kinds.Count);
     }
 
+    // [DIFFERENTIAL] 0825:06CB – instruction count (with 0813, 086F, 088D, 08EB with LXMUL 0000:4F4E and LDIV 0000:4F89, 096D)
+    // [DIFFERENTIAL] 0609:0160 – instruction count
+    // [DIFFERENTIAL] 0609:032A – instruction count (second round with 1FCC)
+    // [DIFFERENTIAL] 0609:11E7 – instruction count (with 21FD:02C9)
+    // [DIFFERENTIAL] 21FD:026C – instruction count
+    // [DIFFERENTIAL] 0609:1AC0 – own instruction count
+    // [DIFFERENTIAL] 0609:1BE5 – own instruction count (with 1ED9, 1256, 1F04, 13C5 with 21FD:01BA, 1C83)
+    [GameDataFact]
+    public void Set_up_routines_cost_the_instructions_of_the_original()
+    {
+        var p = OriginalProgram.LoadOnly(TestGameData.DosDir);
+        var initial = p.DataSegment();
+        int stubs = 0;
+        foreach (ushort off in new ushort[] { 0x0030, 0x0267, 0x0311, 0x0433, 0x0686, 0x013B, 0x001B, 0x06A8, 0x0C3F })
+        {
+            p.Machine.AddCodeHook(p.Segment(0x0A96), off, _ => stubs++);
+            p.Machine.Mem.Write8(p.Segment(0x0A96), off, 0xCB);
+        }
+        var r = new Random(0x06CB);
+        var receiver = new Recorder(new Harness());
+        long Run(ushort seg, ushort off, params ushort[] args)
+        {
+            stubs = 0;
+            return Traders.Tests.Timing.LogicCostTests.Count(p, seg, off, args) - stubs;
+        }
+        for (int n = 0; n < 1500; n++)
+        {
+            p.Machine.Mem.WriteBlock(Traders.RefEmu.Cpu.Memory.Linear(p.Dgroup, 0), initial);
+            void B(int o, int v) => p.WriteByte((ushort)o, unchecked((byte)v));
+            void W(int o, int v) => p.WriteWord((ushort)o, unchecked((ushort)v));
+            int columns = r.Next(4, 10), rows = r.Next(3, 7);
+            W(F.Columns, columns);
+            W(F.Rows, rows);
+            W(MenuOriginX, r.Next(0, 80));
+            W(MenuOriginY, r.Next(50, 80));
+            B(L.GemTrading, r.Next(2));
+            B(L.OilConsumption, r.Next(2));
+            B(L.Weather, r.Next(0, 6));
+            B(P.NoTime, r.Next(2));
+            W(L.LandPrice, r.Next(100, 551));
+            W(L.RocketPrice, r.Next(0, 3000));
+            W(L.OilPrice, r.Next(1, 300));
+            p.WriteDword(L.BaseUnit, (uint)(r.Next(3) == 0 ? r.Next(int.MaxValue) : r.Next(100, 200000)));
+            p.WriteDword(L.GemPriceFactor, (uint)r.Next(40, 161));
+            for (int k = 0; k < 4; k++) W(L.WarePrice + 2 * k, r.Next(1, 300));
+            for (int i = 0; i < 4; i++)
+            {
+                p.WriteDword((ushort)(L.Cash + 4 * i), (uint)(r.Next(4) == 0 ? r.Next(int.MinValue, int.MaxValue) : r.Next(-5000, 300000)));
+                B(L.FieldCount + i, r.Next(0, 20));
+                B(L.Gems + i, r.Next(-2, 11));
+                W(L.GemCredit + 2 * i, r.Next(-100, 2001));
+                W(L.Rockets + 2 * i, r.Next(0, 12));
+                W(L.Oil + 2 * i, r.Next(0, 41));
+                for (int k = 0; k < 4; k++)
+                {
+                    W(L.Stock + 8 * i + 2 * k, r.Next(-50, 3000));
+                    B(L.FieldsByKind + 4 * i + k, r.Next(0, 6));
+                }
+                B(P.Mode + i, r.Next(4) == 0 ? 6 : r.Next(2, 6));
+                B(L.HqX + i, r.Next(3) == 0 ? -1 : r.Next(0, columns));
+                B(L.HqY + i, r.Next(0, rows));
+                B(C.CursorX + i, r.Next(0, columns));
+                B(C.CursorY + i, r.Next(0, rows));
+            }
+            for (int c = 0; c < 9 * 6; c++)
+            {
+                B(F.Owner + c, r.Next(-1, 4));
+                B(F.Kind + c, new[] { -2, 0, 1, 2, 3, 4 }[r.Next(6)]);
+                B(C.Terrain + c, r.Next(0, 4));
+            }
+            var d = new Dgroup(p.DataSegment());
+            var cost = new LogicCost();
+            Traders.Core.Rules.Ranking.Apply(new Dgroup(p.DataSegment()), cost);
+            long original = Run(0x0825, 0x06CB);
+            Assert.True(original == cost.Instructions, $"06CB case {n}: original {original}, port {cost.Instructions}");
+            Assert.Equal(Run(0x0609, 0x0160), P.StartPositionsCost(d));
+            Assert.Equal(Run(0x0609, 0x032A), P.PlaceCursorsCost(d));
+            Assert.Equal(Run(0x0609, 0x11E7), P.WeatherColoursCost(d));
+            Assert.Equal(P.PaletteCopyCost, Run(0x21FD, 0x026C, 0x5017, 0));
+            p.WriteByte(0x37AA, (byte)r.Next(4));
+            d = new Dgroup(p.DataSegment());
+            Assert.Equal(Run(0x0609, 0x1AC0), P.PlayerPictureCost(d));
+            // the board 1BE5 with its random draws (the scene's Board events need a receiver only)
+            d = new Dgroup(p.DataSegment());
+            var random = new OriginalRandom(new RecordedClock([]), d.U32(L.RandomSeed));
+            cost = new LogicCost();
+            foreach (var _ in P.BoardFrames(d, random, receiver, cost)) { }
+            original = Run(0x0609, 0x1BE5);
+            Assert.True(original == cost.Instructions, $"1BE5 case {n}: original {original}, port {cost.Instructions}");
+        }
+    }
+
     /// <summary>The handlers of 0609:064D, replaced by retf in its cost test (not counted yet, #429 A063).</summary>
     private static readonly (ushort Seg, ushort Off, int Args, string Name)[] FireHandlers =
         [(0x0609, 0x069F, 0, "FieldLoop"), (0x0609, 0x07D6, 0, "FieldLoop"), (0x0609, 0x096A, 0, "FieldLoop"), (0x0609, 0x0AEF, 0, "FieldLoop")];

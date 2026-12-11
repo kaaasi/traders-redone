@@ -132,7 +132,7 @@ public static class FieldCursor
     // [ORIGINAL] 0609:047B instruction count: 21 to the computer test, 5 for the call of 135D:000E, 5 to the mode test; mode 4
     // 6 + 0B8E, else 8 to the action test, 2 for the jump table, per action its bound test (right, down 9; left, up 5), up and
     // down 6 for the HQ test, 19 for a step, 1 for the jump; 6 for the timer test, 2 + 0EA1 or 1 + 215E; 4 for the return.
-    // [APPROX] The computer's turn 135D:000E is not counted yet (#429 A063).
+    // The computer's turn 135D:000E is charged by the host (PlantingHost.ComputerTurn, PlantingAi.ComputerTurn).
     public static void Step(Dgroup d, OriginalRandom random, IFieldOutput output, LogicCost? cost)
     {
         int p = P(d);

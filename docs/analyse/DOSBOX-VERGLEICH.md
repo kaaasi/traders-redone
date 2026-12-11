@@ -442,3 +442,18 @@ das Original in Woche 1 549–554 und in Woche 3 551–555 Bilder; der Port lieg
 häufigsten Wert des Originals. Die Phase des Originals nachzubilden hieße, jedes Warten seit dem Start Bild für Bild gleich zu
 haben (ein Bild verschiebt sie um 661 PIT-Takte), auch die Ladepausen, die nach A064 kürzer sein dürfen. ±2 Bilder je Woche
 gegen einen RefEmu-Lauf ist für die Aufstellung damit nicht sicher erreichbar: **Entscheidung Nutzer** (PR #432).
+
+### 7.7 Spur `rechenzeit-rest`, Teil 2: Anbau ganz gezählt (A063, PR #432 Fortsetzung 1)
+
+Anbau (Aufruf 8), Szenario `roboterkauf`, Wochen 0–3 (Probe `ComputingTimeProbe` mit `RETRACE_PROBE_CALL=8`): gezählt sind
+jetzt auch die Computerwahl `135D:000E` (mit `00AC`, `02BD`, `05AF`, `06A1`, `0851`, `0480`, `04F5`, `0A59`), die Behandler von
+`064D` (`069F`, `07D6`, `096A`, `0AEF` mit `0EDD`, `10D2`, LDIV, `135D:0935`/`0AB3`), die eigenen Befehle der Zeichenroutinen
+des Spiels (`0C73`, `1854`, `1A03`, `1A97`, `1AC0`, `1C83`/`1CB1` mit `1540`/`1CF4`) und der Feldaufbau `0609:00D6` (`21FD:026C`,
+`11E7`, Rangliste `0825:06CB`, `0160`, `1BE5` mit `1256`/`13C5`, `0204`, `1EA3`, `032A`), dazu `0A96:0C3F` in der Ausgabe.
+Ergebnis: alle 4 583 Warten ohne Ladepause mit derselben Arbeit und Bildzahl wie das Original (vorher 94–97 % gleich, Warten
+40 und 3–4 Computerwahlen je Woche ein Bild kürzer).
+
+Folge für den Roboterkauf (Aufruf 18) derselben Partie: Die Phase der Zeitgeber-Interrupts des Ports am Laden verschiebt sich
+(der Anbau davor ist jetzt so lang wie im Original); Woche 0 hat 478 statt 475 Bilder (vorher 477), jede abweichende Stelle
+mit gleicher Arbeit an der Bildgrenze (sechsmal +1, dreimal −1). Das ist A066 (Entscheidung Nutzer offen); die Toleranz des
+Tests `Robot_purchase_counts…` ist dafür auf +3 gesetzt.
