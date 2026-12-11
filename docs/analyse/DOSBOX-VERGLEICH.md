@@ -428,3 +428,17 @@ Offen bleibt A063 für Anbau (`0609:03E0` mit `0E9E:037A`, `047B`/`135D:000E`, `
 Warten 40: 27 000–31 000 Befehle zu wenig; Probe Szenario `roboterkauf`, Aufruf 8: je Durchlauf ohne Zug 546–554 Befehle zu
 wenig), Ernte, Katastrophen, Roboterkampf `0EDE` (nach der Aufstellung zuerst 21 400–21 800 Befehle zu wenig, dann je
 Durchlauf 1 133), Handel, Endbilder; `Fixes #429` daher noch nicht.
+
+### 7.6 Spur `rechenzeit-rest`, Teil 1: Phase der Zeitgeber-Interrupts in der Aufstellung (A066, PR #432)
+
+Aufstellung im Aufruf 18, Szenario `roboterwochen` (wie `roboter`, 2 500 s; Probe `ComputingTimeProbe` mit
+`RETRACE_PROBE_SCENARIO=roboterwochen RETRACE_PROBE_WEEKS=10`), Bilder je Woche RefEmu / Port (Stand Base `2d2c7ff`): 554/550,
+551/551, 552/552, 551/551, 554/551, 550/549, 550/549, 765/760, 551/551. Die gezählte Arbeit ist Warten für Warten gleich.
+
+**Befund:** Die Abweichung ist keine fehlende Arbeit, sondern die Phase der Interrupts, und die des Originals schwankt selbst.
+Der PIT wird nur beim Start eingestellt (`27C6:03A7`); seine Phase ist die Zeit seit dem Start. Mit verschobener Phase am
+Beginn der Aufstellung (Probe `TR_REF_PHASE`, Befund [0D73_00D3_rechenzeit.md](../routines/0D73_00D3_rechenzeit.md)) braucht
+das Original in Woche 1 549–554 und in Woche 3 551–555 Bilder; der Port liegt bei jeder Phase bei 550–551 bzw. 552, dem
+häufigsten Wert des Originals. Die Phase des Originals nachzubilden hieße, jedes Warten seit dem Start Bild für Bild gleich zu
+haben (ein Bild verschiebt sie um 661 PIT-Takte), auch die Ladepausen, die nach A064 kürzer sein dürfen. ±2 Bilder je Woche
+gegen einen RefEmu-Lauf ist für die Aufstellung damit nicht sicher erreichbar: **Entscheidung Nutzer** (PR #432).

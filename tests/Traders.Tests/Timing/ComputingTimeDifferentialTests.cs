@@ -15,7 +15,8 @@ namespace Traders.Tests.Timing;
 /// </summary>
 public class ComputingTimeDifferentialTests(ITestOutputHelper output)
 {
-    private sealed record Wait(string Label, long Frames, bool Load, long Work = 0, long OwnWork = 0, long Interrupts = 0);
+    private sealed record Wait(string Label, long Frames, bool Load, long Work = 0, long OwnWork = 0, long Interrupts = 0,
+        long ExitOffset = 0, long PollInterrupts = 0);
 
     /// <summary>The RefEmu of the last <see cref="Original"/> run (diagnostics).</summary>
     private static Traders.RefEmu.Machine.PcMachine? Machine;
@@ -27,6 +28,9 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     private static readonly List<long> FieldDraws = [];
 
     private static long LastDraws = -1;
+
+    /// <summary>Key clicks of the last <see cref="Port"/> run, and those with effect points of the core waiting (review P3-3).</summary>
+    private static int Clicks, ClicksWithPoints;
 
     private static (List<Wait> Waits, DosboxProbe.Output Run) Original(string scenario)
     {
@@ -46,12 +50,22 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
                 entryOwn = mm.Cpu.InstructionCount - mm.InterruptInstructions;
             });
             Machine = m;
+            if (Environment.GetEnvironmentVariable("TR_REF_PHASE") is { Length: > 0 } refPhase)
+            {
+                // probe (#429 A066): the timer phase of the original moved at every lineup start 0535:000A
+                var field = typeof(Traders.RefEmu.Machine.PcMachine).GetField("_nextTimerIrq",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+                m.AddCodeHook(p.Segment(0x0535), 0x000A, mm => field.SetValue(mm, mm.Now + long.Parse(refPhase)));
+            }
             Lengths.Clear();
             m.InterruptEnded = n => Lengths[n / 50 * 50] = Lengths.GetValueOrDefault(n / 50 * 50) + 1;
             m.AddCodeHook(p.Segment(0x0D73), 0x00F7, mm =>
             {
                 long frame = mm.FrameNumber;
-                if (exitFrame >= 0) waits.Add(new Wait(o.Label, frame - exitFrame, load, entryInstr - exitInstr, entryOwn - exitOwn));
+                long period = mm.Vga.FramePeriod, offset = mm.Now % period - (period - period * 45 / 449);
+                long poll = mm.InterruptInstructions - (entryInstr - entryOwn);
+                if (exitFrame >= 0) waits.Add(new Wait(o.Label, frame - exitFrame, load, entryInstr - exitInstr, entryOwn - exitOwn,
+                    ExitOffset: offset * 3_000_000 / Traders.RefEmu.Hardware.Pit.ClockHz, PollInterrupts: poll));
                 exitFrame = frame;
                 exitInstr = mm.Cpu.InstructionCount;
                 exitOwn = mm.Cpu.InstructionCount - mm.InterruptInstructions;
@@ -64,10 +78,18 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     private static List<Wait> Port(string scenario, DosboxProbe.Output original)
     {
         var waits = new List<Wait>();
+        Clicks = ClicksWithPoints = 0;
         var gates = original.PassesAtKey.Where(k => DosboxProbe.Scenario(scenario)[k.Key] is DosboxProbe.Key).ToDictionary();
         DosboxProbe.Port(TestGameData.DosDir, Path.GetTempPath(), scenario, original.Clock, gates, (host, _) =>
         {
             var time = host.Time ?? throw new InvalidOperationException("computing time off");
+            // review P3-3 (#432): a key click's effect would take the point of a core effect still waiting in the queue
+            var sound = (Traders.App.Sound.HostSound)host.SoundHost;
+            host.Clicks.Clicking += () =>
+            {
+                Clicks++;
+                if (sound.EffectPoints.Count > 0) ClicksWithPoints++;
+            };
             time.Waited = frames =>
             {
                 waits.Add(new Wait(host.Machine.WeekMachine is { } wm ? $"w{wm.Week}c{wm.NextStep}" : $"p{host.Machine.NextStep}",
@@ -98,7 +120,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             output.WriteLine(sb.ToString());
             if (Environment.GetEnvironmentVariable("PROBE_WORK_OUT") is { Length: > 0 } path)
                 File.AppendAllLines(path, Enumerable.Range(0, Math.Min(a.Count, b.Count)).Select(i =>
-                    $"{label},{i},{a[i].Frames},{b[i].Frames},{a[i].Work},{b[i].Work},{(a[i].Load ? 1 : 0)},{a[i].OwnWork},{b[i].Interrupts}"));
+                    $"{label},{i},{a[i].Frames},{b[i].Frames},{a[i].Work},{b[i].Work},{(a[i].Load ? 1 : 0)},{a[i].OwnWork},{b[i].Interrupts},{a[i].Label},{a[i].ExitOffset},{a[i].PollInterrupts}"));
         }
     }
 
@@ -186,6 +208,10 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             }
         }
         Assert.True(battles >= 2, $"only {battles} battle fields");
+        // review P3-3: a key click never finds an effect point of the core waiting, so it cannot take one (TypewriterClicks
+        // flushes the core's commands first, and every 21A7:0054 of the shop issues one effect)
+        output.WriteLine($"key clicks {Clicks}, with effect points waiting {ClicksWithPoints}");
+        Assert.True(Clicks > 0 && ClicksWithPoints == 0, $"{ClicksWithPoints} of {Clicks} key clicks found effect points waiting");
     }
 
     /// <summary>
@@ -248,8 +274,10 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
 /// <summary>
 /// Measuring probe for the time axis of other week calls (only with RETRACE_PROBE_OUT set, not a check): RefEmu and port as
 /// in <see cref="ComputingTimeDifferentialTests"/>, the waits that differ per week, and with PROBE_WORK_OUT one CSV row per
-/// wait (label, index, frames original/port, work original/port, load). RETRACE_PROBE_SCENARIO (default roboterkauf),
-/// RETRACE_PROBE_CALL (default 18), RETRACE_PROBE_WEEKS (default 4).
+/// wait (label, index, frames original/port, work original/port, load, own work of the original, interrupt work of the port,
+/// label of the original, the original's wait end after the retrace start and its interrupts in the poll loop).
+/// RETRACE_PROBE_SCENARIO (default roboterkauf), RETRACE_PROBE_CALL (default 18), RETRACE_PROBE_WEEKS (default 4);
+/// TR_REF_PHASE=n moves the original's next timer interrupt to n PIT clocks after every lineup start 0535:000A (A066).
 /// </summary>
 public class ComputingTimeProbe(ITestOutputHelper output)
 {

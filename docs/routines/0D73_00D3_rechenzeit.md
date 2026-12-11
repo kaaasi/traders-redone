@@ -124,6 +124,23 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   (3 651) und `21AF:0412`, `21FD:026C` mit dem Beginn der Aufblende (5 567) als je ein gemessener Betrag. Die Toneffekte der
   Aufstellung zählen mit `SoundCost.Effect`, ohne Stelle in der Arbeit (kein `ChargeSound`: die Stopps `(n, 0)` sind keine
   Effektbefehle des Hosts).
+- **Phase der Zeitgeber-Interrupts** (Spur `rechenzeit-rest` Teil 1, A066, #432): Das Programm stellt den PIT nur einmal ein
+  (`27C6:03A7`–`03B2`, Teiler 4000h beim Einhängen; `27C6:03C3` stellt beim Ende zurück; `27C6:041B` setzt nur den Rückruf).
+  Die Phase der Interrupts im Original ist darum die ganze Zeit seit dem Start; ein Bild Unterschied irgendwo davor verschiebt
+  sie um 661 PIT-Takte (rund 1 660 Befehle, Schwebung 70 Hz gegen 72,8 Hz mit 25,8 Bildern). **Messung** (Probe
+  `TR_REF_PHASE=<PIT-Takte>`: der RefEmu legt am Beginn jeder Aufstellung `0535:000A` den nächsten Interrupt so viele PIT-Takte
+  hinter „jetzt“; Szenario `roboterkauf`, Bilder der Aufstellung Wochen 1/2/3): ungestört 554/551/552, um 2 000 PIT-Takte verschoben
+  554/550/555, 5 000 549/550/551, 8 000 550/551/552, 11 000 550/551/552, 14 000 551/552/553. Das Original selbst schwankt also
+  je Woche um bis zu 5 Bilder mit der Phase; den Ausschlag geben Durchläufe der Computer an der Bildgrenze (alle vier Warten,
+  42 400–42 550 Befehle + ein Tick 230–265), die ein zweiter Tick im Fenster (Schwebung) oder ein Musik-Tick (1 650–1 830)
+  über die Grenze schiebt. Der Port (eigene Phase, um 0, 7 000, …, 35 000 Befehle verschoben) liegt bei 550–551/550–551/552,
+  also beim häufigsten Wert des Originals. Eine an die Zeit des Originals gebundene Phase verlangt, dass **jedes** Warten seit
+  dem Start (auch Ladepausen, Menü, alle Phasen) Bild für Bild gleich ist; das ist mit kürzeren Ladepausen (A064, E) nicht
+  erreichbar. ±2 Bilder je Woche gegen einen RefEmu-Lauf ist für die Aufstellung daher nicht sicher erreichbar
+  (Entscheidung Nutzer, PR #432).
+  Dazu `[ORIGINAL] 0D73:00D3`: Läuft ein Interrupt aus der Abfrageschleife noch beim Beginn des Rücklaufs, endet das Warten erst
+  nach ihm (RefEmu: Warten 236 Befehle nach dem Rücklaufbeginn hinter einem Tick von 262); `ComputingTime` verkürzt das Fenster
+  der folgenden Arbeit entsprechend (ohne messbare Wirkung in den Tests oben).
 - **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen (Anbau, Ernte, Katastrophen, Handel, Roboterkampf
   `0EDE`, Endbilder u. a.); dort ist der Port schneller, nie langsamer, wo sie einen Schritt über die Bildgrenze treibt
   (Stand und Messwerte: `DOSBOX-VERGLEICH.md` §7.5).

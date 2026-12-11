@@ -53,16 +53,19 @@ public sealed class ComputingTime
     /// </summary>
     // [APPROX] Timer interrupts of the reference at 72,8 Hz with a phase of the port's own (the original's phase depends on the
     // time since the start, which differs with shorter load pauses). Each runs the host's sound tick there, so its length is the
-    // effect machine's exact count for that tick (EffectMachine.TickInstructions, #429 A065); the sound commands of a retrace
-    // are all executed before its interrupts (the original may take an interrupt before a command late in its work).
+    // effect machine's exact count for that tick (EffectMachine.TickInstructions, #429 A065). Before each interrupt the sound
+    // commands issued up to its point in the work are executed (RunSound with that driver count), the rest after the last
+    // interrupt of the retrace. The phase cannot follow the original's: the PIT is programmed once (27C6:03A7) and never
+    // again in play, so the original's phase is its whole time since the start, which a frame of difference anywhere before
+    // moves by 661 PIT clocks (RefEmu: the lineup's frames of a week vary by up to 5 with the phase, #432).
     private long WithInterrupts(long work, long workStart)
     {
-        double end = work, tick = _nextTimer;
+        double end = _exitDelay + work, tick = _nextTimer;
         long interrupts = 0;
         while (tick < end)
         {
             // the sound commands of the work done before this interrupt first (the original queues an effect at its point)
-            RunSound?.Invoke(workStart + (long)(tick - interrupts));
+            RunSound?.Invoke(workStart + (long)(tick - interrupts - _exitDelay));
             long n = NextInterrupt();
             interrupts += n;
             end += n;
@@ -86,14 +89,23 @@ public sealed class ComputingTime
     /// </summary>
     private void AdvanceTimer(long frames)
     {
-        double t = _pendingTimer, next = frames * FrameInstructions;
+        double t = _pendingTimer, next = frames * FrameInstructions, last = 0;
+        long length = 0;
         while (t < next)
         {
+            last = t;
+            length = NextInterrupt();
             t += TimerInstructions;
-            NextInterrupt();
         }
         _nextTimer = t - next;
+        // [ORIGINAL] 0D73:00D3 – the poll loop sees the retrace only after an interrupt taken in it returns: an interrupt that
+        // still runs at the start of the retrace delays the wait's end and so shortens the next work's frame (RefEmu,
+        // scenario roboterkauf: a wait ending 236 instructions after the retrace start behind a tick of 262).
+        _exitDelay = Math.Max(0, last + length - next);
     }
+
+    /// <summary>Instructions of the reference from the start of the current retrace to the end of its wait (0D73:00F7).</summary>
+    private double _exitDelay;
 
     /// <summary>Timer interrupts on (default) or off (tests that compare the counted work alone).</summary>
     public bool TimerInterrupts { get; set; } = true;
