@@ -1,5 +1,6 @@
 using Traders.Core.Field;
 using Traders.Core.Input;
+using Traders.Core.Phases;
 using Traders.Core.Robots.Combat.Helpers;
 using Traders.Core.Robots.Combat.Hits;
 using Traders.Core.Robots.Field;
@@ -74,9 +75,12 @@ public interface ICombatHost : ICombatOutput
 /// The battle's host in the game: the control reader 0E9E:000E (<see cref="ControlReader.ReadAll"/>) and the pause key
 /// 21FD:0245 (<see cref="Planting.Pause"/>); the requests go to the receivers given (null discards).
 /// </summary>
+/// <param name="cost">Receiver of the computing time of the battle logic (#429; so far its head, A063), or null.</param>
 public sealed class CombatHost(Action<CombatEvent>? combat, Action<FieldEvent>? shared, Action<LineupEvent>? lineup = null,
-    IControlDevices? devices = null) : ICombatHost
+    IControlDevices? devices = null, LogicCost? cost = null) : ICombatHost
 {
+    public LogicCost? Cost => cost;
+
     private readonly IControlDevices _devices = devices ?? KeyboardOnlyDevices.Instance;
 
     public void Emit(CombatEvent e) => combat?.Invoke(e);
@@ -89,7 +93,7 @@ public sealed class CombatHost(Action<CombatEvent>? combat, Action<FieldEvent>? 
         throw new InvalidOperationException("0EDE calls no computer turn of the field (135D:000E).");
 
     // 0E9E:000E – ControlReader.ReadAll
-    public void ReadControls(Dgroup d) => ControlReader.ReadAll(d, _devices);
+    public void ReadControls(Dgroup d) => ControlReader.ReadAll(d, _devices, cost);
 
     // 21FD:0245 – Planting.Pause
     public IEnumerable<FieldWait> PauseCheck(Dgroup d) => Planting.Pause(d);

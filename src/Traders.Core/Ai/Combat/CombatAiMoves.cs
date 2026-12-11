@@ -1,4 +1,5 @@
 using Traders.Core.Input;
+using Traders.Core.Phases;
 using Traders.Core.Menus;
 using Traders.Core.Robots.Field;
 using Traders.Core.Robots.Lineup;
@@ -39,31 +40,89 @@ public static partial class CombatAi
     /// Rank 0 becomes the common target. Called by 0EDE:0009.
     /// </summary>
     // [ORIGINAL] 150F:004C
-    public static void StartBattle(Dgroup d, OriginalRandom random)
+    public static void StartBattle(Dgroup d, OriginalRandom random) => StartBattle(d, random, null);
+
+    /// <summary>The same, charging the instructions of the original to <paramref name="c"/> (computing time, #429).</summary>
+    // [ORIGINAL] 150F:004C instruction count: 6 to the IQ test, 2 for the all-computers test, 1 + 3 to the return; 1 with the
+    // ranking 0825:06CB, 2, per player test 2 (+ 5, then 1); 7 with LUDIV 0000:4F90, 7 with LXMUL 0000:4F4E, 9 to the compare of
+    // the high words (above: 1, equal: 3); 3 + random(4) + 3 (+ 3 to the return); 3 + random(3) + 4, per seat test 2, per seat
+    // 5 (+ 1 for the wrap) + 5, a computer 2 (+ 1 when not all are computers), else 5 (+ 1 for a rank above 0, + 3 for the
+    // target), 1 for the next seat; 3 for the return
+    public static void StartBattle(Dgroup d, OriginalRandom random, LogicCost? c)
     {
         d.Set(CommonTarget, None);
-        if (d.S16(DgroupLayout.ComputerIq) <= 1 && d.U8(MenuLayout.AllComputers) == 0) return;
-        Ranking.Apply(d);
-        d.Set(DgroupLayout.ActivePlayer, (byte)0);
-        while (d.S8(DgroupLayout.ActivePlayer) < 4)
+        c?.Charge(6);
+        if (d.S16(DgroupLayout.ComputerIq) <= 1)
         {
+            c?.Charge(2);
+            if (d.U8(MenuLayout.AllComputers) == 0)
+            {
+                c?.Charge(1 + 3);
+                return;
+            }
+        }
+        c?.Charge(1);
+        Ranking.Apply(d, c);
+        c?.Charge(2);
+        d.Set(DgroupLayout.ActivePlayer, (byte)0);
+        while (true)
+        {
+            c?.Charge(2);
+            if (d.S8(DgroupLayout.ActivePlayer) >= 4) break;
+            c?.Charge(5 + 1);
             if (Byte(d, DgroupLayout.RankUnique, Current(d)) == 0) break;
             d.Set(DgroupLayout.ActivePlayer, unchecked((byte)(d.U8(DgroupLayout.ActivePlayer) + 1)));
         }
-        uint threshold = unchecked(d.U32(DgroupLayout.Target) / 10 * 9);
-        if (threshold > Dword(d, DgroupLayout.CurrentWealth, Current(d)) && random.Next(4) != 0) return;
+        uint target = d.U32(DgroupLayout.Target), tenth = target / 10, threshold = unchecked(tenth * 9);
+        uint wealth = Dword(d, DgroupLayout.CurrentWealth, Current(d));
+        if (c is not null)
+        {
+            c.Charge(7 + LongMath.UDivCost(target, 10) + 7 + LongMath.MulCost(9, unchecked((int)tenth)) + 9);
+            ushort th = (ushort)(threshold >> 16), wh = (ushort)(wealth >> 16);
+            c.Charge(th < wh ? 0 : th > wh ? 1 : 3);
+        }
+        if (threshold > wealth)
+        {
+            c?.Charge(3 + OriginalRandom.Cost(random.Seed, 4) + 3);
+            if (random.Next(4) != 0)
+            {
+                c?.Charge(3);
+                return;
+            }
+        }
+        c?.Charge(3 + OriginalRandom.Cost(random.Seed, 3) + 4);
         d.Set(DgroupLayout.ActivePlayer, unchecked((byte)random.Next(3)));
         for (int n = 0; n <= 3; n++)
         {
+            c?.Charge(2 + 5 + 5);
             byte next = unchecked((byte)(d.U8(DgroupLayout.ActivePlayer) + 1));
             d.Set(DgroupLayout.ActivePlayer, next);
-            if (unchecked((sbyte)next) > 3) d.Set(DgroupLayout.ActivePlayer, (byte)0);
+            if (unchecked((sbyte)next) > 3)
+            {
+                c?.Charge(1);
+                d.Set(DgroupLayout.ActivePlayer, (byte)0);
+            }
             short p = Current(d);
-            if (Byte(d, DgroupLayout.IsComputer, p) == 1 && d.U8(MenuLayout.AllComputers) == 0) continue;
-            if (Byte(d, DgroupLayout.Rank, p) > 0) continue;
+            if (Byte(d, DgroupLayout.IsComputer, p) == 1)
+            {
+                c?.Charge(2);
+                if (d.U8(MenuLayout.AllComputers) == 0)
+                {
+                    c?.Charge(1 + 1);
+                    continue;
+                }
+            }
+            c?.Charge(5);
+            if (Byte(d, DgroupLayout.Rank, p) > 0)
+            {
+                c?.Charge(1 + 1);
+                continue;
+            }
+            c?.Charge(3 + 3);
             d.Set(CommonTarget, d.U8(DgroupLayout.ActivePlayer));
             return;
         }
+        c?.Charge(2 + 3);
     }
 
     /// <summary>

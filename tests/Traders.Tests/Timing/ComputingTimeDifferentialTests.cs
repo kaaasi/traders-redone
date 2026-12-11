@@ -304,6 +304,53 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// The head of the robot battle 0EDE:0009 in weeks 1 to 3 of the scenario roboterkauf (#429 A063, PR #432): from the first
+    /// wait after the entry through the fade-out, the start 0388 with its four panels (20AC, 150F:004C, 051C with its routines),
+    /// the palette 1CBB and the fade-in to the first pass, every wait has the original's work (interrupts not counted) and the
+    /// same number of frames; only the wait after the last panel may differ by the target choice 150F:18A0 of the computers
+    /// (<see cref="Traders.Core.Robots.Combat.Battle.TargetCost"/>, an [APPROX] mean). Counter-check (local): without the
+    /// charges of the head the four panel waits took 1 frame instead of 2 (21 400–21 800 and 1 133 instructions short).
+    /// </summary>
+    // [DIFFERENTIAL] 0EDE:0388 – instruction count per frame in the whole game (weeks 1 to 3, with 20AC, 150F:004C and 1CBB)
+    [GameDataFact]
+    public void Battle_head_counts_the_work_of_the_original()
+    {
+        var (original, run) = Original("roboterkauf");
+        var port = Port("roboterkauf", run);
+        int weeks = 0;
+        for (int w = 1; w < 4; w++)
+        {
+            string label = $"w{w}c18";
+            var a = original.Where(x => x.Label.TrimEnd('k') == label).ToList();
+            var b = port.Where(x => x.Label == label).ToList();
+            int start = a.FindIndex(x => x.Label.EndsWith('k'));
+            if (start < 0) continue;
+            Assert.True(a.Count == b.Count, $"{label}: {a.Count} waits in the original, {b.Count} in the port");
+            var wrong = new List<string>();
+            for (int i = start + 1; i <= start + HeadWaits; i++)
+            {
+                long diff = a[i].OwnWork - b[i].Work;
+                bool target = i == start + TargetWait;
+                if ((diff != 0 && !(target && Math.Abs(diff) <= TargetSlack)) || a[i].Frames != b[i].Frames)
+                    wrong.Add($"{i - start}: work {a[i].OwnWork}/{b[i].Work}, frames {a[i].Frames}/{b[i].Frames}");
+            }
+            output.WriteLine($"{label}: battle head waits {start + 1}–{start + HeadWaits}, differing: {string.Join(", ", wrong)}");
+            Assert.True(wrong.Count == 0, $"{label}: {wrong.Count} waits of the battle head differ: {string.Join(", ", wrong)}");
+            weeks++;
+        }
+        Assert.True(weeks >= 2, $"only {weeks} battles");
+    }
+
+    /// <summary>Waits of the battle head after its entry wait: fade-out 23, the panels 8, the palette 1, fade-in 15, the first pass 1.</summary>
+    private const int HeadWaits = 48;
+
+    /// <summary>The wait after the last panel (the computers' target choice 150F:18A0, palette, start of the fade-in).</summary>
+    private const int TargetWait = 32;
+
+    /// <summary>The spread of 150F:18A0 per computer around its [APPROX] mean, for four computers (RefEmu: 94 to 1 078 each).</summary>
+    private const long TargetSlack = 4 * 1_000;
+
+    /// <summary>
     /// The planting phase 0609:0004 (call 8) of the scenario roboterkauf in weeks 0 to 3 (#429 A063, PR #432): the set-up
     /// 0609:00D6 (palette copy 21FD:026C, 11E7, ranking 0825:06CB, 0160, the board 1BE5 with 1256, 13C5 and 1C83, status 0204,
     /// panels 1EA3, 032A), the wait loop 21FD:0004 (mode 1) and the field loop 0609:03E0 with 0E9E:037A, 21FD:0245, 0609:047B

@@ -171,8 +171,18 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   dazu `[ORIGINAL]` der Anzeiger `1F63:113E` mit `1F63:104B` und `random(200)` (auch in den Angeboten von Fat Mike) und die
   Marke der Wochenbilanz `0825:0686` mit den eigenen Befehlen von `21FD:060D` (32 vor, 5 nach dem Seitenwechsel); die
   Listenroutinen `0A96` und der Seitenwechsel zählen in der Ausgabe.
-- **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen (Ernte, Katastrophen, Handel, Roboterkampf
-  `0EDE`, Endbilder u. a.) und die zweite Feldrunde (A083); dort ist der Port
+- **Kopf des Roboterkampfs** (PR #432 Fortsetzung 3): `0EDE:0009` zählt seine eigenen Befehle (Kopf, Schleifentest, je
+  Durchlauf 23 bis zum Ende des Durchlaufs ohne die Unterroutinen), `0EDE:20AC` mit den Objektroutinen `21AF:022B/00CA`
+  (18 022, auf VGA fest), `150F:004C` ganz (Rangliste `0825:06CB`, LUDIV `0000:4F90` – neu `LongMath.UDivCost` –, LXMUL,
+  `random`), `0388` mit `1D67`/`22CF`, `0489`, `051C` (`1DB2` mit `0535:095C`, `1DCF` und `1C68:0E87`, `1DFF`, `150F:1B56`,
+  `21FD:060D`) und `150F:000B`, `1CBB` mit `21FD:026C` (5 392) und `02C9` (45 je Farbe) und `0535:0B8D`; je Durchlauf dazu
+  `0E9E:000E` und `21FD:0245`. Die Zielwahl `150F:18A0` zählt als Mittelwert (A084). Ergebnis (Szenario `roboterkauf`, Wochen
+  1–3): jedes Warten vom Eintritt bis zum ersten Durchlauf mit Arbeit und Bildzahl des Originals; vorher waren die vier
+  Panel-Warten 1 statt 2 Bilder (21 400–21 800 bzw. je 1 133 Befehle zu wenig), danach im Durchlauf je 800–1 100 statt
+  1 100–1 400 Befehle zu wenig.
+- **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen (Wochenbilanz vor der Warteschleife, Ernte,
+  Katastrophen, Handel, Endbilder u. a.), im Roboterkampf die Routinen eines Durchlaufs (`150F:06E4`, `00F1`, `23BA`,
+  `1E7E:0BCA`, `0362`) und das Ende, und die zweite Feldrunde (A083); dort ist der Port
   schneller, nie langsamer, wo sie einen Schritt über die Bildgrenze treibt (Stand und Messwerte: `DOSBOX-VERGLEICH.md` §7.5,
   §7.7).
 
@@ -232,6 +242,16 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   `1A03`, `1540`, `1CF4`, `1C83`, `1CB1`, `1854`, `1A97` mit den Listeneinträgen als `retf`), `Set_up_routines_cost…`
   (`0825:06CB`, `0160`, `032A`, `11E7`, `21FD:026C`, `1AC0`, `1BE5`). Erste Fehler beim Schreiben: `000E` Tabellensprung (16
   statt 15), `1540` Gelände 3 (+2) – beide vom Test gefunden.
+- `tests/Traders.Tests/Robots/Combat/BattleCostTests.cs` (Fortsetzung 3): `0EDE:20AC` (sechs Zustände), `1CBB` (Wetter 0–6,
+  Zufallspalette), `0388` für 60 Zustände (Sitze, Teile, Munition, Ränge, Treffer-Blitz zufällig) **zwischen den
+  Seitenwechseln** gleich, `18A0` getrennt gemessen (Mittel und Spanne in der Ausgabe); `150F:004C` für 1 500 Zustände wie
+  `StartBattle_matches_the_original` (Kanten des Vergleichs, beide Zufallszweige). Ausgaberoutinen `0A96` und `21FD:051F` als
+  `retf`, deren eine Anweisung abgezogen. Beim Schreiben vom Test gefunden: `21FD:02C9` in `0B8D` (Wetter 3/5) fehlte.
+- `ComputingTimeDifferentialTests.Battle_head_counts_the_work_of_the_original` (Fortsetzung 3): Szenario `roboterkauf`,
+  Wochen 1–3, die 48 Warten nach dem Eintritt in `0EDE:0009` (Abblende, vier Panels, Palette, Aufblende, erster Durchlauf)
+  mit Arbeit und Bildzahl des Originals; nur im Warten nach dem letzten Panel darf die Arbeit um die Spanne von `18A0` abweichen
+  (A084). Gegenprobe: der Stand vor der Zählung (Probe zu `f770b86`) hatte in diesen Warten 21 369–21 840, je 1 133 und
+  6 212–6 273 Befehle und vier Bilder je Kampf weniger.
 - Messproben: `RETRACE_PROBE_OUT=<datei> [RETRACE_PROBE_SCENARIO=<szenario>] [CALL_PROBE_LABEL=w0c26|23CD|ALL]
   TR_REQUIRE_GAMEDATA=1 dotnet test tests/Traders.Tests -c Release --filter RetraceCost`; Zeitachse je Warten RefEmu gegen Port:
   `RETRACE_PROBE_OUT=1 PROBE_WORK_OUT=<csv> [RETRACE_PROBE_SCENARIO=roboterkauf RETRACE_PROBE_CALL=18 RETRACE_PROBE_WEEKS=4]

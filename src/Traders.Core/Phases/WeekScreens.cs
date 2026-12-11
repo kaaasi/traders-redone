@@ -214,7 +214,7 @@ public sealed class WeekScreens
     /// <c>battle</c> to <see cref="RobotPhase"/>.
     /// </summary>
     public Robots.Combat.BattleStep Battle() => new(new Robots.Combat.CombatHost(_outputs.Combat,
-        _outputs.CombatShared ?? _outputs.RobotShared, _outputs.CombatPanels ?? _outputs.Lineup, _devices));
+        _outputs.CombatShared ?? _outputs.RobotShared, _outputs.CombatPanels ?? _outputs.Lineup, _devices, _cost));
 
     /// <summary>The receivers with the sound requests run on <paramref name="sound"/> first (<see cref="SoundRequests"/>).</summary>
     private static WeekScreenOutputs WithSound(WeekScreenOutputs o, ProgramSound? sound)
