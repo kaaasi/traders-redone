@@ -8,7 +8,8 @@ namespace Traders.Tests.Audio;
 /// Runs the effect machine of T.EXE (code segment 0000) on the RefEmu (LoadOnly, direct far calls of 06FE, 0724, 0750, 0732)
 /// and its port <see cref="EffectMachine"/> on the image read from T.EXE side by side. After each call the OPL2 register writes
 /// of that call (register and value, in order; the AdLib stub records every data port write) and the machine's variables and
-/// voice blocks CS:03EC–06FD are compared; <see cref="AssertSameSegment"/> compares the whole 64 KiB window except the bytes that
+/// voice blocks CS:03EC–06FD are compared, for a tick also its instruction count (hardware interrupts masked, the call
+/// subtracted; <see cref="EffectMachine.TickInstructions"/>, #429); <see cref="AssertSameSegment"/> compares the whole 64 KiB window except the bytes that
 /// differ only by the loader's relocation (fixed when the harness is built and checked to lie outside the effect machine).
 /// </summary>
 internal sealed class EffectsHarness
@@ -26,6 +27,8 @@ internal sealed class EffectsHarness
     public EffectsHarness()
     {
         _segment = _p.Segment(0x0000);
+        // hardware interrupts masked: the instruction count of a call is the effect machine's alone (#429)
+        _p.Machine.Out8(0x21, 0xFF);
         var previous = _p.Machine.AdLib.RegisterWritten;
         _p.Machine.AdLib.RegisterWritten = (reg, value) =>
         {
@@ -86,6 +89,9 @@ internal sealed class EffectsHarness
         return true;
     }
 
+    /// <summary>Instructions of every compared tick 0000:0732 (original = port, #429).</summary>
+    public List<long> TickInstructions { get; } = [];
+
     /// <summary>Number of OPL writes the last compared call produced.</summary>
     public int LastWrites { get; private set; }
 
@@ -93,8 +99,11 @@ internal sealed class EffectsHarness
     {
         _original.Clear();
         Port.ClearWrites();
-        _p.Call(0x0000, offset, args);
+        long instructions = Traders.Tests.Timing.LogicCostTests.Count(_p, 0x0000, offset, args);
         port();
+        if (offset == 0x0732 && Port.TickInstructions != instructions)
+            Assert.Fail($"{label}: tick instructions original {instructions}, port {Port.TickInstructions}");
+        if (offset == 0x0732) TickInstructions.Add(instructions);
         var portWrites = Port.Writes.Select(w => (w.Register, w.Value)).ToList();
         if (!_original.SequenceEqual(portWrites))
             Assert.Fail($"{label}: OPL writes differ\n original: {Format(_original)}\n port:     {Format(portWrites)}");

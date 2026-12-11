@@ -35,7 +35,22 @@ public sealed partial class GraphicsLayers
     /// </summary>
     public void SetAllColorRegisters(ReadOnlySpan<byte> palette)
     {
+        Driver.Charge(SetAllBeforeWait);
         WaitRetrace();
+        WriteAllColorRegisters(palette);
+    }
+
+    /// <summary>[ORIGINAL] 2295:00C5 instruction count up to its retrace wait: push bp, mov bp, call.</summary>
+    private const int SetAllBeforeWait = 3;
+
+    /// <summary>
+    /// The part of 2295:00C5 after its retrace wait: on VGA 27C6:042E with cx = 256 from register 0.
+    /// [ORIGINAL] 2295:00C5 instruction count 6671 on VGA (cmp, jnz, les, mov, xor, call; 27C6:042E 4 + 26 per register + 3;
+    /// pop bp, retf), else 4.
+    /// </summary>
+    private void WriteAllColorRegisters(ReadOnlySpan<byte> palette)
+    {
+        Driver.Charge(IsVga ? 6671 : 4);
         if (!IsVga) return;
         for (int i = 0; i < 256; i++) Dac.Write((byte)i, palette[i * 3], palette[i * 3 + 1], palette[i * 3 + 2]);
     }
@@ -64,8 +79,13 @@ public sealed partial class GraphicsLayers
     public void Blend(ushort rgb12, ushort steps)
     {
         BlendWorkPalette(rgb12, steps);
-        if (IsVga) SetAllColorRegisters(Ds.AsSpan(WorkPalette, 768));
+        if (!IsVga) return;
+        SetAllColorRegisters(Ds.AsSpan(WorkPalette, 768));
+        Driver.Charge(BlendAfterCall);
     }
+
+    /// <summary>[ORIGINAL] 21FD:03EB instruction count after 2295:00C5 returns: pop cx twice, pop di, pop si, mov sp, pop bp, retf.</summary>
+    private const int BlendAfterCall = 7;
 
     /// <summary>The computing part of 21FD:03EB: working palette DS:54E8 from the base palette (no DAC access).</summary>
     private void BlendWorkPalette(ushort rgb12, ushort steps)
@@ -73,6 +93,10 @@ public sealed partial class GraphicsLayers
         var (tr, tg, tb) = Components(rgb12);
         Span<byte> target = [tr, tg, tb];
         byte step = (byte)(steps << 3);
+        // [ORIGINAL] 21FD:03EB instruction count: 29 before the loop, 89 per colour, 1 per component above the target (jmp),
+        // 2 per clamped component, 2 at the loop's end, 2 for the card test; then on VGA 4 up to the call of 2295:00C5, else 5
+        // to the return
+        long count = 29 + 256 * 89 + 2 + 2 + (IsVga ? 4 : 5);
         for (int color = 0; color <= 0xFF; color++)
         {
             for (int k = 0; k <= 2; k++)
@@ -81,17 +105,27 @@ public sealed partial class GraphicsLayers
                 sbyte t = (sbyte)target[k];
                 if ((sbyte)c > t)
                 {
+                    count++;
                     c = (byte)(c - step);
-                    if ((sbyte)c < t) c = (byte)t;
+                    if ((sbyte)c < t)
+                    {
+                        c = (byte)t;
+                        count += 2;
+                    }
                 }
                 else
                 {
                     c = (byte)(c + step);
-                    if ((sbyte)c > t) c = (byte)t;
+                    if ((sbyte)c > t)
+                    {
+                        c = (byte)t;
+                        count += 2;
+                    }
                 }
                 Ds[WorkPalette + color * 3 + k] = c;
             }
         }
+        Driver.Charge(count);
     }
 
     /// <summary>[ORIGINAL] 21FD:0329: fade in from the blend colour, steps 7…0, three retraces after each.</summary>
@@ -130,7 +164,12 @@ public sealed partial class GraphicsLayers
     }
 
     /// <summary>[ORIGINAL] 21FD:04DA(rgb12): DS:10D8 = blend colour.</summary>
-    public void SetBlendColor(ushort rgb12) => Set16(BlendColor, rgb12);
+    public void SetBlendColor(ushort rgb12)
+    {
+        // [ORIGINAL] 21FD:04DA instruction count: 6
+        Driver.Charge(6);
+        Set16(BlendColor, rgb12);
+    }
 
     /// <summary>[ORIGINAL] 21AF:04A2(i): both restore records of object <paramref name="i"/> at DS:33E4 + 8·i = 0.</summary>
     public void InvalidateRestoreRecords(ushort i)
@@ -142,6 +181,8 @@ public sealed partial class GraphicsLayers
     /// <summary>[ORIGINAL] 21AF:04CD: 04A2 for entries 0…7.</summary>
     public void InvalidateAllRestoreRecords()
     {
+        // [ORIGINAL] 21AF:04CD instruction count: 5 + 9 loop tests of 2 + 8 · (3 + 04A2 (18) + 2) + 3
+        Driver.Charge(5 + 9 * 2 + 8 * (3 + 18 + 2) + 3);
         for (ushort i = 0; i < 8; i++) InvalidateRestoreRecords(i);
     }
 

@@ -23,7 +23,7 @@ public class RobotLineupAiDifferentialTests
     private const int Player = DgroupLayout.ActivePlayer;
     private const ushort OutX = 0x5880, OutY = 0x5884; // scratch words inside DGROUP for the far pointers of 12C8:00B5
 
-    private static (OriginalProgram P, byte[] Initial) Load()
+    internal static (OriginalProgram P, byte[] Initial) Load()
     {
         var p = OriginalProgram.LoadOnly(TestGameData.DosDir);
         return (p, p.DataSegment());
@@ -40,7 +40,7 @@ public class RobotLineupAiDifferentialTests
     /// <summary>
     /// Random state for the routines of 12C8. <paramref name="player"/> null: 0..3, rarely 4 (as left by the player loops).
     /// </summary>
-    private static void Arrange(OriginalProgram p, byte[] initial, Random r, int? player = null)
+    internal static void Arrange(OriginalProgram p, byte[] initial, Random r, int? player = null)
     {
         p.Machine.Mem.WriteBlock(Traders.RefEmu.Cpu.Memory.Linear(p.Dgroup, 0), initial);
         p.WriteByte(Player, (byte)(player ?? (r.Next(16) == 0 ? 4 : r.Next(4))));

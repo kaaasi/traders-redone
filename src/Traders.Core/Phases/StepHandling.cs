@@ -73,8 +73,8 @@ public sealed class StepContext
 /// and, if known, the scancodes held now. The host derives the frame from its clock; the core never reads a clock.
 /// </summary>
 // [APPROX] One tick = one 70 Hz frame; the frame-by-frame differential tests of the steps and scenes agree with the original in
-// all ported phases, a separate measurement of the wait loops against the frame change is still open
-// (docs/routines/1777_01F8_wochenschleife.md).
+// all ported phases, the wait loops against the frame change are measured (docs/analyse/DOSBOX-VERGLEICH.md §3, A059); the
+// frames the original computes beyond a retrace are the host's computing time (docs/routines/0D73_00D3_rechenzeit.md).
 /// <remarks>
 /// <see cref="Makes"/> is the number of key makes the keyboard handler counted since the last tick (27C6:0043 increments the
 /// byte DS:115D per make); the machine adds it to DS:115D before it processes the first frame of the tick. The any-key wait

@@ -96,11 +96,13 @@ public sealed class HostGame : Game
     {
         var step = gameTime.ElapsedGameTime < MaxStep ? gameTime.ElapsedGameTime : MaxStep;
         var (ticks, frames) = _clock.Advance(step);
-        for (int i = 0; i < ticks; i++)
-        {
-            bool chained = Timer.Tick();
-            Sound?.Tick(++_tick, chained);
-        }
+        // with the computing time the program ticks its sound with the reference's timer interrupts (ProgramHost.TicksSound)
+        if (_program?.TicksSound != true)
+            for (int i = 0; i < ticks; i++)
+            {
+                bool chained = Timer.Tick();
+                Sound?.Tick(++_tick, chained);
+            }
 
         _scancodes.Clear();
         if (IsActive) Edges.Update(Keyboard.GetState().GetPressedKeys(), _scancodes);
@@ -117,7 +119,7 @@ public sealed class HostGame : Game
                 if (Keys.IsDown((byte)sc)) _held.Add((byte)sc);
             _program.Frame(TargetFrame(_clock), _held);
             if (_program.Machine.Status == Traders.Core.Phases.ProgramStatus.Ended) Exit();
-            DisplayStart = _program.Driver.DisplayStart;
+            DisplayStart = _program.ShownDisplayStart;
         }
 
         if (_program?.Halt is { } notice && !_haltReported)
@@ -145,7 +147,8 @@ public sealed class HostGame : Game
 
     protected override void Draw(GameTime gameTime)
     {
-        FramePresenter.Present(Vram, DisplayStart, Dac, _pixels);
+        // the picture on the screen: with the computing time the one of the retrace before while the original computes
+        FramePresenter.Present(_program?.ShownVram ?? Vram, DisplayStart, _program?.ShownDac ?? Dac, _pixels);
         _texture.SetData(_pixels);
         GraphicsDevice.Clear(Color.Black);
         _batch.Begin(samplerState: SamplerState.PointClamp);

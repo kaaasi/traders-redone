@@ -17,12 +17,14 @@ against the port in the same partie) keeps all writes.
     python3 -I tools/dosbox/vergleich.py folge <file.dro|ref-opl.txt> <trace-opl.txt> [--ab S] [--dro-ab S] [--bis S] [--details N]
     python3 -I tools/dosbox/vergleich.py anschlaege <file.dro|opl.txt> … [--bibliothek <opl.txt> …]
     python3 -I tools/dosbox/vergleich.py bildtakt <a-bildwechsel.csv> <b-bildwechsel.csv> [--bis S] [--details N]
+    python3 -I tools/dosbox/vergleich.py ablaeufe <refemu-bildwechsel.csv> <port-bildwechsel.csv> … [--takt 8] [--min 4]
 
 `anschlaege` counts the key-ons (Bxh bit 5 rising, rhythm BDh bits 4–0 rising with bit 5) per channel and the instrument of
 each melodic key-on (C0h and both operators' 20h/40h (TL only)/60h/80h/E0h at the key-on); with --bibliothek it reports the
 key-ons whose (channel, instrument) occurs in none of the library traces. `bildtakt` aligns two frame-change lists
 (`tools/dosbox/bildwechsel.py` format: frame, time, distance in frames, changed rows) by the tokens (distance if ≤ 40 else
 long, changed rows) and reports the equal changes, the runs of distances 4–6 (wait loops) and the differing blocks.
+`ablaeufe` compares the distances per sequence of the same partie in RefEmu and port (`vergleich_ablaeufe.py`).
 """
 from __future__ import annotations
 
@@ -36,6 +38,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # dro.py next to this file (also under python3 -I)
 import dro as dro_mod  # noqa: E402
+import vergleich_ablaeufe  # noqa: E402
 
 TIMER_REGISTERS = {0x02, 0x03, 0x04}
 
@@ -315,7 +318,10 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--bis", type=float)
     b.add_argument("--details", type=int, default=0)
     b.add_argument("--folgen", type=int, default=0, help="so viele Wartefolgen je Lauf zeigen")
+    vergleich_ablaeufe.add_parser(sub)
     a = ap.parse_args(argv)
+    if a.cmd == "ablaeufe":
+        return vergleich_ablaeufe.cmd(a)
     if a.cmd == "anschlaege":
         return cmd_anschlaege(a)
     if a.cmd == "bildtakt":

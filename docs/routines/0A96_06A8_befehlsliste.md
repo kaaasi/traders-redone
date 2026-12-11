@@ -44,3 +44,6 @@ Einträge liegen wie im Original im DS-Abbild; Far-Zeiger außerhalb von DS übe
 `tests/Traders.Tests/Vga/CommandListTests.cs`: `List_with_all_types_matches_original` (Modus 1 und 0, sechs Runden mit 8–30
 zufälligen Einträgen, in Runde 1 alle 17 Typen und `02D6`; DS nach jedem Einreihen, Bild nach zwei Ausführungen),
 `Text_shadow_sizes_match_original`, `Frames_with_line_pattern_match_original`, `CopyGamePage_0A96_0C3F_matches_original`.
+Rechenzeit (#429): `tests/Traders.Tests/Timing/CommandListCostTests.cs` vergleicht dieselben Zufallsfolgen mit der Befehlszahl
+jedes Aufrufs (Einreihen, `06A8` mit den Ausführenden und den Treiberroutinen, `0C68` mit `strlen` `0000:42E5`, Hilfen `0A69`);
+Zahlen siehe [0D73_00D3_rechenzeit.md](0D73_00D3_rechenzeit.md).

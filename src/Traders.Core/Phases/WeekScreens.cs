@@ -46,6 +46,7 @@ namespace Traders.Core.Phases;
 /// The driver's fonts by number (21FD:05DB) for the evening's rule page of the end screens (call 19 where the game ends);
 /// null leaves the end of the game pending (the machine stops at call 19, as up to round 8).
 /// </param>
+/// <param name="Cost">Receiver of the computing time of the game logic (#429, the robot shop); null charges nothing.</param>
 /// <param name="Sound">
 /// The program's sound control: the steps' sound requests run on it (<see cref="SoundRequests"/>); null leaves them to the
 /// receivers alone (tests of single steps).
@@ -60,7 +61,8 @@ public sealed record WeekScreenInputs(
     Func<ReadOnlyMemory<byte>>? OutputPages = null,
     Func<ExtraFrame>? ExtraFrame = null,
     Func<IReadOnlyList<RuleFont>>? Fonts = null,
-    ProgramSound? Sound = null);
+    ProgramSound? Sound = null,
+    LogicCost? Cost = null);
 
 /// <summary>
 /// Receivers of the output events of the screen steps of rounds 6 to 8 (scenes, sound); the incidents are drained. A receiver
@@ -133,6 +135,7 @@ public sealed class WeekScreens
         _devices = devices;
         _files = inputs.Files;
         _outputPages = inputs.OutputPages;
+        _cost = inputs.Cost;
         byte[] Texts() => inputs.TextBuffer() ?? throw new InvalidOperationException("Text buffer used before the program start.");
         StepContext Pages(StepContext c)
         {
@@ -189,6 +192,7 @@ public sealed class WeekScreens
     private readonly IControlDevices _devices;
     private readonly Func<int, ImageFileLengths> _files;
     private readonly Func<ReadOnlyMemory<byte>>? _outputPages;
+    private readonly LogicCost? _cost;
 
     /// <summary>
     /// Call 18 in the core, the robot phase 1C68:000B (R10 lane roboter): a new <see cref="Robots.Phase.RobotPhaseStep"/> on the
@@ -200,7 +204,7 @@ public sealed class WeekScreens
     /// <param name="battle">The rest 0EDE:0009 and 0535:06CE (R11, or the RefEmu oracle of a test); null = pending.</param>
     public Robots.Phase.RobotPhaseStep RobotPhase(IWeekStepHandler? battle = null) => new(_devices,
         new Robots.Phase.RobotPhaseOutputs(_outputs.RobotPurchase ?? (_ => { }), _outputs.RobotField ?? (_ => { }),
-            _outputs.Lineup ?? (_ => { }), _outputs.RobotShared ?? (_ => { })), _files, battle, _outputPages);
+            _outputs.Lineup ?? (_ => { }), _outputs.RobotShared ?? (_ => { })), _files, battle, _outputPages, _cost);
 
     /// <summary>
     /// The rest of call 18 in the core (R11 lane kampf): a new <see cref="Robots.Combat.BattleStep"/> – the battle 0EDE:0009 and

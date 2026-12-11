@@ -197,6 +197,7 @@ public sealed partial class PcMachine : IIoBus
                     if (_hookMap[lin] != 0) FireHooks(lin);
                 }
                 Cpu.Step();
+                if (_irqDepth > 0) CountInterruptInstruction();
             }
             ServiceDevices();
         }
@@ -261,9 +262,51 @@ public sealed partial class PcMachine : IIoBus
         if (Cpu.GetFlag(Cpu286.IF) && !Cpu.InterruptShadow)
         {
             int irq = Pic.Pending();
-            if (irq >= 0) Cpu.HardwareInterrupt(Pic.Acknowledge(irq));
+            if (irq >= 0)
+            {
+                if (_irqDepth < _irqReturn.Length) _irqReturn[_irqDepth] = (Cpu.Cs, Cpu.IP, Cpu.Ss, Cpu.Sp);
+                _irqDepth++;
+                Cpu.HardwareInterrupt(Pic.Acknowledge(irq));
+            }
         }
     }
+
+    // ------------------------------------------------------------------ interrupt accounting
+
+    private readonly (ushort Cs, ushort Ip, ushort Ss, ushort Sp)[] _irqReturn = new (ushort, ushort, ushort, ushort)[16];
+    private int _irqDepth;
+
+    /// <summary>
+    /// Instructions executed inside hardware interrupt handlers so far (from the handler's first instruction up to its iret,
+    /// nested ones included): the part of <see cref="Cpu286.InstructionCount"/> that the program's own code did not execute.
+    /// Observation only (#429, computing time).
+    /// </summary>
+    public long InterruptInstructions { get; private set; }
+
+    /// <summary>Hardware interrupts delivered so far.</summary>
+    public long Interrupts { get; private set; }
+
+    private void CountInterruptInstruction()
+    {
+        InterruptInstructions++;
+        int top = Math.Min(_irqDepth, _irqReturn.Length) - 1;
+        var r = _irqReturn[top];
+        if (Cpu.Cs == r.Cs && Cpu.IP == r.Ip && Cpu.Ss == r.Ss && Cpu.Sp == r.Sp)
+        {
+            _irqDepth--;
+            Interrupts++;
+            if (_irqDepth == 0)
+            {
+                InterruptEnded?.Invoke(InterruptInstructions - _irqStart);
+                _irqStart = InterruptInstructions;
+            }
+        }
+    }
+
+    private long _irqStart;
+
+    /// <summary>Called when an outermost hardware interrupt returns, with its instructions (nested ones included); observation only.</summary>
+    public Action<long>? InterruptEnded { get; set; }
 
     /// <summary>Runs until emulated time has advanced by <paramref name="seconds"/>.</summary>
     public StopReason RunFor(double seconds, Func<PcMachine, bool>? stopWhen = null)

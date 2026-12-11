@@ -10,29 +10,55 @@ namespace Traders.Tests.Vga;
 /// </summary>
 public class CommandListTests
 {
-    private const ushort List = 0x0A96, Helpers = 0x0A69, Numbers = 0x2295;
+    private const ushort List = 0x0A96, HelperSegment = 0x0A69, Numbers = 0x2295;
 
     /// <summary>Texts in the data segment (zero-terminated), offsets returned.</summary>
     private const ushort TextArea = 0xC000;
 
-    private sealed class Run(LayerHarness h)
+    internal sealed class Run(LayerHarness h)
     {
         public LayerHarness H { get; } = h;
         public List<ushort> Texts { get; } = [];
 
+        /// <summary>
+        /// When set, every call also compares the instruction count (computing time, #429): the original's from the routine's
+        /// entry to its return (interrupts masked, the test's call subtracted) with what the port charges.
+        /// </summary>
+        public List<string>? CostDiffs { get; set; }
+
+        private readonly Dictionary<int, long> _overhead = [];
+
+        private long Overhead(int args)
+        {
+            if (_overhead.TryGetValue(args, out long o)) return o;
+            // 23CD:056B is "jmp far [cs:04]" to 23CD:30D1: 17 instructions inside the call
+            var m = H.Original.Machine;
+            long before = m.Cpu.InstructionCount;
+            H.Call(0x23CD, 0x056B, new ushort[args]);
+            return _overhead[args] = m.Cpu.InstructionCount - before - 17;
+        }
+
         public void Both(ushort segment, ushort offset, ushort[] args, Action<GraphicsLayers> port, string what)
         {
+            long overhead = CostDiffs is null ? 0 : Overhead(args.Length);
+            var m = H.Original.Machine;
+            long before = m.Cpu.InstructionCount, portBefore = H.Port.Driver.Instructions;
             H.Call(segment, offset, args);
+            long original = m.Cpu.InstructionCount - before - overhead;
             port(H.Port);
+            long charged = H.Port.Driver.Instructions - portBefore;
+            if (CostDiffs is not null && original != charged)
+                CostDiffs.Add($"{segment:X4}:{offset:X4} {what}: original {original}, port {charged}");
             H.AssertStateEqual(what);
         }
     }
 
-    private static Run Start(int seed, ushort cardMode = 1)
+    internal static Run Start(int seed, ushort cardMode = 1, bool cost = false)
     {
         var h = new LayerHarness(seed, cardMode);
+        if (cost) h.Original.Machine.Out8(0x21, 0xFF);
         h.Driver.SetFont((ushort)h.Rng.Next(2));
-        var run = new Run(h);
+        var run = new Run(h) { CostDiffs = cost ? [] : null };
         ushort at = TextArea;
         for (int i = 0; i < 12; i++)
         {
@@ -47,7 +73,7 @@ public class CommandListTests
     }
 
     /// <summary>One random entry of the given type (0…16) through its enqueue routine; 17 = 02D6, 18–19 numbers.</summary>
-    private static void AddRandom(Run run, int kind, int i)
+    internal static void AddRandom(Run run, int kind, int i)
     {
         var h = run.H;
         ushort ds = h.Original.Dgroup;
@@ -132,7 +158,8 @@ public class CommandListTests
                 uint n = h.Rng.Next(3) switch { 0 => (uint)h.Rng.Next(0, 1000), 1 => 0, _ => (uint)h.Rng.NextInt64(0, 0x1_0000_0000) };
                 bool dollar = kind == 18;
                 // more digits run over the entry's type word at + 1Ah (the original then calls a garbage handler)
-                ushort digits = h.Rng.Next(6) == 0 ? (ushort)0xFFFF : W(0, dollar ? 6 : 7);
+                // the cost runs leave out negative widths (charged approximately, not used by the game)
+                ushort digits = run.CostDiffs is null && h.Rng.Next(6) == 0 ? (ushort)0xFFFF : W(0, dollar ? 6 : 7);
                 run.Both(List, dollar ? (ushort)0x05FB : (ushort)0x057A, [x, y, (ushort)n, (ushort)(n >> 16), digits, c, shadow],
                     l => { if (dollar) l.AddAmount(x, y, n, digits, c, shadow); else l.AddNumber(x, y, n, digits, c, shadow); }, what);
                 break;
@@ -158,7 +185,7 @@ public class CommandListTests
         }
     }
 
-    private static void ExecuteTwice(Run run, string what)
+    internal static void ExecuteTwice(Run run, string what)
     {
         for (int k = 0; k < 2; k++)
         {
@@ -222,9 +249,10 @@ public class CommandListTests
     // [DIFFERENTIAL] 0A69:011B
     // [DIFFERENTIAL] 0A69:0164
     [GameDataFact]
-    public void Helpers_0A69_match_original()
+    public void Helpers_0A69_match_original() => Helpers(Start(310));
+
+    internal static void Helpers(Run run)
     {
-        var run = Start(310);
         var h = run.H;
         ushort ds = h.Original.Dgroup;
         for (int round = 0; round < 5; round++)
@@ -245,35 +273,35 @@ public class CommandListTests
                     case 0:
                     {
                         ushort len = h.Next(1, 320 - x);   // lines stay on the screen (the driver's line routine divides)
-                        run.Both(Helpers, 0x000B, [x, y, len, c], l => l.AddHorizontalLine(x, y, len, c), what);
+                        run.Both(HelperSegment, 0x000B, [x, y, len, c], l => l.AddHorizontalLine(x, y, len, c), what);
                         break;
                     }
                     case 1:
                     {
                         ushort len = h.Next(1, 200 - y);
-                        run.Both(Helpers, 0x002C, [x, y, len, c], l => l.AddVerticalLine(x, y, len, c), what);
+                        run.Both(HelperSegment, 0x002C, [x, y, len, c], l => l.AddVerticalLine(x, y, len, c), what);
                         break;
                     }
                     case 2:
                         if (seg == 0) break;
-                        run.Both(Helpers, 0x004D, [x, y, text, seg, c, s, ox, oy], l => l.AddShadowText(x, y, text, seg, c, s, ox, oy), what);
+                        run.Both(HelperSegment, 0x004D, [x, y, text, seg, c, s, ox, oy], l => l.AddShadowText(x, y, text, seg, c, s, ox, oy), what);
                         break;
                     case 3:
                     {
                         ushort shadow = h.Rng.Next(2) == 0 ? (ushort)0xFFFF : s;
-                        run.Both(Helpers, 0x0090, [x, y, w, text, seg, c, shadow], l => l.AddCenteredText(x, y, w, text, seg, c, shadow), what);
+                        run.Both(HelperSegment, 0x0090, [x, y, w, text, seg, c, shadow], l => l.AddCenteredText(x, y, w, text, seg, c, shadow), what);
                         break;
                     }
                     case 4:
-                        run.Both(Helpers, 0x00D3, [x, y, w, text, seg, c, s, ox, oy],
+                        run.Both(HelperSegment, 0x00D3, [x, y, w, text, seg, c, s, ox, oy],
                             l => l.AddCenteredShadowText(x, y, w, text, seg, c, s, ox, oy), what);
                         break;
                     case 5:
-                        run.Both(Helpers, 0x011B, [x, y, (ushort)n, (ushort)(n >> 16), digits, c, s, ox, oy],
+                        run.Both(HelperSegment, 0x011B, [x, y, (ushort)n, (ushort)(n >> 16), digits, c, s, ox, oy],
                             l => l.AddShadowNumber(x, y, n, digits, c, s, ox, oy), what);
                         break;
                     default:
-                        run.Both(Helpers, 0x0164, [x, y, (ushort)n, (ushort)(n >> 16), digits, c, s, ox, oy],
+                        run.Both(HelperSegment, 0x0164, [x, y, (ushort)n, (ushort)(n >> 16), digits, c, s, ox, oy],
                             l => l.AddShadowAmount(x, y, n, digits, c, s, ox, oy), what);
                         break;
                 }
@@ -401,14 +429,14 @@ public class CommandListTests
         ushort text = run.Texts[4];
         foreach (var (wait, final) in new (ushort, ushort)[] { (0, 0), (2, 3), (0xFFFF, 0xFFFE), (1, 0) })
         {
-            run.Both(Helpers, 0x01AD, [10, 40, 0xC400, ds, 15, wait, final], l => l.Typewriter(10, 40, 0xC400, ds, 15, wait, final), $"01AD {wait}");
+            run.Both(HelperSegment, 0x01AD, [10, 40, 0xC400, ds, 15, wait, final], l => l.Typewriter(10, 40, 0xC400, ds, 15, wait, final), $"01AD {wait}");
             run.H.AssertScreenEqual($"01AD {wait}");
-            run.Both(Helpers, 0x01AD, [10, 40, 0, 0, 15, wait, final], l => l.Typewriter(10, 40, 0, 0, 15, wait, final), $"01AD null {wait}");
-            run.Both(Helpers, 0x0243, [0, 80, 320, text, ds, 9, wait, final], l => l.CenteredTypewriter(0, 80, 320, text, ds, 9, wait, final), $"0243 {wait}");
+            run.Both(HelperSegment, 0x01AD, [10, 40, 0, 0, 15, wait, final], l => l.Typewriter(10, 40, 0, 0, 15, wait, final), $"01AD null {wait}");
+            run.Both(HelperSegment, 0x0243, [0, 80, 320, text, ds, 9, wait, final], l => l.CenteredTypewriter(0, 80, 320, text, ds, 9, wait, final), $"0243 {wait}");
             run.H.AssertScreenEqual($"0243 {wait}");
-            run.Both(Helpers, 0x0243, [0, 80, 320, 0, 0, 9, wait, final], l => l.CenteredTypewriter(0, 80, 320, 0, 0, 9, wait, final), $"0243 null {wait}");
+            run.Both(HelperSegment, 0x0243, [0, 80, 320, 0, 0, 9, wait, final], l => l.CenteredTypewriter(0, 80, 320, 0, 0, 9, wait, final), $"0243 null {wait}");
         }
-        run.Both(Helpers, 0x0288, [5, 100, 300, 0xC500, ds, 3, 7, 1], l => l.TypewriterLines(5, 100, 300, 0xC500, ds, 3, 7, 1), "0288");
+        run.Both(HelperSegment, 0x0288, [5, 100, 300, 0xC500, ds, 3, 7, 1], l => l.TypewriterLines(5, 100, 300, 0xC500, ds, 3, 7, 1), "0288");
         run.H.AssertScreenEqual("0288");
         Assert.True(sounds > 0);
         Assert.Equal(sounds, effects.Sounds);

@@ -103,13 +103,7 @@ public sealed partial class FieldScene
     }
 
     /// <summary>[ORIGINAL] 21FD:0185(n): n retraces, n a long (low, high); none when n ≤ 0 (signed high word).</summary>
-    private IEnumerable<int> RetraceSteps(short low, short high)
-    {
-        if (high < 0) yield break;
-        long n = ((long)high << 16) | (ushort)low;
-        for (long i = 0; i < n; i++)
-            foreach (int s in Retrace()) yield return s;
-    }
+    private IEnumerable<int> RetraceSteps(short low, short high) => _gfx.WaitRetracesSteps(low, high);
 
     /// <summary>
     /// [ORIGINAL] 21FD:037D(rgb12) as steps: eight stages 0…7, each 21FD:03EB (working palette, on VGA 2295:00C5: retrace
@@ -121,9 +115,13 @@ public sealed partial class FieldScene
     {
         var dac = _gfx.Dac.Registers;
         bool vga = (_gfx.Ds[GraphicsLayers.CardMode] | _gfx.Ds[GraphicsLayers.CardMode + 1] << 8) == 1; // DS:090E
+        // [ORIGINAL] 21FD:037D instruction count: 5 + 2 for the loop, per stage 3 + 03EB + 8 + 0185(4) + 3 + 2, then 2 + 04DA
+        // + 2 + 21AF:04CD + 3
+        _gfx.Driver.Charge(5 + 2);
         for (ushort n = 0; n <= 7; n++)
         {
             var before = (byte[])dac.Clone();
+            _gfx.Driver.Charge(3);
             _gfx.Blend(rgb12, n);
             if (vga)
             {
@@ -132,10 +130,15 @@ public sealed partial class FieldScene
                 yield return 0;
                 after.CopyTo(dac, 0);
             }
+            _gfx.Driver.Charge(8);
             foreach (int s in RetraceSteps(4, 0)) yield return s;
+            _gfx.Driver.Charge(3 + 2);
         }
+        _gfx.Driver.Charge(2);
         _gfx.SetBlendColor(rgb12);
+        _gfx.Driver.Charge(2);
         _gfx.InvalidateAllRestoreRecords();
+        _gfx.Driver.Charge(3);
     }
 
     /// <summary>
@@ -239,7 +242,10 @@ public sealed partial class FieldScene
     /// <summary>[ORIGINAL] 21FD:0665 as steps: 21FD:051F, 23CD:071C([082E]), 0A96:06A8, 23CD:06E9([082E]).</summary>
     private IEnumerable<int> LastFrameSteps()
     {
+        // [ORIGINAL] 21FD:0665 instruction count: 4 up to the call of 051F, 9 after it (calls included)
+        _gfx.Driver.Charge(4);
         foreach (int s in _gfx.FlipPagesSteps()) yield return s;
+        _gfx.Driver.Charge(9);
         RestoreObjects();
         _gfx.ExecuteList();
         DrawObjects();

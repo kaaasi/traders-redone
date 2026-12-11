@@ -27,6 +27,7 @@ public class EffectsDifferentialTests(ITestOutputHelper output)
     }
 
     // [DIFFERENTIAL] 0000:06FE, 0000:0750, 0000:0732, 0000:0770, 0000:0866, 0000:121C, 0000:150E
+    // [DIFFERENTIAL] 0000:0732 – instruction count of every tick (EffectMachine.TickInstructions, #429 A065)
     [GameDataFact]
     public void Every_effect_alone_matches_the_original()
     {

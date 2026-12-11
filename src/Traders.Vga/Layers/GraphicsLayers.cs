@@ -74,7 +74,18 @@ public sealed partial class GraphicsLayers
     private uint U32(int offset) => (uint)(U16(offset) | (U16(offset + 2) << 16));
 
     /// <summary>[ORIGINAL] 0D73:00D3: wait for the start of the next vertical retrace.</summary>
-    public void WaitRetrace() => Retrace.WaitForRetrace();
+    public void WaitRetrace()
+    {
+        Retrace.WaitForRetrace();
+        Driver.MarkWait();
+        Driver.Charge(RetraceReturn);
+    }
+
+    /// <summary>
+    /// [ORIGINAL] 0D73:00D3: the retf at 00F7 of the retrace wait runs after the retrace has begun, so it counts to the work after
+    /// the wait (computing time, <see cref="ModeXDriver.Instructions"/>).
+    /// </summary>
+    private const int RetraceReturn = 1;
 
     /// <summary>
     /// [ORIGINAL] 21FD:0185(count as long): <paramref name="count"/> retrace waits (0D73:00D3); the loop counter is
@@ -82,6 +93,13 @@ public sealed partial class GraphicsLayers
     /// </summary>
     public void WaitRetraces(int count)
     {
-        for (int i = 0; i < count; i++) WaitRetrace();
+        // [ORIGINAL] 21FD:0185 instruction count (high word 0): 13 + 1 for the call before the first wait, 2 + 7 + 1 between
+        // two waits, 2 + 7 + 3 after the last (16 for no wait)
+        Driver.Charge(count > 0 ? 14 : 16);
+        for (int i = 0; i < count; i++)
+        {
+            WaitRetrace();
+            Driver.Charge(i < count - 1 ? 10 : 12);
+        }
     }
 }

@@ -121,6 +121,9 @@ internal sealed class LineupHarness
         ControlReads = 0;
     }
 
+    /// <summary>Recorded calls of the last run that went to a stub (a far return of one instruction instead of the routine).</summary>
+    public int StubCalls => Calls.Count(c => Stubs.Any(x => c.StartsWith(x.Name + "(", StringComparison.Ordinal)));
+
     public void AssertSameCalls(string label, LineupRecorder rec) =>
         Assert.True(Calls.SequenceEqual(rec.Calls), $"{label}: calls original [{string.Join("; ", Calls)}], port [{string.Join("; ", rec.Calls)}]");
 }
@@ -143,6 +146,9 @@ internal sealed class LineupRecorder : ILineupHost
     public void Emit(LineupEvent e) => Calls.Add(e.ToString());
 
     public void Emit(FieldEvent e) => Calls.Add(e.ToString());
+
+    /// <summary>Computing time of the lineup logic (#429), or null.</summary>
+    public Traders.Core.Phases.LogicCost? Cost { get; init; }
 
     public void ComputerTurn(Dgroup d, short x, short y) => throw new InvalidOperationException("no computer turn in 0535");
 

@@ -35,6 +35,8 @@ aus Ihrer eigenen Kopie der DOS-Fassung stammen.
   --ohne-roboter     überspringt die Roboterphase (Abweichung vom Original; Standard: Roboterphase wird gespielt)
   --original-roboter Roboterphase spielen (Standard; Gegenstück zu --ohne-roboter, die zuletzt genannte Option gilt)
   --original-ende    nach dem Spielende beendet sich das Programm wie das Original (Standard: zurück ins Hauptmenü)
+  --ohne-rechenzeit  ohne die Rechenzeit des Originals (nur für Vergleiche; Standard: Abläufe so schnell wie das
+                     Original auf einem Rechner mit 3 Mio. Befehlen je Sekunde)
   --frames <n>       beendet das Programm nach n Bildern (nur für Messungen)
   --version          gibt die Versionsnummer aus und beendet das Programm
 
@@ -47,6 +49,9 @@ Beispiel:  Traders.exe D:\Spiele\Traders\DOS --scale 4 --aspect
 - Die Roboterphase kann mit --ohne-roboter übersprungen werden (Standard: sie wird gespielt).
 - Das Fenster ist in der Größe veränderbar und skaliert das 320x200-Bild; der Ton wird über das Audiogerät des Rechners
   ausgegeben (OPL2-Nachbildung statt AdLib-Karte).
+- Ladepausen (Bilder laden und entpacken) sind kürzer als im Original. Bewegungen und Spielablauf sollen dagegen genau so
+  schnell sein wie das Original auf einem Rechner mit 3 Mio. Befehlen je Sekunde; das ist noch nicht überall erreicht
+  (z. B. Aufbau mancher Bilder, Roboterkauf, Wochenbilanz). Was schneller wirkt als gewohnt, bitte melden (Abschnitt 5).
 - Der Ton soll dem Original gleichen; hörbare Abweichungen sind Fehler und sollen gemeldet werden (Abschnitt 5).
 - Alles andere soll dem Original entsprechen. Jede Abweichung, die Ihnen auffällt, ist ein Fehler.
 

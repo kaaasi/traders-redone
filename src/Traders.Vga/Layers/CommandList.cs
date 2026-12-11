@@ -81,6 +81,8 @@ public sealed partial class GraphicsLayers
     /// <summary>[ORIGINAL] 0A96:000A(advance, height): DS:0142/0143 for the text shadow (bytes).</summary>
     public void SetTextShadow(ushort advance, ushort height)
     {
+        // [ORIGINAL] 0A96:000A instruction count 8
+        Driver.Charge(8);
         Ds[TextAdvance] = (byte)advance;
         Ds[ShadowHeight] = (byte)height;
     }
@@ -88,6 +90,8 @@ public sealed partial class GraphicsLayers
     /// <summary>[ORIGINAL] 0A96:001B: empty the list (count 0, pointer DS:15C0).</summary>
     public void ClearList()
     {
+        // [ORIGINAL] 0A96:001B instruction count 7
+        Driver.Charge(7);
         Set16(ListCount, 0);
         Set16(ListPointer, ListStart);
         Set16(ListPointer + 2, DataSegment);
@@ -100,6 +104,8 @@ public sealed partial class GraphicsLayers
     /// </summary>
     public void ExecuteList()
     {
+        // [ORIGINAL] 0A96:06A8 instruction count: 13 + 9 per entry (with the far call of its handler) + the handler
+        Driver.Charge(13);
         short n = (short)U16(ListCount);
         Set16(ListPointer, ListStart);
         Set16(ListPointer + 2, DataSegment);
@@ -109,6 +115,7 @@ public sealed partial class GraphicsLayers
             ushort type = Field(0x1A);
             ushort handler = U16(HandlerTable + (ushort)(type << 2));
             ushort handlerSegment = U16(HandlerTable + (ushort)(type << 2) + 2);
+            Driver.Charge(9);
             Execute(handlerSegment, handler);
             Set16(ListPointer, (ushort)(U16(ListPointer) + EntrySize));
             Set16(ListCount, (ushort)(U16(ListCount) + 1));
@@ -126,10 +133,17 @@ public sealed partial class GraphicsLayers
     /// <summary>Appends an entry: the given fields, then the type at + 1Ah, count + 1, pointer + 1Ch.</summary>
     private void Enqueue(ushort type, params (int At, ushort Value)[] fields)
     {
+        Driver.Charge(EnqueueCost[type]);
         foreach (var (at, value) in fields) SetField(at, value);
         SetField(0x1A, type);
         Advance();
     }
+
+    /// <summary>
+    /// [ORIGINAL] 0A96:0030 … 0686 instruction counts of the enqueue routines by entry type (straight code): 0030, 0089, 00E2,
+    /// 020E 26; 013B 32; 01AA 29; 0267 32; 0311, 035F, 03AD 23; 0433 23; 0481 27; 04D7 23; 0525 25; 0686 11; 03FB 17.
+    /// </summary>
+    private static readonly int[] EnqueueCost = [26, 26, 26, 32, 29, 26, 32, 23, 23, 23, 27, 23, 25, 0, 11, 17, 23];
 
     private void Advance()
     {
@@ -182,6 +196,8 @@ public sealed partial class GraphicsLayers
     /// <summary>[ORIGINAL] 0A96:02D6: five type-7 blits side by side (source and target x + 8 each).</summary>
     public void AddBlit40(ushort sx, ushort sy, ushort h, ushort dx, ushort dy)
     {
+        // [ORIGINAL] 0A96:02D6 instruction count: 13 + 16 per call of 0311 (its own 23 charged there)
+        Driver.Charge(13 + 5 * 16);
         for (int i = 0; i < 5; i++)
         {
             AddBlit8(sx, sy, h, dx, dy);
@@ -222,6 +238,8 @@ public sealed partial class GraphicsLayers
 
     private void AddNumber(ushort x, ushort y, uint number, ushort digits, ushort color, ushort shadow, bool dollar)
     {
+        // [ORIGINAL] 0A96:057A instruction count 41, 0A96:05FB 44 (each with its call of 2295:0001, charged there)
+        Driver.Charge(dollar ? 44 : 41);
         ushort seg = EntrySegment, text = (ushort)(EntryOffset + 0x12);
         SetField(0x0, x);
         SetField(0x2, y);
@@ -243,7 +261,12 @@ public sealed partial class GraphicsLayers
     public void AddLinePattern(ushort pattern) => Enqueue(14, (0x0, pattern));
 
     /// <summary>[ORIGINAL] 2295:0062(c): DS:1126 = fill character for numbers.</summary>
-    public void SetNumberFill(ushort c) => Ds[NumberFill] = (byte)c;
+    public void SetNumberFill(ushort c)
+    {
+        // [ORIGINAL] 2295:0062 instruction count 6
+        Driver.Charge(6);
+        Ds[NumberFill] = (byte)c;
+    }
 
     /// <summary>
     /// [ORIGINAL] 2295:0001(number, width, far target): sprintf("%*lu", width, number) into a 22-byte stack buffer,
@@ -255,6 +278,7 @@ public sealed partial class GraphicsLayers
         short w = (short)width;
         if (w > 21) throw new ArgumentOutOfRangeException(nameof(width), "The original's buffer holds 22 bytes.");
         string s = number.ToString(CultureInfo.InvariantCulture);
+        Driver.Charge(FormatNumberCost(number, w, s.Length));
         s = w >= 0 ? s.PadLeft(w) : s.PadRight(-w);
         var buffer = new byte[Math.Max(s.Length + 1, 22)];
         for (int i = 0; i < s.Length; i++) buffer[i] = (byte)s[i];
@@ -266,12 +290,47 @@ public sealed partial class GraphicsLayers
         for (int i = 0; i < w; i++) WriteFar(targetSegment, (ushort)(targetOffset + i), buffer[i]);
     }
 
+    /// <summary>
+    /// [ORIGINAL] 2295:0001 instruction count with sprintf (0000:3382, __vprinter 0000:462E, __longtoa 0000:3E68) for a width
+    /// w ≥ 0 and a number of L digits: 2295:0001 itself 32 + 7 per character copied + 10 per leading blank replaced + 5 when
+    /// the replacement stops at a digit; __longtoa 6 per digit + 2, or with k divisions of a number ≥ 65536 (div of the high
+    /// word) 3 + 3·k more; the digit output 8 per digit; __vprinter 289 + 6 per digit + 1 for an odd number of digits + 79
+    /// per pad blank, 2 more for a number ≥ 2^31 (sign test), 2 for a low word 0 and 1 more for 0. Measured and checked
+    /// against the RefEmu for random numbers and widths 0…12 (CommandListCostTests).
+    /// </summary>
+    // [APPROX] negative widths (left-justified, not used by the game) are charged like width 0
+    private static long FormatNumberCost(uint number, short w, int digits)
+    {
+        int k = 0;
+        for (uint n = number; n >= 0x10000; n /= 10) k++;
+        long cost = 289 + 32 + 20L * digits + (k == 0 ? 2 : 3 + 3 * k) + (digits & 1);
+        if (number >= 0x8000_0000) cost += 2;
+        if ((ushort)number == 0) cost += number == 0 ? 3 : 2;
+        if (w <= 0) return cost;
+        int pad = Math.Max(w - digits, 0);
+        return cost + 7L * w + 89L * pad + (w - 1 > pad ? 5 : 0);
+    }
+
     // ------------------------------------------------------------------ execution (handlers of DS:01F4)
 
     private void Execute(ushort segment, ushort offset)
     {
         if (segment != 0x0A96 && segment != (ushort)(DataSegment - 0x28DC + 0x0A96))
             throw new NotSupportedException($"Handler {segment:X4}:{offset:X4} outside 0A96.");
+        // [ORIGINAL] 0A96:06A8 – instruction counts of its handlers 06E4 … 0C3E (VGA; other cards 9 more for the colour map), the driver
+        // routines charged there: 06E4, 0720, 075C, 0848 18; 0798 22; 07E4 25; 094F, 0987, 09BF 18; 09F7 23; 0A51 53; 0B20 23;
+        // 0B7A 17 and 0BB2 18 (with 0C68 charged there); 0BE9 8; 0BFB 17; 0884 below
+        Driver.Charge(offset switch
+        {
+            0x06E4 or 0x0720 or 0x075C or 0x0848 or 0x094F or 0x0987 or 0x09BF or 0x0BB2 => 18,
+            0x0798 => 22,
+            0x07E4 => IsVga ? 25 : 34,
+            0x09F7 or 0x0B20 => IsVga ? 23 : 32,
+            0x0A51 => IsVga ? 53 : 62,
+            0x0B7A or 0x0BFB => offset == 0x0BFB && !IsVga ? 26 : 17,
+            0x0BE9 => 8,
+            _ => 0,
+        });
         switch (offset)
         {
             case 0x06E4: Driver.BlitAtlasToPage(Field(0x0), Field(0x2), Field(0xC), Field(0xE), Field(0x4), Field(0x6)); break;
@@ -324,12 +383,16 @@ public sealed partial class GraphicsLayers
     {
         ushort sx = Field(0x0), sy = Field(0x2), dx = Field(0x4), dy = Field(0x6);
         ushort tw = Field(0xC), th = Field(0xE), w = Field(0x8), h = Field(0xA);
+        // [ORIGINAL] 0A96:0884 instruction count: 38 + 14 per row + 22 per cell (the blit charged there)
+        Driver.Charge(38);
         for (ushort si = 0; (short)si < (short)h; si = (ushort)(si + th))
         {
+            Driver.Charge(14);
             ushort rowH = (short)(ushort)(si + th) > (short)h ? (ushort)(h - si) : th;
             for (ushort di = 0; (short)di < (short)w; di = (ushort)(di + tw))
             {
                 ushort colW = (short)(ushort)(di + tw) > (short)w ? (ushort)(w - di) : tw;
+                Driver.Charge(22);
                 Driver.BlitAtlasToPage(sx, sy, colW, rowH, (ushort)(dx + di), (ushort)(dy + si));
             }
         }
@@ -353,7 +416,14 @@ public sealed partial class GraphicsLayers
     /// </summary>
     public void DrawText(ushort x, ushort y, ushort textOffset, ushort textSegment, ushort color, ushort shadow)
     {
-        if (textOffset == 0 && textSegment == 0) return;
+        // [ORIGINAL] 0A96:0C68 instruction count: 14 for a null pointer; else 26, 43 more with a shadow (with strlen
+        // 0000:42E5, 16 for a segment ≠ 0), other cards 11 more and 9 for a mapped shadow; 05C3, 31A6 and 05DD charged there
+        if (textOffset == 0 && textSegment == 0)
+        {
+            Driver.Charge(14);
+            return;
+        }
+        Driver.Charge(26 + (IsVga ? 0 : (short)shadow >= 0 ? 20 : 11) + ((short)shadow >= 0 ? 27 + StrlenCost(textSegment) : 0));
         if (!IsVga)
         {
             color = MapColor(color);
