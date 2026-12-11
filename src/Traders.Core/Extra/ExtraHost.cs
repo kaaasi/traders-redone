@@ -17,7 +17,7 @@ namespace Traders.Core.Extra;
 /// <param name="farString">Zero-terminated string at a far address, without the terminator.</param>
 /// <param name="devices">Control devices besides the key table (joystick, mouse); keyboard only if null.</param>
 public sealed class ExtraHost(Action<FieldEvent> field, Action<ExtraEvent> extra, Func<ushort, ushort, byte[]> farString,
-    IControlDevices? devices = null) : IExtraHost
+    IControlDevices? devices = null, Phases.LogicCost? cost = null) : IExtraHost
 {
     private readonly IControlDevices _devices = devices ?? KeyboardOnlyDevices.Instance;
 
@@ -41,7 +41,7 @@ public sealed class ExtraHost(Action<FieldEvent> field, Action<ExtraEvent> extra
     // 21FD:0004 – Week.WaitLoop (lane bilanz), called from 1DEF:00B5 with mode 0
     public IEnumerable<FieldWait> WaitLoop(Dgroup d, OriginalRandom random, short mode)
     {
-        var loop = new WaitLoop(d, random, _devices, mode);
+        var loop = new WaitLoop(d, random, _devices, mode) { Cost = cost };
         foreach (var w in loop.Run())
         {
             Play(loop.DrainEvents());

@@ -457,3 +457,19 @@ Folge für den Roboterkauf (Aufruf 18) derselben Partie: Die Phase der Zeitgeber
 (der Anbau davor ist jetzt so lang wie im Original); Woche 0 hat 478 statt 475 Bilder (vorher 477), jede abweichende Stelle
 mit gleicher Arbeit an der Bildgrenze (sechsmal +1, dreimal −1). Das ist A066 (Entscheidung Nutzer offen); die Toleranz des
 Tests `Robot_purchase_counts…` ist dafür auf +3 gesetzt.
+
+### 7.8 Spur `rechenzeit-rest`, Teil 1 erledigt: Spanne des Originals über die Interruptphase (A066 E, PR #432 Fortsetzung 2)
+
+Nutzerentscheidung 11.12.2026 (Weg a): Der Port muss je Woche innerhalb der Spanne liegen, die das Original selbst über die
+Interruptphase zeigt, ±1 Bild. Der Test `ComputingTimeDifferentialTests.Robot_phase_takes_frames_within_the_span…` wiederholt
+das Original (Szenario `roboterwochen`) ab einer Momentaufnahme am Beginn jedes Ladens und jeder Aufstellung mit 16 Phasen des
+nächsten Interrupts (Abstand 1 024 PIT-Takte; mit 32 Phasen nur Laden Woche 0 breiter, 475–478). Bilder Spanne des Originals /
+Port:
+
+| Woche | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Laden | 475–477 / 478 | 453–454 / 454 | 549–552 / 550 | 492–494 / 492 | | | | | | |
+| Aufstellung | | 545–550 / 547 | 546–550 / 546 | 547–551 / 547 | 545–549 / 545 | 545–550 / 546 | 545–550 / 545 | 545–550 / 547 | 756–761 / 757 | 545–549 / 548 |
+
+Alle Wochen innerhalb der Spanne ±1; die feste Toleranz `ShopSlack`/`ShopShort` entfällt. Die Bewegungen mit Drift > 1 im
+Ablaufvergleich (§7.5) bleiben als Folge der Phase bestehen; sie sind durch die Entscheidung gedeckt.

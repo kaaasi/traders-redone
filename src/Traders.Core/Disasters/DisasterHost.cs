@@ -13,7 +13,7 @@ namespace Traders.Core.Disasters;
 /// </summary>
 /// <param name="output">Receiver of the drawing and sound requests (the scene).</param>
 /// <param name="devices">Control devices besides the key table (joystick, mouse); keyboard only if null.</param>
-public sealed class DisasterHost(Action<DisasterEvent> output, IControlDevices? devices = null) : IDisasterHost
+public sealed class DisasterHost(Action<DisasterEvent> output, IControlDevices? devices = null, Phases.LogicCost? cost = null) : IDisasterHost
 {
     private readonly IControlDevices _devices = devices ?? KeyboardOnlyDevices.Instance;
 
@@ -26,7 +26,7 @@ public sealed class DisasterHost(Action<DisasterEvent> output, IControlDevices? 
     // 21FD:0004 – Week.WaitLoop (lane bilanz), called from 111D:010A with mode 3
     public IEnumerable<FieldWait> WaitLoop(Dgroup d, OriginalRandom random, short mode)
     {
-        var loop = new WaitLoop(d, random, _devices, mode);
+        var loop = new WaitLoop(d, random, _devices, mode) { Cost = cost };
         foreach (var w in loop.Run())
         {
             Play(loop.DrainEvents());

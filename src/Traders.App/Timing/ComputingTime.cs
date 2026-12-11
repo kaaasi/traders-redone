@@ -57,7 +57,9 @@ public sealed class ComputingTime
     // commands issued up to its point in the work are executed (RunSound with that driver count), the rest after the last
     // interrupt of the retrace. The phase cannot follow the original's: the PIT is programmed once (27C6:03A7) and never
     // again in play, so the original's phase is its whole time since the start, which a frame of difference anywhere before
-    // moves by 661 PIT clocks (RefEmu: the lineup's frames of a week vary by up to 5 with the phase, #432).
+    // moves by 661 PIT clocks (RefEmu: the lineup's frames of a week vary by up to 5 with the phase, #432). Accepted (user
+    // decision 11.12.2026, PR #432): per week the port's frames lie within the original's span over the phase ±1
+    // (ComputingTimeDifferentialTests.Robot_phase_takes_frames_within_the_span_of_the_original_over_the_timer_phase).
     private long WithInterrupts(long work, long workStart)
     {
         double end = _exitDelay + work, tick = _nextTimer;

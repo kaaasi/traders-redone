@@ -143,9 +143,9 @@ public sealed class WeekScreens
             return c;
         }
 
-        Catastrophes = new DeferredStep(c => new CatastropheStep(new DisasterHost(outputs.Disasters, devices), inputs.Files,
+        Catastrophes = new DeferredStep(c => new CatastropheStep(new DisasterHost(outputs.Disasters, devices, inputs.Cost), inputs.Files,
             new RulePage(RulePage.DrawPageOf(Pages(c).State)), inputs.Pictures, new DisasterTexts(Texts())));
-        Incidents = new DeferredStep(c => new WeekIncidentsStep(new TextBufferMemory(Pages(c).State, inputs.TextBuffer), devices));
+        Incidents = new DeferredStep(c => new WeekIncidentsStep(new TextBufferMemory(Pages(c).State, inputs.TextBuffer), devices, inputs.Cost));
         Stations = new DeferredStep(c => new StationsStep(
             new StationsInputs(inputs.Pictures(Pages(c).State.S16(StationsLayout.Picture)), inputs.Masks, inputs.Font(),
                 new TextFile(Texts(), c.State.U16(MenuLayout.TextBuffer), c.State.U16(MenuLayout.TextBuffer + 2))),
@@ -157,18 +157,18 @@ public sealed class WeekScreens
         var extraField = outputs.ExtraField ?? (_ => { });
         var extra = outputs.Extra ?? (_ => { });
         Extra = new DeferredStep(c => new ExtraStep(new ExtraHost(extraField, extra,
-            (offset, segment) => FarString(c.State, Texts(), offset, segment), devices), inputs.Files, inputs.ExtraFrame?.Invoke()));
+            (offset, segment) => FarString(c.State, Texts(), offset, segment), devices, inputs.Cost), inputs.Files, inputs.ExtraFrame?.Invoke()));
         var fatMikeField = outputs.FatMikeField ?? (_ => { });
         var fatMike = outputs.FatMike ?? (_ => { });
         var contestField = outputs.ContestField ?? fatMikeField;
         Func<ushort, ushort, byte[]> Far(StepContext c) => (offset, segment) => FarString(c.State, Texts(), offset, segment);
-        FatMike = new DeferredStep(c => new FatMikeStep(new FatMikeHost(fatMikeField, fatMike, Far(c), devices), inputs.Files));
+        FatMike = new DeferredStep(c => new FatMikeStep(new FatMikeHost(fatMikeField, fatMike, Far(c), devices, cost: inputs.Cost), inputs.Files));
         var purchase = outputs.Purchase ?? (_ => { });
         var purchaseField = outputs.PurchaseField ?? (_ => { });
         Purchase = new DeferredStep(c => new PurchaseStep(
             new PurchaseHost(purchase, purchaseField, new TextBufferMemory(c.State, inputs.TextBuffer), devices), inputs.Files));
         Contest = new DeferredStep(c => new ContestStep(new FatMikeHost(fatMikeField, fatMike, Far(c), devices,
-            new ContestFieldHost(contestField, Far(c), devices, c.State, inputs.Files)), inputs.Files));
+            new ContestFieldHost(contestField, Far(c), devices, c.State, inputs.Files), inputs.Cost), inputs.Files));
         if (inputs.Fonts is { } fonts)
         {
             var endingHost = new GameEndingHost(outputs.EndingField ?? (_ => { }), outputs.Ending ?? (_ => { }),

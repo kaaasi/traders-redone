@@ -136,8 +136,15 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   über die Grenze schiebt. Der Port (eigene Phase, um 0, 7 000, …, 35 000 Befehle verschoben) liegt bei 550–551/550–551/552,
   also beim häufigsten Wert des Originals. Eine an die Zeit des Originals gebundene Phase verlangt, dass **jedes** Warten seit
   dem Start (auch Ladepausen, Menü, alle Phasen) Bild für Bild gleich ist; das ist mit kürzeren Ladepausen (A064, E) nicht
-  erreichbar. ±2 Bilder je Woche gegen einen RefEmu-Lauf ist für die Aufstellung daher nicht sicher erreichbar
-  (Entscheidung Nutzer, PR #432).
+  erreichbar. ±2 Bilder je Woche gegen einen RefEmu-Lauf ist für die Aufstellung daher nicht sicher erreichbar.
+  **Nutzerentscheidung 11.12.2026 (Weg a, PR #432):** Maßstab ist die Spanne des Originals über die Phase ±1 Bild je Woche;
+  A066 ist damit E. Gemessen wird sie, indem der RefEmu am Beginn jedes Ladens (Aufruf 18, Stelle in `1777`) und jeder
+  Aufstellung `0535:000A` eine Momentaufnahme nimmt und den Abschnitt mit N = 16 Phasen des nächsten Interrupts (0, 1/16, …,
+  15/16 der Periode von 16 384 PIT-Takten) wiederholt. Mehr Phasen können die Spanne nur verbreitern, weniger prüfen also
+  strenger; mit N = 32 (lokal, `TR_REF_PHASES=32`) wurde nur das Laden in Woche 0 breiter (475–478 statt 475–477).
+  Szenario `roboterwochen`, Bilder je Woche Spanne des Originals / Port: Laden Wochen 0–3 475–477/478, 453–454/454,
+  549–552/550, 492–494/492; Aufstellung Wochen 1–9 545–550/547, 546–550/546, 547–551/547, 545–549/545, 545–550/546,
+  545–550/545, 545–550/547, 756–761/757, 545–549/548 – alle innerhalb ±1 (`Robot_phase_takes_frames_within_the_span…`).
   Dazu `[ORIGINAL] 0D73:00D3`: Läuft ein Interrupt aus der Abfrageschleife noch beim Beginn des Rücklaufs, endet das Warten erst
   nach ihm (RefEmu: Warten 236 Befehle nach dem Rücklaufbeginn hinter einem Tick von 262); `ComputingTime` verkürzt das Fenster
   der folgenden Arbeit entsprechend (ohne messbare Wirkung in den Tests oben).
@@ -159,8 +166,13 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Wochen 0–3): jedes Warten des Anbaus ohne Ladepause mit Arbeit und Bildzahl des Originals (4 583 Warten).
   `[APPROX]` A082 (E): das Laden `186C:0002` und `0609:1F2D` vor der Abblende (Ladepause); A083 (V): die getippte Meldung der
   zweiten Feldrunde in `0204`; A081 (K): Einheit `DS:2F26` 0 oder −1 (im Spiel nie).
+- **Warteschleife in den Modi 0/2/4** (A080, PR #432 Fortsetzung 2): `WaitLoop` zählt jetzt in jedem Modus (Ereignisse,
+  Wochenbilanz, Katastrophen, Zusatzphase, Fat Mike, Wettbewerb – die Hosts bekommen den Zähler aus `WeekScreens`/`WeekSteps`),
+  dazu `[ORIGINAL]` der Anzeiger `1F63:113E` mit `1F63:104B` und `random(200)` (auch in den Angeboten von Fat Mike) und die
+  Marke der Wochenbilanz `0825:0686` mit den eigenen Befehlen von `21FD:060D` (32 vor, 5 nach dem Seitenwechsel); die
+  Listenroutinen `0A96` und der Seitenwechsel zählen in der Ausgabe.
 - **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen (Ernte, Katastrophen, Handel, Roboterkampf
-  `0EDE`, Endbilder u. a.), die Warteschleife in den Modi 0/2/4 (A080) und die zweite Feldrunde (A083); dort ist der Port
+  `0EDE`, Endbilder u. a.) und die zweite Feldrunde (A083); dort ist der Port
   schneller, nie langsamer, wo sie einen Schritt über die Bildgrenze treibt (Stand und Messwerte: `DOSBOX-VERGLEICH.md` §7.5,
   §7.7).
 
@@ -180,7 +192,17 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   `RobotShopFrameDifferentialTests`, für jedes Warten die Arbeit davor gleich (Original ohne Hardware-Interrupts, Port: Kern,
   Szene, Schichten) – vier Robotwochen der Computer, ein einkaufender Mensch; Ausnahmen nur Ladepause (Port ≤) und Aufbau
   (gleiche Bildzahl). Gegenprobe: ohne die Zählung des Kerns weichen über 100 Warten ab.
-- `ComputingTimeDifferentialTests.Robot_purchase_counts…` (Zusatz-Fortsetzung 1): Laden je Woche im Port mindestens so viele
+- `ComputingTimeDifferentialTests.Robot_phase_takes_frames_within_the_span_of_the_original_over_the_timer_phase` (PR #432
+  Fortsetzung 2, A066): Bilder des Ladens (Wochen 0–3) und der Aufstellung (Wochen 1–9) je Woche innerhalb der Spanne des
+  Originals über 16 Interruptphasen ±1 (oben); ersetzt die feste Toleranz `ShopShort`/`ShopSlack` von `Robot_purchase_counts…`.
+- `tests/Traders.Tests/Timing/WaitLoopCostTests.cs` (A080): `1F63:113E` für 3 000 Zustände (Zähler, Startwert), `0825:0686` je
+  Spieler; Listenroutinen und Seitenwechsel als `retf`, deren eine Anweisung abgezogen. Gegenprobe (lokal): `1F63:104B` ein
+  Befehl zu wenig → rot.
+- `ComputingTimeDifferentialTests.Report_wait_loop_takes_the_frames…` (A080): Wochenbilanz (Aufruf 3, Szenario `wochen`,
+  Wochen 0–2) ab dem Warten nach dem Eintritt in `21FD:0004` jedes Warten mit der Bildzahl des Originals (je 352 Warten); davor
+  (Rangliste, Bildaufbau, Wischblende) ist die Logik der Bilanz noch nicht gezählt (A063, Warten 2/3/10/11 weichen ab).
+  `Fat_Mike_takes_the_frames…` (Anzeiger in den Angeboten) bleibt mit gezählter Warteschleife grün. Gegenprobe nicht ausgeführt.
+- `ComputingTimeDifferentialTests.Robot_purchase_counts…` (Zusatz-Fortsetzung 1, Bildgrenze bis Fortsetzung 2): Laden je Woche im Port mindestens so viele
   Bilder wie im Original und höchstens 2 mehr (Wochen 0–3: 477/475, 453/453, 550/550, 492/492); einzelne Schritte an der Grenze
   ±1 (Interruptphase). Seit Zusatz-Fortsetzung 2 darf eine Woche 1 Bild weniger haben (`ShopShort`, A066): Mit der gezählten
   Aufstellung in Woche 1 verschiebt sich die Interruptphase des Ports, Woche 2 hat dann 549 statt 550 Bilder (ein Schritt an

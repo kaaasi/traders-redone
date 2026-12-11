@@ -70,18 +70,15 @@ public sealed class WaitLoop
     public List<(long Frame, short Argument)> RandomCalls { get; } = [];
 
     /// <summary>Receiver of the loop's computing time (#429); null charges nothing.</summary>
-    public LogicCost? Cost { get; init; }
+    public LogicCost? Cost { get; set; }
 
     /// <summary>[ORIGINAL] 21FD:0004 – the whole loop up to its return.</summary>
     // [ORIGINAL] 21FD:0004 instruction count: 8 + 1 + 2, 2 (all computers) or 1, 2 to the loop test; per pass 2 + 1 for the test
     // and the call of the flip, 3 + 1 + 1 + 1 to the pause call and 6 for its body (not paused), 2 + 1 for the countdown, 2 for
-    // the abort test (abort 1), 2 for the mode-4 test (1 for the call; the indicator's body 1F63:113E is not counted), 1 + 0E9E:037A,
+    // the abort test (abort 1), 2 for the mode-4 test (1 for the call, then 1F63:113E in Indicator), 1 + 0E9E:037A,
     // 2; the computers' loop 2 per test and per player 5, a computer 6 + 2 (its turn) or 1 + 6, then 1; 2; the confirmation loop
     // 3 per test (2 for the last), per player 6 (bit not set: 2), 5 (no fire: 2), a confirmation 8 + 5 + 2 + 5 + 3 with
-    // 21A7:0054, 2 + 2 + 1 and mode 1 1 + 0609:1FCC (12 + 21AF:0412 32), mode 2 4 + 1 (the mark's drawing 0825:0686 is not
-    // counted); 4 for list and objects; 2 for the last test and 5 for the return
-    // [APPROX] Not counted: the indicator 1F63:113E (mode 4) and the report's mark 0825:0686 (mode 2); only the planting's loop
-    // (mode 1) is given a cost so far (#429 A063).
+    // 21A7:0054, 2 + 2 + 1 and mode 1 1 + 0609:1FCC (12 + 21AF:0412 32), mode 2 4 + 1 (then 0825:0686 in ReportMark); 4 for list and objects; 2 for the last test and 5 for the return
     public IEnumerable<MenuWait> Run()
     {
         var c = Cost;
@@ -193,31 +190,61 @@ public sealed class WaitLoop
     /// [ORIGINAL] 0825:0686 – mark of <paramref name="player"/> in its rank row (drawing only), then 21FD:060D: list, page flip,
     /// list.
     /// </summary>
+    // [ORIGINAL] 0825:0686 instruction count: 2 + 1 (0A96:001B) + 22 (arguments and 0A96:0267) + 1 + 1 to 21FD:060D, whose own
+    // are 5 to the flip 21FD:051F and 3 after it; 2 for the return (the list routines and the flip count in the output)
     private IEnumerable<MenuWait> ReportMark(int player)
     {
+        Cost?.Charge(ReportMarkCostBeforeFlip);
         Emit(WeekEventKind.ReportMark, player, _d.U8(DgroupLayout.RankUnique + player));
         Emit(WeekEventKind.ListExecute); // [ORIGINAL] 21FD:060D
         foreach (var w in Flip()) yield return w;
+        Cost?.Charge(ReportMarkCostAfterFlip);
         Emit(WeekEventKind.ListExecute);
     }
+
+    /// <summary>Own instructions of 0825:0686 with those of 21FD:060D before and after the page flip.</summary>
+    public const long ReportMarkCostBeforeFlip = 2 + 1 + 22 + 1 + 1 + 5, ReportMarkCostAfterFlip = 3 + 2;
 
     /// <summary>
     /// [ORIGINAL] 1F63:113E – indicator: a positive countdown DS:54B0 is decremented and switches the indicator off (state 1)
     /// when it reaches 0; otherwise random(200) = 0 switches it on (state 0) and sets the countdown to 8.
     /// </summary>
+    // [ORIGINAL] 1F63:113E instruction count: 4 to the countdown test; counting down 5, then 1 + 2 (not 0) or 6 + 1F63:104B
+    // + 2 + 1 + 2 (switched off); otherwise 3 + 21FD:01BA(200) + 3, then 2 (not 0) or 6 + 1F63:104B + 2 + 1 + 2 (switched on)
     public void Indicator()
     {
+        var c = Cost;
+        c?.Charge(4);
         sbyte n = _d.S8(WaitLoopLayout.IndicatorCountdown);
         if (n > 0)
         {
             n--;
             _d.Set(WaitLoopLayout.IndicatorCountdown, n);
+            c?.Charge(5 + (n == 0 ? 6 + IndicatorDrawCost(1) + 2 + 1 + 2 : 1 + 2));
             if (n == 0) Emit(WeekEventKind.Indicator, 3, 1); // [ORIGINAL] 1F63:104B
             return;
         }
-        if (Random(200) != 0) return;
+        c?.Charge(3 + 3 + (c is null ? 0 : OriginalRandom.Cost(_random.Seed, 200)));
+        if (Random(200) != 0)
+        {
+            c?.Charge(2);
+            return;
+        }
+        c?.Charge(6 + IndicatorDrawCost(0) + 2 + 1 + 2);
         Emit(WeekEventKind.Indicator, 3, 0);
         _d.Set(WaitLoopLayout.IndicatorCountdown, WaitLoopLayout.IndicatorFrames);
+    }
+
+    /// <summary>
+    /// Own instructions of 1F63:104B(3, <paramref name="state"/>) (both lamps), its return included; the two list entries
+    /// 0A96:0030 are counted by the output.
+    /// </summary>
+    // [ORIGINAL] 1F63:104B instruction count: 4 to the first mask test; per lamp (mask bits 01h and 02h) state 1: 2 + 13 + 2, state 2:
+    // 2 + 2 + 13 + 2, otherwise 2 + 2 + 13 + 1; 2 for the second mask test and 2 for the return
+    public static long IndicatorDrawCost(int state)
+    {
+        long lamp = state switch { 1 => 2 + 13 + 2, 2 => 2 + 2 + 13 + 2, _ => 2 + 2 + 13 + 1 };
+        return 4 + lamp + 2 + lamp + 2;
     }
 
     /// <summary>
