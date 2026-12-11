@@ -519,6 +519,14 @@ public static class Planting
         return n;
     }
 
+    /// <summary>
+    /// Own instructions of 0609:1A03 with 1A61 (the panel; the list entries 0A96:0030 and 0311 are charged by the output),
+    /// return included (computing time, #429).
+    /// </summary>
+    // [ORIGINAL] 0609:1A03 instruction count: 40 to the call of 0A96:0030, 5 with the call of 1A61 and the return; 1A61: 7 to
+    // the purchase test, with the marker 15 to the call of 0A96:0311 and 1, 2 for the return
+    public static long PanelCost(Dgroup d) => 45 + 7 + (d.U8(At(Purchase + P(d))) == 1 ? 15 + 1 : 0) + 2;
+
     private static void MoveCore(Dgroup d, IFieldOutput output, LogicCost? cost)
     {
         int p = P(d);
@@ -545,7 +553,11 @@ public static class Planting
             if (d.S16(start) > 0)
             {
                 d.Set(start, Int16Math.S(d.S16(start) - 1));
-                if (d.S16(start) == 0) Emit(output, FieldEventKind.DrawPanel);
+                if (d.S16(start) == 0)
+                {
+                    cost?.Charge(PanelCost(d));
+                    Emit(output, FieldEventKind.DrawPanel);
+                }
             }
         }
         d.Set(At(ObjectFrame + Obj(P(d))), next);

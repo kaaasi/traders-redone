@@ -29,8 +29,7 @@ public sealed class PlantingHost(Action<FieldEvent> output, IControlDevices? dev
     // 135D:000E – called from 0609:047B (PlantingAi.ComputerTurn)
     public void ComputerTurn(Dgroup d, short x, short y)
     {
-        cost?.Charge(PlantingAi.WaitingTurnCost(d) ?? 0);
-        PlantingAi.ComputerTurn(d, x, y);
+        PlantingAi.ComputerTurn(d, x, y, cost);
     }
 
     // 0609:074D – PlantingAiHelpers.CanPlant

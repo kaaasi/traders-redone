@@ -240,7 +240,7 @@ public static class FieldCursor
     // [ORIGINAL] 0609:0BEA instruction count: 7 to the test for kind 3, 7 more for the terrain test (1 to skip); 2 for the test
     // for kind 4, 3 + 0F0D + 4 for the neighbour test (1 to skip); 2 for the lower bound (below: 1), 2 for the upper (above:
     // 1); a new kind 20 with the sound call (and 21A7:0054); 3 for the return.
-    // [APPROX] The game's drawing routines 0C73 (selection, here) and 1854 (rank, in 0EDD) are not counted (#429 A063).
+    // [APPROX] The game's drawing routine 1854 (rank, in 0EDD) is not counted (#429 A063).
     public static void StepSelection(Dgroup d, short kind, short step, short x, short y, IFieldOutput output, LogicCost? cost)
     {
         kind = Int16Math.S(kind + step);
@@ -277,6 +277,7 @@ public static class FieldCursor
         cost?.Charge(20 - 2);
         int p = P(d);
         d.Set(At(Selection + p), unchecked((byte)kind));
+        cost?.Charge(SelectionCost(d));
         output.Emit(new FieldEvent(FieldEventKind.DrawSelection));
         p = P(d);
         d.Set(At(MoveDelay + 4 * p), (short)4);
@@ -284,6 +285,48 @@ public static class FieldCursor
         cost?.ChargeSound(SoundCost.Effect(d));
         cost?.Charge(2);
         output.Emit(new FieldEvent(FieldEventKind.Sound, 1, 0x0E));
+    }
+
+    /// <summary>
+    /// Own instructions of 0609:0C73 (the selection's picture, with 18E5, 193C, 1978, 0D02, 1912 and 0DF9) for the data segment
+    /// after the new selection is stored; the list entries of 0A96 it calls are charged by the output (computing time, #429).
+    /// </summary>
+    // [ORIGINAL] 0609:0C73 instruction count: 4 with the calls of 18E5 (22) and 193C (29), 7 to the first kind test; kind -1
+    // 17, kind 3 2 + 1 + 1978 + 1, kind 4 4 + 21, else 4 + 1 + 1 + 0D02 + 1; 2 for the return. 1978: 5, per rocket 8 for the
+    // test, 2 and 25 (from the sixth) or 23, 1 for the increment; 8 + 3 at the end. 0D02: 112 with two calls of 1912 (19
+    // each) and two of 0DF9: 16 (a full bar: 1 more), 11, 2 for more product than stock, else 4 and 2 or 1, 16, 19 when the
+    // bar's mark is shown (at most 30), 5 for the return
+    public static long SelectionCost(Dgroup d)
+    {
+        int p = P(d);
+        sbyte kind = d.S8(At(Selection + p));
+        long n = 4 + 22 + 29 + 7 + 2;
+        switch (kind)
+        {
+            case -1: return n + 17;
+            case 3:
+                short rockets = d.S16(At(0x4BAC + 2 * p));
+                n += 2 + 1 + 1 + 5 + 8 + 3;
+                for (short i = 0; i <= Int16Math.S(rockets - 1); i++) n += 8 + 2 + (i > 4 ? 25 : 23) + 1;
+                return n;
+            case 4: return n + 4 + 21;
+        }
+        n += 4 + 1 + 1 + 1 + 112 + 2 * 19;
+        short unit = d.S8(0x2F26);
+        // [APPROX] A unit of 0 or -1 would make the original's idiv fault (never set in a game); the bars are then not charged.
+        if (unit is 0 or -1) return n;
+        int ware = d.S8(At(0x08E7 + kind)), other = d.S8(At(0x08E4 + kind));
+        short Stock(int w) => d.S16(At(0x3CF4 + Int16Math.S(p * 8) + Int16Math.S(w * 2)));
+        short Fields(int k) => Int16Math.S(d.S8(At(0x2EE7 + Int16Math.S(p * 4) + k)) * unit);
+        return n + BarCost(Stock(ware), Fields(other), d.S8(0x48A2), unit) + BarCost(Stock(other), Fields(kind), unit, unit);
+    }
+
+    /// <summary>Own instructions of 0609:0DF9(stock, product, limit, y) (a bar of the selection's picture), return included.</summary>
+    private static long BarCost(short stock, short product, short limit, short unit)
+    {
+        long n = 16 + (Int16Math.S(Int16Math.Div(stock, unit) + 1) > 0x1F ? 1 : 0) + 11;
+        n += product > stock ? 2 : 4 + (Int16Math.S(product + limit) > stock ? 2 : 1);
+        return n + 16 + (Int16Math.Div(product, unit) <= 0x1E ? 19 : 0) + 5;
     }
 
     /// <summary>0609:0F0D(x, y) – 1 if one of the four neighbours (right, left, below, above) is foreign (0F70).</summary>

@@ -148,8 +148,18 @@ public class PlantingDifferentialTests
         public int ControlReads { get; private set; }
         public void ComputerTurn(Dgroup d, short x, short y) => Calls.Add($"ComputerTurn({x}, {y})");
         // DrawBorder carries the random(1) results after the four arguments of 13C5; the call itself has four
-        public void Emit(FieldEvent e) =>
+        public void Emit(FieldEvent e)
+        {
             Calls.Add((e.Kind == FieldEventKind.DrawBorder ? e with { Args = e.Args[..4] } : e).ToString());
+            if (D is { } d && e.Kind == FieldEventKind.DrawSelection) Drawn += C.SelectionCost(d);
+            if (D is { } d2 && e.Kind == FieldEventKind.DrawPanel) Drawn += P.PanelCost(d2);
+        }
+
+        /// <summary>The port's data segment, to note the own instructions of the stubbed 0C73 and 1A03 (<see cref="Drawn"/>).</summary>
+        public Dgroup? D { get; init; }
+
+        /// <summary>Own instructions of 0C73 and 1A03 the port charged (the harness replaces both by retf).</summary>
+        public long Drawn { get; private set; }
         public bool CanPlaceHq(Dgroup d) => h.Helper(d, 0x074D) != 0;
         public bool HasOwnNeighbour(Dgroup d, short x, short y) => h.Helper(d, 0x100F, (ushort)x, (ushort)y) == 1;
         public void ComputerPlacedHq(Dgroup d) => Calls.Add("ComputerPlacedHq()");
@@ -337,6 +347,49 @@ public class PlantingDifferentialTests
         return n - h.Calls.Count(c => Stubs.Concat(FireHandlers).Any(s => c.StartsWith(s.Name + "(")));
     }
 
+    // [DIFFERENTIAL] 0609:0C73 – own instruction count (with 18E5, 193C, 1978, 0D02, 1912, 0DF9; list entries of 0A96 as retf)
+    // [DIFFERENTIAL] 0609:1A03 – own instruction count (with 1A61)
+    [GameDataFact]
+    public void Field_pictures_cost_the_own_instructions_of_the_original()
+    {
+        var p = OriginalProgram.LoadOnly(TestGameData.DosDir);
+        var initial = p.DataSegment();
+        int stubs = 0;
+        foreach (ushort off in new ushort[] { 0x0030, 0x0311, 0x0433, 0x04D7, 0x0525, 0x05FB })
+        {
+            p.Machine.AddCodeHook(p.Segment(0x0A96), off, _ => stubs++);
+            p.Machine.Mem.Write8(p.Segment(0x0A96), off, 0xCB);
+        }
+        var r = new Random(0x0C73);
+        var kinds = new HashSet<int>();
+        for (int n = 0; n < 2000; n++)
+        {
+            p.Machine.Mem.WriteBlock(Traders.RefEmu.Cpu.Memory.Linear(p.Dgroup, 0), initial);
+            int player = r.Next(4);
+            p.WriteByte(0x37AA, (byte)player);
+            int kind = r.Next(-1, 5);
+            kinds.Add(kind);
+            p.WriteByte((ushort)(C.Selection + player), unchecked((byte)kind));
+            p.WriteByte((ushort)(P.Purchase + player), (byte)r.Next(3));
+            p.WriteWord((ushort)(0x4BAC + 2 * player), (ushort)(r.Next(4) == 0 ? r.Next(-3, 3) : r.Next(0, 12)));
+            p.WriteByte(0x2F26, (byte)(r.Next(3) == 0 ? r.Next(1, 40) : 10));
+            p.WriteByte(0x48A2, (byte)r.Next(0, 60));
+            for (int i = 0; i < 4; i++)
+            {
+                p.WriteWord((ushort)(0x3CF4 + 8 * player + 2 * i), (ushort)(r.Next(3) == 0 ? r.Next(-50, 900) : r.Next(0, 300)));
+                p.WriteByte((ushort)(0x2EE7 + 4 * player + i), (byte)r.Next(0, 12));
+            }
+            var d = new Dgroup(p.DataSegment());
+            stubs = 0;
+            long original = Traders.Tests.Timing.LogicCostTests.Count(p, 0x0609, 0x0C73, []) - stubs;
+            Assert.True(original == C.SelectionCost(d), $"0C73 case {n} kind {kind}: original {original}, port {C.SelectionCost(d)}");
+            stubs = 0;
+            original = Traders.Tests.Timing.LogicCostTests.Count(p, 0x0609, 0x1A03, []) - stubs;
+            Assert.True(original == P.PanelCost(d), $"1A03 case {n}: original {original}, port {P.PanelCost(d)}");
+        }
+        Assert.Equal(6, kinds.Count);
+    }
+
     /// <summary>The handlers of 0609:064D, replaced by retf in its cost test (not counted yet, #429 A063).</summary>
     private static readonly (ushort Seg, ushort Off, int Args, string Name)[] FireHandlers =
         [(0x0609, 0x069F, 0, "FieldLoop"), (0x0609, 0x07D6, 0, "FieldLoop"), (0x0609, 0x096A, 0, "FieldLoop"), (0x0609, 0x0AEF, 0, "FieldLoop")];
@@ -352,8 +405,9 @@ public class PlantingDifferentialTests
             Arrange(h, r);
             var d = new Dgroup(h.Program.DataSegment());
             var cost = new LogicCost();
-            P.Move(d, new Recorder(h), cost);
-            long port = cost.Instructions - Traders.Core.Sound.SoundCost.Effect(d); // 21A7:0054 is replaced in the harness
+            var rec = new Recorder(h) { D = d };
+            P.Move(d, rec, cost);
+            long port = cost.Instructions - Traders.Core.Sound.SoundCost.Effect(d) - rec.Drawn; // 21A7:0054, 1A03 replaced
             long original = CountWithoutStubs(h, 0x1FE0);
             Assert.True(original == port, $"1FE0 case {n}: original {original} instructions, port {port}");
         }
@@ -372,10 +426,10 @@ public class PlantingDifferentialTests
             var d = new Dgroup(h.Program.DataSegment());
             var random = new OriginalRandom(new RecordedClock([]), d.U32(L.RandomSeed));
             var cost = new LogicCost();
-            var rec = new Recorder(h);
+            var rec = new Recorder(h) { D = d };
             C.Step(d, random, rec, cost);
             long sounds = rec.Calls.Count(c => c.Contains(nameof(FieldEventKind.Sound)));
-            long port = cost.Instructions - sounds * Traders.Core.Sound.SoundCost.Effect(d); // 21A7:0054 is replaced
+            long port = cost.Instructions - sounds * Traders.Core.Sound.SoundCost.Effect(d) - rec.Drawn; // 21A7:0054, 0C73 replaced
             long original = CountWithoutStubs(h, 0x047B);
             Assert.True(original == port, $"047B case {n}: original {original} instructions, port {port}");
         }

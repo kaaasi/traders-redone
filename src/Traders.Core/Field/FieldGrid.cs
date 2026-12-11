@@ -25,10 +25,21 @@ public static class FieldGrid
     public static bool Inside(Dgroup d, short x, short y) =>
         x >= 0 && Int16Math.S(d.S16(Columns) - 1) >= x && y >= 0 && Int16Math.S(d.S16(Rows) - 1) >= y;
 
+    /// <summary>Instructions of 0609:10A7(x, y) from its entry to its return (computing time, #429).</summary>
+    // [ORIGINAL] 0609:10A7 instruction count: 4 to the test of x below 0, 4 to the test of x above columns - 1, 2 to the test
+    // of y below 0, 4 to the last test; 4 for the result and the return
+    public static long InsideCost(Dgroup d, short x, short y) =>
+        x < 0 ? 8 : Int16Math.S(d.S16(Columns) - 1) < x ? 12 : y < 0 ? 14 : 18;
+
     /// <summary>0609:1072(x, y) – 1 if the field is inside and its owner byte equals DS:37AA.</summary>
     // [ORIGINAL] 0609:1072
     public static bool OwnedByCurrent(Dgroup d, short x, short y) =>
         Inside(d, x, y) && d.U8(Int16Math.U(Owner + Cell(x, y))) == d.U8(CurrentPlayer);
+
+    /// <summary>Instructions of 0609:1072(x, y) from its entry to its return (computing time, #429).</summary>
+    // [ORIGINAL] 0609:1072 instruction count: 5 + 10A7 + 4; outside 4, inside 8 for the owner test and 4
+    public static long OwnedByCurrentCost(Dgroup d, short x, short y) =>
+        9 + InsideCost(d, x, y) + (Inside(d, x, y) ? 12 : 4);
 
     /// <summary>
     /// 0609:10D2(x, y, owner, kind) – moves the field from its old owner to the new one: the free-field count or the old owner's
