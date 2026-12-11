@@ -1,3 +1,5 @@
+using Traders.Core.Phases;
+using Traders.Core.Sound;
 using Traders.Core.Rules;
 using Traders.Core.State;
 
@@ -33,6 +35,9 @@ public interface IPlantingHost : IFieldOutput
 
     /// <summary>21FD:0004(mode) – wait loop of lane bilanz, frame by frame (retraces, random draws).</summary>
     IEnumerable<FieldWait> WaitLoop(Dgroup d, OriginalRandom random, short mode);
+
+    /// <summary>Receiver of the computing time of the field loop (#429); null charges nothing.</summary>
+    LogicCost? Cost => null;
 }
 
 /// <summary>
@@ -429,31 +434,51 @@ public static class Planting
     /// takes a cursor step (0609:047B) and its action (0609:064D); list and objects.
     /// </summary>
     // [ORIGINAL] 0609:03E0
+    // [ORIGINAL] 0609:03E0 instruction count of a pass: 1 for the call of the flip; 11 from the flip to the call of the delay
+    // 21FD:0185; 2 + 1 + 1 for the calls of 0E9E:037A and 21FD:0245 with 6 for its body (not paused), 2 to the player loop;
+    // per player 5 to the mode test, mode 6 then 2, else 6 + 3 with the call of 1FE0 or of 047B and 064D; 2 per loop test
+    // (five); 4 for the list and the objects, 2 for the test of DS:3CE6 and 1 for the jump back
     public static IEnumerable<FieldWait> PassFrames(Dgroup d, OriginalRandom random, IPlantingHost host)
     {
+        var c = host.Cost;
+        c?.Charge(1);
         Emit(host, FieldEventKind.FlipPages);
         foreach (var w in Flip(d)) yield return w;
+        c?.Charge(11);
         Emit(host, FieldEventKind.RestoreObjects);
         Emit(host, FieldEventKind.RunList);
         Emit(host, FieldEventKind.ClearList);
         short low = Int16Math.S(5 - d.S16(DgroupLayout.ComputerIq)), high = (short)(low < 0 ? -1 : 0); // 16-bit sub, cwd
         Emit(host, FieldEventKind.Delay, low, high);
         foreach (var w in Retraces(low, high)) yield return w;
+        c?.Charge(2 + 1);
         host.ReadControls(d);
+        c?.Charge(1 + PauseCheckCost + 2);
         foreach (var w in host.PauseCheck(d)) yield return w;
+        c?.Charge(2 * 5);
         ForPlayers(d, p =>
         {
-            if (d.U8(At(Mode + p)) == 6) return;
-            if (d.S16(At(FieldCursor.MoveTimer + 2 * p)) != 0) Move(d, host);
+            c?.Charge(5);
+            if (d.U8(At(Mode + p)) == 6)
+            {
+                c?.Charge(2);
+                return;
+            }
+            c?.Charge(6 + 3);
+            if (d.S16(At(FieldCursor.MoveTimer + 2 * p)) != 0) Move(d, host, c);
             else
             {
-                FieldCursor.Step(d, random, host);
-                Action(d, host);
+                FieldCursor.Step(d, random, host, c);
+                Action(d, host, c);
             }
         });
+        c?.Charge(4 + 2 + 1);
         Emit(host, FieldEventKind.RunList);
         Emit(host, FieldEventKind.DrawObjects);
     }
+
+    /// <summary>[ORIGINAL] 21FD:0245 instruction count without a pause (P not held), its return included.</summary>
+    public const long PauseCheckCost = 6;
 
     /// <summary>True while the field loop 0609:03E0 runs another pass (DS:3CE6 ≠ 0).</summary>
     public static bool Running(Dgroup d) => d.U8(Players) != 0;
@@ -464,7 +489,37 @@ public static class Planting
     /// the panel when it reaches 0; at the end the frame is 0. Each frame plays sound (2, 0Fh).
     /// </summary>
     // [ORIGINAL] 0609:1FE0
-    public static void Move(Dgroup d, IFieldOutput output)
+    public static void Move(Dgroup d, IFieldOutput output) => Move(d, output, null);
+
+    /// <summary>The same, charging its computing time to <paramref name="cost"/> (#429).</summary>
+    // [ORIGINAL] 0609:1FE0 instruction count: 25 to the test of the timer; at 0: 2; else 9 to the direction's case, there 2 for
+    // the frame test, 2 (first frame) or 1 (second), 1, 16 (right, down) or 15 (left, up) and 1 for the jump, 6 for the start
+    // frame test, 15 more when it counts down and 2 for the call of 1A03 when it reaches 0 (its body not counted: the panel's
+    // drawing); 6 to store the frame, 4 + 1 for the sound call (with 21A7:0054), 2 + 4 for the return
+    public static void Move(Dgroup d, IFieldOutput output, LogicCost? cost)
+    {
+        cost?.Charge(MoveCost(d));
+        MoveCore(d, output, cost);
+    }
+
+    /// <summary>Instructions of 0609:1FE0 before its sound call for the data segment before the move.</summary>
+    private static long MoveCost(Dgroup d)
+    {
+        int p = P(d);
+        long n = 25 + 6 + 4 + 1 + 2 + 4;
+        if (d.S16(At(FieldCursor.MoveTimer + 2 * p)) - 1 == 0) return n + 2;
+        n += 9;
+        short frame = d.S16(At(ObjectFrame + Obj(p)));
+        ushort direction = d.U16(At(FieldCursor.Direction + 2 * p));
+        if (direction > 3) return n;
+        short first = direction switch { 0 => 7, 1 => 5, 2 => 3, _ => 1 };
+        n += 2 + (frame == first ? 2 : 1) + 1 + (direction is 0 or 3 ? 16 : 15) + 1 + 6;
+        short start = d.S16(At(FieldCursor.MoveFrame + 2 * p));
+        if (start > 0) n += 15 + (start - 1 == 0 ? 2 : 0);
+        return n;
+    }
+
+    private static void MoveCore(Dgroup d, IFieldOutput output, LogicCost? cost)
     {
         int p = P(d);
         int obj = Obj(p);
@@ -494,6 +549,7 @@ public static class Planting
             }
         }
         d.Set(At(ObjectFrame + Obj(P(d))), next);
+        cost?.ChargeSound(SoundCost.Effect(d));
         Sound(output, 2, 0x0F);
     }
 
@@ -506,10 +562,21 @@ public static class Planting
 
     /// <summary>0609:064D: with action 0Ah (fire) the handler of the mode: 2 → 069F, 3 → 07D6, 4 → 096A, 5 → 0AEF.</summary>
     // [ORIGINAL] 0609:064D
-    public static void Action(Dgroup d, IPlantingHost host)
+    public static void Action(Dgroup d, IPlantingHost host) => Action(d, host, null);
+
+    /// <summary>The same, charging its own computing time to <paramref name="cost"/> (#429).</summary>
+    // [ORIGINAL] 0609:064D instruction count: 7 to the action test, without fire 2 for the return; with fire 10 to the mode
+    // test, a mode outside 2..5 then 2, else 2 + 1 for the call of the handler, 1 for the jump and 2 for the return.
+    // [APPROX] The handlers 069F, 07D6, 096A and 0AEF (one call per fire action) are not counted yet (#429 A063).
+    public static void Action(Dgroup d, IPlantingHost host, LogicCost? cost)
     {
         int p = P(d);
-        if (d.S8(At(FieldCursor.Action + p)) != 0x0A) return;
+        if (d.S8(At(FieldCursor.Action + p)) != 0x0A)
+        {
+            cost?.Charge(7 + 2);
+            return;
+        }
+        cost?.Charge(7 + 10 + ((byte)(d.U8(At(Mode + p)) - 2) > 3 ? 2 : 2 + 1 + 1 + 2));
         switch (d.U8(At(Mode + p)))
         {
             case 2: BuildHq(d, host); break;

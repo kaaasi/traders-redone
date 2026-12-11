@@ -65,5 +65,6 @@ public sealed class PlantingStep(IPlantingHost host, Func<int, ImageFileLengths>
         public void ReadControls(Dgroup d) => host.ReadControls(d);
         public IEnumerable<FieldWait> PauseCheck(Dgroup d) => host.PauseCheck(d);
         public IEnumerable<FieldWait> WaitLoop(Dgroup d, OriginalRandom random, short mode) => host.WaitLoop(d, random, mode);
+        public LogicCost? Cost => host.Cost;
     }
 }

@@ -1,6 +1,7 @@
 using Traders.Core;
 using Traders.Core.Field;
 using Traders.Core.State;
+using Traders.Core.Phases;
 using Traders.RefEmu;
 using Traders.Tests.Input;
 using C = Traders.Core.Field.FieldCursor;
@@ -313,6 +314,89 @@ public class PlantingDifferentialTests
         foreach (var name in new[] { "DrawField", "DrawFieldAndNeighbours", "DrawPanel", "DrawPurchaseUsed", "DrawSelection",
                      "DrawRank", "Sound", "ComputerPlacedHq", "ComputerBoughtField" })
             Assert.Contains(name, seen);
+    }
+
+    /// <summary>
+    /// Instructions of a far call of the harness's RefEmu from its entry to its return, without the replaced calls (each a
+    /// retf) and hardware interrupts (#429); calibrated on the replaced 21FD:0245 (one retf).
+    /// </summary>
+    private static long CountWithoutStubs(Harness h, ushort offset)
+    {
+        var p = h.Program;
+        var m = p.Machine;
+        m.Out8(0x21, 0xFF);
+        long Raw(ushort s, ushort o)
+        {
+            long i = m.Cpu.InstructionCount, q = m.InterruptInstructions;
+            p.Call(s, o);
+            return m.Cpu.InstructionCount - i - (m.InterruptInstructions - q);
+        }
+        long overhead = Raw(0x21FD, 0x0245) - 1;
+        h.Calls.Clear();
+        long n = Raw(Seg, offset) - overhead;
+        return n - h.Calls.Count(c => Stubs.Concat(FireHandlers).Any(s => c.StartsWith(s.Name + "(")));
+    }
+
+    /// <summary>The handlers of 0609:064D, replaced by retf in its cost test (not counted yet, #429 A063).</summary>
+    private static readonly (ushort Seg, ushort Off, int Args, string Name)[] FireHandlers =
+        [(0x0609, 0x069F, 0, "FieldLoop"), (0x0609, 0x07D6, 0, "FieldLoop"), (0x0609, 0x096A, 0, "FieldLoop"), (0x0609, 0x0AEF, 0, "FieldLoop")];
+
+    // [DIFFERENTIAL] 0609:1FE0 – instruction count (with 21A7:0054)
+    [GameDataFact]
+    public void Cursor_move_costs_the_instructions_of_the_original()
+    {
+        var h = new Harness();
+        var r = new Random(0x1FE1);
+        for (int n = 0; n < 1500; n++)
+        {
+            Arrange(h, r);
+            var d = new Dgroup(h.Program.DataSegment());
+            var cost = new LogicCost();
+            P.Move(d, new Recorder(h), cost);
+            long port = cost.Instructions - Traders.Core.Sound.SoundCost.Effect(d); // 21A7:0054 is replaced in the harness
+            long original = CountWithoutStubs(h, 0x1FE0);
+            Assert.True(original == port, $"1FE0 case {n}: original {original} instructions, port {port}");
+        }
+    }
+
+    // [DIFFERENTIAL] 0609:047B – instruction count (with 0B8E, 0BEA, 0F0D, 0F70, 10A7, 0EA1, 0EDD, 21BA, 21AF:045E, 1B72, 215E,
+    // 21FD:01BA; without 135D:000E)
+    [GameDataFact]
+    public void Cursor_step_costs_the_instructions_of_the_original()
+    {
+        var h = new Harness();
+        var r = new Random(0x047C);
+        for (int n = 0; n < 3000; n++)
+        {
+            Arrange(h, r);
+            var d = new Dgroup(h.Program.DataSegment());
+            var random = new OriginalRandom(new RecordedClock([]), d.U32(L.RandomSeed));
+            var cost = new LogicCost();
+            var rec = new Recorder(h);
+            C.Step(d, random, rec, cost);
+            long sounds = rec.Calls.Count(c => c.Contains(nameof(FieldEventKind.Sound)));
+            long port = cost.Instructions - sounds * Traders.Core.Sound.SoundCost.Effect(d); // 21A7:0054 is replaced
+            long original = CountWithoutStubs(h, 0x047B);
+            Assert.True(original == port, $"047B case {n}: original {original} instructions, port {port}");
+        }
+    }
+
+    // [DIFFERENTIAL] 0609:064D – instruction count without its handlers
+    [GameDataFact]
+    public void Field_action_costs_the_instructions_of_the_original()
+    {
+        var h = new Harness(FireHandlers.Select(f => (f.Seg, f.Off)).ToArray());
+        var r = new Random(0x064E);
+        for (int n = 0; n < 1500; n++)
+        {
+            Arrange(h, r);
+            var d = new Dgroup(h.Program.DataSegment());
+            var cost = new LogicCost();
+            // the handlers' work is not counted; the port runs them like the original's replaced ones
+            P.Action(d, new Recorder(h), cost);
+            long original = CountWithoutStubs(h, 0x064D);
+            Assert.True(original == cost.Instructions, $"064D case {n}: original {original} instructions, port {cost.Instructions}");
+        }
     }
 
     // [DIFFERENTIAL] 0609:1FE0

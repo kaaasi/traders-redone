@@ -61,6 +61,7 @@ public class LogicCostTests
         Assert.True(original == port, $"{label}: original {original} instructions, port {port}");
 
     // [DIFFERENTIAL] 0E9E:000E – instruction count (and 0035 on the keyboard, 0264, 0312)
+    // [DIFFERENTIAL] 0E9E:037A – instruction count
     [GameDataFact]
     public void Control_reading_costs_the_instructions_of_the_original()
     {
@@ -68,12 +69,13 @@ public class LogicCostTests
         var p = h.Program;
         p.Machine.Out8(0x21, 0xFF);
         var r = new Random(0x0E9E);
-        for (int n = 0; n < 400; n++)
+        for (int n = 0; n < 500; n++)
         {
             ArrangeControls(h, r);
-            (ushort Offset, Action<Dgroup, LogicCost> Port) routine = ((n + 1) % 4) switch
+            (ushort Offset, Action<Dgroup, LogicCost> Port) routine = ((n + 1) % 5) switch
             {
                 0 => ((ushort)0x000E, (d, c) => C.ReadAll(d, KeyboardOnlyDevices.Instance, c)),
+                4 => ((ushort)0x037A, (d, c) => C.ReadActions(d, KeyboardOnlyDevices.Instance, c)),
                 1 => ((ushort)0x0035, (d, c) => C.ReadBits(d, KeyboardOnlyDevices.Instance, c)),
                 2 => ((ushort)0x0264, (d, c) => C.UpdateMoveFlags(d, c)),
                 _ => ((ushort)0x0312, (d, c) => C.UpdateFireFlag(d, c)),
@@ -82,6 +84,45 @@ public class LogicCostTests
             var cost = new LogicCost();
             routine.Port(ds, cost);
             Same($"0E9E:{routine.Offset:X4} case {n}", Count(p, 0x0E9E, routine.Offset, []), cost.Instructions);
+        }
+    }
+
+    // [DIFFERENTIAL] 135D:000E – instruction count with a positive move delay
+    [GameDataFact]
+    public void Waiting_computer_turn_costs_the_instructions_of_the_original()
+    {
+        var p = OriginalProgram.LoadOnly(TestGameData.DosDir);
+        p.Machine.Out8(0x21, 0xFF);
+        var r = new Random(0x135D);
+        int counted = 0;
+        for (int i = 0; i < 400; i++)
+        {
+            int player = r.Next(4);
+            p.WriteByte(Traders.Core.Field.FieldGrid.CurrentPlayer, (byte)player);
+            uint delay = Delays[r.Next(Delays.Length)];
+            p.WriteDword((ushort)(Traders.Core.Field.FieldCursor.MoveDelay + 4 * player), delay);
+            var d = new Dgroup(p.DataSegment());
+            if (Traders.Core.Ai.PlantingAi.WaitingTurnCost(d) is not { } port) continue;
+            counted++;
+            Same($"135D:000E delay {delay:X8}", Count(p, 0x135D, 0x000E, [1, 2]), port);
+        }
+        Assert.True(counted > 100, $"only {counted} waiting turns");
+    }
+
+    // [DIFFERENTIAL] 21FD:01BA – instruction count (with LXMUL 0000:4F4E, LXRSH 0000:5058, LUMOD 0000:4FA0)
+    [GameDataFact]
+    public void Random_costs_the_instructions_of_the_original()
+    {
+        var p = OriginalProgram.LoadOnly(TestGameData.DosDir);
+        p.Machine.Out8(0x21, 0xFF);
+        var r = new Random(0x01BA);
+        short[] ns = [200, 1, 2, 3, 7, 100, 1000, 30000, -2, short.MaxValue, short.MinValue];
+        for (int i = 0; i < 6000; i++)
+        {
+            uint seed = (i % 7) switch { 0 => (uint)r.Next(0x10000), 1 => (uint)r.Next(0x1000000), _ => (uint)r.Next() * 2654435761u + (uint)r.Next(2) };
+            short n = ns[r.Next(ns.Length)];
+            p.WriteDword(OriginalProgram.RandomStateOffset, seed);
+            Same($"21FD:01BA({n}) seed {seed:X8}", Count(p, 0x21FD, 0x01BA, [(ushort)n]), Traders.Core.OriginalRandom.Cost(seed, n));
         }
     }
 

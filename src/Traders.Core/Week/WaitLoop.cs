@@ -1,5 +1,7 @@
 using Traders.Core.Input;
 using Traders.Core.Menus;
+using Traders.Core.Phases;
+using Traders.Core.Sound;
 using Traders.Core.State;
 
 namespace Traders.Core.Week;
@@ -67,32 +69,59 @@ public sealed class WaitLoop
     /// <summary>All random() calls so far with frame and argument (diagnostics for differential tests).</summary>
     public List<(long Frame, short Argument)> RandomCalls { get; } = [];
 
+    /// <summary>Receiver of the loop's computing time (#429); null charges nothing.</summary>
+    public LogicCost? Cost { get; init; }
+
     /// <summary>[ORIGINAL] 21FD:0004 – the whole loop up to its return.</summary>
+    // [ORIGINAL] 21FD:0004 instruction count: 8 + 1 + 2, 2 (all computers) or 1, 2 to the loop test; per pass 2 + 1 for the test
+    // and the call of the flip, 3 + 1 + 1 + 1 to the pause call and 6 for its body (not paused), 2 + 1 for the countdown, 2 for
+    // the abort test (abort 1), 2 for the mode-4 test (1 for the call; the indicator's body 1F63:113E is not counted), 1 + 0E9E:037A,
+    // 2; the computers' loop 2 per test and per player 5, a computer 6 + 2 (its turn) or 1 + 6, then 1; 2; the confirmation loop
+    // 3 per test (2 for the last), per player 6 (bit not set: 2), 5 (no fire: 2), a confirmation 8 + 5 + 2 + 5 + 3 with
+    // 21A7:0054, 2 + 2 + 1 and mode 1 1 + 0609:1FCC (12 + 21AF:0412 32), mode 2 4 + 1 (the mark's drawing 0825:0686 is not
+    // counted); 4 for list and objects; 2 for the last test and 5 for the return
+    // [APPROX] Not counted: the indicator 1F63:113E (mode 4) and the report's mark 0825:0686 (mode 2); only the planting's loop
+    // (mode 1) is given a cost so far (#429 A063).
     public IEnumerable<MenuWait> Run()
     {
+        var c = Cost;
         _mask = 0x0F;
         Emit(WeekEventKind.ListClear);
         short countdown = (short)(_d.U8(MenuLayout.AllComputers) == 1 ? 150 : 100);
+        c?.Charge(8 + 1 + 2 + (countdown == 150 ? 2 : 1) + 2);
         while (_mask != 0) // 21FD:016E
         {
+            c?.Charge(2 + 1 + 1);
             foreach (var w in Flip()) yield return w;
+            c?.Charge(3 + 1 + 1 + 1 + 6 + 2);
             Emit(WeekEventKind.RestoreObjects);
             Emit(WeekEventKind.ListExecute);
             Emit(WeekEventKind.ListClear);
             foreach (var w in Pause()) yield return w;
-            if (countdown > 0) countdown--;
+            if (countdown > 0)
+            {
+                c?.Charge(1);
+                countdown--;
+            }
+            c?.Charge(2);
             if (_d.U8(WaitLoopLayout.AbortKey) != 0)
             {
+                c?.Charge(1 + 5);
                 Aborted = true;
                 yield break;
             }
+            c?.Charge(2 + (_mode == 4 ? 1 : 0) + 1);
             if (_mode == 4) Indicator();
-            ControlReader.ReadActions(_d, _devices);
+            ControlReader.ReadActions(_d, _devices, c);
+            c?.Charge(2);
             ComputerActions(countdown);
+            c?.Charge(2);
             foreach (var w in Confirm()) yield return w;
+            c?.Charge(4);
             Emit(WeekEventKind.ListExecute);
             Emit(WeekEventKind.DrawObjects);
         }
+        c?.Charge(2 + 5);
     }
 
     /// <summary>
@@ -101,11 +130,15 @@ public sealed class WaitLoop
     /// </summary>
     private void ComputerActions(short countdown)
     {
+        Cost?.Charge(2 * 5);
         for (_d.Set(DgroupLayout.ActivePlayer, (sbyte)0); _d.S8(DgroupLayout.ActivePlayer) < 4; Next())
         {
             int p = _d.S8(DgroupLayout.ActivePlayer);
+            Cost?.Charge(5 + 1);
             if (_d.U8(DgroupLayout.IsComputer + p) != 1) continue;
-            byte action = (short)(p * 0x14) == countdown ? (byte)ControlAction.Fire : unchecked((byte)ControlAction.None);
+            bool turn = (short)(p * 0x14) == countdown;
+            Cost?.Charge(6 + (turn ? 2 : 1) + 6);
+            byte action = turn ? (byte)ControlAction.Fire : unchecked((byte)ControlAction.None);
             _d.Set(ControlReader.Action + p, action);
         }
     }
@@ -116,11 +149,26 @@ public sealed class WaitLoop
     /// </summary>
     private IEnumerable<MenuWait> Confirm()
     {
+        var c = Cost;
+        c?.Charge(3 * 4 + 2);
         for (_d.Set(DgroupLayout.ActivePlayer, (sbyte)0); _d.S8(DgroupLayout.ActivePlayer) < 4; Next())
         {
             int p = _d.S8(DgroupLayout.ActivePlayer);
             byte bit = _d.U8(WaitLoopLayout.PlayerBits + p);
-            if ((bit & _mask) == 0 || _d.U8(ControlReader.Action + p) != (byte)ControlAction.Fire) continue;
+            c?.Charge(6 + 1);
+            if ((bit & _mask) == 0)
+            {
+                c?.Charge(1);
+                continue;
+            }
+            c?.Charge(5);
+            if (_d.U8(ControlReader.Action + p) != (byte)ControlAction.Fire)
+            {
+                c?.Charge(1);
+                continue;
+            }
+            c?.Charge(8 + 5 + 2 + 5 + 3 + 2 + 2 + (_mode == 1 ? 1 + ShowCursorCost : 0) + (_mode == 2 ? 4 + 1 : 0));
+            c?.ChargeSound(SoundCost.Effect(_d));
             _mask &= (byte)(0xFF - bit);
             Confirmations.Add(p);
             switch (p) // 21FD:00E3, table at 21FD:017D
@@ -137,6 +185,9 @@ public sealed class WaitLoop
     }
 
     private void Next() => _d.Set(DgroupLayout.ActivePlayer, (sbyte)(_d.S8(DgroupLayout.ActivePlayer) + 1));
+
+    /// <summary>[ORIGINAL] 0609:1FCC instruction count with 21AF:0412 (32), its return included.</summary>
+    public const long ShowCursorCost = 12 + 32;
 
     /// <summary>
     /// [ORIGINAL] 0825:0686 – mark of <paramref name="player"/> in its rank row (drawing only), then 21FD:060D: list, page flip,

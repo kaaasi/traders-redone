@@ -57,6 +57,21 @@ public static class PlantingAi
 
     // ---- 135D:000E -------------------------------------------------------------------------------------------------
 
+    /// <summary>
+    /// Instructions of 135D:000E while the move delay is still positive (it returns at once; computing time, #429), its return
+    /// included; null when the computer picks an action.
+    /// </summary>
+    // [ORIGINAL] 135D:000E instruction count with a positive move delay: 17 (high word above 0) or 19 (high word 0).
+    // [APPROX] The computer's choice (00AC, 02BD, 04F5, 0A59, 0480) is not counted yet (#429 A063).
+    public static long? WaitingTurnCost(Dgroup d)
+    {
+        int p = P(d);
+        short hi = d.S16(Int16Math.U(MoveDelayHi + 4 * p));
+        ushort lo = d.U16(Int16Math.U(MoveDelayLo + 4 * p));
+        if (hi < 0 || (hi == 0 && lo == 0)) return null;
+        return hi > 0 ? 17 : 19;
+    }
+
     /// <summary>135D:000E(x, y) – the computer picks its action for the cursor at (x, y) and stores it in DS:3308[p].</summary>
     // [ORIGINAL] 135D:000E
     public static void ComputerTurn(Dgroup d, short x, short y)

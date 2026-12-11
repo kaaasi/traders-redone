@@ -254,6 +254,54 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         Assert.True(weeks >= 2, $"only {weeks} lineups");
     }
 
+    /// <summary>
+    /// The planting phase 0609:0004 (call 8) of the scenario roboterkauf in weeks 0 to 3 (#429 A063, PR #432): the field loop
+    /// 0609:03E0 with 0E9E:037A, 21FD:0245, 0609:047B (with its routines and 21FD:01BA), 064D (without its handlers), 1FE0 and
+    /// the waiting computer turn 135D:000E, and the wait loop 21FD:0004 (mode 1) count the original's work. For every wait
+    /// that loads nothing the port's work is at most the original's (it charges only what the original executes), and the
+    /// share of waits with exactly the original's work is at least <see cref="PlantingEqualShare"/>. Not counted yet (A063):
+    /// the computer's choice 135D:000E (00AC, 02BD, 04F5, 0A59, 0480, about 11 000–13 000 instructions), the handlers of 064D,
+    /// the field's set-up (wait 40: 0609:1BE5 with 1C83 and 13C5, 0825:06CB, 21FD:026C). Those take a frame less than in the
+    /// original in at most <see cref="PlantingShortWaits"/> waits per week.
+    /// </summary>
+    // [DIFFERENTIAL] 0609:03E0 – instruction count per frame in the whole game (weeks 0 to 3)
+    // [DIFFERENTIAL] 21FD:0004 – instruction count per frame in the whole game (mode 1)
+    [GameDataFact]
+    public void Planting_counts_the_work_of_the_original()
+    {
+        var (original, run) = Original("roboterkauf");
+        var port = Port("roboterkauf", run);
+        for (int w = 0; w < 4; w++)
+        {
+            string label = $"w{w}c8";
+            var a = original.Where(x => x.Label == label).ToList();
+            var b = port.Where(x => x.Label == label).ToList();
+            Assert.True(a.Count == b.Count && a.Count > 500, $"{label}: {a.Count} waits in the original, {b.Count} in the port");
+            var more = new List<string>();
+            var shorter = new List<string>();
+            int equal = 0, compared = 0;
+            for (int i = 1; i < a.Count; i++)
+            {
+                if (a[i].Load) continue;
+                compared++;
+                if (a[i].OwnWork == b[i].Work) equal++;
+                if (b[i].Work > a[i].OwnWork) more.Add($"{i}: {a[i].OwnWork}/{b[i].Work}");
+                if (b[i].Frames > a[i].Frames) more.Add($"{i}: {a[i].Frames}/{b[i].Frames} frames");
+                else if (b[i].Frames != a[i].Frames) shorter.Add($"{i}: {a[i].Frames}/{b[i].Frames}");
+            }
+            output.WriteLine($"{label}: {equal} of {compared} waits with the original's work; frames differ in {string.Join(", ", shorter)}");
+            Assert.True(more.Count == 0, $"{label}: the port counts more than the original in {string.Join(", ", more.Take(20))}");
+            Assert.True(equal >= PlantingEqualShare * compared, $"{label}: only {equal} of {compared} waits with the original's work");
+            Assert.True(shorter.Count <= PlantingShortWaits, $"{label}: frames differ in {string.Join(", ", shorter)}");
+        }
+    }
+
+    /// <summary>Share of the planting's waits whose work the port counts exactly (rest: A063, see the test).</summary>
+    private const double PlantingEqualShare = 0.94;
+
+    /// <summary>Waits of a week's planting that may take the port a frame less (set-up and the computers' choices, A063).</summary>
+    private const int PlantingShortWaits = 5;
+
     /// <summary>Instructions the port's lineup may count less in a wait (not yet located, at most one wait per week).</summary>
     private const int LineupSlack = 8;
 

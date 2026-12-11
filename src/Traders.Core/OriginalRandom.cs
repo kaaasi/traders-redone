@@ -46,6 +46,37 @@ public sealed class OriginalRandom
         uint value = (Seed >> 8) % divisor;         // LUMOD; divisor 0 would be a DOS divide error
         return unchecked((short)value);
     }
+
+    /// <summary>
+    /// Instructions of <c>random(n)</c> (21FD:01BA, n ≠ 0) for the generator state <paramref name="seed"/> before the call, its
+    /// return included (computing time, #429).
+    /// </summary>
+    // [ORIGINAL] 21FD:01BA instruction count: 28 of its own; LXMUL 0000:4F4E 14, one more when the seed's high word is not 0;
+    // LXRSH 0000:5058 (8 bits) 10; LUMOD 0000:4FA0: 24 when the dividend's high word is 0 (div), otherwise 35 and per bit of the
+    // shift-subtract loop 0000:4FEE 7 (remainder's high word below the divisor's), 11 (above), 10 (equal, low word below) or
+    // 13 (equal, subtracted)
+    public static long Cost(uint seed, short n)
+    {
+        if (n == 0) throw new ArgumentOutOfRangeException(nameof(n), "random(0) re-seeds from the clock (not counted)");
+        long c = 28 + 14 + ((seed >> 16) != 0 ? 1 : 0) + 10;
+        uint dividend = unchecked(seed * Multiplier + 1u) >> 8;
+        uint divisor = unchecked((ushort)(n + 1));
+        if ((dividend >> 16) == 0) return c + 24;
+        c += 35;
+        ushort bp = (ushort)(divisor >> 16), bx = (ushort)divisor;
+        uint remainder = 0;
+        for (int i = 0; i < 32; i++)
+        {
+            remainder = (remainder << 1) | (dividend >> 31);
+            dividend <<= 1;
+            ushort di = (ushort)(remainder >> 16), si = (ushort)remainder;
+            if (di < bp) c += 7;
+            else if (di > bp) { c += 11; remainder -= divisor; }
+            else if (si < bx) c += 10;
+            else { c += 13; remainder -= divisor; }
+        }
+        return c;
+    }
 }
 
 /// <summary>

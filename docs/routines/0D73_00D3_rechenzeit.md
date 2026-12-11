@@ -141,9 +141,20 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Dazu `[ORIGINAL] 0D73:00D3`: Läuft ein Interrupt aus der Abfrageschleife noch beim Beginn des Rücklaufs, endet das Warten erst
   nach ihm (RefEmu: Warten 236 Befehle nach dem Rücklaufbeginn hinter einem Tick von 262); `ComputingTime` verkürzt das Fenster
   der folgenden Arbeit entsprechend (ohne messbare Wirkung in den Tests oben).
-- **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen (Anbau, Ernte, Katastrophen, Handel, Roboterkampf
-  `0EDE`, Endbilder u. a.); dort ist der Port schneller, nie langsamer, wo sie einen Schritt über die Bildgrenze treibt
-  (Stand und Messwerte: `DOSBOX-VERGLEICH.md` §7.5).
+- **Spiellogik des Anbaus** (Spur `rechenzeit-rest` Teil 2, PR #432): `PlantingHost` bekommt den Zähler des Kerns
+  (`WeekSteps`/`WeekScreens`). Gezählt mit `[ORIGINAL]` je Zweig: Feldschleife `0609:03E0` (Durchlauf ohne die Ausgaberoutinen),
+  `0E9E:037A` (mit `000E`), `21FD:0245` ohne Pause (6), `0609:047B` mit `0B8E`, `0BEA`, `0F0D`, `0F70`, `10A7`, `0EA1`, `0EDD`,
+  `21BA`, `21AF:045E`, `1B72`, `215E`, `064D` ohne seine Behandler, `1FE0` (Ton mit `ChargeSound`), der wartende Computerzug
+  `135D:000E` (17/19), `random` `21FD:01BA` mit `LXMUL 0000:4F4E`, `LXRSH 0000:5058` und `LUMOD 0000:4FA0` (Schleife Bit für
+  Bit, `OriginalRandom.Cost`) und die Warteschleife `21FD:0004` im Modus 1 (mit `0609:1FCC` und `21AF:0412`). Im Spiel
+  (Szenario `roboterkauf`, Wochen 0–3) ist die Arbeit in 94–97 % der Warten des Anbaus gleich der des Originals, nie größer;
+  ein Bild weniger brauchen nur der Feldaufbau (Warten 40) und 3–4 Durchläufe mit einer Computerwahl je Woche.
+  `[APPROX]` A076–A080: Computerwahl `135D:000E` (11 000–13 000 Befehle je Aufruf), Behandler von `064D` (bis 5 500), die
+  Zeichenroutinen `0C73`/`1854`, die Warteschleife in den anderen Modi; Feldaufbau `1BE5` mit `1C83`/`13C5`, `0825:06CB`,
+  `21FD:026C` (29 000–31 000 Befehle) ungezählt.
+- **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen (Ernte, Katastrophen, Handel, Roboterkampf
+  `0EDE`, Endbilder u. a.) und der Rest des Anbaus (oben); dort ist der Port schneller, nie langsamer, wo sie einen Schritt
+  über die Bildgrenze treibt (Stand und Messwerte: `DOSBOX-VERGLEICH.md` §7.5).
 
 ## Prüfung
 - `tests/Traders.Tests/Timing/DriverCostTests.cs`: Befehlszahl des Ports gleich der des Originals (RefEmu, Interrupts
@@ -174,8 +185,16 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Aufstellung (ab dem dritten nach dem Kampffeld bis vor den Kampf `0EDE`) mit der Arbeit des Originals ohne Interrupts gleich
   (Toleranz 8 Befehle im ersten Durchlauf nach der Aufblende: dort fehlen dem Port 2). Bilder der Aufstellung RefEmu / Port:
   554/550, 551/551, 552/552.
-- `tests/Traders.Tests/Timing/LogicCostTests.cs`: Befehlszahl je Routine für Zufallszustände: `0E9E:000E/0035/0264/0312`
-  (Tastatur und Computer), `16D6:06F6` (mit `074B/08D6/0823`), `1C68:0A28`, `1C68:0641`.
+- `tests/Traders.Tests/Timing/LogicCostTests.cs`: Befehlszahl je Routine für Zufallszustände: `0E9E:000E/0035/0264/0312/037A`
+  (Tastatur und Computer), `16D6:06F6` (mit `074B/08D6/0823`), `1C68:0A28`, `1C68:0641`, `21FD:01BA` (6 000 Zustände,
+  Argumente 1 … 7FFFh und negative), `135D:000E` mit laufender Bewegungspause.
+- `tests/Traders.Tests/Field/PlantingDifferentialTests.cs` (`*_costs_*`): `0609:047B` (mit allen Unterroutinen außer
+  `135D:000E`), `064D` (Behandler als Stummel), `1FE0` je 1 500–3 000 Zufallszustände, Ausgaberoutinen als `retf` (je eine
+  Anweisung abgezogen), `21A7:0054` als Stummel (`SoundCost.Effect` abgezogen).
+- `ComputingTimeDifferentialTests.Planting_counts_the_work_of_the_original`: Anbau (Aufruf 8), Szenario `roboterkauf`, Wochen
+  0–3: Arbeit je Warten nie größer als im Original, mindestens 94 % gleich, höchstens 5 Warten je Woche ein Bild kürzer
+  (A063, A076, A079). Gegenprobe (lokal): je eine Zahl in `037A`, `1FE0` und `064D` (ein Lauf) bzw. in `0B8E`, `10A7` und
+  `21FD:01BA` (zweiter Lauf) um 1 erhöht → die Kostentests von `037A`, `1FE0`, `064D`, `047B` und `01BA` werden rot.
 - Messproben: `RETRACE_PROBE_OUT=<datei> [RETRACE_PROBE_SCENARIO=<szenario>] [CALL_PROBE_LABEL=w0c26|23CD|ALL]
   TR_REQUIRE_GAMEDATA=1 dotnet test tests/Traders.Tests -c Release --filter RetraceCost`; Zeitachse je Warten RefEmu gegen Port:
   `RETRACE_PROBE_OUT=1 PROBE_WORK_OUT=<csv> [RETRACE_PROBE_SCENARIO=roboterkauf RETRACE_PROBE_CALL=18 RETRACE_PROBE_WEEKS=4]

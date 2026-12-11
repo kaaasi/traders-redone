@@ -1,3 +1,4 @@
+using Traders.Core.Phases;
 using Traders.Core.Ai;
 using Traders.Core.Input;
 using Traders.Core.Menus;
@@ -16,14 +17,21 @@ namespace Traders.Core.Field;
 /// </summary>
 /// <param name="output">Receiver of the drawing and sound requests (the scene).</param>
 /// <param name="devices">Control devices besides the key table (joystick, mouse); keyboard only if null.</param>
-public sealed class PlantingHost(Action<FieldEvent> output, IControlDevices? devices = null) : IPlantingHost
+/// <param name="cost">Receiver of the computing time of the field loop (#429); null charges nothing.</param>
+public sealed class PlantingHost(Action<FieldEvent> output, IControlDevices? devices = null, LogicCost? cost = null) : IPlantingHost
 {
+    public LogicCost? Cost => cost;
+
     private readonly IControlDevices _devices = devices ?? KeyboardOnlyDevices.Instance;
 
     public void Emit(FieldEvent e) => output(e);
 
     // 135D:000E – called from 0609:047B (PlantingAi.ComputerTurn)
-    public void ComputerTurn(Dgroup d, short x, short y) => PlantingAi.ComputerTurn(d, x, y);
+    public void ComputerTurn(Dgroup d, short x, short y)
+    {
+        cost?.Charge(PlantingAi.WaitingTurnCost(d) ?? 0);
+        PlantingAi.ComputerTurn(d, x, y);
+    }
 
     // 0609:074D – PlantingAiHelpers.CanPlant
     public bool CanPlaceHq(Dgroup d) => PlantingAiHelpers.CanPlant(d);
@@ -38,7 +46,7 @@ public sealed class PlantingHost(Action<FieldEvent> output, IControlDevices? dev
     public void ComputerBoughtField(Dgroup d) => PlantingAi.CommitCandidate(d);
 
     // 0E9E:037A – ControlReader.ReadActions
-    public void ReadControls(Dgroup d) => ControlReader.ReadActions(d, _devices);
+    public void ReadControls(Dgroup d) => ControlReader.ReadActions(d, _devices, cost);
 
     // 21FD:0245 – Planting.Pause
     public IEnumerable<FieldWait> PauseCheck(Dgroup d) => Planting.Pause(d);
@@ -51,7 +59,7 @@ public sealed class PlantingHost(Action<FieldEvent> output, IControlDevices? dev
     // 21FD:0004 – Week.WaitLoop (lane bilanz), called from 0609:00D6 with mode 1
     public IEnumerable<FieldWait> WaitLoop(Dgroup d, OriginalRandom random, short mode)
     {
-        var loop = new WaitLoop(d, random, _devices, mode);
+        var loop = new WaitLoop(d, random, _devices, mode) { Cost = cost };
         foreach (var w in loop.Run())
         {
             Play(d, loop.DrainEvents());

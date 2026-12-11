@@ -286,7 +286,7 @@ public sealed class WeekScreens
                 () => (Incidents.Current as WeekIncidentsStep)?.Incidents?.Events is { } e ? [.. SoundRequests.Of(e)] : null, _sound),
             Stations, Harvest, robots, trade: Trade, extra: Extra,
             fatMike: round8 ? FatMike : null, purchase: round8 ? Purchase : null, contest: round8 ? Contest : null,
-            endRest: ending ? Ending : null, sound: _sound);
+            endRest: ending ? Ending : null, sound: _sound, cost: _cost);
 
     /// <summary>Bytes of the output's page state: indices DS:082E/0830, numbers DS:40DE…40E5, draw page number DS:4516.</summary>
     public static IReadOnlyList<(int Offset, int Length)> PageState { get; } =

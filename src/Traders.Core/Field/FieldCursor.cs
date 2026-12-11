@@ -1,3 +1,5 @@
+using Traders.Core.Phases;
+using Traders.Core.Sound;
 using Traders.Core.State;
 
 namespace Traders.Core.Field;
@@ -124,38 +126,81 @@ public static class FieldCursor
 
     /// <summary>0609:047B – one cursor step of the player at turn.</summary>
     // [ORIGINAL] 0609:047B
-    public static void Step(Dgroup d, OriginalRandom random, IFieldOutput output)
+    public static void Step(Dgroup d, OriginalRandom random, IFieldOutput output) => Step(d, random, output, null);
+
+    /// <summary>The same, charging its computing time to <paramref name="cost"/> (#429).</summary>
+    // [ORIGINAL] 0609:047B instruction count: 21 to the computer test, 5 for the call of 135D:000E, 5 to the mode test; mode 4
+    // 6 + 0B8E, else 8 to the action test, 2 for the jump table, per action its bound test (right, down 9; left, up 5), up and
+    // down 6 for the HQ test, 19 for a step, 1 for the jump; 6 for the timer test, 2 + 0EA1 or 1 + 215E; 4 for the return.
+    // [APPROX] The computer's turn 135D:000E is not counted yet (#429 A063).
+    public static void Step(Dgroup d, OriginalRandom random, IFieldOutput output, LogicCost? cost)
     {
         int p = P(d);
         short x = d.S8(At(CursorX + p)), y = d.S8(At(CursorY + p));
-        if (d.U8(At(DgroupLayout.IsComputer + p)) == 1) output.ComputerTurn(d, x, y);
+        cost?.Charge(21);
+        if (d.U8(At(DgroupLayout.IsComputer + p)) == 1)
+        {
+            cost?.Charge(5);
+            output.ComputerTurn(d, x, y);
+        }
         p = P(d);
+        cost?.Charge(5);
         if (d.U8(At(Mode + p)) == 4)
         {
-            ChangeSelection(d, x, y, output);
+            cost?.Charge(6 + 4);
+            ChangeSelection(d, x, y, output, cost);
             return;
         }
+        cost?.Charge(8);
         int field = Int16Math.U(Int16Math.S(x * 6) + y);
         switch ((ushort)d.S8(At(Action + p)))
         {
             case 0: // right
+                cost?.Charge(2 + 9 + 1);
                 if (d.S8(At(CursorX + p)) < Int16Math.S(d.S16(FieldGrid.Columns) - 1))
-                    Move(d, p, CursorX, 0, 0x11, 8, +1);
+                    Move(d, p, CursorX, 0, 0x11, 8, +1, cost);
                 break;
             case 1: // left
-                if (d.S8(At(CursorX + p)) > 0) Move(d, p, CursorX, 1, 0x11, 8, -1);
+                cost?.Charge(2 + 5 + 1);
+                if (d.S8(At(CursorX + p)) > 0) Move(d, p, CursorX, 1, 0x11, 8, -1, cost);
                 break;
             case 2: // up; an HQ on the cursor's own field blocks
-                if (d.S8(At(CursorY + p)) > 0 && d.U8(At(FieldGrid.Kind + field)) != 4)
-                    Move(d, p, CursorY, 2, 0x0C, 0x0B, -1);
+                cost?.Charge(2 + 5 + 1);
+                if (d.S8(At(CursorY + p)) > 0)
+                {
+                    cost?.Charge(6);
+                    if (d.U8(At(FieldGrid.Kind + field)) != 4) Move(d, p, CursorY, 2, 0x0C, 0x0B, -1, cost);
+                }
                 break;
             case 3: // down; an HQ on the field below blocks
-                if (d.S8(At(CursorY + p)) < Int16Math.S(d.S16(FieldGrid.Rows) - 1) && d.U8(At(FieldGrid.Kind + field + 1)) != 4)
-                    Move(d, p, CursorY, 3, 0x0C, 1, +1);
+                cost?.Charge(2 + 9 + 1);
+                if (d.S8(At(CursorY + p)) < Int16Math.S(d.S16(FieldGrid.Rows) - 1))
+                {
+                    cost?.Charge(6);
+                    if (d.U8(At(FieldGrid.Kind + field + 1)) != 4) Move(d, p, CursorY, 3, 0x0C, 1, +1, cost);
+                }
+                break;
+            default:
+                cost?.Charge(1);
                 break;
         }
-        if (d.S16(At(MoveTimer + 2 * p)) != 0) UseTime(d, output);
-        else Idle(d, random);
+        cost?.Charge(6 + 4);
+        if (d.S16(At(MoveTimer + 2 * p)) != 0)
+        {
+            cost?.Charge(2);
+            UseTime(d, output, cost);
+        }
+        else
+        {
+            cost?.Charge(1);
+            Idle(d, random, cost);
+        }
+    }
+
+    private static void Move(Dgroup d, int p, int coordinate, short direction, short timer, short frame, int delta, LogicCost? cost)
+    {
+        cost?.Charge(19);
+        Move(d, p, coordinate, direction, timer, frame, delta);
     }
 
     private static void Move(Dgroup d, int p, int coordinate, short direction, short timer, short frame, int delta)
@@ -169,12 +214,18 @@ public static class FieldCursor
 
     /// <summary>0609:0B8E(x, y) – actions 2 and 3 step the selected kind down or up.</summary>
     // [ORIGINAL] 0609:0B8E
-    public static void ChangeSelection(Dgroup d, short x, short y, IFieldOutput output)
+    public static void ChangeSelection(Dgroup d, short x, short y, IFieldOutput output) => ChangeSelection(d, x, y, output, null);
+
+    /// <summary>The same, charging its computing time to <paramref name="cost"/> (#429).</summary>
+    // [ORIGINAL] 0609:0B8E instruction count: 9 to the first action test; action 2: 11 + 0BEA + 4; action 3: 2 + 11 + 0BEA + 4;
+    // others 2 + 1 + 2
+    public static void ChangeSelection(Dgroup d, short x, short y, IFieldOutput output, LogicCost? cost)
     {
         int p = P(d);
         short action = d.S8(At(Action + p));
-        if (action == 2) StepSelection(d, d.S8(At(Selection + p)), -1, x, y, output);
-        else if (action == 3) StepSelection(d, d.S8(At(Selection + p)), 1, x, y, output);
+        cost?.Charge(9 + (action == 2 ? 11 + 4 : action == 3 ? 2 + 11 + 4 : 2 + 1 + 2));
+        if (action == 2) StepSelection(d, d.S8(At(Selection + p)), -1, x, y, output, cost);
+        else if (action == 3) StepSelection(d, d.S8(At(Selection + p)), 1, x, y, output, cost);
     }
 
     /// <summary>
@@ -182,46 +233,124 @@ public static class FieldCursor
     /// foreign; outside −1..4 nothing changes. Otherwise store it, redraw, set the move delay to 4 and play sound (1, 14).
     /// </summary>
     // [ORIGINAL] 0609:0BEA
-    public static void StepSelection(Dgroup d, short kind, short step, short x, short y, IFieldOutput output)
+    public static void StepSelection(Dgroup d, short kind, short step, short x, short y, IFieldOutput output) =>
+        StepSelection(d, kind, step, x, y, output, null);
+
+    /// <summary>The same, charging its computing time to <paramref name="cost"/> (#429).</summary>
+    // [ORIGINAL] 0609:0BEA instruction count: 7 to the test for kind 3, 7 more for the terrain test (1 to skip); 2 for the test
+    // for kind 4, 3 + 0F0D + 4 for the neighbour test (1 to skip); 2 for the lower bound (below: 1), 2 for the upper (above:
+    // 1); a new kind 20 with the sound call (and 21A7:0054); 3 for the return.
+    // [APPROX] The game's drawing routines 0C73 (selection, here) and 1854 (rank, in 0EDD) are not counted (#429 A063).
+    public static void StepSelection(Dgroup d, short kind, short step, short x, short y, IFieldOutput output, LogicCost? cost)
     {
         kind = Int16Math.S(kind + step);
-        if (kind == 3 && d.U8(At(Terrain + Int16Math.S(x * 6) + y)) == 3) kind = Int16Math.S(kind + step);
-        if (kind == 4 && !HasForeignNeighbour(d, x, y)) kind = Int16Math.S(kind + step);
-        if (kind < -1 || kind > 4) return;
+        cost?.Charge(7 + 2 + 2 + 3);
+        if (kind == 3)
+        {
+            cost?.Charge(7);
+            if (d.U8(At(Terrain + Int16Math.S(x * 6) + y)) == 3)
+            {
+                cost?.Charge(1);
+                kind = Int16Math.S(kind + step);
+            }
+        }
+        if (kind == 4)
+        {
+            cost?.Charge(3 + 4);
+            if (!HasForeignNeighbour(d, x, y, cost))
+            {
+                cost?.Charge(1);
+                kind = Int16Math.S(kind + step);
+            }
+        }
+        if (kind < -1)
+        {
+            cost?.Charge(1);
+            return;
+        }
+        cost?.Charge(2);
+        if (kind > 4)
+        {
+            cost?.Charge(1);
+            return;
+        }
+        cost?.Charge(20 - 2);
         int p = P(d);
         d.Set(At(Selection + p), unchecked((byte)kind));
         output.Emit(new FieldEvent(FieldEventKind.DrawSelection));
         p = P(d);
         d.Set(At(MoveDelay + 4 * p), (short)4);
         d.Set(At(MoveDelay + 4 * p + 2), (short)0);
+        cost?.ChargeSound(SoundCost.Effect(d));
+        cost?.Charge(2);
         output.Emit(new FieldEvent(FieldEventKind.Sound, 1, 0x0E));
     }
 
     /// <summary>0609:0F0D(x, y) – 1 if one of the four neighbours (right, left, below, above) is foreign (0F70).</summary>
     // [ORIGINAL] 0609:0F0D
-    public static bool HasForeignNeighbour(Dgroup d, short x, short y) =>
-        IsForeign(d, Int16Math.S(x + 1), y) || IsForeign(d, Int16Math.S(x - 1), y) ||
-        IsForeign(d, x, Int16Math.S(y + 1)) || IsForeign(d, x, Int16Math.S(y - 1));
+    public static bool HasForeignNeighbour(Dgroup d, short x, short y) => HasForeignNeighbour(d, x, y, null);
+
+    /// <summary>The same, charging its computing time to <paramref name="cost"/> (#429).</summary>
+    // [ORIGINAL] 0609:0F0D instruction count: 6, per neighbour tested 9 + 0F70, 2 for the result, 4 for the return
+    public static bool HasForeignNeighbour(Dgroup d, short x, short y, LogicCost? cost)
+    {
+        cost?.Charge(6 + 2 + 4);
+        bool Test(short nx, short ny)
+        {
+            cost?.Charge(9);
+            return IsForeign(d, nx, ny, cost);
+        }
+        return Test(Int16Math.S(x + 1), y) || Test(Int16Math.S(x - 1), y) || Test(x, Int16Math.S(y + 1)) || Test(x, Int16Math.S(y - 1));
+    }
 
     /// <summary>0609:0F70(x, y) – 1 if the field is inside and not owned by the player at turn.</summary>
     // [ORIGINAL] 0609:0F70
-    public static bool IsForeign(Dgroup d, short x, short y) =>
-        FieldGrid.Inside(d, x, y) && d.U8(At(FieldGrid.Owner + Int16Math.S(x * 6) + y)) != d.U8(FieldGrid.CurrentPlayer);
+    public static bool IsForeign(Dgroup d, short x, short y) => IsForeign(d, x, y, null);
+
+    /// <summary>The same, charging its computing time to <paramref name="cost"/> (#429).</summary>
+    // [ORIGINAL] 0609:0F70 instruction count: 5 + 10A7 + 4, outside 4, inside 12; 10A7 4, 4 per coordinate bound tested and
+    // 4 for the result (18 when all four are tested)
+    public static bool IsForeign(Dgroup d, short x, short y, LogicCost? cost)
+    {
+        if (cost is not null)
+        {
+            short columns = d.S16(FieldGrid.Columns), rows = d.S16(FieldGrid.Rows);
+            long inside = x < 0 ? 8 : Int16Math.S(columns - 1) < x ? 12 : y < 0 ? 14 : 18;
+            cost.Charge(5 + inside + 4 + (FieldGrid.Inside(d, x, y) ? 12 : 4));
+        }
+        return FieldGrid.Inside(d, x, y) && d.U8(At(FieldGrid.Owner + Int16Math.S(x * 6) + y)) != d.U8(FieldGrid.CurrentPlayer);
+    }
 
     /// <summary>
     /// 0609:0EA1 – a move costs one time unit if the time limit is on: none left ends the player's turn (0EDD, AL = 0),
     /// otherwise one unit is taken (1B72(−1)). AL = 1 in all other cases.
     /// </summary>
     // [ORIGINAL] 0609:0EA1
-    public static bool UseTime(Dgroup d, IFieldOutput output)
+    public static bool UseTime(Dgroup d, IFieldOutput output) => UseTime(d, output, null);
+
+    /// <summary>The same, charging its computing time to <paramref name="cost"/> (#429).</summary>
+    // [ORIGINAL] 0609:0EA1 instruction count: without time 8, without a limit 10; out of time 17 + 0EDD (21 + 21BA 9 + 21AF:045E
+    // 9; the rank's drawing 1854 not counted, A063); else 20 + 1B72
+    public static bool UseTime(Dgroup d, IFieldOutput output, LogicCost? cost)
     {
-        if (d.U8(NoTime) == 1 || d.U8(TimeLimit) == 0) return true;
+        if (d.U8(NoTime) == 1)
+        {
+            cost?.Charge(8);
+            return true;
+        }
+        if (d.U8(TimeLimit) == 0)
+        {
+            cost?.Charge(10);
+            return true;
+        }
         if (d.S16(At(TimeLeft + 2 * P(d))) == 0)
         {
+            cost?.Charge(17 + 21 + 9 + 9);
             OutOfTime(d, output);
             return false;
         }
-        TimeBar(d, -1, output);
+        cost?.Charge(20);
+        TimeBar(d, -1, output, cost);
         return true;
     }
 
@@ -245,8 +374,13 @@ public static class FieldCursor
     /// growing, F1h when shrinking) and adds the step to the time left.
     /// </summary>
     // [ORIGINAL] 0609:1B72
-    public static void TimeBar(Dgroup d, sbyte step, IFieldOutput output)
+    public static void TimeBar(Dgroup d, sbyte step, IFieldOutput output) => TimeBar(d, step, output, null);
+
+    /// <summary>The same, charging its computing time to <paramref name="cost"/> (#429).</summary>
+    // [ORIGINAL] 0609:1B72 instruction count: 11 to the step test, growing 9, else 1; 23 with the call of 0A96:0030, 1 + 8 + 4
+    public static void TimeBar(Dgroup d, sbyte step, IFieldOutput output, LogicCost? cost)
     {
+        cost?.Charge(11 + (step == 1 ? 9 : 1) + 23 + 1 + 8 + 4);
         int p = P(d);
         short cell = d.S16(At(TimeLeft + 2 * p));
         short colour;
@@ -267,15 +401,27 @@ public static class FieldCursor
     /// starts a new blink of 19 steps.
     /// </summary>
     // [ORIGINAL] 0609:215E
-    public static void Idle(Dgroup d, OriginalRandom random)
+    public static void Idle(Dgroup d, OriginalRandom random) => Idle(d, random, null);
+
+    /// <summary>The same, charging its computing time to <paramref name="cost"/> (#429).</summary>
+    // [ORIGINAL] 0609:215E instruction count: 7 to the blink test, a running blink 22 + 2; else 3 + 21FD:01BA(200) + 3, 4 to
+    // start a blink, 2
+    public static void Idle(Dgroup d, OriginalRandom random, LogicCost? cost)
     {
         int p = P(d);
         if (d.U8(At(Blink + p)) != 0)
         {
+            cost?.Charge(7 + 22 + 2);
             d.Set(At(Blink + p), (byte)(d.U8(At(Blink + p)) - 1));
             int frame = d.U8(At(Blink + P(d))) % 2 * 2;
             d.Set(At(SpriteFrame + Int16Math.S(P(d) * 0x1A)), (short)frame);
+            return;
         }
-        else if (random.Next(200) == 0) d.Set(At(Blink + P(d)), (byte)0x13);
+        cost?.Charge(7 + 3 + OriginalRandom.Cost(random.Seed, 200) + 3 + 2);
+        if (random.Next(200) == 0)
+        {
+            cost?.Charge(4);
+            d.Set(At(Blink + P(d)), (byte)0x13);
+        }
     }
 }
