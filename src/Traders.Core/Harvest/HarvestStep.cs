@@ -62,5 +62,6 @@ public sealed class HarvestStep(IHarvestHost host, Func<int, ImageFileLengths> f
         public void ReadControls(Dgroup d) => host.ReadControls(d);
         public IEnumerable<FieldWait> PauseCheck(Dgroup d) => host.PauseCheck(d);
         public byte[] FarString(ushort offset, ushort segment) => host.FarString(offset, segment);
+        public LogicCost? Cost => host.Cost;
     }
 }

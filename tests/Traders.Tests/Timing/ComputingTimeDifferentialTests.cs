@@ -386,16 +386,35 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     // [DIFFERENTIAL] 0609:064D – instruction count per frame in the whole game (with its handlers)
     // [DIFFERENTIAL] 0609:00D6 – instruction count per frame in the whole game (the set-up)
     [GameDataFact]
-    public void Planting_counts_the_work_of_the_original()
+    public void Planting_counts_the_work_of_the_original() => AssertWork("roboterkauf", 8, 4, 500);
+
+    /// <summary>
+    /// The harvest 22A3:02D3 (call 16) of the scenario roboterkauf in weeks 0 to 3 (#429 A063, rechenzeit-folge part 2): the
+    /// set-up (board 0609:1BE5, palette, 11E7), the weather notice 22A3:08C1 typed by 0A69:0288/0243/01AD, the panels 0340
+    /// (with 0609:1854, 1AC0, 1FCC, 18E5, 1912 and 0874), the collection loop 0426 with 0E9E:037A, 21FD:0245, 04B1, 04DA,
+    /// 04F7 (0806, 0609:21BA) and 062E (07C2, 082F, 0874) and the sound calls count the original's work: every wait that loads
+    /// nothing has exactly the original's work (interrupts not counted) and the same number of frames.
+    /// Counter-check (local): before part 2 (nothing counted) the set-up wait was 26 603 instructions short and 8 to 9 frames
+    /// per week fewer.
+    /// </summary>
+    // [DIFFERENTIAL] 22A3:02D3 – instruction count per frame in the whole game (weeks 0 to 3)
+    // [DIFFERENTIAL] 22A3:0426 – instruction count per frame in the whole game
+    // [DIFFERENTIAL] 22A3:0340 – instruction count per frame in the whole game
+    // [DIFFERENTIAL] 22A3:08C1 – instruction count per frame in the whole game (with 0A69:0288)
+    [GameDataFact]
+    public void Harvest_counts_the_work_of_the_original() => AssertWork("roboterkauf", 16, 4, 300);
+
+    /// <summary>Every wait of <paramref name="call"/> in the first weeks that loads nothing with the original's work and frames.</summary>
+    private void AssertWork(string scenario, int call, int weeks, int minWaits)
     {
-        var (original, run) = Original("roboterkauf");
-        var port = Port("roboterkauf", run);
-        for (int w = 0; w < 4; w++)
+        var (original, run) = Original(scenario);
+        var port = Port(scenario, run);
+        for (int w = 0; w < weeks; w++)
         {
-            string label = $"w{w}c8";
+            string label = $"w{w}c{call}";
             var a = original.Where(x => x.Label == label).ToList();
             var b = port.Where(x => x.Label == label).ToList();
-            Assert.True(a.Count == b.Count && a.Count > 500, $"{label}: {a.Count} waits in the original, {b.Count} in the port");
+            Assert.True(a.Count == b.Count && a.Count > minWaits, $"{label}: {a.Count} waits in the original, {b.Count} in the port");
             var differ = new List<string>();
             int compared = 0;
             for (int i = 1; i < a.Count; i++)

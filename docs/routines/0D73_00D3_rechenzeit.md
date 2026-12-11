@@ -189,8 +189,14 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   nächsten Bild: Warten 2/3/10/11 wichen ab), und `21FD:0590` läuft in Schritten mit seinen zwei Warten
   (`DrawOnShownPageSteps`, mit seinen eigenen Befehlen). Ergebnis (Szenario `wochen`, Wochen 0–2): jedes Warten der Bilanz ab
   der Ladepause mit Arbeit und Bildzahl des Originals (Warteschleife wie vorher bis 13 Befehle Verschiebung zwischen Nachbarn).
-- **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen (Ernte,
-  Katastrophen, Handel, Endbilder u. a.), im Roboterkampf die Routinen eines Durchlaufs (`150F:06E4`, `00F1`, `23BA`,
+- **Ernte ganz gezählt** (Spur `rechenzeit-folge` Teil 2, PR #434): `Harvest` zählt über `IHarvestHost.Cost` die eigenen Befehle
+  von `22A3:02D3`, `08C1` (mit `21FD:05DB`, `0609:1F04`, `21FD:060D`), der Schreibmaschine `0A69:0288`/`0243`/`01AD` (je Zeichen,
+  mit strlen `0000:42E5`, Ton `21A7:0054` mit Stelle in der Arbeit, `21FD:0245`), `0340` (mit `0609:1854`, `1AC0`, `1FCC`, `18E5`,
+  `1912`, `0874`), `0426` je Durchlauf (mit `0E9E:037A`), `04B1`, `04DA`, `04F7` (mit `0806`, `0609:21BA`) und `062E` (mit `07C2`,
+  `082F`, `0874`), dazu Aufbau (`0609:1BE5`, `21FD:026C`, `11E7`) wie im Anbau. Ergebnis (Szenario `roboterkauf`, Wochen 0–3):
+  jedes Warten der Ernte außer der Ladepause mit Arbeit und Bildzahl des Originals (vorher 8–9 Bilder je Woche weniger).
+- **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen
+  (Katastrophen, Handel, Endbilder u. a.), im Roboterkampf die Routinen eines Durchlaufs (`150F:06E4`, `00F1`, `23BA`,
   `1E7E:0BCA`, `0362`) und das Ende, und die zweite Feldrunde (A083); dort ist der Port
   schneller, nie langsamer, wo sie einen Schritt über die Bildgrenze treibt (Stand und Messwerte: `DOSBOX-VERGLEICH.md` §7.5,
   §7.7).
@@ -247,6 +253,10 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
 - `tests/Traders.Tests/Field/PlantingDifferentialTests.cs` (`*_costs_*`): `0609:047B` (mit allen Unterroutinen außer
   `135D:000E`), `064D` (Behandler als Stummel), `1FE0` je 1 500–3 000 Zufallszustände, Ausgaberoutinen als `retf` (je eine
   Anweisung abgezogen), `21A7:0054` als Stummel (`SoundCost.Effect` abgezogen).
+- `ComputingTimeDifferentialTests.Harvest_counts_the_work_of_the_original` (`rechenzeit-folge` Teil 2): Ernte (Aufruf 16),
+  Szenario `roboterkauf`, Wochen 0–3, jedes Warten ohne Ladepause mit Arbeit und Bildzahl des Originals.
+  `tests/Traders.Tests/Timing/HarvestCostTests.cs`: `22A3:04F7`, `062E`, `04B1` je 3 000 Zufallszustände und `0A69:0288` (300,
+  Zeilenzahl −1…3, Wartezeit −1…6, Nullzeiger) mit dem Harness von `HarvestDifferentialTests` (Ausgaben als `retf`).
 - `ComputingTimeDifferentialTests.Planting_counts_the_work_of_the_original`: Anbau (Aufruf 8), Szenario `roboterkauf`, Wochen
   0–3: jedes Warten ohne Ladepause mit der Arbeit des Originals (ohne Interrupts) und seiner Bildzahl (seit PR #432
   Fortsetzung 1). Gegenprobe (lokal, Teil 2): je eine Zahl in `037A`, `1FE0` und `064D` (ein Lauf) bzw. in `0B8E`, `10A7` und

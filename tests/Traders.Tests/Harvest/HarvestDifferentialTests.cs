@@ -183,6 +183,9 @@ public class HarvestDifferentialTests
 
         public byte[] FarString(ushort offset, ushort segment) =>
             h.FarString(offset, segment == L.Segment ? h.Program.Dgroup : segment);
+
+        /// <summary>Receiver of the computing time (cost tests); null by default.</summary>
+        public Traders.Core.Phases.LogicCost? Cost { get; init; }
     }
 
     private static readonly sbyte[] Kinds = [-2, 0, 1, 2, 3, 4, 0, 1, 2];
@@ -191,7 +194,7 @@ public class HarvestDifferentialTests
         ["THE SUN IS SHINING", "", "  RAIN ", "X", "A LONG LINE OF THE WEATHER NOTICE", " "];
 
     /// <summary>Random harvest state; the RefEmu's DS gets it, the port copies it.</summary>
-    private static void Arrange(Harness h, Random r, bool keepGame = false)
+    internal static void Arrange(Harness h, Random r, bool keepGame = false)
     {
         var p = h.Program;
         if (!keepGame) p.Machine.Mem.WriteBlock(Traders.RefEmu.Cpu.Memory.Linear(p.Dgroup, 0), h.Initial);
