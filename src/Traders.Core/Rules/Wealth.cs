@@ -1,3 +1,4 @@
+using Traders.Core.Phases;
 using Traders.Core.State;
 using L = Traders.Core.State.DgroupLayout;
 
@@ -20,6 +21,21 @@ public static class Wealth
         sum = unchecked(sum + Wares(d));
         sum = unchecked(sum + Gems(d));
         return unchecked(sum + Other(d));
+    }
+
+    /// <summary>Instructions of 0825:0813 for the player in DS:37AA (computing time, #429).</summary>
+    // [ORIGINAL] 0825:0813 instruction count: 44 with the four calls; 086F 15; 088D 7 + 4 * 20 + 5 * 2 + 6; 08EB without gem
+    // trading 9, else 4 + 52 + 2 with LXMUL 0000:4F4E three times and LDIV 0000:4F89 twice; 096D 25, with oil 9 more, 6
+    public static long TotalCost(Dgroup d)
+    {
+        long n = 44 + 15 + (7 + 4 * 20 + 5 * 2 + 6) + 25 + (d.U8(L.OilConsumption) == 1 ? 9 : 0) + 6;
+        if (d.U8(L.GemTrading) == 0) return n + 9;
+        int p = Player(d), unit = d.S32(L.BaseUnit), factor = d.S32(L.GemPriceFactor);
+        int stone = LongMath.Div(LongMath.Mul(unit, factor), 100);
+        int credit = d.S16(L.GemCredit + 2 * p);
+        return n + 4 + 52 + 2 + LongMath.MulCost(factor, unit) + LongMath.DivCost(LongMath.Mul(unit, factor), 100)
+               + LongMath.MulCost(d.S8(L.Gems + p), stone) + LongMath.MulCost(unit, credit)
+               + LongMath.DivCost(LongMath.Mul(unit, credit), 100);
     }
 
     /// <summary>Land: fields owned * land price (low word) / 3.</summary>
@@ -78,14 +94,22 @@ public static class Wealth
 public static class Ranking
 {
     // [ORIGINAL] 0825:06CB
-    public static void Apply(Dgroup d)
+    public static void Apply(Dgroup d) => Apply(d, null);
+
+    /// <summary>The same, charging the instructions of the original to <paramref name="c"/> (computing time, #429).</summary>
+    // [ORIGINAL] 0825:06CB instruction count: 6, per player 2 + 19 + 0813, 2 + 2; per player p 2 + 1 + 4, per q above p 2 + 1,
+    // 13 to the first compare (high word above: 1, equal: 3), 9 (p not below q) or 4, 16 to the second compare (likewise),
+    // 4 when q is not below p, 1; 2 for the last q test and 1; 2 for the last p test and 3 for the return
+    public static void Apply(Dgroup d, LogicCost? c)
     {
+        c?.Charge(6 + 2 + 2 + 2 + 3);
         // First loop: both ranks start at 3, wealth of every player into DS:2F06 (loop variable DS:37AA).
         for (sbyte p = 0; p < L.PlayerCount; p++)
         {
             d.Set(L.ActivePlayer, p);
             d.Set(L.Rank + p, (byte)3);
             d.Set(L.RankUnique + p, (byte)3);
+            if (c is not null) c.Charge(2 + 19 + Wealth.TotalCost(d));
             d.Set(L.CurrentWealth + 4 * p, Wealth.Total(d));
         }
         // Pairs p < q: Rank drops for everyone not below the other (ties lower both); RankUnique drops for exactly one,
@@ -93,9 +117,15 @@ public static class Ranking
         for (sbyte p = 0; p < L.PlayerCount; p++)
         {
             d.Set(L.ActivePlayer, p);
+            c?.Charge(2 + 1 + 4 + 2 + 1);
             for (int q = p + 1; q <= 3; q++)
             {
                 int wp = d.S32(L.CurrentWealth + 4 * p), wq = d.S32(L.CurrentWealth + 4 * q);
+                if (c is not null)
+                {
+                    static long Compare(int a, int b) => (short)(a >> 16) < (short)(b >> 16) ? 0 : (short)(a >> 16) > (short)(b >> 16) ? 1 : 3;
+                    c.Charge(2 + 1 + 13 + Compare(wp, wq) + (wp >= wq ? 9 : 4) + 16 + Compare(wq, wp) + (wq >= wp ? 4 : 0) + 1);
+                }
                 if (wp >= wq)
                 {
                     Decrement(d, L.Rank + p);

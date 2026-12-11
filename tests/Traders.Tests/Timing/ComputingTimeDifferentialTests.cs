@@ -255,20 +255,18 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The planting phase 0609:0004 (call 8) of the scenario roboterkauf in weeks 0 to 3 (#429 A063, PR #432): the field loop
-    /// 0609:03E0 with 0E9E:037A, 21FD:0245, 0609:047B (with its routines and 21FD:01BA), 064D (without its handlers), 1FE0 and
-    /// the waiting computer turn 135D:000E, and the wait loop 21FD:0004 (mode 1) count the original's work. For every wait
-    /// that loads nothing the port's work is at most the original's (it charges only what the original executes), and the
-    /// share of waits with exactly the original's work is at least <see cref="PlantingEqualShare"/>. Counted since PR #432
-    /// continuation 1: the computer's choice 135D:000E, the handlers of 064D with their drawing routines. Not counted yet
-    /// (A063): the field's set-up (wait 40: 0609:1BE5 with 1C83 and 13C5, 0825:06CB, 21FD:026C) and the own instructions of the
-    /// status and panel pictures (waits 72–76, under 700 each). Those take a frame less than in the original in at most
-    /// <see cref="PlantingShortWaits"/> waits per week.
+    /// The planting phase 0609:0004 (call 8) of the scenario roboterkauf in weeks 0 to 3 (#429 A063, PR #432): the set-up
+    /// 0609:00D6 (palette copy 21FD:026C, 11E7, ranking 0825:06CB, 0160, the board 1BE5 with 1256, 13C5 and 1C83, status 0204,
+    /// panels 1EA3, 032A), the wait loop 21FD:0004 (mode 1) and the field loop 0609:03E0 with 0E9E:037A, 21FD:0245, 0609:047B
+    /// (with its routines, the computer's choice 135D:000E and 21FD:01BA), 064D with its handlers and their drawing routines,
+    /// and 1FE0 count the original's work: every wait that loads nothing has exactly the original's work (interrupts not
+    /// counted) and the same number of frames.
     /// </summary>
     // [DIFFERENTIAL] 0609:03E0 – instruction count per frame in the whole game (weeks 0 to 3)
+    // [DIFFERENTIAL] 21FD:0004 – instruction count per frame in the whole game (mode 1)
     // [DIFFERENTIAL] 135D:000E – instruction count per frame in the whole game (computer turns of the planting)
     // [DIFFERENTIAL] 0609:064D – instruction count per frame in the whole game (with its handlers)
-    // [DIFFERENTIAL] 21FD:0004 – instruction count per frame in the whole game (mode 1)
+    // [DIFFERENTIAL] 0609:00D6 – instruction count per frame in the whole game (the set-up)
     [GameDataFact]
     public void Planting_counts_the_work_of_the_original()
     {
@@ -280,30 +278,19 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             var a = original.Where(x => x.Label == label).ToList();
             var b = port.Where(x => x.Label == label).ToList();
             Assert.True(a.Count == b.Count && a.Count > 500, $"{label}: {a.Count} waits in the original, {b.Count} in the port");
-            var more = new List<string>();
-            var shorter = new List<string>();
-            int equal = 0, compared = 0;
+            var differ = new List<string>();
+            int compared = 0;
             for (int i = 1; i < a.Count; i++)
             {
                 if (a[i].Load) continue;
                 compared++;
-                if (a[i].OwnWork == b[i].Work) equal++;
-                if (b[i].Work > a[i].OwnWork) more.Add($"{i}: {a[i].OwnWork}/{b[i].Work}");
-                if (b[i].Frames > a[i].Frames) more.Add($"{i}: {a[i].Frames}/{b[i].Frames} frames");
-                else if (b[i].Frames != a[i].Frames) shorter.Add($"{i}: {a[i].Frames}/{b[i].Frames}");
+                if (a[i].OwnWork != b[i].Work || a[i].Frames != b[i].Frames)
+                    differ.Add($"{i}: work {a[i].OwnWork}/{b[i].Work}, frames {a[i].Frames}/{b[i].Frames}");
             }
-            output.WriteLine($"{label}: {equal} of {compared} waits with the original's work; frames differ in {string.Join(", ", shorter)}");
-            Assert.True(more.Count == 0, $"{label}: the port counts more than the original in {string.Join(", ", more.Take(20))}");
-            Assert.True(equal >= PlantingEqualShare * compared, $"{label}: only {equal} of {compared} waits with the original's work");
-            Assert.True(shorter.Count <= PlantingShortWaits, $"{label}: frames differ in {string.Join(", ", shorter)}");
+            output.WriteLine($"{label}: {compared - differ.Count} of {compared} waits with the original's work and frames");
+            Assert.True(differ.Count == 0, $"{label}: the port differs in {string.Join("; ", differ.Take(20))}");
         }
     }
-
-    /// <summary>Share of the planting's waits whose work the port counts exactly (rest: A063, see the test).</summary>
-    private const double PlantingEqualShare = 0.99;
-
-    /// <summary>Waits of a week's planting that may take the port a frame less (the field's set-up, A063).</summary>
-    private const int PlantingShortWaits = 1;
 
     /// <summary>Instructions the port's lineup may count less in a wait (not yet located, at most one wait per week).</summary>
     private const int LineupSlack = 8;
@@ -315,8 +302,14 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// </summary>
     private const int ShopShort = 1;
 
-    /// <summary>Frames the port's shop may take more than the original's in a week (interrupt phase, A065).</summary>
-    private const int ShopSlack = 2;
+    /// <summary>
+    /// Frames the port's shop may take more than the original's in a week (interrupt phase, A065, A066). Since PR #432
+    /// continuation 1 the planting before the shop takes the original's frames in every wait, which moves the port's phase at
+    /// the shop of week 0: 478 instead of 475 frames, every differing step with the original's work at the frame boundary
+    /// (+1 six times, −1 three times; probe ComputingTimeProbe RETRACE_PROBE_CALL=18). The original itself varies by up to
+    /// five frames a week with the phase (A066, decision of the user open).
+    /// </summary>
+    private const int ShopSlack = 3;
 
     /// <summary>Index of the set-up wait of the robot shop (after the picture load and eight fade-out stages of five waits).</summary>
     private const int SetUpWait = 40;

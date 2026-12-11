@@ -132,27 +132,61 @@ public static class Planting
     /// 21FD:060D and the wait loop yield their retraces (<see cref="Fade"/>, <see cref="Flip"/>).
     /// </summary>
     // [ORIGINAL] 0609:00D6
+    // [ORIGINAL] 0609:00D6 instruction count after the fade-out: 1 + 4 for the call of 21FD:026C, 2 + 1 for 11E7, 1 for 0825:06CB,
+    // the sold marks 2 + 4 * 7 + 2, 1 for 0160, 1 for 1BE5, 1 for 21FD:0329, 1 for 0204, 1 for 1EA3, 1 for 032A; 2 for the
+    // round test, in the first round 3 for the wait loop and 1 after it; 1 for 0A96:001B and 1 for the field loop
+    // [APPROX] Not counted: the load 186C:0002 and 0609:1F2D before the fade-out (a load pause, A064)
     public static IEnumerable<FieldWait> SetupFrames(Dgroup d, OriginalRandom random, IPlantingHost host)
     {
+        var c = host.Cost;
         Emit(host, FieldEventKind.LoadImage, d.S16(PictureNumber));
         CursorObjects(d, host);
         Emit(host, FieldEventKind.FadeOut, 0x666);
         foreach (var w in Fade(d, FadeOutRetraces)) yield return w;
+        c?.Charge(1 + 4 + PaletteCopyCost + 2 + 1);
         Emit(host, FieldEventKind.BasePalette, 0xA8);
+        if (c is not null) c.Charge(WeatherColoursCost(d) + 1);
         WeatherColours(d, host);
-        Ranking.Apply(d);
+        Ranking.Apply(d, c);
+        c?.Charge(2 + 4 * 7 + 2 + 1);
         ForPlayers(d, p => d.Set(At(SoldX + p), (sbyte)-1));
+        if (c is not null) c.Charge(StartPositionsCost(d) + 1);
         StartPositions(d);
-        foreach (var w in BoardFrames(d, random, host)) yield return w;
+        foreach (var w in BoardFrames(d, random, host, c)) yield return w;
+        c?.Charge(1);
         Emit(host, FieldEventKind.FadeIn);
         foreach (var w in Fade(d, FadeInRetraces)) yield return w;
-        foreach (var w in StatusFrames(d, host)) yield return w;
-        foreach (var w in PanelsFrames(d, host)) yield return w;
+        c?.Charge(1);
+        foreach (var w in StatusFrames(d, host, c)) yield return w;
+        c?.Charge(1);
+        foreach (var w in PanelsFrames(d, host, c)) yield return w;
+        if (c is not null) c.Charge(1 + PlaceCursorsCost(d) + 2);
         PlaceCursors(d, host);
         if (d.U8(NoTime) == 0)
+        {
+            c?.Charge(3);
             foreach (var w in host.WaitLoop(d, random, 1)) yield return w;
+            c?.Charge(1);
+        }
+        c?.Charge(1 + 1 + FieldLoopEntryCost);
         Emit(host, FieldEventKind.ClearList);
     }
+
+    /// <summary>[ORIGINAL] 0609:03E0 instruction count from its entry to the call of the first flip: 3, 2 for the test, 1.</summary>
+    public const long FieldLoopEntryCost = 3 + 2 + 1;
+
+    /// <summary>[ORIGINAL] 21FD:026C instruction count (no branch: 10, 256 times 19 + 2, 2, 4).</summary>
+    public const long PaletteCopyCost = 10 + 256 * (19 + 2) + 2 + 4;
+
+    /// <summary>Instructions of 0609:11E7 with three calls of 21FD:02C9 (45 each) for weather 3 or 5.</summary>
+    // [ORIGINAL] 0609:11E7 instruction count: 4 to the weather-3 test, 22 for its three colours; 2 to the weather-5 test, 21
+    // for its colours; 2 for the return
+    public static long WeatherColoursCost(Dgroup d) => d.U8(DgroupLayout.Weather) switch
+    {
+        3 => 4 + 22 + 3 * 45 + 2,
+        5 => 4 + 2 + 21 + 3 * 45 + 2,
+        _ => 4 + 2 + 2,
+    };
 
     /// <summary>
     /// The whole planting phase 0609:0004 frame by frame: preparation, set-up 0609:00D6, the passes of the field loop
@@ -214,9 +248,16 @@ public static class Planting
     /// 21FD:0245 and 21FD:0185(5) –, font 0, 21FD:0185(50); then the area (10h, 6, 120h, 2Ch) instead of the lines.
     /// </summary>
     // [ORIGINAL] 0609:0204 – frames only; the drawing, the key click 21A7:0054(1, 16h) and the fonts are the scene's
-    public static IEnumerable<FieldWait> StatusFrames(Dgroup d, IFieldOutput output)
+    public static IEnumerable<FieldWait> StatusFrames(Dgroup d, IFieldOutput output) => StatusFrames(d, output, null);
+
+    /// <summary>The same, charging the own instructions of the original in the first round to <paramref name="c"/> (#429).</summary>
+    // [ORIGINAL] 0609:0204 instruction count in the first round: 4 to the round test, 76 to the call of 21FD:060D (with the
+    // calls of 0A96:001B, 0A69:004D twice and 0A69:011B twice), 2 for the return; 21FD:060D 5 before its flip and 3 after it
+    // [APPROX] The second round's notice (0A69:0288, typed with a flip per character) is not counted (A063).
+    public static IEnumerable<FieldWait> StatusFrames(Dgroup d, IFieldOutput output, LogicCost? c)
     {
         Emit(output, FieldEventKind.DrawStatus);
+        if (d.U8(NoTime) == 0) c?.Charge(4 + 76 + 5);
         if (d.U8(NoTime) == 1)
         {
             for (short i = 0; i < 2; i++)
@@ -237,6 +278,7 @@ public static class Planting
             foreach (var w in Retraces(50, 0)) yield return w;
         }
         foreach (var w in Flip(d)) yield return w;
+        if (d.U8(NoTime) == 0) c?.Charge(3 + 2);
     }
 
     /// <summary>DS:37E0 – far pointers to the two lines of the second round's notice (text table DS:37CC, entries 5 and 6).</summary>
@@ -302,6 +344,17 @@ public static class Planting
     /// 0609:0160: cursors of players still playing start on their HQ, without an HQ in the corner of the player
     /// (x = 0 for even players, columns − 1 for odd; y = 0 for players 0 and 1, rows − 1 for 2 and 3; 8-bit arithmetic).
     /// </summary>
+    /// <summary>Instructions of 0609:0160 for the data segment before the call (computing time, #429).</summary>
+    // [ORIGINAL] 0609:0160 instruction count: 4, per player 2 + 1 for the test, 5 to the mode test (done: 1), 5 to the HQ test,
+    // no HQ 26, else 20, 1 for the increment; 2 for the last test and 2 for the return
+    public static long StartPositionsCost(Dgroup d)
+    {
+        long n = 4 + 2 + 2;
+        for (int p = 0; p < 4; p++)
+            n += 2 + 1 + 5 + (d.U8(At(Mode + p)) == 6 ? 1 : 5 + (d.S8(At(DgroupLayout.HqX + p)) == -1 ? 26 : 20)) + 1;
+        return n;
+    }
+
     // [ORIGINAL] 0609:0160
     public static void StartPositions(Dgroup d)
     {
@@ -332,23 +385,35 @@ public static class Planting
     /// <summary>0609:1BE5 frame by frame: 0A96:0C3F flips the pages (21FD:051F) only in modes 2 and 63h.</summary>
     // [ORIGINAL] 0609:1BE5
     // [ORIGINAL] 0A96:0C3F – 21FD:051F when DS:090E = 2 or 63h, then the page copy (output)
-    public static IEnumerable<FieldWait> BoardFrames(Dgroup d, OriginalRandom random, IFieldOutput output)
+    public static IEnumerable<FieldWait> BoardFrames(Dgroup d, OriginalRandom random, IFieldOutput output) =>
+        BoardFrames(d, random, output, null);
+
+    /// <summary>The same, charging the own instructions of the original to <paramref name="c"/> (computing time, #429).</summary>
+    // [ORIGINAL] 0609:1BE5 instruction count: 29 with the calls of 1ED9 (22), 1256 (166 with 1F04 18) and 13C5, 2; per row 6 for
+    // the test, 2, per field 6 for the test and 12 with 1C83, 6 for the last field test and 1; 6 for the last row test, 5 with
+    // the call of 0A96:0C3F and the return
+    public static IEnumerable<FieldWait> BoardFrames(Dgroup d, OriginalRandom random, IFieldOutput output, LogicCost? c)
     {
+        c?.Charge(29 + 22 + 166 + 18 + 2 + 6 + 5);
         Emit(output, FieldEventKind.ClearList);
         Emit(output, FieldEventKind.DrawBackground);
         Emit(output, FieldEventKind.DrawFrame, 0, 0, 0x140, 0x36);
         Border(d.S16(MenuOrigin.X), d.S16(MenuOrigin.Y), Int16Math.S(d.S16(FieldGrid.Columns) << 5),
-            Int16Math.S(d.S16(FieldGrid.Rows) * 0x16), random, output);
+            Int16Math.S(d.S16(FieldGrid.Rows) * 0x16), random, output, c);
         Emit(output, FieldEventKind.RunList);
         for (d.Set(DgroupLayout.LoopY, (sbyte)0); d.S8(DgroupLayout.LoopY) <= Int16Math.S(d.S16(FieldGrid.Rows) - 1);
              d.Set(DgroupLayout.LoopY, unchecked((sbyte)(d.S8(DgroupLayout.LoopY) + 1))))
+        {
+            c?.Charge(6 + 2 + 6 + 1);
             for (d.Set(DgroupLayout.LoopX, (sbyte)0); d.S8(DgroupLayout.LoopX) <= Int16Math.S(d.S16(FieldGrid.Columns) - 1);
                  d.Set(DgroupLayout.LoopX, unchecked((sbyte)(d.S8(DgroupLayout.LoopX) + 1))))
             {
                 Emit(output, FieldEventKind.ClearList);
+                if (c is not null) c.Charge(6 + 12 + FieldPictureCost.Field(d, d.S8(DgroupLayout.LoopX), d.S8(DgroupLayout.LoopY)));
                 Emit(output, FieldEventKind.DrawField, d.S8(DgroupLayout.LoopX), d.S8(DgroupLayout.LoopY));
                 Emit(output, FieldEventKind.RunList);
             }
+        }
         Emit(output, FieldEventKind.ShowPage);
         if (d.S16(CardMode) is 2 or 0x63)
             foreach (var w in Flip(d)) yield return w;
@@ -360,12 +425,21 @@ public static class Planting
     /// drawing request: <see cref="FieldEventKind.DrawBorder"/>(x, y, w, h, top 0, bottom 0, top 1, bottom 1, …).
     /// </summary>
     // [ORIGINAL] 0609:13C5 – core part (random draws); the drawing part is the scene's
-    public static void Border(short x, short y, short w, short h, OriginalRandom random, IFieldOutput output)
+    public static void Border(short x, short y, short w, short h, OriginalRandom random, IFieldOutput output) =>
+        Border(x, y, w, h, random, output, null);
+
+    /// <summary>The same, charging the own instructions of the original to <paramref name="c"/> (computing time, #429).</summary>
+    // [ORIGINAL] 0609:13C5 instruction count: 74 to the loop, per column 7 + 1 for the test and 51 with two calls of
+    // 21FD:01BA(1); 7 for the last test, 39 for the side pieces and the return
+    public static void Border(short x, short y, short w, short h, OriginalRandom random, IFieldOutput output, LogicCost? c)
     {
         var args = new List<short> { x, y, w, h };
+        c?.Charge(74 + 7 + 39);
         for (short i = 0; Int16Math.S(Int16Math.Div(w, 0x20) - 1) >= i; i++)
         {
+            if (c is not null) c.Charge(7 + 1 + 51 + OriginalRandom.Cost(random.Seed, 1));
             args.Add(random.Next(1));
+            if (c is not null) c.Charge(OriginalRandom.Cost(random.Seed, 1));
             args.Add(random.Next(1));
         }
         output.Emit(new FieldEvent(FieldEventKind.DrawBorder, [.. args]));
@@ -377,24 +451,49 @@ public static class Planting
     /// <summary>0609:1EA3 frame by frame: 21FD:060D executes the list, flips the pages (<see cref="Flip"/>) and executes it again.</summary>
     // [ORIGINAL] 0609:1EA3
     // [ORIGINAL] 21FD:060D – 0A96:06A8, 21FD:051F, 0A96:06A8
-    public static IEnumerable<FieldWait> PanelsFrames(Dgroup d, IFieldOutput output)
+    public static IEnumerable<FieldWait> PanelsFrames(Dgroup d, IFieldOutput output) => PanelsFrames(d, output, null);
+
+    /// <summary>The same, charging the own instructions of the original to <paramref name="c"/> (computing time, #429).</summary>
+    // [ORIGINAL] 0609:1EA3 instruction count: 5, per player 2 + 5, playing 4 with the calls of 1AC0 and 1A03, 1; 2, 3 with
+    // the call of 21FD:060D and the return; 21FD:060D 5 before its flip and 3 after it
+    public static IEnumerable<FieldWait> PanelsFrames(Dgroup d, IFieldOutput output, LogicCost? c)
     {
+        c?.Charge(5 + 2 + 1 + 5);
         Emit(output, FieldEventKind.ClearList);
         ForPlayers(d, p =>
         {
+            c?.Charge(2 + 5 + 1);
             if (d.U8(At(Mode + p)) == 6) return;
+            if (c is not null) c.Charge(4 + PlayerPictureCost(d));
             Emit(output, FieldEventKind.DrawPlayer);
+            if (c is not null) c.Charge(PanelCost(d));
             Emit(output, FieldEventKind.DrawPanel);
         });
         Emit(output, FieldEventKind.ListOnBothPages);
         foreach (var w in Flip(d)) yield return w;
+        c?.Charge(3 + 2);
     }
+
+    /// <summary>Own instructions of 0609:1AC0 (the player's picture and time bar; list entries are the output's).</summary>
+    // [ORIGINAL] 0609:1AC0 instruction count: 5 to the time limit test, with it 6, else 1; 71 with three list calls and the return
+    public static long PlayerPictureCost(Dgroup d) => 5 + (d.U8(FieldCursor.TimeLimit) == 1 ? 6 : 1) + 71;
 
     /// <summary>
     /// 0609:032A: counts the players still playing (DS:3CE6), clears the move delay of all and, for those playing, the move
     /// timer and places the cursor object on the cursor field (x·20h + origin + 8, y·16h + origin + 0Ch); in the second
     /// round (DS:1582 = 1) the cursor object is shown at once (0609:1FCC).
     /// </summary>
+    /// <summary>Instructions of 0609:032A for the data segment before the call (computing time, #429).</summary>
+    // [ORIGINAL] 0609:032A instruction count: 5, per player 2 + 1 for the test, 12 to the mode test, done 1, else 44 (second
+    // round 1 + 0609:1FCC more), 1 for the increment; 2 for the last test and 2 for the return
+    public static long PlaceCursorsCost(Dgroup d)
+    {
+        long n = 5 + 2 + 2;
+        for (int p = 0; p < 4; p++)
+            n += 2 + 1 + 12 + (d.U8(At(Mode + p)) == 6 ? 1 : 44 + (d.U8(NoTime) == 1 ? 1 + Traders.Core.Week.WaitLoop.ShowCursorCost : 0)) + 1;
+        return n;
+    }
+
     // [ORIGINAL] 0609:032A
     public static void PlaceCursors(Dgroup d, IFieldOutput output)
     {

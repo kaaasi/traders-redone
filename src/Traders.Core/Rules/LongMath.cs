@@ -12,6 +12,11 @@ internal static class LongMath
 {
     public static int Mul(int a, int b) => unchecked(a * b);
 
+    /// <summary>Instructions of LXMUL 0000:4F4E (DX:AX = a, CX:BX = b) from its entry to its return (computing time, #429).</summary>
+    // [ORIGINAL] 0825:08EB instruction count of its calls of LXMUL 0000:4F4E: 11, one more when a's high word is not 0, three
+    // more when b's high word is not 0
+    public static long MulCost(int a, int b) => 11 + ((a >> 16) != 0 ? 1 : 0) + ((b >> 16) != 0 ? 3 : 0);
+
     public static int Div(int a, int b)
     {
         if (b == 0) throw new DivideByZeroException();
