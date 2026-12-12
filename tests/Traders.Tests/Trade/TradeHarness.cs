@@ -158,16 +158,43 @@ internal sealed class TradeHarness
         : ITradeHost, ITradeAi
     {
         private int _reads;
+        private long _sound, _last;
 
         public List<string> Calls { get; } = [];
 
+        /// <summary>
+        /// With <see cref="CountCosts"/>: the computing time the port charges (#429), per recorded call the instructions charged
+        /// before it and the sound effect calls 21A7:0054 among them (the harness stubs them).
+        /// </summary>
+        public Traders.Core.Phases.LogicCost? Cost { get; private set; }
+
+        public List<long> Stamps { get; } = [];
+        public List<long> SoundBefore { get; } = [];
+        public long Sound => _sound;
+
+        public void CountCosts()
+        {
+            Cost = new Traders.Core.Phases.LogicCost { Charged = n => _last = n };
+            Cost.SoundIssued = () => _sound += _last;
+        }
+
+        private void Add(string call)
+        {
+            if (Cost is not null)
+            {
+                Stamps.Add(Cost.Instructions);
+                SoundBefore.Add(_sound);
+            }
+            Calls.Add(call);
+        }
+
         public OriginalRandom Random { get; } = new(new RecordedClock([]), 1);
 
-        public void Emit(TradeEvent e) => Calls.Add(Format(e.Kind.ToString(), e.Args));
+        public void Emit(TradeEvent e) => Add(Format(e.Kind.ToString(), e.Args));
 
         public void ReadControls(Dgroup d)
         {
-            Calls.Add(Format("ReadControls"));
+            Add(Format("ReadControls"));
             if (script is null && stateScript is null) return;
             var a = stateScript is not null ? stateScript(_reads++, at => d.U8(at)) : script!(_reads++);
             for (int i = 0; i < 4; i++) d.Set(T.Action + i, a[i]);
@@ -175,20 +202,20 @@ internal sealed class TradeHarness
 
         public IEnumerable<Traders.Core.Field.FieldWait> PauseCheck(Dgroup d)
         {
-            Calls.Add(Format("PauseCheck"));
+            Add(Format("PauseCheck"));
             return [];
         }
 
-        public void Prepare(Dgroup d, OriginalRandom random) => Calls.Add(Format("Ai.Prepare"));
-        public void EnterTrade(Dgroup d, OriginalRandom random) => Calls.Add(Format("Ai.EnterTrade"));
+        public void Prepare(Dgroup d, OriginalRandom random) => Add(Format("Ai.Prepare"));
+        public void EnterTrade(Dgroup d, OriginalRandom random) => Add(Format("Ai.EnterTrade"));
         public short ChooseRole(Dgroup d, OriginalRandom random, short stackWord)
         {
-            Calls.Add(Format("Ai.ChooseRole"));
+            Add(Format("Ai.ChooseRole"));
             return stackWord; // the retf in the original leaves the stack word as it is
         }
-        public void StartBidding(Dgroup d, OriginalRandom random) => Calls.Add(Format("Ai.StartBidding"));
-        public void Bid(Dgroup d, OriginalRandom random) => Calls.Add(Format("Ai.Bid"));
-        public void AfterSale(Dgroup d, OriginalRandom random) => Calls.Add(Format("Ai.AfterSale"));
-        public void AfterPurchase(Dgroup d, OriginalRandom random, short price) => Calls.Add(Format("Ai.AfterPurchase", price));
+        public void StartBidding(Dgroup d, OriginalRandom random) => Add(Format("Ai.StartBidding"));
+        public void Bid(Dgroup d, OriginalRandom random) => Add(Format("Ai.Bid"));
+        public void AfterSale(Dgroup d, OriginalRandom random) => Add(Format("Ai.AfterSale"));
+        public void AfterPurchase(Dgroup d, OriginalRandom random, short price) => Add(Format("Ai.AfterPurchase", price));
     }
 }

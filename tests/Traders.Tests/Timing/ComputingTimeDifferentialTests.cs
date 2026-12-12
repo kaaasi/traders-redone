@@ -238,7 +238,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// for every wait of the shop (up to its last flip) the counted work of the port equals the original's work without hardware
     /// interrupts; the
     /// set-up (an [APPROX] amount) and the battle field 1E7E:0004 ([APPROX] per random number) take the original's frames (±1).
-    /// The shop's frames per week lie within the original's span over the timer phase ±1
+    /// The shop's frames per week lie within the original's span over the timer phase ±2
     /// (<see cref="Robot_phase_takes_frames_within_the_span_of_the_original_over_the_timer_phase"/>, A066): the timer interrupts
     /// run the effect machine's ticks with their exact instruction counts and the effects from their point in the work on, but
     /// the interrupts' phase is the port's own, so single steps at the frame boundary may take a frame more or less than in this
@@ -569,8 +569,9 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// frames with another phase. The original is repeated from the start of every shop (weeks 0 to 3) and every lineup 0535:000A
     /// (weeks 1 to 9) with <see cref="Phases"/> phases of its next timer interrupt; the port's frames of the shop (waits 1 up to the
     /// fade-out before the battle field, the set-up and its fade-in included) and of the lineup (from the wait in which 0535:000A starts up to
-    /// the battle 0EDE) lie in each week within the span of the original (its own run and the repetitions) ±1
-    /// frame. The counted work of every wait is checked by <see cref="Robot_purchase_counts_the_work_of_the_original_in_four_weeks"/>
+    /// the battle 0EDE) lie in each week within the span of the original (its own run and the repetitions)
+    /// ±<see cref="PhaseSpanTolerance"/> frames (±2 by the user's decision of 12.12.2026, PR #434).
+    /// The counted work of every wait is checked by <see cref="Robot_purchase_counts_the_work_of_the_original_in_four_weeks"/>
     /// and <see cref="Lineup_counts_the_work_of_the_original"/>.
     /// </summary>
     // [DIFFERENTIAL] 27C6:03E4 – timer interrupts in the frames of shop and lineup, against the original over the phase
@@ -618,11 +619,19 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             string what = start.Lineup ? "lineup" : "shop";
             output.WriteLine($"{label} {what} waits {from}–{to - 1}: original {spans[0]} (span {min}–{max} over {Phases} phases: " +
                              $"{string.Join(" ", spans.Skip(1))}), port {fb}");
-            if (fb < min - 1 || fb > max + 1) outside.Add($"{label} {what}: port {fb}, original {min}–{max}");
+            if (fb < min - PhaseSpanTolerance || fb > max + PhaseSpanTolerance)
+                outside.Add($"{label} {what}: port {fb}, original {min}–{max}");
         }
         Assert.True(shops == 4 && lineups >= 8, $"{shops} shops (weeks 0–3), {lineups} lineups (weeks 1–9)");
-        Assert.True(outside.Count == 0, "outside the original's span ±1: " + string.Join("; ", outside));
+        Assert.True(outside.Count == 0, $"outside the original's span ±{PhaseSpanTolerance}: " + string.Join("; ", outside));
     }
+
+    /// <summary>
+    /// Frames the port's shop and lineup may lie outside the original's span over the timer phase (A066): ±2 by the user's
+    /// decision of 12.12.2026, way (a) in PR #434 (before: ±1, decision of 11.12.2026 in PR #432). Lineup week 4 takes 543 frames
+    /// in the port against 545–549 in the original; the work of every wait is equal, three waits end at the frame boundary.
+    /// </summary>
+    private const int PhaseSpanTolerance = 2;
 
     /// <summary>Instructions the port's lineup may count less in a wait (not yet located, at most one wait per week).</summary>
     private const int LineupSlack = 8;

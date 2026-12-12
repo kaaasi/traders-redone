@@ -145,7 +145,9 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Szenario `roboterwochen`, Bilder je Woche Spanne des Originals / Port (Stand PR #434, Teile 1–2): Laden Wochen 0–3
   475–477/476, 453–454/454, 549–552/550, 492–494/492; Aufstellung Wochen 1–9 545–550/546, 546–550/548, 547–551/549,
   545–549/545, 545–550/544, 545–550/545, 545–550/546, 756–761/757, 545–549/547 – alle innerhalb ±1
-  (`Robot_phase_takes_frames_within_the_span…`).
+  (`Robot_phase_takes_frames_within_the_span…`). **Nutzerentscheidung 12.12.2026 (Weg a, PR #434):** Toleranz ±2 Bilder für
+  Laden und Aufstellung (`PhaseSpanTolerance`); Anlass: nach den gezählten Teilen 2–4 von `rechenzeit-folge` Aufstellung Woche 4
+  Port 543 gegen 545–549.
   Dazu `[ORIGINAL] 0D73:00D3`: Läuft ein Interrupt aus der Abfrageschleife noch beim Beginn des Rücklaufs, endet das Warten erst
   nach ihm (RefEmu: Warten 236 Befehle nach dem Rücklaufbeginn hinter einem Tick von 262); `ComputingTime` verkürzt das Fenster
   der folgenden Arbeit entsprechend (ohne messbare Wirkung in den Tests oben).
@@ -223,8 +225,17 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Warten, in denen ein langer Musik-Tick des Originals (Endmusik, 6 000–22 000 Befehle in der Abfrageschleife, A065) das Warten
   über den Rücklauf schiebt (Port ein Bild weniger). Vorher war jedes Aufdecken `069A` 2,8 Mio. Befehle zu kurz (8 statt 73–133
   Bilder).
+- **Handel gezählt, Kern** (Spur `rechenzeit-folge` Teil 5, PR #434 Fortsetzung 2): `Trade`/`TradeRules` zählen über
+  `ITradeHost.Cost` die eigenen Befehle von `0B9F` und `0C29` samt deren Zeichenroutinen (`TradeCost`), `21FD:04E5/04F9`, `LDIV`,
+  `21FD:026C/02C9` und die Toneffekte; der Wirt zählt `0E9E:037A` und `21FD:0245`; der `TradeComputer` zählt `141D:0397`, `09F3`,
+  `0E67`, `0CCA` (`0008`, `021A`, `0464` nicht: A087). Die Handelsszene zählt im Übergang `0B9F:080C` jetzt `21FD:03EB`
+  (`BlendSteps`) und `21FD:0185(1)` (`WaitRetracesSteps`). **Stand der Zeitachse** (Probe `ComputingTimeProbe`, `roboterkauf`
+  Aufruf 23, Woche 0, nicht eingecheckt): 2 184 von 4 415 Warten ohne Ladepause mit der Arbeit des Originals, Bilder bis auf 4
+  Warten gleich (Ende des Übergangs ein Bild weniger, 7 900–10 200 Befehle zu wenig). Es fehlen Befehle der Ausgabe der
+  Handelsszene: je Zeile des Übergangs 36 (ab Zeile 49 42), je Bild der Rollenwahl 332, in der Bietphase 1 157–1 178 je Bild
+  (Marker `0E01` mit `2295:0001`/`23CD`, Listen) – noch nicht zugeordnet.
 - **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen
-  (Wettbewerb `1F63:0B03`, Handel u. a.), im Roboterkampf die Routinen eines Durchlaufs (`150F:06E4`, `00F1`, `23BA`,
+  (Wettbewerb `1F63:0B03`, die Ausgabe der Handelsszene u. a.), im Roboterkampf die Routinen eines Durchlaufs (`150F:06E4`, `00F1`, `23BA`,
   `1E7E:0BCA`, `0362`) und das Ende; dort ist der Port
   schneller, nie langsamer, wo sie einen Schritt über die Bildgrenze treibt (Stand und Messwerte: `DOSBOX-VERGLEICH.md` §7.5,
   §7.7).
@@ -247,7 +258,15 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   (gleiche Bildzahl). Gegenprobe: ohne die Zählung des Kerns weichen über 100 Warten ab.
 - `ComputingTimeDifferentialTests.Robot_phase_takes_frames_within_the_span_of_the_original_over_the_timer_phase` (PR #432
   Fortsetzung 2, A066): Bilder des Ladens (Wochen 0–3) und der Aufstellung (Wochen 1–9) je Woche innerhalb der Spanne des
-  Originals über 16 Interruptphasen ±1 (oben); ersetzt die feste Toleranz `ShopShort`/`ShopSlack` von `Robot_purchase_counts…`.
+  Originals über 16 Interruptphasen ±1 (oben), seit der Nutzerentscheidung vom 12.12.2026 (PR #434) ±2 (`PhaseSpanTolerance`);
+  ersetzt die feste Toleranz `ShopShort`/`ShopSlack` von `Robot_purchase_counts…`.
+- `tests/Traders.Tests/Timing/TradeCostTests.cs` (Spur `rechenzeit-folge` Teil 5): der ganze Handel `0B9F:0002` der Wochen 0–3
+  einer echten Partie (je 0, 2 und 4 Menschen, geskriptete Aktionen) im RefEmu mit `TradeFlowHarness` im Kostenmodus (Ausgabe,
+  Steuerung, Pause, Computer `141D` als `retf`; die Zeichenroutinen von `0C29` und `0B9F:080C` laufen): zwischen je zwei
+  aufgezeichneten Aufrufen gleich viele Befehle wie der Port (195 351 Strecken). `TradeAiCostTests`: `141D:0397`, `09F3` (mit
+  `0A1D`, `0BFD`, `0ED7`, `random`), `0E67` (mit `0F01`, `0ED7`) und `0CCA` (mit `0E09`) für je 2 000 Zufallszustände, dazu
+  Aktion, Datensegment und Zufallszustand. Gegenproben (lokal): Farbschleife von `0C29:04BD` 2 Befehle mehr je Farbe → 24
+  Strecken rot; `141D:0B19` 4 statt 5 Befehle → 11 Fälle rot (beide Fehler zuerst so geschrieben, vom Test gefunden).
 - `tests/Traders.Tests/Timing/WaitLoopCostTests.cs` (A080): `1F63:113E` für 3 000 Zustände (Zähler, Startwert), `0825:0686` je
   Spieler; Listenroutinen und Seitenwechsel als `retf`, deren eine Anweisung abgezogen. Gegenprobe (lokal): `1F63:104B` ein
   Befehl zu wenig → rot.

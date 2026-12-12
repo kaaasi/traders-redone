@@ -43,6 +43,64 @@ public static class WarePrices
     /// New price of the ware in DS:45D0 after its auction: no bid → 7/10 of the start price, bid = start → 9/10,
     /// otherwise start + (bid - start) / 3, clamped to 3..300; ware 3 gets week / 2 + 3 without clamping.
     /// </summary>
+    /// <summary>Instructions of 0B9F:06A0 for the data segment at its entry, with LDIV 0000:4F89.</summary>
+    // [ORIGINAL] 0B9F:06A0 instruction count: 9, five loop tests of 2; per player 9, cash high word above the minimum's 0, below
+    // 1 + 9, equal 1 + 2 and 9 below the minimum's low word; the increment 1; 16 with LDIV(10000 − minimum, 58); five ware tests
+    // of 2, per ware 2, ware 3 6, else 7 with LDIV(minimum, divisor), 5, 3 below the minimum, 4, 3 above 300, 1; 5 for the return
+    public static long RaiseToMinimumCost(Dgroup d)
+    {
+        int minCash = WeeklyPrices.CashMinimumStart;
+        long n = 9 + 5 * 2 + 16 + 5 * 2 + 5;
+        for (int p = 0; p < L.PlayerCount; p++)
+        {
+            int cash = d.S32(L.Cash + 4 * p);
+            short hi = (short)(cash >> 16), mhi = (short)(minCash >> 16);
+            n += 9 + 1;
+            if (hi > mhi) continue;
+            if (hi < mhi) n += 1 + 9;
+            else n += 1 + 2 + ((ushort)cash < (ushort)minCash ? 9 : 0);
+            if (cash < minCash) minCash = cash;
+        }
+        n += LongMath.DivCost(unchecked(10_000 - minCash), 58);
+        short divisor = Int16Math.S(Ceiling - LongMath.Div(unchecked(10_000 - minCash), 58));
+        for (short w = 0; w <= 3; w++)
+        {
+            short price = d.S16(L.WarePrice + 2 * w), minimum;
+            n += 2 + 1;
+            if (w == 3)
+            {
+                n += 6;
+                minimum = Int16Math.S(Int16Math.Div(d.S16(L.Week), 2) + 3);
+            }
+            else
+            {
+                n += 7 + LongMath.DivCost(minCash, divisor);
+                minimum = Int16Math.S(LongMath.Div(minCash, divisor));
+            }
+            n += 5 + 4;
+            if (price < minimum) (n, price) = (n + 3, minimum);
+            if (price > Ceiling) n += 3;
+        }
+        return n;
+    }
+
+    /// <summary>Instructions of 0B9F:078A for the data segment at its entry.</summary>
+    // [ORIGINAL] 0B9F:078A instruction count: 5 to the ware test; ware 3 7; else 2, no bid 8, else 3 + 8 (bid = start) or 3 + 8,
+    // 2 + 1 below 3, 2 + 1 above 300; 6 for the return
+    public static long AfterAuctionCost(Dgroup d)
+    {
+        short ware = d.S16(L.LoopWare);
+        if (ware == 3) return 5 + 7 + 6;
+        short bid = d.S16(L.AuctionBestBid), start = d.S16(L.AuctionStartPrice), price;
+        long n = 5 + 2 + (bid == 0 ? 8 : 3 + 8) + 2 + 2 + 6;
+        if (bid == 0) price = Int16Math.Div(Int16Math.S(start * 7), 10);
+        else if (bid == start) price = Int16Math.Div(Int16Math.S(start * 9), 10);
+        else price = Int16Math.S(start + Int16Math.Div(Int16Math.S(bid - start), 3));
+        if (price < Floor) (n, price) = (n + 1, Floor);
+        if (price > Ceiling) n += 1;
+        return n;
+    }
+
     // [ORIGINAL] 0B9F:078A
     public static void AfterAuction(Dgroup d)
     {

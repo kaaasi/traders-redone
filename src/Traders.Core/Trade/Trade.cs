@@ -22,6 +22,16 @@ public static class Trade
 
     private static void Emit(ITradeHost h, TradeEventKind k, params short[] args) => h.Emit(new TradeEvent(k, args));
 
+    /// <summary>Charges <paramref name="n"/> instructions of the original to the host's computing time (#429).</summary>
+    internal static void C(ITradeHost h, long n) => h.Cost?.Charge(n);
+
+    /// <summary>The sound call 21A7:0054(a, b) with its instructions (the caller's own before it charged by the caller).</summary>
+    internal static void PlaySound(Dgroup d, ITradeHost h, short a, short b)
+    {
+        h.Cost?.ChargeSound(Traders.Core.Sound.SoundCost.Effect(d));
+        Emit(h, TradeEventKind.Sound, a, b);
+    }
+
     private static int P(Dgroup d) => d.S8(T.Player);
 
     /// <summary>
@@ -29,18 +39,32 @@ public static class Trade
     /// 0C29:0001 with (ware, picture) = (1, 0), (0, 1), (2, 0), (3, 1), number fill ' '.
     /// </summary>
     // [ORIGINAL] 0B9F:0002
+    // [ORIGINAL] 0B9F:0002 instruction count: 3 with the call of 06A0, 1 with 141D:0008, 3 with 2295:0062, 1; per ware 5 with
+    // the call of 0C29:0001 and 2; 3 with 2295:0062 and 3 for the return
     public static IEnumerable<FieldWait> Run(Dgroup d, OriginalRandom random, ITradeHost host, ITradeAi ai)
     {
+        C(host, 3);
+        if (host.Cost is { } c) c.Charge(WarePrices.RaiseToMinimumCost(d));
         WarePrices.RaiseToMinimum(d);
+        C(host, 1);
         ai.Prepare(d, random);
+        C(host, 3);
         NumberFill(d, host, 0x2F);
+        C(host, 1);
         foreach (var (ware, picture) in new (short, short)[] { (1, 0), (0, 1), (2, 0), (3, 1) })
+        {
+            C(host, 5);
             foreach (var w in Ware(d, random, host, ai, ware, picture)) yield return w;
+            C(host, 2);
+        }
+        C(host, 3);
         NumberFill(d, host, 0x20);
+        C(host, 3);
     }
 
     /// <summary>2295:0062(c): DS:1126 = c (read by the number formatting 2295:0001 of the core and the output).</summary>
     // [ORIGINAL] 2295:0062
+    // the body of 2295:0062 is the output's (CommandList)
     private static void NumberFill(Dgroup d, ITradeHost host, byte c)
     {
         Emit(host, TradeEventKind.NumberFill, c);
@@ -52,14 +76,21 @@ public static class Trade
     /// 0C29:0046, font 0.
     /// </summary>
     // [ORIGINAL] 0C29:0001
+    // [ORIGINAL] 0C29:0001 instruction count: 8 to the picture test, 2 with the call of 186C:0002 and 2 (picture 0) or 2 and 1;
+    // 3 with 21FD:05DB, 2 with 0C29:0046, 3 with 21FD:05DB and 3 for the return
     public static IEnumerable<FieldWait> Ware(Dgroup d, OriginalRandom random, ITradeHost host, ITradeAi ai, short ware, short picture)
     {
         d.Set(T.Ware, ware);
         d.Set(T.Variant, unchecked((byte)picture));
+        C(host, 8 + 2);
         Emit(host, TradeEventKind.LoadImage, d.S16(picture == 0 ? PictureA : PictureB));
+        C(host, (picture == 0 ? 2 : 1) + 3);
         Emit(host, TradeEventKind.SetFont, 2);
+        C(host, 2);
         foreach (var w in WareFrames(d, random, host, ai)) yield return w;
+        C(host, 3);
         Emit(host, TradeEventKind.SetFont, 0);
+        C(host, 3);
     }
 
     /// <summary>
@@ -67,19 +98,38 @@ public static class Trade
     /// 0B9F:01E1; with a seller 141D:0464, the bidding 0C29:01B7 and the new price 0B9F:078A.
     /// </summary>
     // [ORIGINAL] 0C29:0046
+    // [ORIGINAL] 0C29:0046 instruction count: 4 with the call of 0B9F:005C, 1 each with 009E, 0086, 0A96:001B, 015C, 0B9F:01E1, 2
+    // for the seller test; none 3; else 1 each with 141D:0464, 01B7, 0B9F:078A and 2 for the return
     public static IEnumerable<FieldWait> WareFrames(Dgroup d, OriginalRandom random, ITradeHost host, ITradeAi ai)
     {
+        var c = host.Cost;
         d.Set(T.DealDelay, (byte)0x0E);
-        R.ResetWare(d);
-        R.ComputeNeed(d);
+        C(host, 4);
+        R.ResetWare(d, c);
+        C(host, 1);
+        R.ComputeNeed(d, c);
+        C(host, 1);
         foreach (var w in Opening(d, random, host, ai)) yield return w;
+        C(host, 1);
         Emit(host, TradeEventKind.ClearList);
+        C(host, 1);
         foreach (var w in RoleChoice(d, random, host, ai)) yield return w;
-        R.CountRoles(d);
-        if (d.S16(T.Sellers) == 0) yield break;
+        C(host, 1);
+        R.CountRoles(d, c);
+        C(host, 2);
+        if (d.S16(T.Sellers) == 0)
+        {
+            C(host, 3);
+            yield break;
+        }
+        C(host, 1);
         ai.StartBidding(d, random);
+        C(host, 1);
         foreach (var w in Bidding(d, random, host, ai)) yield return w;
+        C(host, 1);
+        if (c is not null) c.Charge(WarePrices.AfterAuctionCost(d));
         WarePrices.AfterAuction(d);
+        C(host, 2);
     }
 
     /// <summary>
@@ -88,36 +138,79 @@ public static class Trade
     /// bar, the page copied, sound (2, 4Dh), the trade's colours, fade in.
     /// </summary>
     // [ORIGINAL] 0C29:0086
+    // [ORIGINAL] 0C29:0086 instruction count: 4, five loop tests of 2 and four bodies of 5; 1 each with the calls of 051A,
+    // 0B9F:080C, 0635; 2, per player the loop test 2 and 1 each with 109F, 0A96:001B, 09BB, 0B60, 141D:021A, 10 with 0A96:06A8
+    // and the increment 1, the last test 2; 1 each with 0E01 and 0A96:001B, 11 with 21FD:04E5 (9), 3 with 0CC1, 1 with
+    // 0A96:06A8, 2 with 0A96:0C3F, 6 with 21A7:0054, 3 with 04BD, 1 with 21FD:0329 and 2 for the return
     public static IEnumerable<FieldWait> Opening(Dgroup d, OriginalRandom random, ITradeHost host, ITradeAi ai)
     {
+        var c = host.Cost;
         ForPlayers(d, p => d.Set(T.Byte(T.Role, p), T.Seller));
-        R.Layout(d);
+        C(host, 4 + 5 * 2 + 4 * 5 + 1);
+        R.Layout(d, c);
+        C(host, 1);
         foreach (var w in Transition(d, host)) yield return w;
+        C(host, 1);
         DrawBoard(d, host);
+        C(host, 2);
         ForPlayers(d, p =>
         {
+            C(host, 2 + 1);
             DrawStock(d, host);
+            C(host, 1);
             Emit(host, TradeEventKind.ClearList);
+            C(host, 1);
             R.DrawPlayerNumbers(d, host);
-            Emit(host, TradeEventKind.DrawNeed, (short)P(d));
+            C(host, 1);
+            DrawNeed(d, host);
+            C(host, 1);
             ai.EnterTrade(d, random);
             p = P(d);
             d.Set(T.Byte(T.Role, p), T.Buyer);
             d.Set(T.Word(T.Position, p), T.BuyerFloor);
+            C(host, 10);
             Emit(host, TradeEventKind.RunList);
+            C(host, 1);
         });
+        C(host, 2 + 1);
         DrawMarkers(d, host);
+        C(host, 1);
         Emit(host, TradeEventKind.ClearList);
         d.Set(T.HighestBuyer, (short)0);
         d.Set(T.LowestSeller, (short)0x0A);
+        C(host, 11 + CountdownStartCost);
         Countdown.Start(d, Int16Math.S(0x19 - Int16Math.S(d.S16(L.ComputerIq) * 5)), 0x14);
-        Emit(host, TradeEventKind.DrawCountdown);
+        C(host, 3);
+        DrawCountdown(d, host);
+        C(host, 1);
         Emit(host, TradeEventKind.RunList);
+        C(host, 2);
         foreach (var w in ShowPage(d, host)) yield return w;
-        Emit(host, TradeEventKind.Sound, 2, 0x4D);
+        C(host, 6);
+        PlaySound(d, host, 2, 0x4D);
+        C(host, 3);
         Emit(host, TradeEventKind.TradePalette);
+        C(host, TradeCost.Palette(d) + 1);
         Emit(host, TradeEventKind.FadeIn);
         foreach (var w in Planting.Fade(d, 3)) yield return w;
+        C(host, 2);
+    }
+
+    /// <summary>[ORIGINAL] 21FD:04E5 instruction count: 9.</summary>
+    public const long CountdownStartCost = 9;
+
+    /// <summary>0C29:0B60 as an event with its instructions: the need of player DS:37AA.</summary>
+    private static void DrawNeed(Dgroup d, ITradeHost host)
+    {
+        Emit(host, TradeEventKind.DrawNeed, (short)P(d));
+        C(host, TradeCost.Need(d));
+    }
+
+    /// <summary>0C29:0CC1 as an event with its instructions: the countdown bar.</summary>
+    private static void DrawCountdown(Dgroup d, ITradeHost host)
+    {
+        Emit(host, TradeEventKind.DrawCountdown);
+        C(host, TradeCost.Countdown(d));
     }
 
     /// <summary>
@@ -125,21 +218,36 @@ public static class Trade
     /// countdown tick 21FD:04F9 (its step drawn by 0C29:0D6A), list, markers. Then the last frame, sound (2, 0), 19h retraces.
     /// </summary>
     // [ORIGINAL] 0C29:015C
+    // [ORIGINAL] 0C29:015C instruction count: 3; per frame the loop test 2, 1 each with the calls of 21FD:051F, 0A96:06A8,
+    // 0A96:001B, 0B9F:00FE, 21FD:04F9, 2 for the step test and 1 with 0D6A on a step, 1 each with 0A96:06A8 and 0E01; the last
+    // test 2, 1 with 21FD:0665, 5 with 21A7:0054, 7 with 21FD:0185 and 4 for the return
     public static IEnumerable<FieldWait> RoleChoice(Dgroup d, OriginalRandom random, ITradeHost host, ITradeAi ai)
     {
+        C(host, 3);
         while (d.S16(Countdown.Remaining) != 0)
         {
+            C(host, 2 + 1);
             foreach (var w in Flip(d, host)) yield return w;
+            C(host, 1);
             Emit(host, TradeEventKind.RunList);
+            C(host, 1);
             Emit(host, TradeEventKind.ClearList);
+            C(host, 1);
             R.ChooseRoles(d, random, host, ai);
+            C(host, 1);
             foreach (var w in Tick(d, host)) yield return w;
+            C(host, 1);
             Emit(host, TradeEventKind.RunList);
+            C(host, 1);
             DrawMarkers(d, host);
         }
+        C(host, 2 + 1);
         foreach (var w in End(d, host)) yield return w;
-        Emit(host, TradeEventKind.Sound, 2, 0);
+        C(host, 5);
+        PlaySound(d, host, 2, 0);
+        C(host, 7);
         foreach (var w in Delay(host, 0x19)) yield return w;
+        C(host, 4);
     }
 
     /// <summary>
@@ -150,59 +258,126 @@ public static class Trade
     /// frame, sound (2, 0) and (0, 0), 19h retraces, no deal shown.
     /// </summary>
     // [ORIGINAL] 0C29:01B7
+    // [ORIGINAL] 0C29:01B7 instruction count: 3 with the call of 051A, 3 with 21FD:03B4, 2 with 0635, 2; per player the loop
+    // test 2 and 1 each with 109F, 0A96:001B, 09BB, 0B60, 0A96:06A8 and the increment; the last test 2; 1 each with 0E01 and
+    // 0A96:001B, 3 with 0B9F:024A, 2 with 21FD:04E5, 3 with 0CC1, 1 with 0A96:06A8, 2 with 0A96:0C3F, 2 with 21FD:0353, 10 with
+    // 21A7:0054, 3 with 0A96:001B, 1. Per frame 4 for the loop tests (2 + 2 when the countdown runs) and 1 for the jump, or 2 + 2
+    // + 1 with a deal shown; 1 each with 21FD:051F, 0A96:06A8, 0E9E:037A, 0B9F:02BE, 3; per player the loop test 2, 5 to the
+    // computer test, 1 with 141D:09F3, 1 with 0B9F:0321 and 1; the last test 2, 1 each with 0E01, 0B9F:0549, 0A96:001B, 0C29:0FB9,
+    // 3 for the base price test and 1 with 0B1F, 1 with 21FD:04F9, 2 for the step test and 1 with 0D6A, 1 each with 0323 and
+    // 0A96:06A8. At the end 1 with 21FD:0665, 5 and 7 with 21A7:0054, 7 with 21FD:0185 and 5 for the return
     public static IEnumerable<FieldWait> Bidding(Dgroup d, OriginalRandom random, ITradeHost host, ITradeAi ai)
     {
-        R.Layout(d);
+        var c = host.Cost;
+        C(host, 3);
+        R.Layout(d, c);
+        C(host, 3);
         Emit(host, TradeEventKind.FadeOutFast, 0);
         foreach (var w in Planting.Fade(d, 2)) yield return w;
+        C(host, 2);
         DrawBoard(d, host);
+        C(host, 2);
         ForPlayers(d, _ =>
         {
+            C(host, 2 + 1);
             DrawStock(d, host);
+            C(host, 1);
             Emit(host, TradeEventKind.ClearList);
+            C(host, 1);
             R.DrawPlayerNumbers(d, host);
-            Emit(host, TradeEventKind.DrawNeed, (short)P(d));
+            C(host, 1);
+            DrawNeed(d, host);
+            C(host, 1);
             Emit(host, TradeEventKind.RunList);
+            C(host, 1);
         });
+        C(host, 2 + 1);
         DrawMarkers(d, host);
+        C(host, 1);
         Emit(host, TradeEventKind.ClearList);
-        Countdown.Start(d, R.BiddingLength(d), 0x1E);
-        Emit(host, TradeEventKind.DrawCountdown);
+        C(host, 3);
+        short length = R.BiddingLength(d, c);
+        C(host, 2 + CountdownStartCost);
+        Countdown.Start(d, length, 0x1E);
+        C(host, 3);
+        DrawCountdown(d, host);
+        C(host, 1);
         Emit(host, TradeEventKind.RunList);
+        C(host, 2);
         foreach (var w in ShowPage(d, host)) yield return w;
+        C(host, 2);
         Emit(host, TradeEventKind.FadeInFast);
         foreach (var w in Planting.Fade(d, 1)) yield return w;
         d.Set(T.DealBuyer, (short)-1);
         d.Set(T.DealSeller, (short)-1);
         d.Set(T.HighestBuyer, (short)0);
         d.Set(T.LowestSeller, (short)0xB4);
-        Emit(host, TradeEventKind.Sound, 2, 0x4D);
+        C(host, 10);
+        PlaySound(d, host, 2, 0x4D);
+        C(host, 3);
         Emit(host, TradeEventKind.ClearList);
-        while ((d.S16(Countdown.Remaining) != 0 && d.S16(T.Sellers) != 0) || d.U8(T.DealTimer) != 0)
+        C(host, 1);
+        while (true)
         {
+            bool running = d.S16(Countdown.Remaining) != 0;
+            C(host, running ? 4 : 2);
+            if (!(running && d.S16(T.Sellers) != 0))
+            {
+                C(host, 2);
+                if (d.U8(T.DealTimer) == 0) break;
+            }
+            C(host, 1 + 1);
             foreach (var w in Flip(d, host)) yield return w;
+            C(host, 1);
             Emit(host, TradeEventKind.RunList);
+            C(host, 1);
             host.ReadControls(d);
-            R.CheckTopBuyers(d);
+            C(host, 1);
+            R.CheckTopBuyers(d, c);
             d.Set(T.Moved, (byte)0);
+            C(host, 3);
             ForPlayers(d, p =>
             {
-                if (d.U8(T.Byte(L.IsComputer, p)) == 1) ai.Bid(d, random);
-                R.Step(d);
+                C(host, 2 + 5);
+                if (d.U8(T.Byte(L.IsComputer, p)) == 1)
+                {
+                    C(host, 1);
+                    ai.Bid(d, random);
+                }
+                C(host, 1);
+                R.Step(d, c);
+                C(host, 1);
             });
+            C(host, 2 + 1);
             DrawMarkers(d, host);
+            C(host, 1);
             R.MovementSound(d, host);
+            C(host, 1);
             Emit(host, TradeEventKind.ClearList);
+            C(host, 1);
             R.Leave(d, host);
-            if (d.S16(T.BasePrice) != d.S16(T.ShownBasePrice)) DrawBasePrice(d, host);
+            C(host, 3);
+            if (d.S16(T.BasePrice) != d.S16(T.ShownBasePrice))
+            {
+                C(host, 1);
+                DrawBasePrice(d, host);
+            }
+            C(host, 1);
             foreach (var w in Tick(d, host)) yield return w;
+            C(host, 1);
             R.Match(d, random, host, ai);
+            C(host, 1);
             Emit(host, TradeEventKind.RunList);
         }
+        C(host, 1);
         foreach (var w in End(d, host)) yield return w;
-        Emit(host, TradeEventKind.Sound, 2, 0);
-        Emit(host, TradeEventKind.Sound, 0, 0);
+        C(host, 5);
+        PlaySound(d, host, 2, 0);
+        C(host, 7);
+        PlaySound(d, host, 0, 0);
+        C(host, 7);
         foreach (var w in Delay(host, 0x19)) yield return w;
+        C(host, 5);
         d.Set(T.DealParties, (byte)0);
     }
 
@@ -221,6 +396,7 @@ public static class Trade
     private static void DrawBoard(Dgroup d, ITradeHost host)
     {
         Emit(host, TradeEventKind.DrawBoard);
+        C(host, TradeCost.Board(d));
         d.Set(T.Player, (sbyte)4);
         d.Set(T.ShownBasePrice, d.S16(T.BasePrice));
     }
@@ -230,6 +406,7 @@ public static class Trade
     private static void DrawBasePrice(Dgroup d, ITradeHost host)
     {
         Emit(host, TradeEventKind.DrawBasePrice, d.S16(T.BasePrice));
+        C(host, TradeCost.BasePrice);
         d.Set(T.ShownBasePrice, d.S16(T.BasePrice));
     }
 
@@ -238,6 +415,7 @@ public static class Trade
     private static void DrawStock(Dgroup d, ITradeHost host)
     {
         Emit(host, TradeEventKind.DrawStock, (short)P(d));
+        C(host, TradeCost.Stock(d));
         if (d.U8(T.Variant) != 0) R.StockBars(d);
     }
 
@@ -246,6 +424,7 @@ public static class Trade
     private static void DrawMarkers(Dgroup d, ITradeHost host)
     {
         Emit(host, TradeEventKind.DrawMarkers);
+        C(host, TradeCost.Markers(d));
         d.Set(T.Player, (sbyte)4);
     }
 
@@ -255,18 +434,32 @@ public static class Trade
     /// </summary>
     // [ORIGINAL] 0B9F:080C – frames; the drawing (0A69:000B, 21FD:03EB, 21FD:04DA) is the scene's
     // [ORIGINAL] 21FD:0590 – 0B67:0238 (show, retrace), 0B67:028F (retrace)
+    // [ORIGINAL] 0B9F:080C instruction count: TradeCost.TransitionEntry, TransitionLine per line, TransitionExit
     public static IEnumerable<FieldWait> Transition(Dgroup d, ITradeHost host)
     {
         Emit(host, TradeEventKind.Transition);
+        C(host, TradeCost.TransitionEntry);
         yield return FieldWait.Retrace;
         yield return FieldWait.Retrace;
         bool vga = d.S16(Planting.CardMode) == 1;
         for (short si = 0; si < 0x64; si++)
         {
-            if (!vga) continue;
-            if (si >= 0x31 && si % 7 == 0) yield return FieldWait.Retrace;
-            yield return FieldWait.Retrace;
+            C(host, TradeCost.TransitionLine(si));
+            if (si >= 0x31 && si % 7 == 0)
+            {
+                if (vga) yield return FieldWait.Retrace;
+                C(host, 2);
+            }
+            C(host, 2);
+            if (vga)
+            {
+                C(host, 5);
+                yield return FieldWait.Retrace;
+                C(host, 2);
+            }
+            C(host, 2);
         }
+        C(host, 2 + TradeCost.TransitionExit);
         foreach (var w in Planting.Flip(d)) yield return w;
     }
 
@@ -305,9 +498,17 @@ public static class Trade
     }
 
     /// <summary>21FD:04F9: the pause check 21FD:0245, then the countdown tick; a step is drawn by 0C29:0D6A.</summary>
+    // [ORIGINAL] 21FD:04F9 instruction count: 4 with the call of 21FD:0245, 5 to the step test, 5 (step) or 2, 2 for the return;
+    // the caller's step test 2 and 1 with the call of 0C29:0D6A
     private static IEnumerable<FieldWait> Tick(Dgroup d, ITradeHost host)
     {
+        C(host, 4);
         foreach (var w in host.PauseCheck(d)) yield return w;
-        if (Countdown.Tick(d)) Emit(host, TradeEventKind.CountdownStep);
+        bool step = Countdown.Tick(d);
+        C(host, 5 + (step ? 5 : 2) + 2 + 2);
+        if (!step) yield break;
+        C(host, 1);
+        Emit(host, TradeEventKind.CountdownStep);
+        C(host, TradeCost.CountdownStep(d));
     }
 }

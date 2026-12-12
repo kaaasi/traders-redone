@@ -476,7 +476,14 @@ Port-Spalte nachgeführt (Review-P3-2 zu #432): Stand PR #434 nach den Teilen 1 
 dadurch eine andere Interruptphase am Laden), Lauf des Spannentests mit `--logger "console;verbosity=detailed"`; die Spannen
 des Originals sind unverändert. Alle Werte in der Spanne ±1 (Woche 5 am Rand).
 
-Alle Wochen innerhalb der Spanne ±1; die feste Toleranz `ShopSlack`/`ShopShort` entfällt. Die Bewegungen mit Drift > 1 im
+Alle Wochen innerhalb der Spanne ±1; die feste Toleranz `ShopSlack`/`ShopShort` entfällt.
+
+**Nutzerentscheidung 12.12.2026 (Weg a, PR #434):** Mit den in `rechenzeit-folge` gezählten Teilen 2–4 verschob sich die
+Interruptphase weiter; die Aufstellung in Woche 4 brauchte im Port 543 Bilder bei einer Spanne des Originals von 545–549 (Arbeit
+je Warten gleich, drei Warten an der Bildgrenze). Seitdem gilt für Laden und Aufstellung die Spanne des Originals **±2 Bilder**
+(benannte Konstante `PhaseSpanTolerance` im Spannentest). Lauf zum Head `dddfefd` (vor Teil 5): Laden 476, 454, 550, 493;
+Aufstellung 546, 548, 551, 543, 545, 545, 547, 757, 547 – alle innerhalb ±2. Den Stand nach Teil 5 (Handel gezählt, wieder
+eine andere Phase in den Wochen ab 1) prüft derselbe Test im Lauf von `tools/pruefen.sh`. Die Bewegungen mit Drift > 1 im
 Ablaufvergleich (§7.5) bleiben als Folge der Phase bestehen; sie sind durch die Entscheidung gedeckt.
 
 ### 7.9 Spur `rechenzeit-rest`, Endstand (PR #432 Fortsetzung 3, Teil 4)

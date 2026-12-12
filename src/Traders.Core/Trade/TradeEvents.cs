@@ -107,6 +107,12 @@ public interface ITradeHost
 
     /// <summary>21FD:0245 – pause check, frame by frame (<see cref="Field.Planting.Pause"/> in the game).</summary>
     IEnumerable<Field.FieldWait> PauseCheck(Dgroup d);
+
+    /// <summary>
+    /// The computing time of the trade's own instructions (#429), or null. In the game the host's <see cref="ReadControls"/>
+    /// and <see cref="PauseCheck"/> charge their own routines to it as well.
+    /// </summary>
+    Phases.LogicCost? Cost => null;
 }
 
 /// <summary>

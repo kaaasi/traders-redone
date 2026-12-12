@@ -119,6 +119,14 @@ Kein Zufall im Handel selbst (nur in der KI `141D`). Ton `21A7:0054` als Ereigni
 `TradeStep.cs` (Handler für Aufruf 23, nicht eingebunden; Bildladen über `ImageTable.RecordLoad`), `TradeHost.cs` (Steuerung
 `0E9E:037A`, Pause `21FD:0245`), `TradeComputer.cs` (KI `141D`). Szene: `Traders.Presentation/Trade/TradeScene.cs`.
 
+**Rechenzeit** (#429, Spur `rechenzeit-folge` Teil 5): `Trade` und `TradeRules` zählen über `ITradeHost.Cost` die eigenen
+Befehle von `0B9F` (`0002`, `005C`, `009E`, `00FE`, `01E1`, `024A`, `02BE`, `0321`, `04FC`, `0549`, `0586`, `060A`, `0695`,
+`06A0`/`078A` in `WarePrices`, der Übergang `080C`) und `0C29` (Ablauf `0001`, `0046`, `0086`, `015C`, `01B7`, `0323`, `03B2`,
+`051A`, `0FB9` und die Zeichenroutinen `0635`/`065C`/`0739`/`0BD9`/`0C8A`/`1050`, `09BB`, `0B1F`, `0B60`, `0CC1`, `0D6A`, `0E01`,
+`0F68`, `109F`, `1108`, `134D`, `04BD` mit `21FD:026C/02C9`; `TradeCost`), dazu `21FD:04E5/04F9`, `LDIV` und die Toneffekte; im
+Spiel zählt der Wirt `0E9E:037A` und `21FD:0245`. Die Bildprimitive `0C29:1163/146B` und die Listen- und Treiberroutinen zählt
+die Ausgabe. Prüfung: `TradeCostTests` (Befunddatei [0D73_00D3_rechenzeit.md](0D73_00D3_rechenzeit.md)).
+
 ## Szene (Teil 3)
 
 `TradeScene` spielt die `TradeEvent`s in der Reihenfolge des Kerns; sie liest den Kern nur, und zwar im Augenblick der

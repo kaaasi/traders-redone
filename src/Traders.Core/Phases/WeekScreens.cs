@@ -153,7 +153,7 @@ public sealed class WeekScreens
         Harvest = new DeferredStep(c => new HarvestStep(new HarvestHost(outputs.HarvestField, outputs.Harvest,
             (offset, segment) => FarString(c.State, Texts(), offset, segment), devices, inputs.Cost), inputs.Files));
         var trade = outputs.Trade ?? (_ => { });
-        Trade = new DeferredStep(_ => new TradeStep(new TradeHost(trade, devices), TradeComputer.Instance, inputs.Files));
+        Trade = new DeferredStep(_ => new TradeStep(new TradeHost(trade, devices, inputs.Cost), new TradeComputer(inputs.Cost), inputs.Files));
         var extraField = outputs.ExtraField ?? (_ => { });
         var extra = outputs.Extra ?? (_ => { });
         Extra = new DeferredStep(c => new ExtraStep(new ExtraHost(extraField, extra,
