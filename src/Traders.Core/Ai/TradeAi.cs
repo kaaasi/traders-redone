@@ -1,4 +1,5 @@
 using Traders.Core.Input;
+using Traders.Core.Phases;
 using Traders.Core.Rules;
 using Traders.Core.State;
 using L = Traders.Core.State.DgroupLayout;
@@ -36,26 +37,51 @@ public static class TradeAi
     /// Returns the final value of the local, which stays on the stack for the next call at the same depth.
     /// </summary>
     // [ORIGINAL] 141D:0397
-    public static short ChooseSide(Dgroup d, OriginalRandom random, short staleLocal)
+    // [ORIGINAL] 141D:0397 instruction count: 7 to the countdown test, unequal 2; 6 for the fourth test, not a fourth 2; 2 for
+    // the test above 4; above: twice 3 with the call of random(3), 3 and 1 on 0, then 1; else 6, 2 (surplus ≥ 10) or 1, 2 for
+    // the ware test; ware 3: 5, 2 (+1 at 8 fields) when 4BBE is 1, 3 (+1 for the target player), 5, 1 at rank ≤ 1, else 6 and 1
+    // when 2C74 is 0; 8 for the return
+    public static short ChooseSide(Dgroup d, OriginalRandom random, short staleLocal, LogicCost? c = null)
     {
         int p = Player(d);
         short v = staleLocal;
+        c?.Charge(7 + 8);
         if (d.S16(T.CountdownB) != d.S16(T.CountdownA) || Int16Math.Mod(d.S16(T.Countdown), 4) != 0)
         {
+            c?.Charge((d.S16(T.CountdownB) != d.S16(T.CountdownA) ? 0 : 6) + 2);
             v = -1;
         }
         else if (d.S16(T.Countdown) > 4)
         {
-            if (random.Next(3) == 0) v = 3;
-            if (random.Next(3) == 0) v = 2;
+            c?.Charge(6 + 2 + 3);
+            if (c is not null) c.Charge(OriginalRandom.Cost(random.Seed, 3));
+            short r = random.Next(3);
+            c?.Charge(3 + (r == 0 ? 1 : 0) + 3);
+            if (r == 0) v = 3;
+            if (c is not null) c.Charge(OriginalRandom.Cost(random.Seed, 3));
+            r = random.Next(3);
+            c?.Charge(3 + (r == 0 ? 1 : 0) + 1);
+            if (r == 0) v = 2;
         }
         else
         {
             v = d.S16(W(T.Surplus, 2 * p)) >= 10 ? (short)2 : (short)3;
+            c?.Charge(6 + 2 + 6 + (v == 2 ? 2 : 1) + 2);
             if (d.S16(L.LoopWare) == 3)
             {
-                if (d.U8(B(T.NoFieldFound, p)) == 1 && d.S8(L.FieldTotal) >= 8) v = 3;
-                if (d.S8(L.ActivePlayer) == d.S8(T.TargetPlayer)) v = 3;
+                c?.Charge(5 + 3 + 5);
+                if (d.U8(B(T.NoFieldFound, p)) == 1)
+                {
+                    c?.Charge(2 + (d.S8(L.FieldTotal) >= 8 ? 1 : 0));
+                    if (d.S8(L.FieldTotal) >= 8) v = 3;
+                }
+                if (d.S8(L.ActivePlayer) == d.S8(T.TargetPlayer))
+                {
+                    c?.Charge(1);
+                    v = 3;
+                }
+                if (d.U8(B(L.Rank, p)) <= 1) c?.Charge(1);
+                else c?.Charge(6 + (d.S16(W(T.Ware3Rank, 2 * p)) == 0 ? 1 : 0));
                 if (d.U8(B(L.Rank, p)) <= 1 || d.S16(W(T.Ware3Rank, 2 * p)) == 0) v = 3;
             }
         }
@@ -127,13 +153,97 @@ public static class TradeAi
     /// 0BFD (at most one random(400)); other sides do nothing.
     /// </summary>
     // [ORIGINAL] 141D:09F3
-    public static void Act(Dgroup d, OriginalRandom random)
+    // [ORIGINAL] 141D:09F3 instruction count: 9 to the side test; buyer 2 with the call of 0A1D, seller 2 + 2 with 0BFD, other
+    // 2 + 1; 2 for the return
+    public static void Act(Dgroup d, OriginalRandom random, LogicCost? c = null)
     {
-        switch (d.U8(B(T.Side, Player(d))))
+        byte side = d.U8(B(T.Side, Player(d)));
+        c?.Charge(9 + (side == 0 ? 2 : side == 1 ? 4 : 3) + 2);
+        switch (side)
         {
-            case 0: BuyerAction(d); break;
-            case 1: SellerAction(d, random); break;
+            case 0:
+                c?.Charge(BuyerActionCost(d));
+                BuyerAction(d);
+                break;
+            case 1: SellerAction(d, random, c); break;
         }
+    }
+
+    /// <summary>
+    /// Instructions of a signed dword comparison of the original: high words first with a jump taken on
+    /// <paramref name="first"/> (2 instructions with the compare), else the opposite jump (1), equal high words compare the low
+    /// words (2).
+    /// </summary>
+    private static long CompareCost(int a, int b, bool firstOnGreater)
+    {
+        short ha = (short)(a >> 16), hb = (short)(b >> 16);
+        if (firstOnGreater ? ha > hb : ha < hb) return 0;
+        return ha != hb ? 1 : 3;
+    }
+
+    /// <summary>Instructions of 141D:0A1D for the data segment at its entry.</summary>
+    // [ORIGINAL] 141D:0A1D instruction count: 29 to the position's sign, 16 either way; 7 to the test against DS:3D1C; below:
+    // 16, 3 (more surplus per seller than the need) or 2, 1; else 17, 3 (more than need + 50); else 2, 2 (flag ≠ 1), else 4
+    // with the compare of the bid against DS:2DC8 and 5 (higher) or 2; 2 + 1 below the bid, 2 + 1 below the market price, 6,
+    // 5 either way; 13 with the compare of the ware budget against the cap and 13 when lower; 4 with the compare against the
+    // cap and 1 when higher; 4 with the compare against the own price, higher 5, else 4 with the compare and 4 when lower; 5
+    // for the return
+    public static long BuyerActionCost(Dgroup d)
+    {
+        int p = Player(d);
+        short market = d.S16(T.MarketPrice);
+        short di = Int16Math.S(Int16Math.Div(d.S16(T.Spread), 2) + market);
+        short bid = d.S16(W(T.CurrentBid, p << 2));
+        short position = d.S16(W(T.Position, p << 1));
+        int own = position >= 0
+            ? Int16Math.S(market + Int16Math.Div(position, 2))
+            : Int16Math.S(market + Int16Math.Div(Int16Math.S(position - 1), 2));
+        long n = 29 + 16 + 7;
+        short si;
+        if (position < d.S16(T.Spread))
+        {
+            short perSeller = Int16Math.Div(d.S16(T.SellerSurplus), Int16Math.S(d.S8(T.Sellers) + 1));
+            bool more = perSeller > d.S16(W(T.Need, p << 1));
+            n += 16 + (more ? 3 : 2) + 1;
+            si = more ? Int16Math.S(di - 2) : di;
+        }
+        else
+        {
+            short perSeller = Int16Math.Div(d.S16(T.SellerSurplus), d.S8(T.Sellers));
+            n += 17;
+            if (perSeller > Int16Math.S(d.S16(W(T.Need, p << 1)) + 50))
+            {
+                n += 3;
+                si = Int16Math.S(di - 2);
+            }
+            else
+            {
+                n += 2;
+                if (d.U8(T.BuyerFlag) != 1) n += 2;
+                else
+                {
+                    long k = 4 + CompareCost(di, d.S32(T.HighestBid), false);
+                    bool higher = di > d.S32(T.HighestBid);
+                    n += k + (higher ? 5 : 2);
+                }
+                si = d.U8(T.BuyerFlag) == 1 && di > d.S32(T.HighestBid) ? Int16Math.S(di - 1) : di;
+            }
+        }
+        n += 2 + (si < bid ? 1 : 0);
+        if (si < bid) si = bid;
+        n += 2 + (si < market ? 1 : 0);
+        if (si < market) si = market;
+        n += 6 + 5;
+        int cap = d.S16(W(T.CurrentLevel, p << 1)) == 3 ? bid : Int16Math.S(bid + 60);
+        int wareBudget = d.S32(W(T.WareBudget, (p << 4) + (d.S16(L.LoopWare) << 2)));
+        n += 13 + CompareCost(wareBudget, cap, true) + (wareBudget < cap ? 13 : 0);
+        if (wareBudget < cap) cap = wareBudget;
+        n += 4 + CompareCost(si, cap, false) + (si > cap ? 1 : 0);
+        if (si > cap) si = Int16Math.S(cap);
+        n += 4 + CompareCost(si, own, false);
+        if (si > own) n += 5;
+        else n += 4 + CompareCost(si, own, true) + (si < own ? 4 : 0);
+        return n + 5;
     }
 
     /// <summary>
@@ -142,36 +252,54 @@ public static class TradeAi
     /// then the highest bid is recomputed. Nothing for a human buyer.
     /// </summary>
     // [ORIGINAL] 141D:0CCA
-    public static void Bought(Dgroup d, short price)
+    // [ORIGINAL] 141D:0CCA instruction count: 6 to the computer test, a human 1; 9, 3 below 0, 40, units left 1; per level step
+    // 10, past the last 15, else 9 and 15 (units) or 1; 1 with the call of 0E09; 3 for the return
+    public static void Bought(Dgroup d, short price, LogicCost? c = null)
     {
         int b = d.S16(T.Buyer);
-        if (d.U8(B(L.IsComputer, b)) == 0) return;
+        c?.Charge(6 + 3);
+        if (d.U8(B(L.IsComputer, b)) == 0)
+        {
+            c?.Charge(1);
+            return;
+        }
         short need = Int16Math.S(d.S16(W(T.Need, b << 1)) - 10);
         d.Set(W(T.Need, b << 1), need);
+        c?.Charge(9 + (need < 0 ? 3 : 0) + 40);
         if (need < 0) d.Set(W(T.Need, b << 1), (short)0);
         int si = d.S16(W(T.CurrentLevel, b << 1));
         int units = W(T.BidUnits, (b << 3) + (si << 1));
         d.Set(units, Int16Math.S(d.S16(units) - 10));
         int budget = W(T.WareBudget, (b << 4) + (d.S16(L.LoopWare) << 2));
         d.Set(budget, Int16Math.L((long)d.S32(budget) - price));
-        if (d.S16(W(T.BidUnits, (b << 3) + (si << 1))) > 0) return;
+        if (d.S16(W(T.BidUnits, (b << 3) + (si << 1))) > 0)
+        {
+            c?.Charge(1);
+            return;
+        }
         while (true)
         {
             si = Int16Math.S(si + 1);
             short level = Int16Math.S(d.S16(W(T.CurrentLevel, b << 1)) + 1);
             d.Set(W(T.CurrentLevel, b << 1), level);
+            c?.Charge(10);
             if (level > 3)
             {
+                c?.Charge(15);
                 d.Set(W(T.CurrentBid, b << 2), 0);
                 d.Set(W(T.WareBudget, (b << 4) + (d.S16(L.LoopWare) << 2)), 0);
                 break;
             }
+            c?.Charge(9);
             if (d.S16(W(T.BidUnits, (b << 3) + (si << 1))) > 0)
             {
+                c?.Charge(15);
                 d.Set(W(T.CurrentBid, b << 2), d.S32(W(T.BidLevel, (b << 4) + (si << 2))));
                 break;
             }
+            c?.Charge(1);
         }
+        c?.Charge(1 + HighestBidCost(d));
         UpdateHighestBid(d);
     }
 
@@ -180,19 +308,69 @@ public static class TradeAi
     /// recomputed, the units of the current sorted bid drop by 10 and the index moves to the next entry with units (0ED7).
     /// </summary>
     // [ORIGINAL] 141D:0E67
-    public static void Sold(Dgroup d)
+    // [ORIGINAL] 141D:0E67 instruction count: 11, 3 below 0, 1 with the call of 0F01, 2 for the index test, above 15 1; else
+    // 8, per index test 4, no units 2 and 1 for the increment; 1 with the call of 0ED7; 2 for the return
+    public static void Sold(Dgroup d, LogicCost? c = null)
     {
         int s = d.S16(T.Seller);
         short surplus = Int16Math.S(d.S16(W(T.Surplus, s << 1)) - 10);
         d.Set(W(T.Surplus, s << 1), surplus);
+        c?.Charge(11 + (surplus < 0 ? 3 : 0) + 1 + 2 + 2);
         if (surplus < 0) d.Set(W(T.Surplus, s << 1), (short)0);
+        if (c is not null) c.Charge(SellerSurplusCost(d));
         UpdateSellerSurplus(d);
-        if (d.S16(T.SortedIndex) > 15) return;
+        if (d.S16(T.SortedIndex) > 15)
+        {
+            c?.Charge(1);
+            return;
+        }
         int units = W(T.SortedUnits, d.S16(T.SortedIndex) << 1);
         d.Set(units, Int16Math.S(d.S16(units) - 10));
-        while (d.S16(W(T.SortedUnits, d.S16(T.SortedIndex) << 1)) <= 0 && d.S16(T.SortedIndex) <= 15)
+        c?.Charge(8);
+        while (true)
+        {
+            c?.Charge(4);
+            if (d.S16(W(T.SortedUnits, d.S16(T.SortedIndex) << 1)) > 0) break;
+            c?.Charge(2);
+            if (d.S16(T.SortedIndex) > 15) break;
+            c?.Charge(1);
             d.Set(T.SortedIndex, Int16Math.S(d.S16(T.SortedIndex) + 1));
+        }
+        c?.Charge(1 + AskFloorCost(d, 0));
         UpdateAskFloor(d);
+    }
+
+    /// <summary>Instructions of 141D:0E09 for the data segment at its entry.</summary>
+    // [ORIGINAL] 141D:0E09 instruction count: 7, five loop tests of 2; per player 2, a buyer 2, a human 1, a computer 7 with the
+    // compare against the running maximum and 7 when higher; the increment 1; 3 for the return
+    private static long HighestBidCost(Dgroup d)
+    {
+        long n = 7 + 5 * 2 + 3;
+        int highest = 0;
+        for (int i = 0; i <= 3; i++)
+        {
+            n += 2 + 1;
+            if (d.U8(T.Side + i) != 0) continue;
+            n += 2;
+            if (d.U8(L.IsComputer + i) == 0)
+            {
+                n += 1;
+                continue;
+            }
+            int bid = d.S32(T.CurrentBid + 4 * i);
+            n += 7 + CompareCost(bid, highest, false);
+            if (bid > highest) (n, highest) = (n + 7, bid);
+        }
+        return n;
+    }
+
+    /// <summary>Instructions of 141D:0F01.</summary>
+    // [ORIGINAL] 141D:0F01 instruction count: 6, five loop tests of 2; per player 2, a seller 4, the increment 1; 3 for the return
+    private static long SellerSurplusCost(Dgroup d)
+    {
+        long n = 6 + 5 * 2 + 3;
+        for (int i = 0; i <= 3; i++) n += 3 + (d.U8(T.Side + i) == 1 ? 4 : 0);
+        return n;
     }
 
     // ------------------------------------------------------------------ internal routines
@@ -400,29 +578,67 @@ public static class TradeAi
     /// (0ED7) and resets DS:2BBA (-1); otherwise 3 above the ask floor, 2 below, -1 on it.
     /// </summary>
     // [ORIGINAL] 141D:0BFD
-    private static void SellerAction(Dgroup d, OriginalRandom random)
+    // [ORIGINAL] 141D:0BFD instruction count: 26 to the surplus test, below 10 2; 2, since ≥ 12 2; 2, since < 3 none; 6, below 600
+    // 3 with the call of random(400) and 3; on a forced step 2 with 0ED7 and 4; else 4 with the compare against DS:2D60 and 2
+    // (higher), else 4 with the compare and 2 (lower) or 1; 10 for the return
+    private static void SellerAction(Dgroup d, OriginalRandom random, LogicCost? c = null)
     {
         int p = Player(d);
         short di = Int16Math.S(Int16Math.Div(d.S16(W(T.Position, p << 1)), 2) + d.S16(T.MarketPrice));
         short since = Int16Math.S(d.S16(T.LastSale) - d.S16(T.Countdown));
         short surplus = d.S16(W(T.Surplus, p << 1));
         short v;
+        c?.Charge(26 + 10);
+        bool forced = false;
         if (surplus < 10 || since >= 12)
         {
+            c?.Charge(surplus < 10 ? 2 : 2 + 2);
             v = 10;
+            d.Set(B(ControlReader.Action, p), unchecked((byte)v));
+            return;
         }
-        else if (since >= 3 && (surplus >= 600 || random.Next(400) == 0))
+        c?.Charge(2 + 2);
+        if (since >= 3)
         {
+            c?.Charge(6);
+            if (surplus >= 600) forced = true;
+            else
+            {
+                c?.Charge(3);
+                if (c is not null) c.Charge(OriginalRandom.Cost(random.Seed, 400));
+                forced = random.Next(400) == 0;
+                c?.Charge(3);
+            }
+        }
+        if (forced)
+        {
+            c?.Charge(2 + AskFloorCost(d, 1) + 4);
             d.Set(T.SortedIndex, Int16Math.S(d.S16(T.SortedIndex) + 1));
             UpdateAskFloor(d);
             d.Set(T.LastSale, d.S16(T.Countdown));
             v = -1;
         }
-        else if (di > d.S32(T.AskFloor)) v = 3;
-        else if (di < d.S32(T.AskFloor)) v = 2;
-        else v = -1;
+        else
+        {
+            int floor = d.S32(T.AskFloor);
+            c?.Charge(4 + CompareCost(di, floor, false));
+            if (di > floor)
+            {
+                c?.Charge(2);
+                v = 3;
+            }
+            else
+            {
+                c?.Charge(4 + CompareCost(di, floor, true) + (di < floor ? 2 : 1));
+                v = di < floor ? (short)2 : (short)-1;
+            }
+        }
         d.Set(B(ControlReader.Action, p), unchecked((byte)v));
     }
+
+    /// <summary>Instructions of 141D:0ED7 with the index DS:2D74 raised by <paramref name="step"/> first.</summary>
+    // [ORIGINAL] 141D:0ED7 instruction count: 4, above 15 3, else 5; 4 for the return
+    private static long AskFloorCost(Dgroup d, int step) => 4 + (d.S16(T.SortedIndex) + step > 15 ? 3 : 5) + 4;
 
     /// <summary>141D:0E09 – DS:2DC8 = highest current bid of a computer buyer (0 if none).</summary>
     // [ORIGINAL] 141D:0E09

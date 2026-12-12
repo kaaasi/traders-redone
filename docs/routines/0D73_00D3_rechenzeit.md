@@ -142,9 +142,12 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Aufstellung `0535:000A` eine Momentaufnahme nimmt und den Abschnitt mit N = 16 Phasen des nächsten Interrupts (0, 1/16, …,
   15/16 der Periode von 16 384 PIT-Takten) wiederholt. Mehr Phasen können die Spanne nur verbreitern, weniger prüfen also
   strenger; mit N = 32 (lokal, `TR_REF_PHASES=32`) wurde nur das Laden in Woche 0 breiter (475–478 statt 475–477).
-  Szenario `roboterwochen`, Bilder je Woche Spanne des Originals / Port: Laden Wochen 0–3 475–477/478, 453–454/454,
-  549–552/550, 492–494/492; Aufstellung Wochen 1–9 545–550/547, 546–550/546, 547–551/547, 545–549/545, 545–550/546,
-  545–550/545, 545–550/547, 756–761/757, 545–549/548 – alle innerhalb ±1 (`Robot_phase_takes_frames_within_the_span…`).
+  Szenario `roboterwochen`, Bilder je Woche Spanne des Originals / Port (Stand PR #434, Teile 1–2): Laden Wochen 0–3
+  475–477/476, 453–454/454, 549–552/550, 492–494/492; Aufstellung Wochen 1–9 545–550/546, 546–550/548, 547–551/549,
+  545–549/545, 545–550/544, 545–550/545, 545–550/546, 756–761/757, 545–549/547 – alle innerhalb ±1
+  (`Robot_phase_takes_frames_within_the_span…`). **Nutzerentscheidung 12.12.2026 (Weg a, PR #434):** Toleranz ±2 Bilder für
+  Laden und Aufstellung (`PhaseSpanTolerance`); Anlass: nach den gezählten Teilen 2–4 von `rechenzeit-folge` Aufstellung Woche 4
+  Port 543 gegen 545–549.
   Dazu `[ORIGINAL] 0D73:00D3`: Läuft ein Interrupt aus der Abfrageschleife noch beim Beginn des Rücklaufs, endet das Warten erst
   nach ihm (RefEmu: Warten 236 Befehle nach dem Rücklaufbeginn hinter einem Tick von 262); `ComputingTime` verkürzt das Fenster
   der folgenden Arbeit entsprechend (ohne messbare Wirkung in den Tests oben).
@@ -180,9 +183,60 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   1–3): jedes Warten vom Eintritt bis zum ersten Durchlauf mit Arbeit und Bildzahl des Originals; vorher waren die vier
   Panel-Warten 1 statt 2 Bilder (21 400–21 800 bzw. je 1 133 Befehle zu wenig), danach im Durchlauf je 800–1 100 statt
   1 100–1 400 Befehle zu wenig.
-- **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen (Wochenbilanz vor der Warteschleife, Ernte,
-  Katastrophen, Handel, Endbilder u. a.), im Roboterkampf die Routinen eines Durchlaufs (`150F:06E4`, `00F1`, `23BA`,
-  `1E7E:0BCA`, `0362`) und das Ende, und die zweite Feldrunde (A083); dort ist der Port
+- **Wochenbilanz ganz gezählt** (Spur `rechenzeit-folge` Teil 1, PR #434): `Report` zählt mit `ReportCost` die eigenen Befehle von
+  `0825:000A`, des Wischers `09C9` (je Spaltenpaar bis zur Blendstufe und danach, VGA und andere Karten), `0072` mit `0609:1ED9`,
+  `1256`/`1F04`, `1879` und den eigenen Befehlen von `21FD:05DB`, `0178` mit `086F`, `088D`, `08EB`, `096D`, `0813` je Spieler
+  (`Wealth.*Cost`), `02D7` mit LDIV, `0364` mit LXMUL und LUDIV, `047D` mit LMOD (`LongMath.ModCost`, neu) und LXMUL, `0560` mit
+  LDIV, dazu `21FD:026C` (5 392), die Rangliste `06CB` und Ein- und Austritt der Warteschleife. In der Szene liegt die Arbeit der
+  Blendstufe `21FD:03EB` vor ihrem Rücklaufwarten jetzt im Bild dieses Wartens (`GraphicsLayers.BlendSteps`, vorher erst im
+  nächsten Bild: Warten 2/3/10/11 wichen ab), und `21FD:0590` läuft in Schritten mit seinen zwei Warten
+  (`DrawOnShownPageSteps`, mit seinen eigenen Befehlen). Ergebnis (Szenario `wochen`, Wochen 0–2): jedes Warten der Bilanz ab
+  der Ladepause mit Arbeit und Bildzahl des Originals (Warteschleife wie vorher bis 13 Befehle Verschiebung zwischen Nachbarn).
+- **Ernte ganz gezählt** (Spur `rechenzeit-folge` Teil 2, PR #434): `Harvest` zählt über `IHarvestHost.Cost` die eigenen Befehle
+  von `22A3:02D3`, `08C1` (mit `21FD:05DB`, `0609:1F04`, `21FD:060D`), der Schreibmaschine `0A69:0288`/`0243`/`01AD` (je Zeichen,
+  mit strlen `0000:42E5`, Ton `21A7:0054` mit Stelle in der Arbeit, `21FD:0245`), `0340` (mit `0609:1854`, `1AC0`, `1FCC`, `18E5`,
+  `1912`, `0874`), `0426` je Durchlauf (mit `0E9E:037A`), `04B1`, `04DA`, `04F7` (mit `0806`, `0609:21BA`) und `062E` (mit `07C2`,
+  `082F`, `0874`), dazu Aufbau (`0609:1BE5`, `21FD:026C`, `11E7`) wie im Anbau. Ergebnis (Szenario `roboterkauf`, Wochen 0–3):
+  jedes Warten der Ernte außer der Ladepause mit Arbeit und Bildzahl des Originals (vorher 8–9 Bilder je Woche weniger).
+- **Katastrophen ganz gezählt** (Spur `rechenzeit-folge` Teil 3, PR #434): `Catastrophes` zählt über `IDisasterHost.Cost` die
+  eigenen Befehle von `111D:0009` ab `001E` (Auswahl mit `21FD:01BA`, Rangliste, Titelbild), die Sternvorführung `0112` (je
+  Stern zwei Zufallszahlen und das Pixellesen `23CD:06DE`/`3764` mit `30D1`, 53), die Arten `0264` (Blitze, Bodengüte
+  `0E31:0361`/`0379` bei Zufallsland, Feldschleifen), `03B7` (Farben, Feldwechsel mit `0609:10D2`) und `0519` (Spalten `07E2`,
+  `ColumnCost`), das Meldefenster `0757` und die Schreibmaschine (gemeinsam mit der Ernte: `TypewriterCost`). In der Ausgabe
+  zählen jetzt `2295:006D` (eine Farbe, `GraphicsLayers.SetColorRegister`) und in der Katastrophenszene die eigenen Befehle von
+  `21FD:037D`, `0185` und `0590` (wie in der Feldszene). `[APPROX]` A085 (V): echtes Land `0E31:0465` nicht gezählt. Ergebnis
+  (Szenario `roboterwochen`, Katastrophen Art 2 in Woche 6 und Art 0 in Woche 8): jedes Warten außer den Ladepausen mit Arbeit
+  und Bildzahl des Originals (vorher Sternvorführung 3 statt 1 Bild, jede Spaltenfahrt 6 statt 5).
+- **Zweite Feldrunde gezählt** (A083, Spur `rechenzeit-folge` Teil 4, PR #434): Der Feldwirt des Wettbewerbs
+  (`ContestFieldHost`) bekommt den Zähler, damit zählt `0609:0080` wie der Anbau; `Planting.StatusFrames` zählt in der zweiten
+  Runde die getippte Meldung von `0609:0204` (`0A69:0288` mit `TypewriterCost`, `21FD:05DB`, `0609:1F04`; der Tastenklick ist
+  die Szene, ohne Stelle in der Arbeit). Ergebnis (Szenario `roboterkauf`, Woche 2): jedes Warten der Runde ab ihrer Ladepause
+  mit Arbeit und Bildzahl des Originals. Die eigene Logik des Wettbewerbs `1F63:0B03` davor zählt noch nicht.
+- **Endprüfung und Endbilder ganz gezählt** (Spur `rechenzeit-folge` Teil 4, PR #434): `EndCheck.Decide` zählt `20B3:0005` bis
+  zur Entscheidung (mit `0825:06CB`), auch wo das Spiel weitergeht (`EndCheckStep`); `EndScreens` zählt über `IEndingHost.Cost`
+  die eigenen Befehle aller Routinen von `20B3` ab `0053` (`008E`, `015B`, `0267`, `0304`, `034F`, `03BF`, `03E5`, `0432`,
+  `047B`, `04DE`, `0525`, `05B4`, `069A` mit `random` und dem Pixellesen `23CD:06DE`, `07BA`, `0863`, `0986`, `09D4`, `0A9F`,
+  `0ADC`, `0B40`, `0B7D`/`0BF0` je Winkel, `0C05`, `0D0D`, `0D65`, `0D77`), dazu `21FD:0620`/`0634`/`060D` (eigene),
+  `0609:1F2D`, `11E7`, `13C5`, `1ED9`, `1256`, `1879`, `1FCC`, `1FE0`, `21BA`, `21AF:045E`, `21FD:026C`, `0825:07C4` (neu
+  `WealthHistoryRecord.Apply(d, cost)`) und die Bilanz `0825:000A(0)`. Neu `ObjectRoutineCost` für `21AF:022B` und `00CA`
+  (Tabellensuche des Anzeigemodus, je Modus der Zweig, `LXMUL 0000:4F4E`, `0000:5101` mit Übertrag). In der Ausgabe zählt
+  `21FD:0590` der Endszene jetzt seine eigenen Befehle (`GraphicsLayers.DrawOnShownPageSteps`). Ergebnis (Szenario
+  `h2-h6-partie`, Ende in Woche 1): jedes der 7 149 Warten ohne Ladepause mit der Arbeit des Originals; Bilder gleich bis auf 22
+  Warten, in denen ein langer Musik-Tick des Originals (Endmusik, 6 000–22 000 Befehle in der Abfrageschleife, A065) das Warten
+  über den Rücklauf schiebt (Port ein Bild weniger). Vorher war jedes Aufdecken `069A` 2,8 Mio. Befehle zu kurz (8 statt 73–133
+  Bilder).
+- **Handel gezählt, Kern** (Spur `rechenzeit-folge` Teil 5, PR #434 Fortsetzung 2): `Trade`/`TradeRules` zählen über
+  `ITradeHost.Cost` die eigenen Befehle von `0B9F` und `0C29` samt deren Zeichenroutinen (`TradeCost`), `21FD:04E5/04F9`, `LDIV`,
+  `21FD:026C/02C9` und die Toneffekte; der Wirt zählt `0E9E:037A` und `21FD:0245`; der `TradeComputer` zählt `141D:0397`, `09F3`,
+  `0E67`, `0CCA` (`0008`, `021A`, `0464` nicht: A087). Die Handelsszene zählt im Übergang `0B9F:080C` jetzt `21FD:03EB`
+  (`BlendSteps`) und `21FD:0185(1)` (`WaitRetracesSteps`). **Stand der Zeitachse** (Probe `ComputingTimeProbe`, `roboterkauf`
+  Aufruf 23, Woche 0, nicht eingecheckt): 2 184 von 4 415 Warten ohne Ladepause mit der Arbeit des Originals, Bilder bis auf 4
+  Warten gleich (Ende des Übergangs ein Bild weniger, 7 900–10 200 Befehle zu wenig). Es fehlen Befehle der Ausgabe der
+  Handelsszene: je Zeile des Übergangs 36 (ab Zeile 49 42), je Bild der Rollenwahl 332, in der Bietphase 1 157–1 178 je Bild
+  (Marker `0E01` mit `2295:0001`/`23CD`, Listen) – noch nicht zugeordnet.
+- **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen
+  (Wettbewerb `1F63:0B03`, die Ausgabe der Handelsszene u. a.), im Roboterkampf die Routinen eines Durchlaufs (`150F:06E4`, `00F1`, `23BA`,
+  `1E7E:0BCA`, `0362`) und das Ende; dort ist der Port
   schneller, nie langsamer, wo sie einen Schritt über die Bildgrenze treibt (Stand und Messwerte: `DOSBOX-VERGLEICH.md` §7.5,
   §7.7).
 
@@ -204,13 +258,25 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   (gleiche Bildzahl). Gegenprobe: ohne die Zählung des Kerns weichen über 100 Warten ab.
 - `ComputingTimeDifferentialTests.Robot_phase_takes_frames_within_the_span_of_the_original_over_the_timer_phase` (PR #432
   Fortsetzung 2, A066): Bilder des Ladens (Wochen 0–3) und der Aufstellung (Wochen 1–9) je Woche innerhalb der Spanne des
-  Originals über 16 Interruptphasen ±1 (oben); ersetzt die feste Toleranz `ShopShort`/`ShopSlack` von `Robot_purchase_counts…`.
+  Originals über 16 Interruptphasen ±1 (oben), seit der Nutzerentscheidung vom 12.12.2026 (PR #434) ±2 (`PhaseSpanTolerance`);
+  ersetzt die feste Toleranz `ShopShort`/`ShopSlack` von `Robot_purchase_counts…`.
+- `tests/Traders.Tests/Timing/TradeCostTests.cs` (Spur `rechenzeit-folge` Teil 5): der ganze Handel `0B9F:0002` der Wochen 0–3
+  einer echten Partie (je 0, 2 und 4 Menschen, geskriptete Aktionen) im RefEmu mit `TradeFlowHarness` im Kostenmodus (Ausgabe,
+  Steuerung, Pause, Computer `141D` als `retf`; die Zeichenroutinen von `0C29` und `0B9F:080C` laufen): zwischen je zwei
+  aufgezeichneten Aufrufen gleich viele Befehle wie der Port (195 351 Strecken). `TradeAiCostTests`: `141D:0397`, `09F3` (mit
+  `0A1D`, `0BFD`, `0ED7`, `random`), `0E67` (mit `0F01`, `0ED7`) und `0CCA` (mit `0E09`) für je 2 000 Zufallszustände, dazu
+  Aktion, Datensegment und Zufallszustand. Gegenproben (lokal): Farbschleife von `0C29:04BD` 2 Befehle mehr je Farbe → 24
+  Strecken rot; `141D:0B19` 4 statt 5 Befehle → 11 Fälle rot (beide Fehler zuerst so geschrieben, vom Test gefunden).
 - `tests/Traders.Tests/Timing/WaitLoopCostTests.cs` (A080): `1F63:113E` für 3 000 Zustände (Zähler, Startwert), `0825:0686` je
   Spieler; Listenroutinen und Seitenwechsel als `retf`, deren eine Anweisung abgezogen. Gegenprobe (lokal): `1F63:104B` ein
   Befehl zu wenig → rot.
-- `ComputingTimeDifferentialTests.Report_wait_loop_takes_the_frames…` (A080): Wochenbilanz (Aufruf 3, Szenario `wochen`,
-  Wochen 0–2) ab dem Warten nach dem Eintritt in `21FD:0004` jedes Warten mit der Bildzahl des Originals (je 352 Warten); davor
-  (Rangliste, Bildaufbau, Wischblende) ist die Logik der Bilanz noch nicht gezählt (A063, Warten 2/3/10/11 weichen ab).
+- `ComputingTimeDifferentialTests.Report_wait_loop_takes_the_frames…` (A080, seit `rechenzeit-folge` Teil 1 die ganze Bilanz):
+  Wochenbilanz (Aufruf 3, Szenario `wochen`, Wochen 0–2) jedes Warten ab der Ladepause mit der Bildzahl und der Arbeit des
+  Originals (je 352 Warten; vorher erst ab der Warteschleife, Warten 2/3/10/11 wichen ab). `tests/Traders.Tests/Timing/ReportCostTests.cs`:
+  `0825:0072`, `0178`, `02D7`, `0364`, `047D`, `0560` für 600 Zufallszustände (Rang, Vermögen, Woche −1…299, Verlauf, Maßstab
+  negativ bis 32 000, Ziel, Vermögensquellen), `000A` (Argument 0 und 1) und `09C9` (Karten 1, 0, 2), Ausgaberoutinen als `retf`.
+  `ComputingTimeTests` (Review-P3-1 zu #432): ein Interrupt über den Rücklaufbeginn verschiebt das Ende des Wartens und damit
+  die folgende Arbeit (`_exitDelay`); ohne die Nachbildung rot.
   `Fat_Mike_takes_the_frames…` (Anzeiger in den Angeboten) bleibt mit gezählter Warteschleife grün. Gegenprobe (Fortsetzung 3):
   ohne Zählung der Warteschleife (Zähler `null` in `ReportStep`) blieben die Bilder gleich; der Test vergleicht darum jetzt auch
   die Arbeit je Warten (bis 16 Befehle Verschiebung zwischen Nachbarwarten, Summe ebenso) – ohne Zählung rot (306 Warten, z. B.
@@ -234,6 +300,27 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
 - `tests/Traders.Tests/Field/PlantingDifferentialTests.cs` (`*_costs_*`): `0609:047B` (mit allen Unterroutinen außer
   `135D:000E`), `064D` (Behandler als Stummel), `1FE0` je 1 500–3 000 Zufallszustände, Ausgaberoutinen als `retf` (je eine
   Anweisung abgezogen), `21A7:0054` als Stummel (`SoundCost.Effect` abgezogen).
+- `ComputingTimeDifferentialTests.Harvest_counts_the_work_of_the_original` (`rechenzeit-folge` Teil 2): Ernte (Aufruf 16),
+  Szenario `roboterkauf`, Wochen 0–3, jedes Warten ohne Ladepause mit Arbeit und Bildzahl des Originals.
+  `tests/Traders.Tests/Timing/HarvestCostTests.cs`: `22A3:04F7`, `062E`, `04B1` je 3 000 Zufallszustände und `0A69:0288` (300,
+  Zeilenzahl −1…3, Wartezeit −1…6, Nullzeiger) mit dem Harness von `HarvestDifferentialTests` (Ausgaben als `retf`).
+- `ComputingTimeDifferentialTests.Catastrophes_count_the_work_of_the_original` (`rechenzeit-folge` Teil 3): Aufruf 4, Szenario
+  `roboterwochen`, Wochen 0–12 (zwei Katastrophen), jedes Warten ohne Ladepause mit Arbeit und Bildzahl des Originals.
+  `tests/Traders.Tests/Timing/CatastropheCostTests.cs`: `111D:07E2` für alle Spalten an/aus, `0E31:0361` (Zufallsland, 300
+  Zustände), die Arten `0264`, `03B7`, `0519` je 24 Zustände (Felder, Ränge, Zufall wie `CatastropheDifferentialTests`;
+  Ausgaben und die vom Port selbst gezählten Aufrufe als `retf`, deren Zählung auf der Port-Seite abgezogen).
+- `ComputingTimeDifferentialTests.Second_field_round_counts_the_work_of_the_original` (A083): Wettbewerb Woche 2 (`roboterkauf`),
+  jedes Warten der zweiten Feldrunde ab ihrer Ladepause mit Arbeit und Bildzahl des Originals.
+- `tests/Traders.Tests/Timing/EndScreensCostTests.cs` (Teil 4): das ganze `20B3:0005` im RefEmu wie
+  `EndScreensDifferentialTests` (Ausgaben, Seiten, Ton, Bilanz und Taste als `retf`; die vom Kern gezählten Zeichenroutinen
+  `0609:1ED9/1256/1879`, `21FD:060D/026C/02C9` und `21AF:022B/00CA` laufen im Original), Port mit `LogicCost`: zwischen je zwei
+  aufgezeichneten Aufrufen gleich viele Befehle (Stummel und die Toneffekte des Ports abgezogen, das Pixellesen mit
+  `Catastrophes.PixelReadCost`). Zustände: echte Partie Woche 0 und 3 (F10), gesetzte (Gleichstand, alle gleich, Modus 2,
+  Zähler der Rangfolge an den Grenzen, Wochen 0–120 für `0825:07C4`). Gegenprobe (lokal): `0986` 8 statt 7, `21AF:00CA` 37
+  statt 36 → 2 269 Strecken abweichend.
+- `ComputingTimeDifferentialTests.End_screens_count_the_work_of_the_original` (Teil 4): `h2-h6-partie`, die Endbilder ab
+  `20B3:008E` bis zum Ende der Bilanz, jedes Warten ohne Ladepause mit der Arbeit des Originals und seiner Bildzahl (Ausnahme
+  oben: langer Musik-Tick, ein Bild weniger).
 - `ComputingTimeDifferentialTests.Planting_counts_the_work_of_the_original`: Anbau (Aufruf 8), Szenario `roboterkauf`, Wochen
   0–3: jedes Warten ohne Ladepause mit der Arbeit des Originals (ohne Interrupts) und seiner Bildzahl (seit PR #432
   Fortsetzung 1). Gegenprobe (lokal, Teil 2): je eine Zahl in `037A`, `1FE0` und `064D` (ein Lauf) bzw. in `0B8E`, `10A7` und

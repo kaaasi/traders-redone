@@ -104,6 +104,10 @@ Nur Zufall: `0397` zweimal `random(3)` (erst „→ 3“, dann „→ 2“), nur
 
 `src/Traders.Core/Ai/TradeAi.cs` (alle 17 Routinen, `[ORIGINAL]` je Routine), `TradeAiLayout.cs`.
 
+**Rechenzeit** (#429, Spur `rechenzeit-folge` Teil 5): `0397`, `09F3` (mit `0A1D`, `0BFD`, `0ED7`, `random`), `0E67` (mit
+`0F01`, `0ED7`) und `0CCA` (mit `0E09`) zählen ihre Befehle über den Zähler des `TradeComputer` (`TradeAiCostTests`); `0008`,
+`021A` und `0464` noch nicht (`[APPROX]` A087).
+
 ## Prüfung
 
 `tests/Traders.Tests/Ai/TradeAiDifferentialTests.cs` mit `TradeAiHarness` (Aufruf über `LoadOnly`/`Call`, Stapelwort von

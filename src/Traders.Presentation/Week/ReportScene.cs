@@ -83,9 +83,7 @@ public sealed class ReportScene
                 break;
             case WeekEventKind.DrawOnShownPage:
                 Announce(e);
-                DrawOnShownPage();
-                _gfx.ClearList(); // 0825:09C9 empties the list after 21FD:0590
-                _wipe = 0;
+                Present(DrawOnShownPage());
                 break;
             case WeekEventKind.PaletteStep:
                 WipeStep(e);
@@ -151,19 +149,15 @@ public sealed class ReportScene
     // ------------------------------------------------------------------ pages and the opening wipe
 
     /// <summary>
-    /// [ORIGINAL] 21FD:0590: draw on the page shown – DS:082E = DS:0830, DS:4516 = its page number, 0B67:0238(that page,
-    /// page of DS:0830) with its show-page retrace, then the retrace of 0B67:028F.
+    /// [ORIGINAL] 21FD:0590 as frame steps (<see cref="GraphicsLayers.DrawOnShownPageSteps"/>): draw on the page shown, its two
+    /// retrace waits each ending a frame (#429: the work between them is the original's second wait); then 0825:09C9 empties
+    /// the list.
     /// </summary>
-    private void DrawOnShownPage()
+    private IEnumerable<int> DrawOnShownPage()
     {
-        var ds = _gfx.Ds;
-        ds[GraphicsLayers.DrawPageIndex] = ds[GraphicsLayers.ShownPageIndex];
-        ds[GraphicsLayers.DrawPageIndex + 1] = ds[GraphicsLayers.ShownPageIndex + 1];
-        int at = GraphicsLayers.PageNumbers + (DrawPage << 2);
-        for (int i = 0; i < 4; i++) ds[GraphicsLayers.CurrentDrawPage + i] = ds[at + i];
-        uint page = (uint)(ds[at] | ds[at + 1] << 8 | ds[at + 2] << 16 | ds[at + 3] << 24);
-        _gfx.SelectPages(page, page);
-        _gfx.WaitForRetrace();
+        foreach (int s in _gfx.DrawOnShownPageSteps()) yield return s;
+        _gfx.ClearList(); // 0825:09C9 empties the list after 21FD:0590
+        _wipe = 0;
     }
 
     private const int WipeEnd = 0x13F;
@@ -190,13 +184,20 @@ public sealed class ReportScene
 
     /// <summary>
     /// [ORIGINAL] 21FD:03EB (VGA path 2295:00C5: retrace wait, then the DAC) and the rest of the column pair
-    /// <paramref name="si"/> after it, as frame steps: the frame ends at the retrace; the next one writes the DAC and executes
+    /// <paramref name="si"/> after it, as frame steps: the working palette in the frame of the step, which ends at the retrace
+    /// (#429: before, the palette's work fell into the next frame, one wait late); the next one writes the DAC and executes
     /// the pair.
     /// </summary>
     private IEnumerable<int> PaletteStepFrames(WeekEvent e, int si)
     {
-        yield return 0;
-        _gfx.Blend((ushort)e.A, (ushort)e.B); // working palette, retrace (counted), DAC
+        bool waited = false;
+        foreach (int s in _gfx.BlendSteps((ushort)e.A, (ushort)e.B))
+        {
+            waited = true;
+            yield return s;
+        }
+        // other cards: 03EB does not wait; the pair still runs in the frame after the core's retrace, as before
+        if (!waited) yield return 0;
         FlushPair(si);
     }
 

@@ -68,5 +68,7 @@ public sealed class CatastropheStep(
         public IEnumerable<FieldWait> PauseCheck(Dgroup d) => host.PauseCheck(d);
 
         public IEnumerable<FieldWait> WaitLoop(Dgroup d, OriginalRandom random, short mode) => host.WaitLoop(d, random, mode);
+
+        public Phases.LogicCost? Cost => host.Cost;
     }
 }

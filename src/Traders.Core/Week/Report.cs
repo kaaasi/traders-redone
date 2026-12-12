@@ -58,6 +58,16 @@ public sealed class Report
     /// <summary>The wait loop of the report (runs only with arg = 1); its events are merged into <see cref="Events"/>.</summary>
     public WaitLoop WaitLoop { get; }
 
+    /// <summary>
+    /// Computing time (#429): the own instructions of the report and its drawing routines (<see cref="ReportCost"/>) and of
+    /// the wait loop are charged here; null: not counted.
+    /// </summary>
+    public LogicCost? Cost
+    {
+        get => WaitLoop.Cost;
+        set => WaitLoop.Cost = value;
+    }
+
     private long _frame;
 
     /// <summary>Frame stamped on new events (set by the driver).</summary>
@@ -100,22 +110,31 @@ public sealed class Report
     /// <summary>[ORIGINAL] 0825:000A – the whole report up to its return.</summary>
     public IEnumerable<MenuWait> Run()
     {
-        Ranking.Apply(_d); // 0825:06CB
+        var c = Cost;
+        c?.Charge(ReportCost.Entry(_arg));
+        Ranking.Apply(_d, c); // 0825:06CB
         Emit(WeekEventKind.LoadPicture, _d.U16(ReportLayout.Picture));
         if (_arg == 1)
             foreach (var w in Opening()) yield return w;
+        c?.Charge(ReportCost.Body);
+        if (c is not null) c.Charge(ReportCost.Frame(_d));
         DrawLoop(0x0072);
+        if (c is not null) c.Charge(ReportCost.Table(_d));
         Columns();
+        if (c is not null) c.Charge(ReportCost.Scale(_d));
         Scale(_d);
+        if (c is not null) c.Charge(ReportCost.Scale0364(_d) + ReportCost.Weeks(_d) + ReportCost.Graph(_d));
         Emit(WeekEventKind.Draw, 0x0364);
         Emit(WeekEventKind.Draw, 0x047D);
         Emit(WeekEventKind.Draw, 0x0560);
         // 0825:0560 runs its player loop only from week index 0 on (di = 0 > DS:4B9A ends it at once).
         if (_d.S16(DgroupLayout.Week) >= 0) _d.Set(DgroupLayout.ActivePlayer, (sbyte)DgroupLayout.PlayerCount);
         Emit(WeekEventKind.CopyPage);
+        c?.Charge(Field.Planting.PaletteCopyCost); // 21FD:026C
         Emit(WeekEventKind.LoadPalette, ReportLayout.Palette);
         Emit(WeekEventKind.FadeIn);
         for (int i = 0; i < SlowFadeInRetraces; i++) yield return MenuWait.Retrace;
+        c?.Charge(ReportCost.BeforeWaitLoop(_arg));
         if (_arg != 1) yield break;
         foreach (var w in WaitLoop.Run()) // 21FD:0004(2)
         {
@@ -123,6 +142,7 @@ public sealed class Report
             yield return w;
         }
         Merge();
+        c?.Charge(ReportCost.AfterWaitLoop);
     }
 
     /// <summary>
@@ -131,18 +151,29 @@ public sealed class Report
     /// </summary>
     private IEnumerable<MenuWait> Opening()
     {
+        var c = Cost;
+        bool vga = _d.S16(ProgramInitialisation.GraphicsCard) == 1;
+        c?.Charge(ReportCost.WipeEntry);
         Emit(WeekEventKind.DrawOnShownPage);
         for (int i = 0; i < DrawOnShownPageRetraces; i++) yield return MenuWait.Retrace;
-        // The list calls of the wipe itself (0A96:001B, 0433, 06A8) are the scene's drawing of 09C9.
+        c?.Charge(ReportCost.WipeLoopEntry);
+        // The list calls of the wipe itself (0A96:001B, 0433, 06A8) are the scene's drawing of 09C9; its own instructions
+        // are charged per pass here, up to the palette step in the frame of its retrace wait and the rest after it.
         int stage = 0;
         for (short si = 0; si <= 0x13F; si++)
         {
-            if (si < 0xC0 || si % 16 != 0) continue;
-            Emit(WeekEventKind.PaletteStep, 0, ++stage);
-            for (int i = 0; i < PaletteStepRetraces; i++) yield return MenuWait.Retrace;
+            c?.Charge(ReportCost.WipeBeforeStep(si));
+            if (ReportCost.WipeStep(si))
+            {
+                Emit(WeekEventKind.PaletteStep, 0, ++stage);
+                for (int i = 0; i < PaletteStepRetraces; i++) yield return MenuWait.Retrace;
+            }
+            c?.Charge(ReportCost.WipeAfterStep(si, vga));
         }
+        c?.Charge(ReportCost.WipeEnd);
         Emit(WeekEventKind.BlendColor, 0);
         foreach (var w in Flip()) yield return w;
+        c?.Charge(ReportCost.WipeExit);
         Emit(WeekEventKind.InvalidateObjects);
     }
 
@@ -227,8 +258,7 @@ public sealed class ReportStep(IControlDevices? devices = null, int arg = 1, Pha
 
     public StepOutcome Begin(StepContext context)
     {
-        Report = new Report(context.State, context.Random, devices ?? KeyboardOnlyDevices.Instance, arg);
-        Report.WaitLoop.Cost = cost;
+        Report = new Report(context.State, context.Random, devices ?? KeyboardOnlyDevices.Instance, arg) { Cost = cost };
         _run = Report.Run().GetEnumerator();
         return Tick(context);
     }

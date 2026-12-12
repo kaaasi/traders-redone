@@ -24,7 +24,7 @@ public class TradeFlowDifferentialTests
     /// happen. Every tenth action is idle or the opposite, now and then fire; <paramref name="salt"/> varies the run. Without
     /// <paramref name="sellers"/> everybody stays a buyer (no bidding).
     /// </summary>
-    private static Func<int, Func<int, byte>, sbyte[]> Script(int salt, bool sellers = true) => (n, read) =>
+    internal static Func<int, Func<int, byte>, sbyte[]> Script(int salt, bool sellers = true) => (n, read) =>
         [.. Enumerable.Range(0, 4).Select(p =>
         {
             if (!sellers) return (sbyte)3;

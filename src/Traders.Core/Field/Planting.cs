@@ -250,35 +250,54 @@ public static class Planting
     // [ORIGINAL] 0609:0204 – frames only; the drawing, the key click 21A7:0054(1, 16h) and the fonts are the scene's
     public static IEnumerable<FieldWait> StatusFrames(Dgroup d, IFieldOutput output) => StatusFrames(d, output, null);
 
-    /// <summary>The same, charging the own instructions of the original in the first round to <paramref name="c"/> (#429).</summary>
+    /// <summary>The same, charging the own instructions of the original to <paramref name="c"/> (#429).</summary>
     // [ORIGINAL] 0609:0204 instruction count in the first round: 4 to the round test, 76 to the call of 21FD:060D (with the
-    // calls of 0A96:001B, 0A69:004D twice and 0A69:011B twice), 2 for the return; 21FD:060D 5 before its flip and 3 after it
-    // [APPROX] The second round's notice (0A69:0288, typed with a flip per character) is not counted (A063).
+    // calls of 0A96:001B, 0A69:004D twice and 0A69:011B twice), 2 for the return; 21FD:060D 5 before its flip and 3 after it.
+    // In the second round (rechenzeit-folge, A083): 4 to the round test, mov, push, call 21FD:05DB (3, its own 21), pop (1),
+    // 16 with the call of 0A69:0288 (TypewriterCost; the key click 21A7:0054 is the scene's, counted here without a point),
+    // add, xor, push, call 05DB (4), pop (1), xor, mov, push, push, call 21FD:0185 (5), pop, pop, call 0A96:001B (3), 8 + 1
+    // with the call of 0609:1F04 (18), add, call 21FD:060D (2), jmp, pop bp, retf (3)
     public static IEnumerable<FieldWait> StatusFrames(Dgroup d, IFieldOutput output, LogicCost? c)
     {
         Emit(output, FieldEventKind.DrawStatus);
         if (d.U8(NoTime) == 0) c?.Charge(4 + 76 + 5);
         if (d.U8(NoTime) == 1)
         {
+            c?.Charge(4 + 3 + Week.ReportCost.FontCost + 1 + 16 + TypewriterCost.Entry);
             for (short i = 0; i < 2; i++)
             {
+                c?.Charge(TypewriterCost.Line);
                 int at = At(SecondRoundLines + (i << 2));
                 ushort offset = d.U16(at), segment = d.U16(At(at + 2));
-                if (offset == 0 && segment == 0) continue;
+                if (offset == 0 && segment == 0)
+                {
+                    c?.Charge(TypewriterCost.NullLine);
+                    continue;
+                }
+                c?.Charge(TypewriterCost.LineStart(segment));
                 var texts = output as IFieldTexts
                     ?? throw new InvalidOperationException("0609:0204 in the second round needs the texts (IFieldTexts).");
-                int length = texts.FarString(offset, segment).Length;
-                for (int k = 0; k < length; k++)
+                byte[] text = texts.FarString(offset, segment);
+                for (int k = 0; k < text.Length; k++)
                 {
+                    c?.Charge(TypewriterCost.BeforeFlip(segment));
                     foreach (var w in Flip(d)) yield return w;
+                    c?.Charge(TypewriterCost.AfterFlip);
+                    if (text[k] != (byte)' ' && c is not null)
+                        c.Charge(TypewriterCost.ClickBefore + Traders.Core.Sound.SoundCost.Effect(d) + TypewriterCost.ClickAfter);
+                    c?.Charge(TypewriterCost.PauseCall + PauseCheckCost + TypewriterCost.DelayCall);
                     foreach (var w in Pause(d)) yield return w;
                     foreach (var w in Retraces(5, 0)) yield return w;
+                    c?.Charge(TypewriterCost.AfterDelay);
                 }
+                c?.Charge(TypewriterCost.LineEnd(segment));
             }
+            c?.Charge(TypewriterCost.Exit + 4 + Week.ReportCost.FontCost + 1 + 5);
             foreach (var w in Retraces(50, 0)) yield return w;
+            c?.Charge(3 + 9 + Harvest.Harvest.BorderTileCost + 2 + 5);
         }
         foreach (var w in Flip(d)) yield return w;
-        if (d.U8(NoTime) == 0) c?.Charge(3 + 2);
+        c?.Charge(3 + (d.U8(NoTime) == 0 ? 2 : 3));
     }
 
     /// <summary>DS:37E0 – far pointers to the two lines of the second round's notice (text table DS:37CC, entries 5 and 6).</summary>

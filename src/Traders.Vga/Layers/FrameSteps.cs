@@ -17,7 +17,7 @@ public sealed partial class GraphicsLayers
     }
 
     /// <summary>[ORIGINAL] 21FD:03EB(rgb12, steps) as steps: working palette, then on VGA 2295:00C5 (retrace wait, DAC).</summary>
-    private IEnumerable<int> BlendSteps(ushort rgb12, ushort steps)
+    public IEnumerable<int> BlendSteps(ushort rgb12, ushort steps)
     {
         BlendWorkPalette(rgb12, steps);
         if (!IsVga) yield break;
@@ -151,6 +151,46 @@ public sealed partial class GraphicsLayers
                 Driver.Charge(i < 3 ? 10 : 12);
             }
             Driver.Charge(2);
+        }
+        Driver.Charge(2);
+    }
+
+    /// <summary>
+    /// [ORIGINAL] 21FD:0590 as steps: draw on the page shown – DS:082E = DS:0830, DS:4516 = its page number, 0B67:0238(that
+    /// page, page of DS:0830) with its show-page retrace, then 0B67:028F with its retrace.
+    /// </summary>
+    public IEnumerable<int> DrawOnShownPageSteps()
+    {
+        // [ORIGINAL] 21FD:0590 instruction count: 21 up to the call of 0B67:0238, add sp and the call of 028F (2), pop bp,
+        // retf (2); 0B67:028F 3 before its retrace wait, 2 after it
+        Driver.Charge(21);
+        Set16(DrawPageIndex, U16(ShownPageIndex));
+        int at = PageNumbers + (U16(DrawPageIndex) << 2);
+        uint page = U32(at);
+        Set16(CurrentDrawPage, (ushort)page);
+        Set16(CurrentDrawPage + 2, (ushort)(page >> 16));
+        foreach (int s in SelectPagesSteps(page, page)) yield return s;
+        Driver.Charge(2 + 3);
+        foreach (int s in RetraceStep()) yield return s;
+        Driver.Charge(2 + 2);
+    }
+
+    /// <summary>[ORIGINAL] 0B67:0238 as steps (see <see cref="SelectPages"/>).</summary>
+    private IEnumerable<int> SelectPagesSteps(uint draw, uint show)
+    {
+        Driver.Charge(2 + SelectTest(show, 1));
+        if (show == 1)
+            foreach (int s in ShowPageSteps(Page0, 0)) yield return s;
+        Driver.Charge(SelectTest(show, 2));
+        if (show == 2)
+            foreach (int s in ShowPageSteps(Page1, 1)) yield return s;
+        Driver.Charge(draw >> 16 != 0 || draw == 1 ? 4 : 8);
+        if (draw is 1 or 2)
+        {
+            bool same = draw == show;
+            Driver.Charge(4 + (draw >> 16 == show >> 16 ? 2 : 0) + 2);
+            if (same) DrawOnShownPage(); else DrawOnHiddenPage();
+            if (same) Driver.Charge(1);
         }
         Driver.Charge(2);
     }

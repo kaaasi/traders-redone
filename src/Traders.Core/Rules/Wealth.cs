@@ -24,19 +24,34 @@ public static class Wealth
     }
 
     /// <summary>Instructions of 0825:0813 for the player in DS:37AA (computing time, #429).</summary>
-    // [ORIGINAL] 0825:0813 instruction count: 44 with the four calls; 086F 15; 088D 7 + 4 * 20 + 5 * 2 + 6; 08EB without gem
-    // trading 9, else 4 + 52 + 2 with LXMUL 0000:4F4E three times and LDIV 0000:4F89 twice; 096D 25, with oil 9 more, 6
-    public static long TotalCost(Dgroup d)
+    // [ORIGINAL] 0825:0813 instruction count: 44 with the four calls (086F, 088D, 08EB, 096D)
+    public static long TotalCost(Dgroup d) => 44 + LandCost + WaresCost + GemsCost(d) + OtherCost(d);
+
+    /// <summary>Instructions of 0825:086F (no branch).</summary>
+    // [ORIGINAL] 0825:086F instruction count: 15
+    public const long LandCost = 15;
+
+    /// <summary>Instructions of 0825:088D (four wares, no branch).</summary>
+    // [ORIGINAL] 0825:088D instruction count: 7 + 4 * 20 + 5 * 2 + 6
+    public const long WaresCost = 7 + 4 * 20 + 5 * 2 + 6;
+
+    /// <summary>Instructions of 0825:08EB for the player in DS:37AA.</summary>
+    // [ORIGINAL] 0825:08EB instruction count: without gem trading 9, else 4 + 52 + 2 with LXMUL 0000:4F4E three times and LDIV
+    // 0000:4F89 twice
+    public static long GemsCost(Dgroup d)
     {
-        long n = 44 + 15 + (7 + 4 * 20 + 5 * 2 + 6) + 25 + (d.U8(L.OilConsumption) == 1 ? 9 : 0) + 6;
-        if (d.U8(L.GemTrading) == 0) return n + 9;
+        if (d.U8(L.GemTrading) == 0) return 9;
         int p = Player(d), unit = d.S32(L.BaseUnit), factor = d.S32(L.GemPriceFactor);
         int stone = LongMath.Div(LongMath.Mul(unit, factor), 100);
         int credit = d.S16(L.GemCredit + 2 * p);
-        return n + 4 + 52 + 2 + LongMath.MulCost(factor, unit) + LongMath.DivCost(LongMath.Mul(unit, factor), 100)
+        return 4 + 52 + 2 + LongMath.MulCost(factor, unit) + LongMath.DivCost(LongMath.Mul(unit, factor), 100)
                + LongMath.MulCost(d.S8(L.Gems + p), stone) + LongMath.MulCost(unit, credit)
                + LongMath.DivCost(LongMath.Mul(unit, credit), 100);
     }
+
+    /// <summary>Instructions of 0825:096D.</summary>
+    // [ORIGINAL] 0825:096D instruction count: 25, with oil consumption 1 9 more, 6
+    public static long OtherCost(Dgroup d) => 25 + (d.U8(L.OilConsumption) == 1 ? 9 : 0) + 6;
 
     /// <summary>Land: fields owned * land price (low word) / 3.</summary>
     // [ORIGINAL] 0825:086F
@@ -148,14 +163,25 @@ public static class Ranking
 public static class WealthHistoryRecord
 {
     // [ORIGINAL] 0825:07C4
-    public static void Apply(Dgroup d)
+    public static void Apply(Dgroup d) => Apply(d, null);
+
+    /// <summary>The same, charging the instructions of the original to <paramref name="c"/> (computing time, #429).</summary>
+    // [ORIGINAL] 0825:07C4 instruction count: 5, per reduction of the slot 3 and per test 2; 2 + 2 to the player loop, per player
+    // 1 + 0813 + 16 and the loop test 2; 3 for the return
+    public static void Apply(Dgroup d, LogicCost? c)
     {
         // Slot = week reduced by 40 while above 39 (a negative week stays negative, 16-bit offsets).
         short slot = d.S16(L.Week);
-        while (slot > 39) slot = Int16Math.S(slot - 40);
+        c?.Charge(5 + 2 + 2 + 2 + 3);
+        while (slot > 39)
+        {
+            slot = Int16Math.S(slot - 40);
+            c?.Charge(3 + 2);
+        }
         for (sbyte p = 0; p < L.PlayerCount; p++)
         {
             d.Set(L.ActivePlayer, p);
+            if (c is not null) c.Charge(1 + Wealth.TotalCost(d) + 16 + 2);
             int wealth = Wealth.Total(d);
             ushort offset = Int16Math.U(L.WealthHistory + Int16Math.S(p * 0xA0) + Int16Math.S(slot << 2));
             // [APPROX] offsets behind the data segment image (from week -4168, #74 R3R-2) throw instead of writing

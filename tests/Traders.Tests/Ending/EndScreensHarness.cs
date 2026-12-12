@@ -78,8 +78,37 @@ internal sealed class EndScreensHarness
         (0x0609, 0x13C5, 4, nameof(FieldEventKind.DrawBorder)),
     ];
 
+    /// <summary>
+    /// The game's drawing routines whose own instructions the port's core counts (#429): with <c>costs</c> they run in the
+    /// original instead of being stubbed, recorded at their entry; the list entries they call are muted up to the return site
+    /// in 20B3 (as the border's drawing calls).
+    /// </summary>
+    private static readonly (ushort Seg, ushort Off, int Args, string Name, ushort[] Returns)[] CountedDrawing =
+    [
+        (0x0609, 0x1ED9, 0, nameof(FieldEventKind.DrawBackground), [0x0168]),
+        (0x0609, 0x1256, 4, nameof(FieldEventKind.DrawFrame), [0x017B]),
+        (0x0609, 0x1879, 3, nameof(EndingEventKind.Emblem), [0x028F, 0x0337]),
+        // its own instructions (5 + 3) are the core's, the list and the flip it calls the output's
+        (0x21FD, 0x060D, 0, nameof(FieldEventKind.ListOnBothPages), [0x0302, 0x057B, 0x08B2]),
+        // without calls of the output: nothing to mute
+        (0x21FD, 0x026C, 1, nameof(FieldEventKind.BasePalette), []),
+        (0x21FD, 0x02C9, 2, nameof(FieldEventKind.PaletteColour), []),
+        (0x21AF, 0x022B, 5, nameof(FieldEventKind.ObjectBuffers), []),
+        (0x21AF, 0x00CA, 6, nameof(FieldEventKind.ObjectImage), []),
+    ];
+
     public OriginalProgram Program { get; }
     public List<string> Calls { get; } = [];
+
+    /// <summary>
+    /// With <c>costs</c>: per recorded call the original's instructions before it (interrupts excluded) and the stubs executed
+    /// before it (each one far return the port does not count); <see cref="EntryStamp"/> at 20B3:0005.
+    /// </summary>
+    public List<long> Stamps { get; } = [];
+
+    public List<long> StubsBefore { get; } = [];
+    public long EntryStamp { get; private set; } = -1;
+    private long _stubs;
     public List<short> RandomArgs { get; } = [];
 
     /// <summary>Value of pixel read n (shared with the port's recorder).</summary>
@@ -92,17 +121,32 @@ internal sealed class EndScreensHarness
 
     private bool _muted;
 
-    public EndScreensHarness(OriginalProgram program, Func<int, byte> pixels)
+    public EndScreensHarness(OriginalProgram program, Func<int, byte> pixels, bool costs = false)
     {
         Program = program;
         Pixels = pixels;
         var m = Program.Machine;
+        long Now() => m.Cpu.InstructionCount - m.InterruptInstructions;
+        void Stamp()
+        {
+            if (!costs) return;
+            Stamps.Add(Now());
+            StubsBefore.Add(_stubs);
+        }
+        if (costs) m.AddCodeHook(Program.Segment(Seg), Entry, _ => EntryStamp = Now());
         foreach (var (seg, off, args, name) in Stubs)
         {
+            if (costs && CountedDrawing.Any(c => c.Seg == seg && c.Off == off)) continue;
             ushort s = Program.Segment(seg);
             m.AddCodeHook(s, off, _ =>
             {
-                if (_muted) return;
+                if (_muted)
+                {
+                    _stubs++;
+                    return;
+                }
+                Stamp();
+                _stubs++;
                 if (name == nameof(EndingEventKind.ReadPixel))
                 {
                     byte v = Pixels(PixelReads++);
@@ -119,8 +163,20 @@ internal sealed class EndScreensHarness
             m.AddCodeHook(Program.Segment(seg), off, _ =>
             {
                 if (_muted) return;
+                Stamp();
                 Calls.Add($"{name}({string.Join(", ", Enumerable.Range(0, args).Select(i => (short)Program.StackArgument(i)))})");
             });
+        if (costs)
+            foreach (var (seg, off, args, name, returns) in CountedDrawing)
+            {
+                m.AddCodeHook(Program.Segment(seg), off, _ =>
+                {
+                    Stamp();
+                    Calls.Add(Record(name, args));
+                    if (returns.Length > 0) _muted = true;
+                });
+                foreach (ushort r in returns) m.AddCodeHook(Program.Segment(Seg), r, _ => _muted = false);
+            }
         // the drawing calls of the border 13C5 are not recorded (the scene draws it from DrawBorder)
         m.AddCodeHook(Program.Segment(0x0609), 0x13C8, _ => _muted = true);
         m.AddCodeHook(Program.Segment(0x0609), 0x153A, _ => _muted = false);
@@ -154,22 +210,60 @@ internal sealed class EndScreensRecorder(Func<int, byte> pixels) : IEndingHost
     public List<string> Calls { get; } = [];
     public int PixelReads { get; private set; }
 
+    /// <summary>
+    /// With <see cref="CountCosts"/>: the computing time the port charges (#429), per recorded call the instructions charged
+    /// before it and the sound effect calls 21A7:0054 among them (the harness stubs them).
+    /// </summary>
+    public Traders.Core.Phases.LogicCost? Cost { get; private set; }
+
+    public List<long> Stamps { get; } = [];
+    public List<long> SoundBefore { get; } = [];
+    private long _sound, _last;
+
+    /// <summary>Instructions the port charges per pixel read beside the harness's stubbed 23CD:06DE (subtracted like sound).</summary>
+    public long PixelReadCost { get; init; }
+
+    public void CountCosts()
+    {
+        Cost = new Traders.Core.Phases.LogicCost
+        {
+            Charged = n => _last = n,
+        };
+        Cost.SoundIssued = () => _sound += _last;
+    }
+
+    private void Stamp()
+    {
+        if (Cost is null) return;
+        Stamps.Add(Cost.Instructions);
+        SoundBefore.Add(_sound);
+    }
+
     public void ComputerTurn(Dgroup d, short x, short y) =>
         throw new InvalidOperationException("The end screens have no computer turn.");
 
-    public void Emit(FieldEvent e) =>
+    public void Emit(FieldEvent e)
+    {
+        Stamp();
         Calls.Add((e.Kind == FieldEventKind.DrawBorder ? e with { Args = e.Args[..4] } : e).ToString());
+    }
 
     public void Emit(EndingEvent e)
     {
+        Stamp();
         Calls.Add(e.ToString());
         if (e.Kind == EndingEventKind.WaitKey) (State ?? throw new InvalidOperationException("State not set.")).Set(EndScreens.MakeCount, (byte)1);
     }
 
-    public byte ReadPixel(RulePage page, short x, short y) => pixels(PixelReads++);
+    public byte ReadPixel(RulePage page, short x, short y)
+    {
+        _sound += PixelReadCost;
+        return pixels(PixelReads++);
+    }
 
     public IEnumerable<FieldWait> Report(Dgroup d, OriginalRandom random)
     {
+        Stamp();
         Calls.Add("Report(0)");
         return [];
     }

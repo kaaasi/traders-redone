@@ -91,4 +91,7 @@ public interface IEndingHost : IFieldOutput
     /// frame; a test host may record the call instead.
     /// </summary>
     IEnumerable<FieldWait> Report(Dgroup d, OriginalRandom random);
+
+    /// <summary>Receiver of the computing time of the end screens (#429); null charges nothing.</summary>
+    Phases.LogicCost? Cost => null;
 }

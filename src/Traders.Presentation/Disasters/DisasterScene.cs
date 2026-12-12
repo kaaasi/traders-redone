@@ -115,20 +115,11 @@ public sealed class DisasterScene
     /// <summary>DS:082E of the layers: index of the page being drawn.</summary>
     private ushort DrawPage => (ushort)(_gfx.Ds[GraphicsLayers.DrawPageIndex] | _gfx.Ds[GraphicsLayers.DrawPageIndex + 1] << 8);
 
-    private IEnumerable<int> Retrace()
-    {
-        _gfx.WaitRetrace();
-        yield return 0;
-    }
-
-    /// <summary>[ORIGINAL] 21FD:0185(n): n retraces, n a long (low, high); none when n ≤ 0 (signed high word).</summary>
-    private IEnumerable<int> RetraceSteps(short low, short high)
-    {
-        if (high < 0) yield break;
-        long n = ((long)high << 16) | (ushort)low;
-        for (long i = 0; i < n; i++)
-            foreach (int s in Retrace()) yield return s;
-    }
+    /// <summary>
+    /// [ORIGINAL] 21FD:0185(n): n retraces, n a long (low, high); none when n ≤ 0 (signed high word); with its own
+    /// instructions (<see cref="GraphicsLayers.WaitRetracesSteps"/>, #429).
+    /// </summary>
+    private IEnumerable<int> RetraceSteps(short low, short high) => _gfx.WaitRetracesSteps(low, high);
 
     /// <summary>
     /// [ORIGINAL] 21FD:037D(rgb12) as steps (as FieldScene's): eight stages, each 21FD:03EB (on VGA a retrace wait, then
@@ -138,9 +129,13 @@ public sealed class DisasterScene
     {
         var dac = _gfx.Dac.Registers;
         bool vga = (_gfx.Ds[GraphicsLayers.CardMode] | _gfx.Ds[GraphicsLayers.CardMode + 1] << 8) == 1;
+        // [ORIGINAL] 21FD:037D instruction count: 5 + 2 for the loop, per stage 3 + 03EB + 8 + 0185(4) + 3 + 2, then 2 + 04DA
+        // + 2 + 21AF:04CD + 3
+        _gfx.Driver.Charge(5 + 2);
         for (ushort n = 0; n <= 7; n++)
         {
             var before = (byte[])dac.Clone();
+            _gfx.Driver.Charge(3);
             _gfx.Blend(rgb12, n);
             if (vga)
             {
@@ -149,10 +144,15 @@ public sealed class DisasterScene
                 yield return 0;
                 after.CopyTo(dac, 0);
             }
+            _gfx.Driver.Charge(8);
             foreach (int s in RetraceSteps(4, 0)) yield return s;
+            _gfx.Driver.Charge(3 + 2);
         }
+        _gfx.Driver.Charge(2);
         _gfx.SetBlendColor(rgb12);
+        _gfx.Driver.Charge(2);
         _gfx.InvalidateAllRestoreRecords();
+        _gfx.Driver.Charge(3);
     }
 
     /// <summary>[ORIGINAL] 21FD:060D as steps: 0A96:06A8, 21FD:051F, 0A96:06A8.</summary>
@@ -167,19 +167,7 @@ public sealed class DisasterScene
     /// [ORIGINAL] 21FD:0590 as steps: DS:082E = DS:0830, the draw pointer DS:4516 from the page numbers DS:40DE, then
     /// 0B67:0238(draw, page of 0830): the page shown again (retrace), draw on it (0B67:01D4); then 0B67:028F (retrace).
     /// </summary>
-    private IEnumerable<int> DrawOnShownPageSteps()
-    {
-        ushort shown = (ushort)(_gfx.Ds[GraphicsLayers.ShownPageIndex] | _gfx.Ds[GraphicsLayers.ShownPageIndex + 1] << 8);
-        Set16(GraphicsLayers.DrawPageIndex, shown);
-        int at = GraphicsLayers.PageNumbers + (shown << 2);
-        ushort low = U16(at), high = U16(at + 2);
-        Set16(GraphicsLayers.CurrentDrawPage, low);
-        Set16(GraphicsLayers.CurrentDrawPage + 2, high);
-        uint number = (uint)(low | high << 16);
-        _gfx.SelectPages(number, number); // show (with its retrace wait), then draw on the page shown
-        yield return 0;
-        foreach (int s in Retrace()) yield return s;
-    }
+    private IEnumerable<int> DrawOnShownPageSteps() => _gfx.DrawOnShownPageSteps();
 
     /// <summary>
     /// [ORIGINAL] 0A69:01AD for one character (event <see cref="E.TypeCharacter"/>): line <paramref name="line"/> of the last

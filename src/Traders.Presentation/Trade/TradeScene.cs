@@ -202,7 +202,6 @@ public sealed class TradeScene
     private IEnumerable<int> TransitionSteps()
     {
         foreach (int s in DrawOnShownPageSteps()) yield return s;
-        var dac = _gfx.Dac.Registers;
         bool vga = Vga;
         ushort stage = 0;
         for (short i = 0; i < 0x64; i++)
@@ -213,21 +212,12 @@ public sealed class TradeScene
             if (i >= 0x31 && i % 7 == 0)
             {
                 stage++;
-                var before = (byte[])dac.Clone();
-                _gfx.Blend(3, stage);
-                if (vga)
-                {
-                    var after = (byte[])dac.Clone();
-                    before.CopyTo(dac, 0);
-                    yield return 0;
-                    after.CopyTo(dac, 0);
-                }
+                // [ORIGINAL] 21FD:03EB – the blend stage with its own instructions in the frame of its wait (#429)
+                foreach (int s in _gfx.BlendSteps(3, stage)) yield return s;
             }
+            // [ORIGINAL] 21FD:0185(1) on card 1 with its own instructions (#429)
             if (vga)
-            {
-                _gfx.WaitRetrace();
-                yield return 0;
-            }
+                foreach (int s in _gfx.WaitRetracesSteps(1, 0)) yield return s;
             _gfx.ExecuteList();
         }
         _gfx.SetBlendColor(3);

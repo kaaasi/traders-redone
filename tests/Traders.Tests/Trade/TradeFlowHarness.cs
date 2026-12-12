@@ -80,23 +80,85 @@ internal sealed class TradeFlowHarness
         (0x0B1F, 0x0B5F, nameof(TradeEventKind.DrawBasePrice)),
     ];
 
-    public TradeFlowHarness()
+    /// <summary>
+    /// The trade's drawing routines whose own instructions the port's core counts (#429): with <c>costs</c> they run in the
+    /// original instead of being stubbed (their drawing primitives stubbed), recorded at their entry: entry, offset of their
+    /// retf, name.
+    /// </summary>
+    private static readonly (ushort Seg, ushort Off, ushort Retf, string Name)[] CountedDrawing =
+    [
+        (0x0C29, 0x0F68, 0x0FB8, nameof(TradeEventKind.ClearMarker)),
+        (0x0C29, 0x09BB, 0x0B1E, nameof(TradeEventKind.DrawPlayerNumbers)),
+        (0x0C29, 0x0B60, 0x0BD8, nameof(TradeEventKind.DrawNeed)),
+        (0x0C29, 0x0CC1, 0x0D69, nameof(TradeEventKind.DrawCountdown)),
+        (0x0C29, 0x0D6A, 0x0E00, nameof(TradeEventKind.CountdownStep)),
+        (0x0C29, 0x04BD, 0x0519, nameof(TradeEventKind.TradePalette)),
+        (0x0B9F, 0x080C, 0x08A0, nameof(TradeEventKind.Transition)),
+    ];
+
+    /// <summary>Output routines inside 0B9F:080C, stubbed in the cost mode (charged by the output layers).</summary>
+    private static readonly (ushort Seg, ushort Off)[] TransitionOutputs = [(0x21FD, 0x0590), (0x21FD, 0x03EB), (0x21FD, 0x04DA)];
+
+    /// <summary>
+    /// With <c>costs</c>: per recorded call the original's instructions before it (interrupts excluded) and the far returns of
+    /// stubs executed before it (the port does not count those); <see cref="EntryStamp"/> at the called routine's first
+    /// instruction, <see cref="ReturnStamp"/> at its retf.
+    /// </summary>
+    public List<long> Stamps { get; } = [];
+
+    public List<long> StubsBefore { get; } = [];
+    public long EntryStamp { get; private set; }
+    public long ReturnStamp { get; private set; }
+    public long StubsAtReturn { get; private set; }
+    private long _stubs;
+    private readonly bool _costs;
+
+    private long Now() => _program.Machine.Cpu.InstructionCount - _program.Machine.InterruptInstructions;
+
+    private void Stamp()
     {
+        if (!_costs) return;
+        Stamps.Add(Now());
+        StubsBefore.Add(_stubs);
+    }
+
+    private string Record(string name, int args) => name switch
+    {
+        nameof(TradeEventKind.ClearMarker) => TradeHarness.Format(name, Player(), Role(), Position()),
+        nameof(TradeEventKind.DrawPlayerNumbers) => TradeHarness.Format(name, Player(), Role(),
+            (short)_program.ReadWord(Cash()), (short)_program.ReadWord((ushort)(Cash() + 2)), Stock()),
+        nameof(TradeEventKind.DrawNeed) => TradeHarness.Format(name, Player()),
+        _ => TradeHarness.Format(name, Enumerable.Range(0, args).Select(i => (short)_program.StackArgument(i)).ToArray()),
+    };
+
+    /// <param name="costs">Runs the counted drawing routines and records instruction stamps (#429).</param>
+    /// <summary>Routines the cost tests call: entry and the offset of its final retf.</summary>
+    private static readonly (ushort Seg, ushort Off, ushort Retf)[] Entries =
+    [
+        (0x0B9F, 0x0002, 0x005B),
+        (0x0C29, 0x0001, 0x0045),
+    ];
+
+    private (ushort, ushort) _entry;
+
+    public TradeFlowHarness(bool costs = false)
+    {
+        _costs = costs;
         _initial = _program.DataSegment();
         var m = _program.Machine;
         foreach (var (seg, off, args, name) in Stubs)
         {
+            if (costs && CountedDrawing.Any(c => c.Seg == seg && c.Off == off)) continue;
             m.AddCodeHook(_program.Segment(seg), off, _ =>
             {
-                if (_depth > 0) return;
-                _calls.Add(name switch
+                if (_depth > 0)
                 {
-                    nameof(TradeEventKind.ClearMarker) => TradeHarness.Format(name, Player(), Role(), Position()),
-                    nameof(TradeEventKind.DrawPlayerNumbers) => TradeHarness.Format(name, Player(), Role(),
-                        (short)_program.ReadWord(Cash()), (short)_program.ReadWord((ushort)(Cash() + 2)), Stock()),
-                    nameof(TradeEventKind.DrawNeed) => TradeHarness.Format(name, Player()),
-                    _ => TradeHarness.Format(name, Enumerable.Range(0, args).Select(i => (short)_program.StackArgument(i)).ToArray()),
-                });
+                    _stubs++;
+                    return;
+                }
+                Stamp();
+                _stubs++;
+                _calls.Add(Record(name, args));
                 if (name == "ReadControls" && _script is { } script)
                 {
                     var a = script(_reads++, at => _program.ReadByte((ushort)at));
@@ -107,13 +169,34 @@ internal sealed class TradeFlowHarness
         }
         m.AddCodeHook(_program.Segment(0x2295), 0x0062, _ =>
         {
-            if (_depth == 0) _calls.Add(TradeHarness.Format(nameof(TradeEventKind.NumberFill), (short)(_program.StackArgument(0) & 0xFF)));
+            if (_depth > 0) return;
+            Stamp();
+            _calls.Add(TradeHarness.Format(nameof(TradeEventKind.NumberFill), (short)(_program.StackArgument(0) & 0xFF)));
         });
+        if (costs)
+        {
+            foreach (var (seg, off, retf, name) in CountedDrawing)
+            {
+                m.AddCodeHook(_program.Segment(seg), off, _ =>
+                {
+                    if (_depth++ > 0) return;
+                    Stamp();
+                    _calls.Add(Record(name, 0));
+                });
+                m.AddCodeHook(_program.Segment(seg), retf, _ => _depth--);
+            }
+            foreach (var (seg, off) in TransitionOutputs)
+            {
+                m.AddCodeHook(_program.Segment(seg), off, _ => _stubs++);
+                m.Mem.Write8(_program.Segment(seg), off, 0xCB);
+            }
+        }
         foreach (var (off, retf, name) in Traced)
         {
             m.AddCodeHook(_program.Segment(0x0C29), off, _ =>
             {
                 if (_depth++ > 0) return;
+                Stamp();
                 _calls.Add(name switch
                 {
                     nameof(TradeEventKind.DrawStock) => TradeHarness.Format(name, Player()),
@@ -126,6 +209,20 @@ internal sealed class TradeFlowHarness
             m.AddCodeHook(_program.Segment(0x0C29), retf, _ => _depth--);
         }
         m.AddCodeHook(_program.Segment(0x21FD), 0x01BA, _ => _randomCalls++);
+        if (costs)
+            foreach (var (seg, off, retf) in Entries)
+            {
+                m.AddCodeHook(_program.Segment(seg), off, _ =>
+                {
+                    if (_entry == (seg, off) && EntryStamp < 0) EntryStamp = Now();
+                });
+                m.AddCodeHook(_program.Segment(seg), retf, _ =>
+                {
+                    if (_entry != (seg, off) || _depth > 0) return;
+                    ReturnStamp = Now();
+                    StubsAtReturn = _stubs;
+                });
+            }
     }
 
     private short Player() => (sbyte)_program.ReadByte(T.Player);
@@ -154,6 +251,11 @@ internal sealed class TradeFlowHarness
         m.Cpu.Ss = 0x9000;
         m.Cpu.Sp = 0xFFF0;
         _calls.Clear();
+        Stamps.Clear();
+        StubsBefore.Clear();
+        _stubs = 0;
+        EntryStamp = ReturnStamp = -1;
+        _entry = (segment, offset);
         _randomCalls = 0;
         _depth = 0;
         _reads = 0;

@@ -91,6 +91,47 @@ internal static class LongMath
         return n + 3 + 2 + 4;
     }
 
+    /// <summary>
+    /// Instructions of LMOD 0000:4F98 (a mod b) from its entry to its return (computing time, #429); b ≠ 0.
+    /// </summary>
+    // [ORIGINAL] 0825:047D instruction count of its call of LMOD 0000:4F98 (body 0000:4FA3 with flag 2): 13 to the divisor's
+    // high word test as LDIV; with it 0 2 for the dividend's high word, 0 then DIV, test, jz, xchg, xor, jmp and 4 for the return
+    // (10); else 2 for the low word; the sign handling and the loop 4FEE as LDIV, then pop, test, jz, mov, mov, shr (6), test,
+    // jz (2, negative dividend: 3 more), 4 for the return
+    public static long ModCost(int a, int b)
+    {
+        if (b == 0) throw new DivideByZeroException();
+        long n = 2 + 11;
+        if ((b >> 16) == 0)
+        {
+            n += 2;
+            if ((a >> 16) == 0) return n + 10;
+            n += 2;
+        }
+        n += 2 + 2 + (a < 0 ? 4 : 0) + 2 + (b < 0 ? 4 : 0) + 5 + LoopCost(a, b);
+        return n + 6 + 2 + (a < 0 ? 3 : 0) + 4;
+    }
+
+    /// <summary>Instructions of the shift-subtract loop 0000:4FEE for the magnitudes of a and b (32 passes).</summary>
+    private static long LoopCost(int a, int b)
+    {
+        uint dividend = a < 0 ? unchecked((uint)-(long)a) : (uint)a, divisor = b < 0 ? unchecked((uint)-(long)b) : (uint)b;
+        ushort bp = (ushort)(divisor >> 16), bx = (ushort)divisor;
+        uint remainder = 0;
+        long n = 0;
+        for (int i = 0; i < 32; i++)
+        {
+            remainder = (remainder << 1) | (dividend >> 31);
+            dividend <<= 1;
+            ushort di = (ushort)(remainder >> 16), si = (ushort)remainder;
+            if (di < bp) n += 7;
+            else if (di > bp) { n += 11; remainder -= divisor; }
+            else if (si < bx) n += 10;
+            else { n += 13; remainder -= divisor; }
+        }
+        return n;
+    }
+
     public static int Mod(int a, int b)
     {
         if (b == 0) throw new DivideByZeroException();
