@@ -131,7 +131,8 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         for (int w = 0; w < weeks; w++)
         {
             string label = $"w{w}c{call}";
-            var a = original.Where(x => x.Label.TrimEnd('k') == label).ToList();
+            // the RefEmu labels the end screens from 20B3:008E "ende"; the port keeps call 19's label
+            var a = original.Where(x => x.Label.TrimEnd('k') == label || (call == 19 && x.Label == "ende" && port.Any(y => y.Label == label))).ToList();
             var b = port.Where(x => x.Label == label).ToList();
             output.WriteLine($"{label}: original {a.Count} waits, {a.Sum(x => x.Frames)} frames; port {b.Count} waits, {b.Sum(x => x.Frames)} frames");
             var sb = new System.Text.StringBuilder();
