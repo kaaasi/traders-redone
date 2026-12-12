@@ -163,14 +163,25 @@ public static class Ranking
 public static class WealthHistoryRecord
 {
     // [ORIGINAL] 0825:07C4
-    public static void Apply(Dgroup d)
+    public static void Apply(Dgroup d) => Apply(d, null);
+
+    /// <summary>The same, charging the instructions of the original to <paramref name="c"/> (computing time, #429).</summary>
+    // [ORIGINAL] 0825:07C4 instruction count: 5, per reduction of the slot 3 and per test 2; 2 + 2 to the player loop, per player
+    // 1 + 0813 + 16 and the loop test 2; 3 for the return
+    public static void Apply(Dgroup d, LogicCost? c)
     {
         // Slot = week reduced by 40 while above 39 (a negative week stays negative, 16-bit offsets).
         short slot = d.S16(L.Week);
-        while (slot > 39) slot = Int16Math.S(slot - 40);
+        c?.Charge(5 + 2 + 2 + 2 + 3);
+        while (slot > 39)
+        {
+            slot = Int16Math.S(slot - 40);
+            c?.Charge(3 + 2);
+        }
         for (sbyte p = 0; p < L.PlayerCount; p++)
         {
             d.Set(L.ActivePlayer, p);
+            if (c is not null) c.Charge(1 + Wealth.TotalCost(d) + 16 + 2);
             int wealth = Wealth.Total(d);
             ushort offset = Int16Math.U(L.WealthHistory + Int16Math.S(p * 0xA0) + Int16Math.S(slot << 2));
             // [APPROX] offsets behind the data segment image (from week -4168, #74 R3R-2) throw instead of writing

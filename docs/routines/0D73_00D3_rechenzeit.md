@@ -210,8 +210,21 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Runde die getippte Meldung von `0609:0204` (`0A69:0288` mit `TypewriterCost`, `21FD:05DB`, `0609:1F04`; der Tastenklick ist
   die Szene, ohne Stelle in der Arbeit). Ergebnis (Szenario `roboterkauf`, Woche 2): jedes Warten der Runde ab ihrer Ladepause
   mit Arbeit und Bildzahl des Originals. Die eigene Logik des Wettbewerbs `1F63:0B03` davor zählt noch nicht.
+- **Endprüfung und Endbilder ganz gezählt** (Spur `rechenzeit-folge` Teil 4, PR #434): `EndCheck.Decide` zählt `20B3:0005` bis
+  zur Entscheidung (mit `0825:06CB`), auch wo das Spiel weitergeht (`EndCheckStep`); `EndScreens` zählt über `IEndingHost.Cost`
+  die eigenen Befehle aller Routinen von `20B3` ab `0053` (`008E`, `015B`, `0267`, `0304`, `034F`, `03BF`, `03E5`, `0432`,
+  `047B`, `04DE`, `0525`, `05B4`, `069A` mit `random` und dem Pixellesen `23CD:06DE`, `07BA`, `0863`, `0986`, `09D4`, `0A9F`,
+  `0ADC`, `0B40`, `0B7D`/`0BF0` je Winkel, `0C05`, `0D0D`, `0D65`, `0D77`), dazu `21FD:0620`/`0634`/`060D` (eigene),
+  `0609:1F2D`, `11E7`, `13C5`, `1ED9`, `1256`, `1879`, `1FCC`, `1FE0`, `21BA`, `21AF:045E`, `21FD:026C`, `0825:07C4` (neu
+  `WealthHistoryRecord.Apply(d, cost)`) und die Bilanz `0825:000A(0)`. Neu `ObjectRoutineCost` für `21AF:022B` und `00CA`
+  (Tabellensuche des Anzeigemodus, je Modus der Zweig, `LXMUL 0000:4F4E`, `0000:5101` mit Übertrag). In der Ausgabe zählt
+  `21FD:0590` der Endszene jetzt seine eigenen Befehle (`GraphicsLayers.DrawOnShownPageSteps`). Ergebnis (Szenario
+  `h2-h6-partie`, Ende in Woche 1): jedes der 7 149 Warten ohne Ladepause mit der Arbeit des Originals; Bilder gleich bis auf 22
+  Warten, in denen ein langer Musik-Tick des Originals (Endmusik, 6 000–22 000 Befehle in der Abfrageschleife, A065) das Warten
+  über den Rücklauf schiebt (Port ein Bild weniger). Vorher war jedes Aufdecken `069A` 2,8 Mio. Befehle zu kurz (8 statt 73–133
+  Bilder).
 - **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen
-  (Wettbewerb `1F63:0B03`, Handel, Endbilder u. a.), im Roboterkampf die Routinen eines Durchlaufs (`150F:06E4`, `00F1`, `23BA`,
+  (Wettbewerb `1F63:0B03`, Handel u. a.), im Roboterkampf die Routinen eines Durchlaufs (`150F:06E4`, `00F1`, `23BA`,
   `1E7E:0BCA`, `0362`) und das Ende; dort ist der Port
   schneller, nie langsamer, wo sie einen Schritt über die Bildgrenze treibt (Stand und Messwerte: `DOSBOX-VERGLEICH.md` §7.5,
   §7.7).
@@ -279,6 +292,16 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Ausgaben und die vom Port selbst gezählten Aufrufe als `retf`, deren Zählung auf der Port-Seite abgezogen).
 - `ComputingTimeDifferentialTests.Second_field_round_counts_the_work_of_the_original` (A083): Wettbewerb Woche 2 (`roboterkauf`),
   jedes Warten der zweiten Feldrunde ab ihrer Ladepause mit Arbeit und Bildzahl des Originals.
+- `tests/Traders.Tests/Timing/EndScreensCostTests.cs` (Teil 4): das ganze `20B3:0005` im RefEmu wie
+  `EndScreensDifferentialTests` (Ausgaben, Seiten, Ton, Bilanz und Taste als `retf`; die vom Kern gezählten Zeichenroutinen
+  `0609:1ED9/1256/1879`, `21FD:060D/026C/02C9` und `21AF:022B/00CA` laufen im Original), Port mit `LogicCost`: zwischen je zwei
+  aufgezeichneten Aufrufen gleich viele Befehle (Stummel und die Toneffekte des Ports abgezogen, das Pixellesen mit
+  `Catastrophes.PixelReadCost`). Zustände: echte Partie Woche 0 und 3 (F10), gesetzte (Gleichstand, alle gleich, Modus 2,
+  Zähler der Rangfolge an den Grenzen, Wochen 0–120 für `0825:07C4`). Gegenprobe (lokal): `0986` 8 statt 7, `21AF:00CA` 37
+  statt 36 → 2 269 Strecken abweichend.
+- `ComputingTimeDifferentialTests.End_screens_count_the_work_of_the_original` (Teil 4): `h2-h6-partie`, die Endbilder ab
+  `20B3:008E` bis zum Ende der Bilanz, jedes Warten ohne Ladepause mit der Arbeit des Originals und seiner Bildzahl (Ausnahme
+  oben: langer Musik-Tick, ein Bild weniger).
 - `ComputingTimeDifferentialTests.Planting_counts_the_work_of_the_original`: Anbau (Aufruf 8), Szenario `roboterkauf`, Wochen
   0–3: jedes Warten ohne Ladepause mit der Arbeit des Originals (ohne Interrupts) und seiner Bildzahl (seit PR #432
   Fortsetzung 1). Gegenprobe (lokal, Teil 2): je eine Zahl in `037A`, `1FE0` und `064D` (ein Lauf) bzw. in `0B8E`, `10A7` und

@@ -172,7 +172,7 @@ public sealed class WeekScreens
         if (inputs.Fonts is { } fonts)
         {
             var endingHost = new GameEndingHost(outputs.EndingField ?? (_ => { }), outputs.Ending ?? (_ => { }),
-                outputs.EndingReport ?? (_ => { }));
+                outputs.EndingReport ?? (_ => { }), inputs.Cost);
             // the evening's rule page starts on the draw page of the moment and draws its texts in the driver's font of the
             // moment (EndingStep reads both from the data segment)
             Ending = new DeferredStep(c =>

@@ -21,18 +21,35 @@ public static class EndCheck
     /// original goes on to the end screens at 20B3:0053), false if it returns AL = 0 (20B3:004F).
     /// </summary>
     // [ORIGINAL] 20B3:0005 – up to the decision (20B3:0005–0051); the end screens from 20B3:0053 on are ported (EndScreens.Run, R9)
-    public static bool Decide(Dgroup d)
+    public static bool Decide(Dgroup d) => Decide(d, null);
+
+    /// <summary>The same, charging the instructions of the original to <paramref name="c"/> (computing time, #429).</summary>
+    // [ORIGINAL] 20B3:0005 instruction count: 3 with the call of 0825:06CB, 2 + 2 to and with the first loop test; per player
+    // 8 to the high word compare, then below: jc, inc and the next test (4); above: jc, jnz, jmp (3), the loop left; equal:
+    // jc, jnz, cmp, jc (4), then below 1 + inc and test (3), else jmp (1), the loop left. Then 2 for the player test (not 4:
+    // on to 0053), with 4 the key test 2 (held: on to 0053), else 2 + 2 for the return
+    public static bool Decide(Dgroup d, LogicCost? c)
     {
-        Ranking.Apply(d); // 0825:06CB
+        c?.Charge(3);
+        Ranking.Apply(d, c); // 0825:06CB
+        c?.Charge(2 + 2);
         sbyte player = 0;
         for (; player < L.PlayerCount; player++)
         {
             d.Set(L.ActivePlayer, player);
             // cmp ax,[08F6] / jc / jnz / cmp dx,[08F4] / jc: unsigned, high word first
-            if (d.U32(L.CurrentWealth + 4 * player) >= d.U32(L.Target)) break;
+            uint w = d.U32(L.CurrentWealth + 4 * player), t = d.U32(L.Target);
+            ushort wh = (ushort)(w >> 16), th = (ushort)(t >> 16);
+            if (c is not null) c.Charge(8 + (wh < th ? 4 : wh > th ? 3 : 4 + (w < t ? 3 : 1)));
+            if (w >= t) break;
         }
         d.Set(L.ActivePlayer, player);
-        return player != L.PlayerCount || d.U8(L.KeyState + EndKey) != 0;
+        c?.Charge(2);
+        if (player != L.PlayerCount) return true;
+        c?.Charge(2);
+        if (d.U8(L.KeyState + EndKey) != 0) return true;
+        c?.Charge(2 + 2);
+        return false;
     }
 
     /// <summary>True if the end check would end the game in <paramref name="d"/>; works on a copy, <paramref name="d"/> stays as it is.</summary>
@@ -49,7 +66,8 @@ public static class EndCheck
 /// DS:2F06, which only 0825:06CB in 20B3:0005 writes fresh.
 /// </summary>
 /// <param name="rest">Handler of the whole call for the states in which the game ends; null = pending.</param>
-public sealed class EndCheckStep(IWeekStepHandler? rest = null) : IPartialWeekStepHandler
+/// <param name="cost">Receiver of the computing time of the decision where the game goes on (#429); null charges nothing.</param>
+public sealed class EndCheckStep(IWeekStepHandler? rest = null, LogicCost? cost = null) : IPartialWeekStepHandler
 {
     /// <summary>Call number of 20B3:0005 in <see cref="WeekLoop"/>.</summary>
     public const int Call = 19;
@@ -67,7 +85,7 @@ public sealed class EndCheckStep(IWeekStepHandler? rest = null) : IPartialWeekSt
         GameOver = EndCheck.Ends(context.State);
         if (!GameOver)
         {
-            EndCheck.Decide(context.State);
+            EndCheck.Decide(context.State, cost);
             return StepOutcome.Finished(0); // mov al,0 at 20B3:004F
         }
         _running = rest ?? throw new InvalidOperationException("20B3:0005 beyond its decision (end of the game) needs the handler of the whole call (rest)");

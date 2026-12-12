@@ -160,20 +160,8 @@ public sealed class EndingScene
 
     /// <summary>
     /// [ORIGINAL] 21FD:0590 as frame steps: draw on the page shown – DS:082E = DS:0830, DS:4516 = its page number,
-    /// 0B67:0238(that page, that page) with its show-page retrace (pages 1 and 2), then the retrace of 0B67:028F.
+    /// 0B67:0238(that page, that page) with its show-page retrace (pages 1 and 2), then the retrace of 0B67:028F; with its own
+    /// instructions (<see cref="GraphicsLayers.DrawOnShownPageSteps"/>, #429).
     /// </summary>
-    private IEnumerable<int> DrawOnShownPageFrames()
-    {
-        var ds = _gfx.Ds;
-        ds[GraphicsLayers.DrawPageIndex] = ds[GraphicsLayers.ShownPageIndex];
-        ds[GraphicsLayers.DrawPageIndex + 1] = ds[GraphicsLayers.ShownPageIndex + 1];
-        int index = ds[GraphicsLayers.DrawPageIndex] | ds[GraphicsLayers.DrawPageIndex + 1] << 8;
-        int at = GraphicsLayers.PageNumbers + (index << 2);
-        for (int i = 0; i < 4; i++) ds[GraphicsLayers.CurrentDrawPage + i] = ds[at + i];
-        uint page = (uint)(ds[at] | ds[at + 1] << 8 | ds[at + 2] << 16 | ds[at + 3] << 24);
-        _gfx.SelectPages(page, page);
-        if (page is 1 or 2) yield return 0;
-        _gfx.WaitForRetrace();
-        yield return 0;
-    }
+    private IEnumerable<int> DrawOnShownPageFrames() => _gfx.DrawOnShownPageSteps();
 }

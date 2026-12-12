@@ -451,6 +451,48 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         Assert.True(differ.Count == 0, $"w2c30: the port differs in {string.Join("; ", differ.Take(20))}");
     }
 
+    /// <summary>
+    /// The end screens 20B3:0053–0088 (call 19 where the game ends; #429 A063, rechenzeit-folge part 4) in the scenario
+    /// h2-h6-partie: the closing picture, the evening with its reveals, the ranking and its wipe, 0825:07C4 and the report
+    /// 0825:000A(0) count the original's work (segment 20B3, 21FD:0620/0634/060D, the field routines, the object routines
+    /// 21AF:022B/00CA, the pixel reads, random()): every wait that loads nothing has exactly the original's work (interrupts not
+    /// counted) and its frames. Exception (A065): the port's interrupt model does not count the music driver's instructions per
+    /// tick; where the original's interrupts in a wait (window and poll loop) exceed the port's by more than 4 000 instructions
+    /// (the end tune: ticks of 6 000–22 000 in the poll loop), the port may take one frame less. The cost of every stretch
+    /// between two calls is checked by <see cref="EndScreensCostTests"/>.
+    /// Counter-check (local): before part 4 every reveal 069A was 2.8 million instructions short (8 instead of 73 to 133
+    /// frames) and the march and moves 481–485 per step.
+    /// </summary>
+    // [DIFFERENTIAL] 20B3:0005 – instruction count per frame in the whole game (the end screens)
+    // [DIFFERENTIAL] 20B3:069A – instruction count per frame in the whole game (the reveals of the evening)
+    // [DIFFERENTIAL] 20B3:0863 – instruction count per frame in the whole game (the ranking and the wipe 0C05)
+    [GameDataFact]
+    public void End_screens_count_the_work_of_the_original()
+    {
+        var (original, run) = Original("h2-h6-partie");
+        var port = Port("h2-h6-partie", run);
+        // the RefEmu labels the waits from 20B3:008E on "ende"; the port labels those after inc [4B9A] (20B3:0071: 0825:07C4, the
+        // report, the key wait) with the next week
+        var a = original.Where(x => x.Label == "ende").ToList();
+        var b = port.Where(x => x.Label == "w1c19").Concat(port.Where(x => x.Label == "w2c19")).Take(a.Count).ToList();
+        Assert.True(a.Count > 7000 && b.Count == a.Count, $"end screens: {a.Count} waits in the original, {b.Count} in the port");
+        var differ = new List<string>();
+        int compared = 0, music = 0;
+        for (int i = 0; i < a.Count; i++)
+        {
+            if (a[i].Load) continue;
+            compared++;
+            long deficit = a[i].Work - a[i].OwnWork + a[i].PollInterrupts - b[i].Interrupts;
+            bool tick = deficit > 4_000 && b[i].Frames == a[i].Frames - 1;
+            if (tick) music++;
+            if (a[i].OwnWork != b[i].Work || (a[i].Frames != b[i].Frames && !tick))
+                differ.Add($"{i}: work {a[i].OwnWork}/{b[i].Work}, frames {a[i].Frames}/{b[i].Frames}, interrupts {deficit} more");
+        }
+        output.WriteLine($"end screens: {compared - differ.Count} of {compared} waits with the original's work and frames " +
+                         $"({music} of them one frame less behind a long music tick)");
+        Assert.True(differ.Count == 0, $"end screens: the port differs in {string.Join("; ", differ.Take(20))}");
+    }
+
     /// <summary>Every wait of <paramref name="call"/> in the first weeks that loads nothing with the original's work and frames.</summary>
     /// <remarks>
     /// With <paramref name="minWeeks"/> set, weeks in which the call returns at once (no wait in either run) are skipped and at
