@@ -456,7 +456,8 @@ Ergebnis: alle 4 583 Warten ohne Ladepause mit derselben Arbeit und Bildzahl wie
 Folge für den Roboterkauf (Aufruf 18) derselben Partie: Die Phase der Zeitgeber-Interrupts des Ports am Laden verschiebt sich
 (der Anbau davor ist jetzt so lang wie im Original); Woche 0 hat 478 statt 475 Bilder (vorher 477), jede abweichende Stelle
 mit gleicher Arbeit an der Bildgrenze (sechsmal +1, dreimal −1). Das ist A066 (Entscheidung Nutzer offen); die Toleranz des
-Tests `Robot_purchase_counts…` ist dafür auf +3 gesetzt.
+Tests `Robot_purchase_counts…` ist dafür auf +3 gesetzt. *Überholt durch §7.8:* Die Nutzerentscheidung vom 11.12.2026 (Spanne
+des Originals ±1) ersetzt diese Toleranz; A066 ist E.
 
 ### 7.8 Spur `rechenzeit-rest`, Teil 1 erledigt: Spanne des Originals über die Interruptphase (A066 E, PR #432 Fortsetzung 2)
 
@@ -468,8 +469,12 @@ Port:
 
 | Woche | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Laden | 475–477 / 478 | 453–454 / 454 | 549–552 / 550 | 492–494 / 492 | | | | | | |
-| Aufstellung | | 545–550 / 547 | 546–550 / 546 | 547–551 / 547 | 545–549 / 545 | 545–550 / 546 | 545–550 / 545 | 545–550 / 547 | 756–761 / 757 | 545–549 / 548 |
+| Laden | 475–477 / 476 | 453–454 / 454 | 549–552 / 550 | 492–494 / 492 | | | | | | |
+| Aufstellung | | 545–550 / 546 | 546–550 / 548 | 547–551 / 549 | 545–549 / 545 | 545–550 / 544 | 545–550 / 545 | 545–550 / 546 | 756–761 / 757 | 545–549 / 547 |
+
+Port-Spalte nachgeführt (Review-P3-2 zu #432): Stand PR #434 nach den Teilen 1 und 2 (Wochenbilanz und Ernte ganz gezählt,
+dadurch eine andere Interruptphase am Laden), Lauf des Spannentests mit `--logger "console;verbosity=detailed"`; die Spannen
+des Originals sind unverändert. Alle Werte in der Spanne ±1 (Woche 5 am Rand).
 
 Alle Wochen innerhalb der Spanne ±1; die feste Toleranz `ShopSlack`/`ShopShort` entfällt. Die Bewegungen mit Drift > 1 im
 Ablaufvergleich (§7.5) bleiben als Folge der Phase bestehen; sie sind durch die Entscheidung gedeckt.

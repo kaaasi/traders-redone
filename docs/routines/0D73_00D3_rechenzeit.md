@@ -142,9 +142,10 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Aufstellung `0535:000A` eine Momentaufnahme nimmt und den Abschnitt mit N = 16 Phasen des nächsten Interrupts (0, 1/16, …,
   15/16 der Periode von 16 384 PIT-Takten) wiederholt. Mehr Phasen können die Spanne nur verbreitern, weniger prüfen also
   strenger; mit N = 32 (lokal, `TR_REF_PHASES=32`) wurde nur das Laden in Woche 0 breiter (475–478 statt 475–477).
-  Szenario `roboterwochen`, Bilder je Woche Spanne des Originals / Port: Laden Wochen 0–3 475–477/478, 453–454/454,
-  549–552/550, 492–494/492; Aufstellung Wochen 1–9 545–550/547, 546–550/546, 547–551/547, 545–549/545, 545–550/546,
-  545–550/545, 545–550/547, 756–761/757, 545–549/548 – alle innerhalb ±1 (`Robot_phase_takes_frames_within_the_span…`).
+  Szenario `roboterwochen`, Bilder je Woche Spanne des Originals / Port (Stand PR #434, Teile 1–2): Laden Wochen 0–3
+  475–477/476, 453–454/454, 549–552/550, 492–494/492; Aufstellung Wochen 1–9 545–550/546, 546–550/548, 547–551/549,
+  545–549/545, 545–550/544, 545–550/545, 545–550/546, 756–761/757, 545–549/547 – alle innerhalb ±1
+  (`Robot_phase_takes_frames_within_the_span…`).
   Dazu `[ORIGINAL] 0D73:00D3`: Läuft ein Interrupt aus der Abfrageschleife noch beim Beginn des Rücklaufs, endet das Warten erst
   nach ihm (RefEmu: Warten 236 Befehle nach dem Rücklaufbeginn hinter einem Tick von 262); `ComputingTime` verkürzt das Fenster
   der folgenden Arbeit entsprechend (ohne messbare Wirkung in den Tests oben).

@@ -51,7 +51,8 @@ Beispiel:  Traders.exe D:\Spiele\Traders\DOS --scale 4 --aspect
   ausgegeben (OPL2-Nachbildung statt AdLib-Karte).
 - Ladepausen (Bilder laden und entpacken) sind kürzer als im Original. Bewegungen und Spielablauf sollen dagegen genau so
   schnell sein wie das Original auf einem Rechner mit 3 Mio. Befehlen je Sekunde; das ist noch nicht überall erreicht
-  (z. B. Roboteraufstellung und -kampf, Anbau, Ernte, Endbilder). Was schneller wirkt als gewohnt, bitte melden (Abschnitt 5).
+  (Katastrophen, Roboterkampf, Endbilder; in der Roboteraufstellung schwankt schon das Original je nach Zeitgeber um einige
+  Bilder, der Port bleibt in dieser Spanne). Was schneller wirkt als gewohnt, bitte melden (Abschnitt 5).
 - Der Ton soll dem Original gleichen; hörbare Abweichungen sind Fehler und sollen gemeldet werden (Abschnitt 5).
 - Alles andere soll dem Original entsprechen. Jede Abweichung, die Ihnen auffällt, ist ein Fehler.
 
