@@ -19,6 +19,8 @@ public sealed class DisasterHost(Action<DisasterEvent> output, IControlDevices? 
 
     public void Emit(DisasterEvent e) => output(e);
 
+    public Phases.LogicCost? Cost => cost;
+
     // 21FD:0245 – Planting.Pause
     public IEnumerable<FieldWait> PauseCheck(Dgroup d) => Planting.Pause(d);
 

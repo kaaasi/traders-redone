@@ -139,57 +139,50 @@ public static class Harvest
     // [ORIGINAL] 0A69:0288 – frames and sound; positions (0A69:0243 centring with DS:3CA8, line step from DS:34A4) are the scene's
     // [ORIGINAL] 0A69:0243
     // [ORIGINAL] 0A69:01AD
-    // [ORIGINAL] 0A69:0288 instruction count: push, mov, push, xor, jmp (5), per test cmp, jl (2), per line 27 with the call of
-    // 0243 and add, inc (2), pop, pop bp, retf (3). 0243: a null line 7; else 14 with the call of strlen 0000:42E5 (16 for a
-    // segment ≠ 0), 12 with the call of 01AD, add, pop bp, retf (3). 01AD: push, mov, push, mov, or, jz, xor, jmp (8); per test
-    // 7 with strlen; per character 19 with the calls of 0A96:001B, 0525 and 21FD:060D (5 before its flip, 3 after it), cmp,
-    // jz (2), for a non-blank mov, push, mov, push, call 21A7:0054, pop, pop (7), call 21FD:0245 (1, 6 without a pause), mov,
-    // cwd, push, push, call 21FD:0185 (5), pop, pop, inc (3); after the last test cmp, jng (2) and, the final wait being −1, pop,
-    // pop, retf (3)
+    // [ORIGINAL] 0A69:0288 – instruction counts in TypewriterCost
     public static IEnumerable<FieldWait> TypeLines(Dgroup d, IHarvestHost host, short x, short y, short w, short lines, short count,
         short colour, short wait)
     {
         var c = host.Cost;
-        c?.Charge(5 + 2);
+        c?.Charge(TypewriterCost.Entry);
         Emit(host, HarvestEventKind.TypeLines, x, y, w, lines, unchecked((short)DgroupLayout.Segment), count, colour, wait);
         for (short i = 0; i < count; i = Int16Math.S(i + 1))
         {
-            c?.Charge(27);
+            c?.Charge(TypewriterCost.Line);
             int at = Int16Math.U(lines + Int16Math.S(i << 2));
             ushort offset = d.U16(at), segment = d.U16(At(at + 2));
             if (offset == 0 && segment == 0)
             {
-                c?.Charge(7 + 2 + 2);
+                c?.Charge(TypewriterCost.NullLine);
                 continue;
             }
-            long strlen = segment != 0 ? 16 : 18;
-            c?.Charge(14 + strlen + 12 + 8);
+            c?.Charge(TypewriterCost.LineStart(segment));
             byte[] text = host.FarString(offset, segment);
             for (int k = 0; k < text.Length; k++)
             {
-                c?.Charge(7 + strlen + 19 + 5);
+                c?.Charge(TypewriterCost.BeforeFlip(segment));
                 Emit(host, FieldEventKind.ClearList);
                 Emit(host, HarvestEventKind.TypeCharacter, text[k], i, (short)k, (short)text.Length);
                 Emit(host, FieldEventKind.ListOnBothPages);
                 foreach (var f in Planting.Flip(d)) yield return f;
-                c?.Charge(3 + 2);
+                c?.Charge(TypewriterCost.AfterFlip);
                 if (text[k] != (byte)' ')
                 {
-                    c?.Charge(5);
+                    c?.Charge(TypewriterCost.ClickBefore);
                     c?.ChargeSound(SoundCost.Effect(d));
-                    c?.Charge(2);
+                    c?.Charge(TypewriterCost.ClickAfter);
                     Emit(host, FieldEventKind.Sound, 1, 0x16);
                 }
-                c?.Charge(1 + Planting.PauseCheckCost + 5);
+                c?.Charge(TypewriterCost.PauseCall + Planting.PauseCheckCost + TypewriterCost.DelayCall);
                 foreach (var f in host.PauseCheck(d)) yield return f;
                 short high = (short)(wait < 0 ? -1 : 0); // cwd
                 Emit(host, FieldEventKind.Delay, wait, high);
                 foreach (var f in Planting.Retraces(wait, high)) yield return f;
-                c?.Charge(3);
+                c?.Charge(TypewriterCost.AfterDelay);
             }
-            c?.Charge(7 + strlen + 2 + 3 + 3 + 2 + 2);
+            c?.Charge(TypewriterCost.LineEnd(segment));
         }
-        c?.Charge(3);
+        c?.Charge(TypewriterCost.Exit);
     }
 
     /// <summary>

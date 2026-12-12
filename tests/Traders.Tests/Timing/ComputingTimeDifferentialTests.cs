@@ -404,16 +404,40 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     [GameDataFact]
     public void Harvest_counts_the_work_of_the_original() => AssertWork("roboterkauf", 16, 4, 300);
 
+    /// <summary>
+    /// The catastrophes 111D:0009 (call 4) of the scenario roboterwochen, weeks 0 to 12 (two catastrophes, weeks 6 and 8; #429
+    /// A063, rechenzeit-folge part 3): the draw 001E, the ranking, the title screen, the star show 0112 (with its random draws
+    /// and pixel reads 23CD:06DE), the kind (0264, 03B7 or 0519 with the column sweeps 07E2, the colours 2295:006D, the flashes
+    /// and the field loops with 0609:10D2), the message window 0757 typed by 0A69:0288 and the wait loop 21FD:0004(3), with
+    /// the scene's 21FD:037D, 0185 and 0590, count the original's work: every wait that loads nothing has exactly the
+    /// original's work (interrupts not counted) and the same number of frames.
+    /// Counter-check (local): before part 3 the star show was 106 231 instructions short (3 frames instead of 1) and each
+    /// column sweep of 0519 25 322 (6 frames instead of 5).
+    /// </summary>
+    // [DIFFERENTIAL] 111D:0009 – instruction count per frame in the whole game (two catastrophes)
+    // [DIFFERENTIAL] 111D:0112 – instruction count per frame in the whole game
+    // [DIFFERENTIAL] 111D:0519 – instruction count per frame in the whole game (with 07E2)
+    // [DIFFERENTIAL] 111D:0757 – instruction count per frame in the whole game (with 0A69:0288)
+    [GameDataFact]
+    public void Catastrophes_count_the_work_of_the_original() => AssertWork("roboterwochen", 4, 13, 500, 2);
+
     /// <summary>Every wait of <paramref name="call"/> in the first weeks that loads nothing with the original's work and frames.</summary>
-    private void AssertWork(string scenario, int call, int weeks, int minWaits)
+    /// <remarks>
+    /// With <paramref name="minWeeks"/> set, weeks in which the call returns at once (no wait in either run) are skipped and at
+    /// least that many weeks must have waits.
+    /// </remarks>
+    private void AssertWork(string scenario, int call, int weeks, int minWaits, int? minWeeks = null)
     {
         var (original, run) = Original(scenario);
         var port = Port(scenario, run);
+        int seen = 0;
         for (int w = 0; w < weeks; w++)
         {
             string label = $"w{w}c{call}";
             var a = original.Where(x => x.Label == label).ToList();
             var b = port.Where(x => x.Label == label).ToList();
+            if (minWeeks is not null && a.Count == 0 && b.Count == 0) continue;
+            seen++;
             Assert.True(a.Count == b.Count && a.Count > minWaits, $"{label}: {a.Count} waits in the original, {b.Count} in the port");
             var differ = new List<string>();
             int compared = 0;
@@ -427,6 +451,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             output.WriteLine($"{label}: {compared - differ.Count} of {compared} waits with the original's work and frames");
             Assert.True(differ.Count == 0, $"{label}: the port differs in {string.Join("; ", differ.Take(20))}");
         }
+        Assert.True(seen >= (minWeeks ?? weeks), $"only {seen} weeks with call {call}");
     }
 
     /// <summary>
