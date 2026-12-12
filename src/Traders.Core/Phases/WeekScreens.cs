@@ -168,7 +168,7 @@ public sealed class WeekScreens
         Purchase = new DeferredStep(c => new PurchaseStep(
             new PurchaseHost(purchase, purchaseField, new TextBufferMemory(c.State, inputs.TextBuffer), devices), inputs.Files));
         Contest = new DeferredStep(c => new ContestStep(new FatMikeHost(fatMikeField, fatMike, Far(c), devices,
-            new ContestFieldHost(contestField, Far(c), devices, c.State, inputs.Files), inputs.Cost), inputs.Files));
+            new ContestFieldHost(contestField, Far(c), devices, c.State, inputs.Files, inputs.Cost), inputs.Cost), inputs.Files));
         if (inputs.Fonts is { } fonts)
         {
             var endingHost = new GameEndingHost(outputs.EndingField ?? (_ => { }), outputs.Ending ?? (_ => { }),

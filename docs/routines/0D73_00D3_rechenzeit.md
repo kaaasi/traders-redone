@@ -205,9 +205,14 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   `21FD:037D`, `0185` und `0590` (wie in der Feldszene). `[APPROX]` A085 (V): echtes Land `0E31:0465` nicht gezählt. Ergebnis
   (Szenario `roboterwochen`, Katastrophen Art 2 in Woche 6 und Art 0 in Woche 8): jedes Warten außer den Ladepausen mit Arbeit
   und Bildzahl des Originals (vorher Sternvorführung 3 statt 1 Bild, jede Spaltenfahrt 6 statt 5).
+- **Zweite Feldrunde gezählt** (A083, Spur `rechenzeit-folge` Teil 4, PR #434): Der Feldwirt des Wettbewerbs
+  (`ContestFieldHost`) bekommt den Zähler, damit zählt `0609:0080` wie der Anbau; `Planting.StatusFrames` zählt in der zweiten
+  Runde die getippte Meldung von `0609:0204` (`0A69:0288` mit `TypewriterCost`, `21FD:05DB`, `0609:1F04`; der Tastenklick ist
+  die Szene, ohne Stelle in der Arbeit). Ergebnis (Szenario `roboterkauf`, Woche 2): jedes Warten der Runde ab ihrer Ladepause
+  mit Arbeit und Bildzahl des Originals. Die eigene Logik des Wettbewerbs `1F63:0B03` davor zählt noch nicht.
 - **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen
-  (Handel, Endbilder u. a.), im Roboterkampf die Routinen eines Durchlaufs (`150F:06E4`, `00F1`, `23BA`,
-  `1E7E:0BCA`, `0362`) und das Ende, und die zweite Feldrunde (A083); dort ist der Port
+  (Wettbewerb `1F63:0B03`, Handel, Endbilder u. a.), im Roboterkampf die Routinen eines Durchlaufs (`150F:06E4`, `00F1`, `23BA`,
+  `1E7E:0BCA`, `0362`) und das Ende; dort ist der Port
   schneller, nie langsamer, wo sie einen Schritt über die Bildgrenze treibt (Stand und Messwerte: `DOSBOX-VERGLEICH.md` §7.5,
   §7.7).
 
@@ -272,6 +277,8 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   `tests/Traders.Tests/Timing/CatastropheCostTests.cs`: `111D:07E2` für alle Spalten an/aus, `0E31:0361` (Zufallsland, 300
   Zustände), die Arten `0264`, `03B7`, `0519` je 24 Zustände (Felder, Ränge, Zufall wie `CatastropheDifferentialTests`;
   Ausgaben und die vom Port selbst gezählten Aufrufe als `retf`, deren Zählung auf der Port-Seite abgezogen).
+- `ComputingTimeDifferentialTests.Second_field_round_counts_the_work_of_the_original` (A083): Wettbewerb Woche 2 (`roboterkauf`),
+  jedes Warten der zweiten Feldrunde ab ihrer Ladepause mit Arbeit und Bildzahl des Originals.
 - `ComputingTimeDifferentialTests.Planting_counts_the_work_of_the_original`: Anbau (Aufruf 8), Szenario `roboterkauf`, Wochen
   0–3: jedes Warten ohne Ladepause mit der Arbeit des Originals (ohne Interrupts) und seiner Bildzahl (seit PR #432
   Fortsetzung 1). Gegenprobe (lokal, Teil 2): je eine Zahl in `037A`, `1FE0` und `064D` (ein Lauf) bzw. in `0B8E`, `10A7` und

@@ -421,6 +421,35 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     [GameDataFact]
     public void Catastrophes_count_the_work_of_the_original() => AssertWork("roboterwochen", 4, 13, 500, 2);
 
+    /// <summary>
+    /// The second field round 0609:0080 of the contest (call 30) in the scenario roboterkauf (week 2; #429 A083,
+    /// rechenzeit-folge part 4): from the round's picture load on, the set-up 0609:00D6, the typed notice of 0609:0204 in the
+    /// second round (0A69:0288 with TypewriterCost, fonts 21FD:05DB, 0609:1F04), the panels and the field loop count the
+    /// original's work through the contest's field host: every wait that loads nothing has exactly the original's work and
+    /// frames. The contest's own logic before the round (1F63:0B03) is not counted yet (A063).
+    /// Counter-check (local): before, the round's set-up wait was 30 941 instructions short (8 frames instead of 9) and every
+    /// typed character 50 and 53.
+    /// </summary>
+    // [DIFFERENTIAL] 0609:0204 – instruction count per frame in the whole game (second round, typed notice)
+    // [DIFFERENTIAL] 0609:0080 – instruction count per frame in the whole game (the contest's second field round)
+    [GameDataFact]
+    public void Second_field_round_counts_the_work_of_the_original()
+    {
+        var (original, run) = Original("roboterkauf");
+        var port = Port("roboterkauf", run);
+        var a = original.Where(x => x.Label == "w2c30").ToList();
+        var b = port.Where(x => x.Label == "w2c30").ToList();
+        Assert.True(a.Count == b.Count && a.Count > 1000, $"w2c30: {a.Count} waits in the original, {b.Count} in the port");
+        int round = a.FindLastIndex(x => x.Load);
+        Assert.True(round > 0, "no picture load of the second field round");
+        var differ = new List<string>();
+        for (int i = round + 1; i < a.Count; i++)
+            if (!a[i].Load && (a[i].OwnWork != b[i].Work || a[i].Frames != b[i].Frames))
+                differ.Add($"{i}: work {a[i].OwnWork}/{b[i].Work}, frames {a[i].Frames}/{b[i].Frames}");
+        output.WriteLine($"w2c30: second field round from wait {round}, {a.Count - round - 1 - differ.Count} waits equal");
+        Assert.True(differ.Count == 0, $"w2c30: the port differs in {string.Join("; ", differ.Take(20))}");
+    }
+
     /// <summary>Every wait of <paramref name="call"/> in the first weeks that loads nothing with the original's work and frames.</summary>
     /// <remarks>
     /// With <paramref name="minWeeks"/> set, weeks in which the call returns at once (no wait in either run) are skipped and at

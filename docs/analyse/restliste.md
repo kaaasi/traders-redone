@@ -23,11 +23,11 @@ Abdeckungsüberblicks ([abdeckung-grafik/](abdeckung-grafik/README.md)): Klasse 
 
 <!-- BEGIN generiert: tools/markerliste.py – nicht von Hand ändern -->
 
-**Zählung:** 53 Dateien, 74 Markerzeilen (= `grep -rc '\[APPROX\]' src/ | awk -F: '$2>0{n++;s+=$2}END{print n,s}'`); 11 IDs entfallen.
+**Zählung:** 53 Dateien, 73 Markerzeilen (= `grep -rc '\[APPROX\]' src/ | awk -F: '$2>0{n++;s+=$2}END{print n,s}'`); 12 IDs entfallen.
 
 | Klasse | Bedeutung | Stellen |
 |---|---|---:|
-| V | v1.0-Blocker | 4 |
+| V | v1.0-Blocker | 3 |
 | D | nur DOSBox/Video | 1 |
 | E | bewusst | 36 |
 | K | kosmetisch | 33 |
@@ -69,8 +69,7 @@ Stelle relativ zu `src/`; Schlüssel = Datei + Wortlaut (`tools/markerliste.py`,
 | A022 | `Traders.Core/Extra/ExtraStep.cs:27` | `ddf109ad10` | [APPROX] The port has no load address: SS is given relative to the image's DGROUP (DgroupLayout.Segment), as… | neu | K | Regeln | Zusatzphase Stapelsegment | Der Port hat keine Ladeadresse: SS wird relativ zur DGROUP des Ladebilds angegeben. | Kommentar ExtraStep.cs; nur interne Darstellung |  |  |
 | A081 | `Traders.Core/Field/FieldCursor.cs:315` | `ee0d4aa6f5` | [APPROX] A unit of 0 or -1 would make the original's idiv fault (never set in a game); the bars are then not… | neu | K | Programmablauf | Rechenzeit Anbau (#429) | Eine Einheit DS:2F26 von 0 oder −1 ließe idiv im Original abbrechen; im Spiel nie gesetzt. Die Balken des Auswahlbilds werden dann nicht gezählt. | PlantingDifferentialTests.Field_pictures_cost_the_own_instructions_of_the_original |  |  |
 | A082 | `Traders.Core/Field/Planting.cs:138` | `64170b09f3` | [APPROX] Not counted: the load 186C:0002 and 0609:1F2D before the fade-out (a load pause, A064) | neu | E | Programmablauf | Rechenzeit Anbau (#429) | Das Laden des Bildes 186C:0002 und 0609:1F2D vor der Abblende werden nicht gezählt (Ladepause; kürzere Ladepausen erlaubt, A064). | ComputingTimeDifferentialTests.Planting_counts_the_work_of_the_original (Ladewarten ausgenommen) |  |  |
-| A083 | `Traders.Core/Field/Planting.cs:256` | `3f2a429fe5` | [APPROX] The second round's notice (0A69:0288, typed with a flip per character) is not counted (A063). | neu | V | Programmablauf | Rechenzeit Anbau (#429) | In der zweiten Feldrunde (0609:0080) zählt die getippte Freifeld-Meldung von 0609:0204 (0A69:0288, ein Seitenwechsel je Zeichen) noch nicht. | – |  | S |
-| A023 | `Traders.Core/Field/Planting.cs:648` | `f08bad6874` | [APPROX] direction &gt; 3 is never written (0609:047B sets 0..3); the original then stores SI as it came | neu | K | Regeln | Anbau Richtung | Richtung &gt; 3 wird nie geschrieben (0609:047B setzt 0…3); das Original speichert dann SI unverändert. | Kommentar Planting.cs; kommt im Spiel nicht vor |  |  |
+| A023 | `Traders.Core/Field/Planting.cs:667` | `f08bad6874` | [APPROX] direction &gt; 3 is never written (0609:047B sets 0..3); the original then stores SI as it came | neu | K | Regeln | Anbau Richtung | Richtung &gt; 3 wird nie geschrieben (0609:047B setzt 0…3); das Original speichert dann SI unverändert. | Kommentar Planting.cs; kommt im Spiel nicht vor |  |  |
 | A067 | `Traders.Core/Input/ControlReader.cs:135` | `1625e51a9c` | [APPROX] joystick path (0135, 27C6:0268 with its timing loop) not counted | neu | K | Programmablauf | Rechenzeit Steuerung (#429) | Joystickpfad von 0E9E:0035 (27C6:0268 mit Zeitschleife) zählt keine Befehle; mit Joystick kann ein Schritt an der Grenze im Port schneller sein. | LogicCostTests (Tastatur und Computer gleich); Kommentar ControlReader.cs |  |  |
 | A068 | `Traders.Core/Input/ControlReader.cs:140` | `1210539666` | [APPROX] mouse path (0113, 0D73:07E0, int 33h) not counted | neu | K | Programmablauf | Rechenzeit Steuerung (#429) | Mauspfad von 0E9E:0035 (0D73:07E0, int 33h) zählt keine Befehle. | LogicCostTests (Tastatur und Computer gleich); Kommentar ControlReader.cs |  |  |
 | A069 | `Traders.Core/Input/ControlReader.cs:154` | `38acc498c0` | [APPROX] LPT adapter path (01BF with 0000:4197/3C63) not counted | neu | K | Programmablauf | Rechenzeit Steuerung (#429) | LPT-Adapterpfad von 0E9E:0035 zählt keine Befehle. | LogicCostTests (Tastatur und Computer gleich); Kommentar ControlReader.cs |  |  |
@@ -132,5 +131,6 @@ IDs ohne Markerzeile (aus dem vorigen Block).
 | A078 | `Traders.Core/Field/FieldCursor.cs:243 (zuletzt im Block)` | `1e70e3803a` | Wortlaut geändert oder entfernt |  |
 | A079 | `Traders.Core/Field/Planting.cs:570 (zuletzt im Block)` | `2428d402bf` | Wortlaut geändert oder entfernt |  |
 | A080 | `Traders.Core/Week/WaitLoop.cs:83 (zuletzt im Block)` | `c34f334bd8` | Wortlaut geändert oder entfernt |  |
+| A083 | `Traders.Core/Field/Planting.cs:256 (zuletzt im Block)` | `3f2a429fe5` | Wortlaut geändert oder entfernt |  |
 
 <!-- END generiert -->
