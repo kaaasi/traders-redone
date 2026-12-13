@@ -222,7 +222,8 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   (Tabellensuche des Anzeigemodus, je Modus der Zweig, `LXMUL 0000:4F4E`, `0000:5101` mit Übertrag). In der Ausgabe zählt
   `21FD:0590` der Endszene jetzt seine eigenen Befehle (`GraphicsLayers.DrawOnShownPageSteps`). Ergebnis (Szenario
   `h2-h6-partie`, Ende in Woche 1): jedes der 7 149 Warten ohne Ladepause mit der Arbeit des Originals; Bilder gleich bis auf 22
-  Warten, in denen ein langer Musik-Tick des Originals (Endmusik, 6 000–22 000 Befehle in der Abfrageschleife, A065) das Warten
+  Warten, in denen ein langer Musik-Tick des Originals (Endmusik, 6 000–22 000 Befehle in der Abfrageschleife; Marker A073, der
+  Musiktick als Mittel 1 394, Klasse V, Behebung in Spur `rechenzeit-kampf`) das Warten
   über den Rücklauf schiebt (Port ein Bild weniger). Vorher war jedes Aufdecken `069A` 2,8 Mio. Befehle zu kurz (8 statt 73–133
   Bilder).
 - **Handel gezählt, Kern** (Spur `rechenzeit-folge` Teil 5, PR #434 Fortsetzung 2): `Trade`/`TradeRules` zählen über
@@ -242,8 +243,10 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   zählt seine Befehle an der Stelle im Bild (6 vor `0590`, 2 nach dessen Warten, 5 vor dem Seitenwechsel, 4 danach), der
   Computer `141D:021A` (85–103, `TradeAiCostTests.Demand_costs_…`, 2 000 Zufallszustände, Gegenprobe Computerzweig +1 → 1 000
   Fälle rot). **Zeitachse** (`Trade_counts_the_work_of_the_original`, `roboterkauf` Wochen 0–3, 15 829 Warten ohne Ladepause):
-  jedes Warten mit der eigenen Arbeit des Originals außer dem Warten der Gebotsplanung `141D:0464` (A088, 15 000–17 300 Befehle,
-  gleiche Bilder); Bilder gleich bis auf zwei Warten in Woche 3 an der Bildgrenze (gleiche Arbeit, Interruptphase), Wochensumme
+  jedes Warten mit der eigenen Arbeit des Originals außer dem Warten der Gebotsplanung `141D:0464` (A088, gleiche Bilder): dort
+  fehlen dem Port genau die eigenen Befehle dieses Aufrufs, im Original je Aufruf gemessen von `141D:0464` bis zur Rückkehr
+  `0C29:007A` (9 Aufrufe, 15 161–17 296; Review-P3-2: vorher ließ der Test jeden Fehlbetrag zu, Gegenprobe `C(host, 0)` vor
+  `StartBidding` jetzt rot); Bilder gleich bis auf zwei Warten in Woche 3 an der Bildgrenze (gleiche Arbeit, Interruptphase), Wochensumme
   4 647 / 4 645. Gegenprobe: ohne Durchreichen des Zählers rot (Übergang je Bild 4 833 / 4 797).
 - **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen
   (Wettbewerb `1F63:0B03`, im Handel `141D:0008/0464` (A088) u. a.), im Roboterkampf die Routinen eines Durchlaufs (`150F:06E4`, `00F1`, `23BA`,
@@ -322,6 +325,10 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Ausgaben und die vom Port selbst gezählten Aufrufe als `retf`, deren Zählung auf der Port-Seite abgezogen).
 - `ComputingTimeDifferentialTests.Second_field_round_counts_the_work_of_the_original` (A083): Wettbewerb Woche 2 (`roboterkauf`),
   jedes Warten der zweiten Feldrunde ab ihrer Ladepause mit Arbeit und Bildzahl des Originals.
+- `tests/Traders.Tests/Timing/EndCheckCostTests.cs` (Review-P3-4 zu PR #434): `20B3:0005` bis zur Entscheidung im RefEmu
+  (Interrupts maskiert, Endbilder `0053` durch `pop bp`/`retf` ersetzt) gegen `EndCheck.Decide(d, cost)`: gleiche Befehlszahl für
+  die Fälle von `EndCheckDifferentialTests` und 200 Zufallszustände, das Spiel geht weiter (mit `0825:06CB` und Rückkehr) wie
+  endet. Gegenprobe: `c?.Charge(2 + 2 + 500)` vor der Rückkehr → rot (1 295 / 1 795).
 - `tests/Traders.Tests/Timing/EndScreensCostTests.cs` (Teil 4): das ganze `20B3:0005` im RefEmu wie
   `EndScreensDifferentialTests` (Ausgaben, Seiten, Ton, Bilanz und Taste als `retf`; die vom Kern gezählten Zeichenroutinen
   `0609:1ED9/1256/1879`, `21FD:060D/026C/02C9` und `21AF:022B/00CA` laufen im Original), Port mit `LogicCost`: zwischen je zwei

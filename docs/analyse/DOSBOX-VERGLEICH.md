@@ -573,13 +573,33 @@ Lauf wie §7 (`vergleich.py ablaeufe … --folgen 3`), frisch zum Head dieser Fo
 **Gegen §7.9:** Ernte 3 → 1, Katastrophen 3 → 1, Handel 2 → 1 (`roboter`) bzw. 0 (`h2-h6-partie`); Roboterkampf bleibt 0,
 Wochenbilanz 0.
 
+**Wochenbilanz: weniger gleiche Abstände als in §7.9** (Review-P3-1 zu PR #434; beide Läufe zusammen 200 → 180 von 240 gleich,
+Drift weiter 0). Ursache ist weder die Interruptphase noch ungezählte Logik, sondern die Darstellung der Wischblende `0825:09C9`
+(Behebung nicht nötig):
+- Belegt (Fixlauf zu PR #434, `ComputingTimeProbe` mit `PROBE_WORK_OUT`, Aufruf 3, Head `4197d47` im Port unverändert): in
+  `h2-h6-partie` Wochen 0–1 hat jedes Warten außer der Ladepause dieselbe Bildzahl und dieselbe eigene Arbeit wie das Original;
+  in `roboter` (Szenario `roboterwochen`, Wochen 0–10, 3 861 Warten) ebenso, die Arbeit bis auf die Abfrageverschiebung von
+  höchstens 13 Befehlen zwischen Nachbarwarten (wie `PollShift` in `Report_wait_loop…`, das `wochen` prüft). Einzige
+  Ausnahme: Woche 9 Warten 12 mit 13/14 Bildern bei gleicher Arbeit (554 200), der Port mit 3 362 Interruptbefehlen gegen 2 213
+  im Original (Musiktick als Mittel, A073) – ein Bild, keine Logik.
+- Das Original zeichnet die Spalten jeder Wischstufe (gut 107 000 Befehle, 3 Bilder je Warten) direkt auf die gezeigte Seite; der
+  RefEmu nimmt jedes Bild mitten in dieser Arbeit auf und zeigt Zwischenstände (Wochenbilanz `h2-h6-partie` 79 Bildwechsel gegen 39
+  im Port). Der Port zeigt jede Stufe fertig am Ende ihres Wartens. Die Paarung gleicher Bilder trifft im Original das Bild, in dem
+  die letzte Spalte gezeichnet ist – oft ein Bild vor dem Wartenende. Beispiel `h2-h6-partie` Woche 1: Abstände der Stufenbilder
+  2/2/3/3 (RefEmu) gegen 3/3/3/2 (Port), danach Pause 16/15; von `5A72…` bis `E31B…` sind es in beiden Läufen 26 Bilder.
+- Darum heben sich die Abweichungen von ±1 innerhalb der Wischblende auf (Drift 0). Dass §7.9 mehr gleiche Abstände zeigte, lag
+  vermutlich an den damals noch falschen Wartelängen (Warten 2/3/10/11, PR #434 Teil 1), die zufällig näher an der Sichtbarkeit
+  im Original lagen (nicht einzeln belegt).
+
 **Über ±2 bleiben:**
 - Roboterphase (Kauf, Feld) 5 (`roboter`, Folgen von 215 und 343 Abständen): Laden und Aufstellung, deren Bildzahl im Original selbst
   mit der Interruptphase schwankt; der Spannentest (`Robot_phase_takes_frames_within_the_span…`, ±2 um die Spanne über 16 Phasen,
   §7.8) ist grün.
 - Endprüfung, Endbilder, Rang 5 (`h2-h6-partie`, eine Folge von 468 Abständen): die Endmusik verlängert im Original Interrupts in
-  der Abfrageschleife um 6 000–22 000 Befehle, die das Interruptmodell des Ports nicht zählt (A065); die Arbeit jedes Wartens ist
-  gleich (`End_screens_count_the_work_of_the_original`), dort ist der Port ein Bild schneller.
+  der Abfrageschleife um 6 000–22 000 Befehle, die das Interruptmodell des Ports nicht zählt (Marker A073 in `HostSound.cs`: der
+  vorherige Zeitgeber-Handler mit Musik als Mittel von 1 394 Befehlen); die Arbeit jedes Wartens ist gleich
+  (`End_screens_count_the_work_of_the_original`), dort ist der Port ein Bild schneller. A073 ist darum Klasse **V** (Drift über
+  ±2; Behebung folgt in Spur `rechenzeit-kampf`, Nutzerentscheidung V oder E wie A066 offen; Review-P3-3 zu PR #434).
 
 Offen (A063/A084/A088): Logik des Wettbewerbs `1F63:0B03`, die Routinen eines Kampfdurchlaufs und das Kampfende (in beiden Läufen
 ohne Bildunterschied: Roboterkampf Drift 0, Wettbewerb 1), `141D:0008/0464` (gleiche Bilder in `roboterkauf` Wochen 0–3).

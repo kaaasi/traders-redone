@@ -16,7 +16,30 @@ namespace Traders.Tests.Timing;
 public class ComputingTimeDifferentialTests(ITestOutputHelper output)
 {
     private sealed record Wait(string Label, long Frames, bool Load, long Work = 0, long OwnWork = 0, long Interrupts = 0,
-        long ExitOffset = 0, long PollInterrupts = 0, bool BidPlan = false);
+        long ExitOffset = 0, long PollInterrupts = 0, bool BidPlan = false, long BidPlanWork = 0);
+
+    /// <summary>
+    /// The runs of one scenario, shared by all tests of this class (review P2-1, PR #434): the RefEmu run with its waits (and,
+    /// for <see cref="SpanScenario"/>, the starts of shop and lineup to repeat), the port run driven by it, and the port's key
+    /// clicks. Both runs are deterministic (same files, same clock value, the same gates), so every test gets the same waits it
+    /// got from its own runs before; the lists are read-only.
+    /// </summary>
+    private sealed record Runs(IReadOnlyList<Wait> Original, IReadOnlyList<PhaseStart> Starts, IReadOnlyList<Wait> Port,
+        int Clicks, int ClicksWithPoints);
+
+    /// <summary>The scenario of <see cref="Robot_phase_takes_frames_within_the_span_of_the_original_over_the_timer_phase"/>, the only one whose shared run keeps machine snapshots.</summary>
+    private const string SpanScenario = "roboterwochen";
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Runs>> Shared = new();
+
+    /// <summary>The shared runs of <paramref name="scenario"/>: RefEmu and port run once per test process.</summary>
+    private static Runs Run(string scenario) => Shared.GetOrAdd(scenario, s => new Lazy<Runs>(() =>
+    {
+        var starts = s == SpanScenario ? new List<PhaseStart>() : null;
+        var (original, run) = Original(s, starts);
+        var port = Port(s, run);
+        return new Runs(original.AsReadOnly(), (starts ?? []).AsReadOnly(), port.AsReadOnly(), Clicks, ClicksWithPoints);
+    })).Value;
 
     /// <summary>The RefEmu of the last <see cref="Original"/> run (diagnostics).</summary>
     private static Traders.RefEmu.Machine.PcMachine? Machine;
@@ -50,8 +73,15 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             var m = p.Machine;
             long exitFrame = -1;
             bool load = false, plan = false;
-            // the trading computer's bid plan 141D:0464 (not counted yet, #429 A087) in the work before the wait
-            m.AddCodeHook(p.Segment(0x141D), 0x0464, _ => plan = true);
+            long planEntry = 0, planWork = 0;
+            // the trading computer's bid plan 141D:0464 (not counted yet, #429 A088) in the work before the wait: its own
+            // instructions from the entry to the return to 0C29:007A (after the call at 0C29:0075), interrupts not counted
+            m.AddCodeHook(p.Segment(0x141D), 0x0464, mm =>
+            {
+                plan = true;
+                planEntry = mm.Cpu.InstructionCount - mm.InterruptInstructions;
+            });
+            m.AddCodeHook(p.Segment(0x0C29), 0x007A, mm => planWork += mm.Cpu.InstructionCount - mm.InterruptInstructions - planEntry);
             // a load pause: the resource loader brings a picture (186C:0002) or a file (186C:0AB1) in the work before the wait
             m.AddCodeHook(p.Segment(0x186C), 0x0002, _ => load = true);
             m.AddCodeHook(p.Segment(0x186C), 0x0AB1, _ => load = true);
@@ -87,12 +117,14 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
                 long period = mm.Vga.FramePeriod, offset = mm.Now % period - (period - period * 45 / 449);
                 long poll = mm.InterruptInstructions - (entryInstr - entryOwn);
                 if (exitFrame >= 0) waits.Add(new Wait(o.Label, frame - exitFrame, load, entryInstr - exitInstr, entryOwn - exitOwn,
-                    ExitOffset: offset * 3_000_000 / Traders.RefEmu.Hardware.Pit.ClockHz, PollInterrupts: poll, BidPlan: plan));
+                    ExitOffset: offset * 3_000_000 / Traders.RefEmu.Hardware.Pit.ClockHz, PollInterrupts: poll, BidPlan: plan,
+                    BidPlanWork: planWork));
                 exitFrame = frame;
                 exitInstr = mm.Cpu.InstructionCount;
                 exitOwn = mm.Cpu.InstructionCount - mm.InterruptInstructions;
                 load = false;
                 plan = false;
+                planWork = 0;
             });
         });
         return (waits, run);
@@ -152,13 +184,12 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
 
     private void Compare(string scenario, int[] calls, int weeks)
     {
-        var (original, run) = Original(scenario);
-        var port = Port(scenario, run);
-        foreach (int call in calls) Compare(original, port, call, weeks);
+        var r = Run(scenario);
+        foreach (int call in calls) Compare(r.Original, r.Port, call, weeks);
     }
 
     /// <summary>The waits of <paramref name="call"/> per week, from the wait <paramref name="from"/> of the week's label on.</summary>
-    private void Compare(List<Wait> original, List<Wait> port, int call, int weeks, Func<string, int>? from = null)
+    private void Compare(IReadOnlyList<Wait> original, IReadOnlyList<Wait> port, int call, int weeks, Func<string, int>? from = null)
     {
         int checkedWeeks = 0;
         for (int w = 0; w < weeks; w++)
@@ -210,8 +241,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     [GameDataFact]
     public void Report_wait_loop_takes_the_frames_of_the_original_retrace_by_retrace()
     {
-        var (original, run) = Original("wochen");
-        var port = Port("wochen", run);
+        var (original, port) = (Run("wochen").Original, Run("wochen").Port);
         Compare(original, port, 3, 3);
         // the frames alone do not show all of the work (a mark costs 37 instructions): the counted work of every wait as well,
         // up to a few instructions that move between neighbouring waits (the poll of 0D73:00D3 at the wait's end, sum kept)
@@ -255,8 +285,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     [GameDataFact]
     public void Robot_purchase_counts_the_work_of_the_original_in_four_weeks()
     {
-        var (original, run) = Original("roboterkauf");
-        var port = Port("roboterkauf", run);
+        var (original, port) = (Run("roboterkauf").Original, Run("roboterkauf").Port);
         int battles = 0;
         for (int w = 0; w < 4; w++)
         {
@@ -285,8 +314,9 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         Assert.True(battles >= 2, $"only {battles} battle fields");
         // review P3-3: a key click never finds an effect point of the core waiting, so it cannot take one (TypewriterClicks
         // flushes the core's commands first, and every 21A7:0054 of the shop issues one effect)
-        output.WriteLine($"key clicks {Clicks}, with effect points waiting {ClicksWithPoints}");
-        Assert.True(Clicks > 0 && ClicksWithPoints == 0, $"{ClicksWithPoints} of {Clicks} key clicks found effect points waiting");
+        var (clicks, withPoints) = (Run("roboterkauf").Clicks, Run("roboterkauf").ClicksWithPoints);
+        output.WriteLine($"key clicks {clicks}, with effect points waiting {withPoints}");
+        Assert.True(clicks > 0 && withPoints == 0, $"{withPoints} of {clicks} key clicks found effect points waiting");
     }
 
     /// <summary>
@@ -303,8 +333,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     [GameDataFact]
     public void Lineup_counts_the_work_of_the_original()
     {
-        var (original, run) = Original("roboterkauf");
-        var port = Port("roboterkauf", run);
+        var (original, port) = (Run("roboterkauf").Original, Run("roboterkauf").Port);
         int weeks = 0;
         for (int w = 1; w < 4; w++)
         {
@@ -341,8 +370,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     [GameDataFact]
     public void Battle_head_counts_the_work_of_the_original()
     {
-        var (original, run) = Original("roboterkauf");
-        var port = Port("roboterkauf", run);
+        var (original, port) = (Run("roboterkauf").Original, Run("roboterkauf").Port);
         int weeks = 0;
         for (int w = 1; w < 4; w++)
         {
@@ -439,8 +467,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     [GameDataFact]
     public void Second_field_round_counts_the_work_of_the_original()
     {
-        var (original, run) = Original("roboterkauf");
-        var port = Port("roboterkauf", run);
+        var (original, port) = (Run("roboterkauf").Original, Run("roboterkauf").Port);
         var a = original.Where(x => x.Label == "w2c30").ToList();
         var b = port.Where(x => x.Label == "w2c30").ToList();
         Assert.True(a.Count == b.Count && a.Count > 1000, $"w2c30: {a.Count} waits in the original, {b.Count} in the port");
@@ -459,7 +486,8 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// h2-h6-partie: the closing picture, the evening with its reveals, the ranking and its wipe, 0825:07C4 and the report
     /// 0825:000A(0) count the original's work (segment 20B3, 21FD:0620/0634/060D, the field routines, the object routines
     /// 21AF:022B/00CA, the pixel reads, random()): every wait that loads nothing has exactly the original's work (interrupts not
-    /// counted) and its frames. Exception (A065): the port's interrupt model does not count the music driver's instructions per
+    /// counted) and its frames. Exception (A073, HostSound.cs: the previous timer handler with music as a mean of 1 394
+    /// instructions; class V, review P3-3 of PR #434): the port's interrupt model does not count the music driver's instructions per
     /// tick; where the original's interrupts in a wait (window and poll loop) exceed the port's by more than 4 000 instructions
     /// (the end tune: ticks of 6 000–22 000 in the poll loop), the port may take one frame less. The cost of every stretch
     /// between two calls is checked by <see cref="EndScreensCostTests"/>.
@@ -472,8 +500,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     [GameDataFact]
     public void End_screens_count_the_work_of_the_original()
     {
-        var (original, run) = Original("h2-h6-partie");
-        var port = Port("h2-h6-partie", run);
+        var (original, port) = (Run("h2-h6-partie").Original, Run("h2-h6-partie").Port);
         // the RefEmu labels the waits from 20B3:008E on "ende"; the port labels those after inc [4B9A] (20B3:0071: 0825:07C4, the
         // report, the key wait) with the next week
         var a = original.Where(x => x.Label == "ende").ToList();
@@ -500,14 +527,17 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// The trade 0B9F:0002 (call 23) of the scenario roboterkauf in weeks 0 to 3 (#429 A063, rechenzeit-folge part 5): the core
     /// (0B9F, 0C29 with its drawing routines), the trading computer's per-frame entries and 141D:021A, the scene's output (the
     /// stock heaps 0C29:1163/127E, the bars 146B, the transition with 21FD:0590, markers, numbers, lists, flips, fades) count the
-    /// original's work: every wait that loads nothing has exactly the original's own work (interrupts not counted), except the
-    /// one wait per ware in which the original plans the computers' bids 141D:0464 (not counted yet, A087, 15 000–17 300
-    /// instructions, still the same frames). Frames: every wait takes the original's frames, except at most
-    /// <see cref="TradePhaseWaits"/> waits per week with the same own work that end one frame earlier or later at a frame
-    /// boundary (the interrupts of the original run in another phase, A065/A066); a week's frames lie within ±2 of the original's
-    /// (user's measure for movements, PR #434).
+    /// original's work: every wait that loads nothing has exactly the original's own work (interrupts not counted).
+    /// Two exceptions (review P3-2, PR #434):
+    /// (1) the one wait per ware in which the original plans the computers' bids 141D:0464 (not counted yet, A088): the port
+    /// lacks exactly the own instructions of that call, measured in the original from 141D:0464 to the return 0C29:007A
+    /// (15 000–17 300 per call, <see cref="BidPlanMin"/>–<see cref="BidPlanMax"/>), and takes the same frames;
+    /// (2) at most <see cref="TradePhaseWaits"/> waits per week with exactly the original's own work that end one frame earlier
+    /// or later at a frame boundary (the interrupts of the original run in another phase, A066; week 3 has two).
+    /// A week's frames lie within ±2 of the original's (user's measure for movements, PR #434).
     /// Counter-check (local): before part 5's rest the game's trade counted none of the core's own instructions (the step's
-    /// load recorder dropped the cost counter): the role choice was 332–353 instructions short per frame, the bidding 1 157–1 178.
+    /// load recorder dropped the cost counter): the role choice was 332–353 instructions short per frame, the bidding 1 157–1 178;
+    /// the call instruction before 141D:0464 not charged (Trade.cs C(host, 0) before StartBidding) → red in every bid plan wait.
     /// </summary>
     // [DIFFERENTIAL] 0B9F:0002 – instruction count per frame in the whole game (weeks 0 to 3)
     // [DIFFERENTIAL] 0C29:0086 – instruction count per frame in the whole game (with 141D:021A and the heaps 0C29:1163)
@@ -517,9 +547,9 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     [GameDataFact]
     public void Trade_counts_the_work_of_the_original()
     {
-        var (original, run) = Original("roboterkauf");
-        var port = Port("roboterkauf", run);
+        var (original, port) = (Run("roboterkauf").Original, Run("roboterkauf").Port);
         int plans = 0;
+        long planMin = long.MaxValue, planMax = 0;
         for (int w = 0; w < 4; w++)
         {
             string label = $"w{w}c23";
@@ -532,10 +562,17 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             {
                 if (a[i].Load) continue;
                 compared++;
-                if (a[i].BidPlan) plans++;
-                bool work = a[i].OwnWork == b[i].Work || (a[i].BidPlan && a[i].OwnWork > b[i].Work);
+                if (a[i].BidPlan)
+                {
+                    plans++;
+                    planMin = Math.Min(planMin, a[i].BidPlanWork);
+                    planMax = Math.Max(planMax, a[i].BidPlanWork);
+                }
+                // the port lacks exactly the bid plan's own instructions (A088), measured in the original per call (review P3-2)
+                long expected = a[i].OwnWork - a[i].BidPlanWork;
+                bool work = expected == b[i].Work && (a[i].BidPlan || a[i].BidPlanWork == 0);
                 bool frames = a[i].Frames == b[i].Frames;
-                if (work && !frames && a[i].OwnWork == b[i].Work && Math.Abs(a[i].Frames - b[i].Frames) == 1) { phase++; frames = true; }
+                if (work && !frames && !a[i].BidPlan && Math.Abs(a[i].Frames - b[i].Frames) == 1) { phase++; frames = true; }
                 if (!work || !frames)
                     differ.Add($"{i}: work {a[i].OwnWork}/{b[i].Work}, frames {a[i].Frames}/{b[i].Frames}");
             }
@@ -546,8 +583,14 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             Assert.True(phase <= TradePhaseWaits, $"{label}: {phase} waits one frame off");
             Assert.True(Math.Abs(fa - fb) <= 2, $"{label}: frames {fb} against {fa}");
         }
+        output.WriteLine($"bid plans 141D:0464: {plans}, {planMin}–{planMax} own instructions each (not counted in the port, A088)");
         Assert.True(plans >= 4, $"only {plans} bid plans");
+        // the measured span of A088 (15 000 to 17 300 instructions in roboterkauf, weeks 0 to 3)
+        Assert.True(planMin >= BidPlanMin && planMax <= BidPlanMax, $"bid plans {planMin}–{planMax} instructions, A088 documents {BidPlanMin}–{BidPlanMax}");
     }
+
+    /// <summary>The span of the bid plan's own instructions per call measured in roboterkauf, weeks 0 to 3 (A088).</summary>
+    private const long BidPlanMin = 15_000, BidPlanMax = 17_300;
 
     /// <summary>Waits per week of the trade that may end one frame off with the original's own work (interrupt phase).</summary>
     private const int TradePhaseWaits = 2;
@@ -559,8 +602,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// </remarks>
     private void AssertWork(string scenario, int call, int weeks, int minWaits, int? minWeeks = null)
     {
-        var (original, run) = Original(scenario);
-        var port = Port(scenario, run);
+        var (original, port) = (Run(scenario).Original, Run(scenario).Port);
         int seen = 0;
         for (int w = 0; w < weeks; w++)
         {
@@ -638,9 +680,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     [GameDataFact]
     public void Robot_phase_takes_frames_within_the_span_of_the_original_over_the_timer_phase()
     {
-        var starts = new List<PhaseStart>();
-        var (original, run) = Original("roboterwochen", starts);
-        var port = Port("roboterwochen", run);
+        var (original, starts, port) = (Run(SpanScenario).Original, Run(SpanScenario).Starts, Run(SpanScenario).Port);
         int shops = 0, lineups = 0;
         var outside = new List<string>();
         foreach (var start in starts)
