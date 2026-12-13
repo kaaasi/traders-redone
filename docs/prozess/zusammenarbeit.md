@@ -116,11 +116,14 @@ GitHub Free erzwingt nichts davon ([anhang.md](anhang.md) B); die Liste ist verb
    `main` in den PR holen (`PUT …/pulls/<nr>/update-branch`, bei Doku-Konflikten Fixlauf ohne Befund mit Haiku, `spur-start.md` „Fixlauf“) und die CI auf dem neuen Head mit
    Originaldaten abwarten; Tabelle aus dem CI-Log in den Merge-Kommentar (Delta „nur Merge von main“, §5 Nr. 4). Ein lokaler Lauf
    der Leitstelle zählt nur, wenn er vollständig endet (Hintergrundprozesse enden mit der Antwort, Erfahrung R9).
-3. [ ] **CI grün auf genau diesem Head** (Check-Runs des Head-SHA). Nur `docs/**`/`*.md` geändert: CI startet nicht
+3. [ ] **CI grün auf genau diesem Head** (Check-Runs des Head-SHA; maßgeblich ist der Sammeljob `linux`: grün nur, wenn alle Teil-Jobs
+   `tests (1)` … `tests (4)` und `tests (ohne-daten)` grün sind und die Zählprüfung „jeder Test genau einmal“ besteht; fehlt `linux`
+   oder ist ein `tests (…)` rot, zählt es nicht). Nur `docs/**`/`*.md` geändert: CI startet nicht
    (Pfadfilter in `build.yml`) → „entfällt, nur Doku“ nach Bestätigung per `compare`/`--stat`. Gilt nicht für
    `docs/routines/**` und `STATUS.md`: sie sind Eingaben von `tools/abdeckung.py --check`, dafür läuft die CI immer.
 4. [ ] **Originaldaten-Nachweis:** Tabelle von `tools/pruefen.sh` mit Originaldaten zum Head (PR, Fixlauf, Review oder CI mit
-   `TRADERS_REFERENZ_TOKEN`); bei Integrations-PRs alle drei Läufe einmal. Ein Review „nur Codelesen“, an unverifiziertem Stand
+   `TRADERS_REFERENZ_TOKEN`; in der CI steht der Lauf mit Originaldaten verteilt auf `tests (1)` … `tests (4)`, die Summen und die
+   Zählprüfung stehen in der Zusammenfassung von `linux`); bei Integrations-PRs alle drei Läufe einmal. Ein Review „nur Codelesen“, an unverifiziertem Stand
    oder „Originaldaten nicht geprüft“ zählt nicht.
 5. [ ] **Review-Freigabe** als Datei in `docs/reviews/`; offene P0/P1/P2 behoben oder vom Nutzer ausdrücklich zurückgestellt.
 6. [ ] Kein Draft; Pflichtangaben vollständig; Restlücken in `docs/arbeitspakete.md` übertragen.
