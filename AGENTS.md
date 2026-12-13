@@ -96,10 +96,12 @@ Datenlayout `docs/analyse/DATENLAYOUT.md`), RefEmu-Lauf, Videobilder (`fetch-ref
   - Während der Arbeit nur betroffene Tests (`dotnet test … --filter …`), die volle Prüfung vor dem Push.
 - Tests mit Originaldaten **nur** mit `[GameDataFact]`/`[GameDataTheory]` und `TestGameData.Dos(…)`
   (`tests/Traders.Tests/Support/TestGameData.cs`); ohne Daten werden sie sichtbar übersprungen. Nie „ohne Daten einfach `return`“.
-- Die CI (`build.yml`) führt dieselbe Prüfung auf Ubuntu aus und holt die Originaldaten über das Secret
+- Die CI (`build.yml`) führt dieselbe Prüfung auf Ubuntu aus, **verteilt auf parallele Jobs** (`tests (1)` … `tests (4)`: je ein Teil des
+  Laufs mit Originaldaten, `tools/pruefen.sh --teil <n>`; `tests (ohne-daten)`: Lauf ohne Daten und Pflichtlauf; Sammeljob `linux`
+  mit Zählprüfung „jeder Test genau einmal“, `tools/ci-teile.py`). Sie holt die Originaldaten über das Secret
   `TRADERS_REFERENZ_TOKEN` (nur Leserecht auf `kaaasi/traders-referenz`); fehlt es, läuft sie ohne Daten und meldet das. Windows
-  nur per Hand. Grüne CI auf genau dem Head ist Pflicht für
-  den Merge; Testanzahl ist keine Abnahme.
+  nur per Hand. Grüne CI auf genau dem Head (Job `linux`) ist Pflicht für
+  den Merge; Testanzahl ist keine Abnahme. Lokal bleibt `tools/pruefen.sh` der Gesamtlauf.
 - **Differenztests** über `OriginalProgram` (`LoadOnly`, `BootToMainMenu`, `Call`, `DataSegment`, `Frame`); Grenzfälle und
   RNG-Zustand nach der Routine immer mitprüfen.
 - **Mehrrundenprobe:** Wer Phasenfolge, Geld, Vorräte, Wochenbilanz oder KI berührt, liefert einen Test über mindestens vier
