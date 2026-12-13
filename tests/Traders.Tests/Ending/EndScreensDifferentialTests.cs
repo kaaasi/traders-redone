@@ -104,7 +104,7 @@ public class EndScreensDifferentialTests
     /// Pixel script: with seed s, read n answers 2 or 6 (the targets) in about half of the reads, 1 in a fifth, else 9 or 0;
     /// after <see cref="EndScreensHarness.ReadLimit"/> reads only 9 (abort counter: the reveal then ends).
     /// </summary>
-    private static Func<int, byte> Script(int seed) => n =>
+    internal static Func<int, byte> Script(int seed) => n =>
     {
         if (n >= EndScreensHarness.ReadLimit) return 9;
         uint h = unchecked((uint)n * 0x9E37_79B9u + (uint)seed * 0x85EB_CA6Bu);
@@ -158,7 +158,7 @@ public class EndScreensDifferentialTests
     }
 
     /// <summary>Cash so that the original's 0825:06CB gives <paramref name="wealth"/> (as in EndCheckDifferentialTests).</summary>
-    private static void SetWealth(OriginalProgram p, uint[] wealth)
+    internal static void SetWealth(OriginalProgram p, uint[] wealth)
     {
         for (int i = 0; i < 4; i++) p.WriteDword((ushort)(L.Cash + 4 * i), 0);
         p.Call(0x0825, 0x06CB);

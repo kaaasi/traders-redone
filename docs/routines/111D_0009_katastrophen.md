@@ -175,3 +175,10 @@ danach vollständig gleich dem VRAM); `Field_backdrop_matches_the_command_list` 
 der Vorführung lokal rot: zweite Schleife liest `y` statt `y − 3`; Sterne sofort statt bei `06A8` auf die Seite; Rahmen nicht auf
 der Regelseite; Seitenwechsel in `060D` ausgelassen; aus dem ersten Nachtrag (gegen die neuen Tests wiederholt): Grenze 12 statt
 11 in `0519`; Art 0 und 1 vertauscht; Raketenfeld ohne Güteprüfung; Spalte `random(Spalten)` statt `random(Spalten − 1)`.
+
+## Rechenzeit (#429, Spur `rechenzeit-folge` Teil 3)
+`Catastrophes` lädt die eigenen Befehle von `0009` ab `001E`, `0112`, `0264`, `03B7`, `0519`, `0757`, `07E2` und der
+Schreibmaschine `0A69:0288` (`TypewriterCost`) über `IDisasterHost.Cost`, mit Zufall (`OriginalRandom.Cost`), Pixellesen
+(`PixelReadCost`) und `0609:10D2` (`FieldGrid.SetCost`); die neue Bodengüte `0E31:0361` zählt bei Zufallsland
+(`NewGameLand.Create` mit Zähler), echtes Land nicht (`[APPROX]` A085). Befund und Prüfung:
+[0D73_00D3_rechenzeit.md](0D73_00D3_rechenzeit.md).

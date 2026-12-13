@@ -83,4 +83,7 @@ public interface IDisasterHost
 
     /// <summary>21FD:0004(mode) – wait loop of lane bilanz (R5).</summary>
     IEnumerable<FieldWait> WaitLoop(Dgroup d, OriginalRandom random, short mode);
+
+    /// <summary>Receiver of the computing time of the catastrophes (#429); null charges nothing.</summary>
+    Phases.LogicCost? Cost => null;
 }

@@ -34,7 +34,7 @@ public sealed class EndingStep(IEndingHost host, Func<int, ImageFileLengths> fil
 
     public StepOutcome Begin(StepContext context)
     {
-        if (!EndCheck.Decide(context.State)) return StepOutcome.Finished(0); // 20B3:004F
+        if (!EndCheck.Decide(context.State, host.Cost)) return StepOutcome.Finished(0); // 20B3:004F
         Page = new EndingPage(new RulePage(RulePage.DrawPageOf(context.State)), fonts);
         _run = EndScreens.Run(context.State, context.Random, new LoadRecorder(host, context.State, files), Page, images)
             .GetEnumerator();
@@ -74,6 +74,7 @@ public sealed class EndingStep(IEndingHost host, Func<int, ImageFileLengths> fil
 
         public void Emit(EndingEvent e) => host.Emit(e);
         public byte ReadPixel(RulePage page, short x, short y) => host.ReadPixel(page, x, y);
+        public LogicCost? Cost => host.Cost;
         /// <summary>
         /// 0825:000A(0): its picture load 186C:0002(DS:08CE) comes before its first wait (after 0825:06CB, which leaves DS:08CE
         /// alone), so the picture table entry is recorded at the call, as <see cref="Phases.WeekSteps"/> does for call 3.

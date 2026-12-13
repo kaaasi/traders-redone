@@ -48,6 +48,10 @@
 | `07C2`, `0806`, `082F`, `0874` | – (nur Lesen; `082F` begrenzt nur die Anzeige) | ganz |
 | `0609:1F2D`, `1BE5` mit `13C5`, `11E7`, `1FCC`, `21BA` | wie im Anbau (R5, [0609_0004_anbau.md](0609_0004_anbau.md)) | wie im Anbau |
 
+## Rechenzeit (#429, Spur `rechenzeit-folge` Teil 2)
+`Harvest` lädt die eigenen Befehle aller Routinen oben (Befehlszahlen mit `[ORIGINAL]` am Code) über `IHarvestHost.Cost`, auch die
+der Schreibmaschine `0A69:0288`/`0243`/`01AD`. Befund und Prüfung: [0D73_00D3_rechenzeit.md](0D73_00D3_rechenzeit.md).
+
 ## Zustand
 
 | DS-Offset | Breite | Vorzeichen | Bedeutung | gelesen/geschrieben |

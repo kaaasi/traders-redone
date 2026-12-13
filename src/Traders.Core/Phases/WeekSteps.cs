@@ -103,7 +103,7 @@ public sealed class WeekSteps
         if (fatMike is not null) Handlers[FatMikeCall] = fatMike;
         if (purchase is not null) Handlers[PurchaseCall] = purchase;
         if (contest is not null) Handlers[ContestCall] = contest;
-        End = new EndCheckStep(endRest);
+        End = new EndCheckStep(endRest, cost);
         Handlers[EndCall] = End;
     }
 
