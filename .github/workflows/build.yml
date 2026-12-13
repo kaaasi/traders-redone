@@ -38,10 +38,26 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
 
 jobs:
-  linux:
+  # The run with original data is split into parallel matrix jobs (spur ci-aufteilen): the tests with original data grew to
+  # about 135 min on one runner (#429, computing-time tracks). Every job does the cheap checks (hashes, architecture,
+  # coverage, restore --locked-mode, build with warnings as errors) itself and then its part of the tests:
+  #   tests (1..N)         part n of the run with original data, selected by dotnet test --filter (tools/pruefen.sh, teil_filter;
+  #                        the last part is the remainder, so no test can fall between the parts)
+  #   tests (ohne-daten)   run without data and the mandatory run (must fail) with the marker check, as before
+  # Each job builds for itself instead of passing the build as an artifact: restore plus build take about one minute against
+  # several hundred MB of binaries to upload and download, and a job stays runnable on its own (tools/pruefen.sh --teil <n>).
+  # The collecting job "linux" is the one check of the Merge-Pruefung (zusammenarbeit.md section 6): green only if every
+  # part is green and every test ran exactly once (tools/ci-teile.py pruefen).
+  tests:
+    name: tests (${{ matrix.teil }})
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
-    timeout-minutes: 90   # above the hang limit (TR_HANG_TIMEOUT 20m per run): the hang limit fires first and names the test; the full run takes median 38 min, up to 59 min (R12P5-1, #400)
+    # above the hang limit (TR_HANG_TIMEOUT 20m per run): the hang limit fires first and names the test; target per part <= 45 min
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: ['1', '2', '3', '4', 'ohne-daten']   # 1..TEILE_ANZAHL of tools/pruefen.sh plus ohne-daten (the collecting job checks the count)
     env:
       # Read-only fine-grained token for the private repo kaaasi/traders-referenz (original files). Without the secret the
       # run is limited to the tests without original data and says so in the summary.
@@ -79,16 +95,66 @@ jobs:
         with:
           path: ~/.nuget/packages
           key: nuget-linux-${{ hashFiles('**/packages.lock.json', 'global.json') }}
-      # The same check as locally; the table goes into the run summary.
-      # Full check (three test runs) with original data; without them only the run without data.
-      - name: tools/pruefen.sh
+      # The same check as locally, one part of it (see above); the table goes into the run summary. Without the original files
+      # the parts only say so and tests (ohne-daten) runs the tests without data.
+      - name: tools/pruefen.sh --teil ${{ matrix.teil }}
+        env:
+          TR_TESTLISTE: ${{ runner.temp }}/testliste.txt
         run: |
           set -o pipefail
-          if [ -f gamedata/dos/T.EXE ]; then bash tools/pruefen.sh | tee pruefen.txt
-          else bash tools/pruefen.sh --schnell | tee pruefen.txt; fi
+          bash tools/pruefen.sh --teil "${{ matrix.teil }}" | tee pruefen.txt
       - name: Zusammenfassung
         if: success() || failure()
-        run: if [ -f pruefen.txt ]; then sed -n '/^### Markerbericht/,$p' pruefen.txt >> "$GITHUB_STEP_SUMMARY"; fi
+        run: |
+          if [ -f pruefen.txt ]; then
+            echo "#### tests (${{ matrix.teil }})" >> "$GITHUB_STEP_SUMMARY"
+            sed -n '/^### Tests zum Head/,$p' pruefen.txt >> "$GITHUB_STEP_SUMMARY"
+            if [ "${{ matrix.teil }}" = "ohne-daten" ]; then sed -n '/^### Markerbericht/,/^### Tests zum Head/p' pruefen.txt | sed '$d' >> "$GITHUB_STEP_SUMMARY"; fi
+          fi
+      # List of the tests of this part for the exactly-once check of the collecting job.
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        if: success() || failure()
+        with:
+          name: testliste-${{ matrix.teil }}
+          path: ${{ runner.temp }}/testliste.txt
+          retention-days: 1
+          if-no-files-found: warn
+
+  # The one check for the Merge-Pruefung (job name "linux", as before the split): green only if all parts are green and the
+  # parts together ran every test exactly once.
+  linux:
+    name: linux
+    needs: tests
+    if: ${{ always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: All parts green
+        run: |
+          echo "tests: ${{ needs.tests.result }}"
+          test "${{ needs.tests.result }}" = "success"
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          pattern: testliste-*
+          path: listen
+      - name: Every test exactly once
+        run: |
+          set -o pipefail
+          n=$(sed -n 's/^TEILE_ANZAHL=\([0-9][0-9]*\)$/\1/p' tools/pruefen.sh)
+          test -n "$n" || { echo "TEILE_ANZAHL not found in tools/pruefen.sh"; exit 1; }
+          teile=()
+          for ((i = 1; i <= n; i++)); do
+            f="listen/testliste-$i/testliste.txt"
+            test -f "$f" || { echo "FEHLER: test list of part $i is missing ($f); matrix of build.yml and TEILE_ANZAHL ($n) differ"; exit 1; }
+            teile+=("$f")
+          done
+          test -f listen/testliste-ohne-daten/testliste.txt || { echo "FEHLER: test list of the run without data is missing"; exit 1; }
+          test "$(ls -d listen/testliste-* | wc -l)" -eq "$((n + 1))" || { echo "FEHLER: more test lists than parts"; ls listen; exit 1; }
+          python3 tools/ci-teile.py pruefen listen/testliste-ohne-daten/testliste.txt "${teile[@]}" | tee zaehlung.txt
+          { echo "#### Zählprüfung (jeder Test genau einmal)"; echo '```'; cat zaehlung.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   # By hand only: Windows build and tests.
   windows:
