@@ -530,3 +530,56 @@ Bilder), Roboterphase 12 → 5 (Aufstellung gezählt, Rest Interruptphase – du
 **Über ±2 bleiben** (Folgespur, A063): Ernte 3 (`roboter`), Katastrophen 3 (`roboter`), Endprüfung/Endbilder/Rang 5
 (`h2-h6-partie`, eine Folge von 468 Abständen). Ihre Spiellogik ist noch nicht gezählt, ebenso Handel (Drift 2, im Maß) und die
 Wochenbilanz vor ihrer Warteschleife (Drift 0, aber Bildaufbau und Wischblende je Warten ungleich, Restliste A063).
+
+### 7.10 Spur `rechenzeit-folge`, Endstand (PR #434 Fortsetzung 3)
+
+Gezählt sind seit §7.9 die Wochenbilanz, die Ernte, die Katastrophen, die zweite Feldrunde, die Endprüfung mit den Endbildern und
+der Handel (bis auf die Gebotsplanung `141D:0464` und `141D:0008`, A088); Befund
+[0D73_00D3_rechenzeit.md](../routines/0D73_00D3_rechenzeit.md). Maßstab (Nutzer 11./12.12.2026): Ladepausen dürfen kürzer sein;
+Bewegungen gegen den RefEmu ±2 Bilder; wo das Original selbst mit der Interruptphase schwankt, dessen Spanne ±2 (§7.8, A066).
+Lauf wie §7 (`vergleich.py ablaeufe … --folgen 3`), frisch zum Head dieser Fortsetzung:
+
+`h2-h6-partie`:
+
+| Ablauf | Bildwechsel RefEmu / Port | gepaart (gleiches Bild) | Abstände gleich | Bewegungen (Abstände, gleich) | größte Drift in einer Bewegung | Bewegungen mit Drift > 1 | Pausen ≠ (größte) |
+|---|---|---|---|---|---|---|---|
+| Wochenbilanz | 79 / 39 | 37 (37) | 27 von 35 | 4 (21, 17) | 0 | 0 | 4 (+1) |
+| Anbau (Feld) | 328 / 322 | 322 (322) | 291 von 320 | 8 (297, 274) | 1 | 0 | 6 (+1) |
+| Stationen, Rakete, Piraten | 274 / 261 | 260 (260) | 248 von 258 | 9 (213, 207) | 1 | 0 | 4 (+4) |
+| Ernte | 170 / 156 | 156 (156) | 145 von 154 | 10 (132, 125) | 1 | 0 | 2 (+1) |
+| Handel | 1058 / 982 | 882 (590) | 874 von 881 | 17 (740, 740) | 0 | 0 | 7 (+114) |
+| Fat Mike | 166 / 158 | 158 (158) | 153 von 157 | 4 (138, 135) | 0 | 0 | 1 (+1) |
+| Einkauf | 50 / 42 | 42 (42) | 39 von 41 | 2 (16, 16) | 0 | 0 | 2 (+1) |
+| Endprüfung, Endbilder, Rang | 1740 / 1496 | 1496 (1496) | 1442 von 1495 | 14 (1250, 1227) | 5 | 1: 5 (468) | 30 (+140) |
+
+`roboter` (2500 s, Wochen 0–12):
+
+| Ablauf | Bildwechsel RefEmu / Port | gepaart (gleiches Bild) | Abstände gleich | Bewegungen (Abstände, gleich) | größte Drift in einer Bewegung | Bewegungen mit Drift > 1 | Pausen ≠ (größte) |
+|---|---|---|---|---|---|---|---|
+| Wochenbilanz | 447 / 228 | 216 (216) | 153 von 205 | 22 (128, 97) | 0 | 0 | 21 (+1) |
+| Katastrophen | 576 / 543 | 543 (543) | 523 von 541 | 28 (437, 431) | 1 | 0 | 12 (+137) |
+| Anbau (Feld) | 2269 / 2209 | 2209 (2209) | 2082 von 2198 | 44 (2080, 2002) | 1 | 0 | 38 (+1) |
+| Wochenereignisse | 161 / 147 | 147 (147) | 143 von 145 | 14 (98, 96) | 0 | 0 | 0 (+0) |
+| Stationen, Rakete, Piraten | 2110 / 1990 | 1982 (1982) | 1831 von 1971 | 72 (1640, 1531) | 1 | 0 | 31 (+5) |
+| Ernte | 1644 / 1755 | 1567 (1567) | 1504 von 1556 | 54 (1431, 1392) | 1 | 0 | 13 (+1) |
+| Roboterphase (Kauf, Feld) | 5142 / 4915 | 4915 (4915) | 4644 von 4905 | 38 (4839, 4592) | 5 | 7: 5 (215), 5 (215), 4 (343) | 14 (+1) |
+| Roboterkampf | 2606 / 2508 | 2508 (2508) | 2437 von 2508 | 85 (1277, 1255) | 0 | 0 | 49 (+1) |
+| Handel | 10353 / 9626 | 8407 (5691) | 8293 von 8397 | 179 (6865, 6820) | 1 | 0 | 59 (+114) |
+| Zusatzphase | 242 / 235 | 235 (235) | 229 von 234 | 6 (196, 194) | 1 | 0 | 3 (+2) |
+| Fat Mike | 1924 / 1838 | 1837 (1837) | 1776 von 1827 | 50 (1587, 1549) | 1 | 0 | 13 (+136) |
+| Einkauf | 1333 / 1241 | 1241 (1241) | 1216 von 1231 | 34 (949, 949) | 0 | 0 | 15 (+2) |
+| Wettbewerb | 623 / 584 | 584 (584) | 527 von 581 | 25 (501, 464) | 1 | 0 | 17 (+137) |
+
+**Gegen §7.9:** Ernte 3 → 1, Katastrophen 3 → 1, Handel 2 → 1 (`roboter`) bzw. 0 (`h2-h6-partie`); Roboterkampf bleibt 0,
+Wochenbilanz 0.
+
+**Über ±2 bleiben:**
+- Roboterphase (Kauf, Feld) 5 (`roboter`, Folgen von 215 und 343 Abständen): Laden und Aufstellung, deren Bildzahl im Original selbst
+  mit der Interruptphase schwankt; der Spannentest (`Robot_phase_takes_frames_within_the_span…`, ±2 um die Spanne über 16 Phasen,
+  §7.8) ist grün.
+- Endprüfung, Endbilder, Rang 5 (`h2-h6-partie`, eine Folge von 468 Abständen): die Endmusik verlängert im Original Interrupts in
+  der Abfrageschleife um 6 000–22 000 Befehle, die das Interruptmodell des Ports nicht zählt (A065); die Arbeit jedes Wartens ist
+  gleich (`End_screens_count_the_work_of_the_original`), dort ist der Port ein Bild schneller.
+
+Offen (A063/A084/A088): Logik des Wettbewerbs `1F63:0B03`, die Routinen eines Kampfdurchlaufs und das Kampfende (in beiden Läufen
+ohne Bildunterschied: Roboterkampf Drift 0, Wettbewerb 1), `141D:0008/0464` (gleiche Bilder in `roboterkauf` Wochen 0–3).

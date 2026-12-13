@@ -234,8 +234,19 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Warten gleich (Ende des Übergangs ein Bild weniger, 7 900–10 200 Befehle zu wenig). Es fehlen Befehle der Ausgabe der
   Handelsszene: je Zeile des Übergangs 36 (ab Zeile 49 42), je Bild der Rollenwahl 332, in der Bietphase 1 157–1 178 je Bild
   (Marker `0E01` mit `2295:0001`/`23CD`, Listen) – noch nicht zugeordnet.
+- **Handel ganz gezählt** (Spur `rechenzeit-folge` Teil 5, PR #434 Fortsetzung 3): Ursache der Fehlbeträge war nicht die Ausgabe,
+  sondern der Schritt: `TradeStep.LoadRecorder` reichte `ITradeHost.Cost` nicht durch (Vorgabe `null`), im Spiel zählte darum
+  keine eigene Anweisung von `0B9F`/`0C29` (Kostentests liefen mit dem Wirt direkt). Dazu zählt die Szene jetzt die
+  Lagerhaufen `0C29:1163` (12 + je Spieler 21–28 + 4) und `0C29:127E` (61 Zeichnen, 52 Wiederherstellen), die Balken `146B` (27)
+  und im Übergang `21FD:0590` mit seinen eigenen Befehlen (`GraphicsLayers.DrawOnShownPageSteps` statt eigener Kopie); `0B9F:080C`
+  zählt seine Befehle an der Stelle im Bild (6 vor `0590`, 2 nach dessen Warten, 5 vor dem Seitenwechsel, 4 danach), der
+  Computer `141D:021A` (85–103, `TradeAiCostTests.Demand_costs_…`, 2 000 Zufallszustände, Gegenprobe Computerzweig +1 → 1 000
+  Fälle rot). **Zeitachse** (`Trade_counts_the_work_of_the_original`, `roboterkauf` Wochen 0–3, 15 829 Warten ohne Ladepause):
+  jedes Warten mit der eigenen Arbeit des Originals außer dem Warten der Gebotsplanung `141D:0464` (A088, 15 000–17 300 Befehle,
+  gleiche Bilder); Bilder gleich bis auf zwei Warten in Woche 3 an der Bildgrenze (gleiche Arbeit, Interruptphase), Wochensumme
+  4 647 / 4 645. Gegenprobe: ohne Durchreichen des Zählers rot (Übergang je Bild 4 833 / 4 797).
 - **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen
-  (Wettbewerb `1F63:0B03`, die Ausgabe der Handelsszene u. a.), im Roboterkampf die Routinen eines Durchlaufs (`150F:06E4`, `00F1`, `23BA`,
+  (Wettbewerb `1F63:0B03`, im Handel `141D:0008/0464` (A088) u. a.), im Roboterkampf die Routinen eines Durchlaufs (`150F:06E4`, `00F1`, `23BA`,
   `1E7E:0BCA`, `0362`) und das Ende; dort ist der Port
   schneller, nie langsamer, wo sie einen Schritt über die Bildgrenze treibt (Stand und Messwerte: `DOSBOX-VERGLEICH.md` §7.5,
   §7.7).

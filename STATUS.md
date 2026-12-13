@@ -387,7 +387,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `0B67:0238` | [0B67_0002_seiten.md](docs/routines/0B67_0002_seiten.md) | `src/Traders.Vga/Layers/FrameSteps.cs`, `src/Traders.Vga/Layers/Pages.cs` | `PageLayerTests.cs` | ✅ |
 | `0B67:028F` | [0B67_0002_seiten.md](docs/routines/0B67_0002_seiten.md) | `src/Traders.Vga/Layers/Pages.cs` | `PageLayerTests.cs` | ✅ |
 | `0B67:0299` | [0B67_0002_seiten.md](docs/routines/0B67_0002_seiten.md) | `src/Traders.Vga/Layers/Pages.cs` | `PageLayerTests.cs` | ✅ |
-| `0B9F:0002` | [0B9F_0002_handel.md](docs/routines/0B9F_0002_handel.md) | `src/Traders.Core/Trade/Trade.cs` | `ProgramHostTests.cs`, `TradeCostTests.cs`, `TradeFlowDifferentialTests.cs`, `TradeFrameDifferentialTests.cs` | ✅ |
+| `0B9F:0002` | [0B9F_0002_handel.md](docs/routines/0B9F_0002_handel.md) | `src/Traders.Core/Trade/Trade.cs` | `ProgramHostTests.cs`, `ComputingTimeDifferentialTests.cs`, `TradeCostTests.cs`, `TradeFlowDifferentialTests.cs`, `TradeFrameDifferentialTests.cs` | ✅ |
 | `0B9F:005C` | [0B9F_0002_handel.md](docs/routines/0B9F_0002_handel.md) | `src/Traders.Core/Trade/TradeRules.cs` | `TradeRulesDifferentialTests.cs` | ✅ |
 | `0B9F:009E` | [0B9F_0002_handel.md](docs/routines/0B9F_0002_handel.md) | `src/Traders.Core/Trade/TradeRules.cs` | `TradeRulesDifferentialTests.cs` | ✅ |
 | `0B9F:00FE` | [0B9F_0002_handel.md](docs/routines/0B9F_0002_handel.md) | `src/Traders.Core/Trade/TradeRules.cs` | `TradeCostTests.cs`, `TradeFrameDifferentialTests.cs`, `TradeRealGameDifferentialTests.cs`, `TradeRulesDifferentialTests.cs` | ✅ |
@@ -402,12 +402,12 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `0B9F:0695` | [0B9F_0002_handel.md](docs/routines/0B9F_0002_handel.md) | `src/Traders.Core/Trade/TradeRules.cs` | `TradeRulesDifferentialTests.cs` | ✅ |
 | `0B9F:06A0` | [0B9F_06A0_warenpreise.md](docs/routines/0B9F_06A0_warenpreise.md) | `src/Traders.Core/Rules/WarePrices.cs` | `RandomRulesDifferentialTests.cs` | ✅ |
 | `0B9F:078A` | [0B9F_06A0_warenpreise.md](docs/routines/0B9F_06A0_warenpreise.md) | `src/Traders.Core/Rules/WarePrices.cs` | `RandomRulesDifferentialTests.cs` | ✅ |
-| `0B9F:080C` | [0B9F_0002_handel.md](docs/routines/0B9F_0002_handel.md) | `src/Traders.Core/Trade/Trade.cs`, `src/Traders.Core/Trade/TradeCost.cs`, `src/Traders.Presentation/Trade/TradeScene.cs` | `TradeFlowDifferentialTests.cs`, `TradeFrameDifferentialTests.cs` | ✅ |
+| `0B9F:080C` | [0B9F_0002_handel.md](docs/routines/0B9F_0002_handel.md) | `src/Traders.Core/Trade/Trade.cs`, `src/Traders.Core/Trade/TradeCost.cs`, `src/Traders.Presentation/Trade/TradeScene.cs` | `ComputingTimeDifferentialTests.cs`, `TradeFlowDifferentialTests.cs`, `TradeFrameDifferentialTests.cs` | ✅ |
 | `0C29:0001` | [0B9F_0002_handel.md](docs/routines/0B9F_0002_handel.md) | `src/Traders.Core/Trade/Trade.cs` | `TradeFlowDifferentialTests.cs` | ✅ |
 | `0C29:0046` | [0B9F_0002_handel.md](docs/routines/0B9F_0002_handel.md) | `src/Traders.Core/Trade/Trade.cs` | `TradeFlowDifferentialTests.cs`, `TradeFrameDifferentialTests.cs` | ✅ |
-| `0C29:0086` | [0B9F_0002_handel.md](docs/routines/0B9F_0002_handel.md) | `src/Traders.Core/Trade/Trade.cs` | `TradeCostTests.cs`, `TradeFlowDifferentialTests.cs`, `TradeFrameDifferentialTests.cs` | ✅ |
-| `0C29:015C` | [0B9F_0002_handel.md](docs/routines/0B9F_0002_handel.md) | `src/Traders.Core/Trade/Trade.cs` | `TradeFlowDifferentialTests.cs`, `TradeFrameDifferentialTests.cs` | ✅ |
-| `0C29:01B7` | [0B9F_0002_handel.md](docs/routines/0B9F_0002_handel.md) | `src/Traders.Core/Trade/Trade.cs` | `TradeCostTests.cs`, `TradeFlowDifferentialTests.cs`, `TradeFrameDifferentialTests.cs` | ✅ |
+| `0C29:0086` | [0B9F_0002_handel.md](docs/routines/0B9F_0002_handel.md) | `src/Traders.Core/Trade/Trade.cs` | `ComputingTimeDifferentialTests.cs`, `TradeCostTests.cs`, `TradeFlowDifferentialTests.cs`, `TradeFrameDifferentialTests.cs` | ✅ |
+| `0C29:015C` | [0B9F_0002_handel.md](docs/routines/0B9F_0002_handel.md) | `src/Traders.Core/Trade/Trade.cs` | `ComputingTimeDifferentialTests.cs`, `TradeFlowDifferentialTests.cs`, `TradeFrameDifferentialTests.cs` | ✅ |
+| `0C29:01B7` | [0B9F_0002_handel.md](docs/routines/0B9F_0002_handel.md) | `src/Traders.Core/Trade/Trade.cs` | `ComputingTimeDifferentialTests.cs`, `TradeCostTests.cs`, `TradeFlowDifferentialTests.cs`, `TradeFrameDifferentialTests.cs` | ✅ |
 | `0C29:0323` | [0B9F_0002_handel.md](docs/routines/0B9F_0002_handel.md) | `src/Traders.Core/Trade/TradeRules.cs` | `TradeRealGameDifferentialTests.cs`, `TradeRulesDifferentialTests.cs` | ✅ |
 | `0C29:03B2` | [0B9F_0002_handel.md](docs/routines/0B9F_0002_handel.md) | `src/Traders.Core/Trade/TradeRules.cs` | `TradeRealGameDifferentialTests.cs`, `TradeRulesDifferentialTests.cs` | ✅ |
 | `0C29:04BD` | [0B9F_0002_handel.md](docs/routines/0B9F_0002_handel.md) | `src/Traders.Core/Trade/TradeCost.cs`, `src/Traders.Presentation/Trade/TradeScene.cs` | `TradeFrameDifferentialTests.cs` | ✅ |
@@ -559,7 +559,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `141D:0008` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs` | ✅ |
 | `141D:0029` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs` | ✅ |
 | `141D:008C` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs` | ✅ |
-| `141D:021A` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs` | ✅ |
+| `141D:021A` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs`, `TradeAiCostTests.cs` | ✅ |
 | `141D:0397` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs`, `TradeAiCostTests.cs` | ✅ |
 | `141D:0464` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs` | ✅ |
 | `141D:04A5` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs` | ✅ |

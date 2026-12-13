@@ -95,11 +95,17 @@ public static class TradeAi
     /// DS:2F26) with reserve 30. Called by 0C29:0086, 008C and 0464.
     /// </summary>
     // [ORIGINAL] 141D:021A
-    public static void Demand(Dgroup d)
+    // [ORIGINAL] 141D:021A instruction count: 9 to the computer test; computer 47; human 2 for the ware test, ware 3 11, otherwise
+    // 21 (+1 when the next kind wraps to 0), then 21; 20 for the surplus, 6 for the need test and 5 when it is negative, 6 for
+    // the surplus test, 6 (negative) or 5, 4 for the return
+    public static void Demand(Dgroup d, LogicCost? c = null)
     {
         int p = Player(d);
         short w = d.S16(L.LoopWare);
         int row = Int16Math.S((p << 3) + (w << 1));
+        c?.Charge(9 + 20 + 6 + 6 + 4);
+        if (d.U8(B(L.IsComputer, p)) == 1) c?.Charge(47);
+        else c?.Charge(2 + (w == 3 ? 11 : 21 + (Int16Math.S(w + 1) == 3 ? 1 : 0)) + 21);
         if (d.U8(B(L.IsComputer, p)) == 1)
         {
             d.Set(W(T.Need, 2 * p), Int16Math.S(d.S16(W(T.WareNeed, row)) - d.S16(W(L.Stock, row))));
@@ -123,6 +129,7 @@ public static class TradeAi
             d.Set(W(T.Reserve, 2 * p), (short)30);
         }
         d.Set(W(T.Surplus, 2 * p), Int16Math.S(-Int16Math.S(d.S16(W(T.Need, 2 * p)) + d.S16(W(T.Reserve, 2 * p)))));
+        c?.Charge((d.S16(W(T.Need, 2 * p)) < 0 ? 5 : 0) + (d.S16(W(T.Surplus, 2 * p)) < 0 ? 6 : 5));
         if (d.S16(W(T.Need, 2 * p)) < 0) d.Set(W(T.Need, 2 * p), (short)0);
         if (d.S16(W(T.Surplus, 2 * p)) < 0) d.Set(W(T.Surplus, 2 * p), (short)0);
         else d.Set(W(T.Reserve, 2 * p), (short)0);

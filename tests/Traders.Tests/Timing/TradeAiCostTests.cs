@@ -67,6 +67,61 @@ public class TradeAiCostTests(ITestOutputHelper output)
         for (int i = 0; i < 4; i++) B(L.IsComputer + i, r.Next(2));
     }
 
+    /// <summary>The planning data of 11A3:104B and the stock for the opening entries (after <see cref="Arrange"/>).</summary>
+    private static void ArrangePlan(OriginalProgram p, Random r)
+    {
+        void B(int o, int v) => p.WriteByte((ushort)o, unchecked((byte)v));
+        void W(int o, int v) => p.WriteWord((ushort)o, unchecked((ushort)v));
+        for (int k = 0; k < 16; k++)
+        {
+            W(T.WareNeed + 2 * k, r.Next(-50, 400));
+            W(T.PriceLimit + 2 * k, r.Next(-50, 200));
+            W(L.Stock + 2 * k, r.Next(0, 400));
+            B(L.FieldsByKind + k, r.Next(0, 12));
+        }
+        B(L.LimitLow, r.Next(3, 31));
+    }
+
+    /// <summary>
+    /// The opening entry 141D:021A (need, reserve and surplus of player DS:37AA, #429 A087): for random data segments (computers
+    /// and humans, every ware, needs and surpluses of both signs) the instructions in the RefEmu from entry to return equal what
+    /// <see cref="TradeAi.Demand"/> charges, and the data segment agrees.
+    /// </summary>
+    // [DIFFERENTIAL] 141D:021A – instruction count
+    [GameDataFact]
+    public void Demand_costs_the_instructions_of_the_original()
+    {
+        var p = OriginalProgram.LoadOnly(TestGameData.DosDir);
+        p.Machine.Out8(0x21, 0xFF);
+        var initial = p.DataSegment();
+        var r = new Random(0x021A);
+        var wrong = new List<string>();
+        var counts = new HashSet<long>();
+        for (int n = 0; n < 2000; n++)
+        {
+            p.Machine.Mem.WriteBlock(Traders.RefEmu.Cpu.Memory.Linear(p.Dgroup, 0), initial);
+            Arrange(p, r);
+            ArrangePlan(p, r);
+            var d = new Dgroup(p.DataSegment());
+            var cost = new LogicCost();
+            TradeAi.Demand(d, cost);
+            long original = LogicCostTests.Count(p, 0x141D, 0x021A, []);
+            counts.Add(original);
+            var after = p.DataSegment();
+            for (int i = 0; i < L.Size; i++)
+                if (after[i] != d.Bytes[i])
+                {
+                    wrong.Add($"case {n}: DS:{i:X4} differs");
+                    break;
+                }
+            if (original != cost.Instructions) wrong.Add($"case {n}: original {original}, port {cost.Instructions}");
+        }
+        foreach (var w in wrong.Take(30)) output.WriteLine(w);
+        output.WriteLine($"instruction counts: {string.Join(" ", counts.Order())}");
+        Assert.True(wrong.Count == 0, $"{wrong.Count} cases differ: {string.Join("; ", wrong.Take(10))}");
+        Assert.True(counts.Count >= 8, $"only {counts.Count} different paths");
+    }
+
     // [DIFFERENTIAL] 141D:0397 – instruction count (with random 21FD:01BA)
     // [DIFFERENTIAL] 141D:09F3 – instruction count (with 0A1D, 0BFD, 0ED7 and random 21FD:01BA)
     // [DIFFERENTIAL] 141D:0E67 – instruction count (with 0F01, 0ED7)

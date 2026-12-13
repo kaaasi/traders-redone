@@ -16,7 +16,7 @@ namespace Traders.Tests.Timing;
 public class ComputingTimeDifferentialTests(ITestOutputHelper output)
 {
     private sealed record Wait(string Label, long Frames, bool Load, long Work = 0, long OwnWork = 0, long Interrupts = 0,
-        long ExitOffset = 0, long PollInterrupts = 0);
+        long ExitOffset = 0, long PollInterrupts = 0, bool BidPlan = false);
 
     /// <summary>The RefEmu of the last <see cref="Original"/> run (diagnostics).</summary>
     private static Traders.RefEmu.Machine.PcMachine? Machine;
@@ -49,7 +49,9 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         {
             var m = p.Machine;
             long exitFrame = -1;
-            bool load = false;
+            bool load = false, plan = false;
+            // the trading computer's bid plan 141D:0464 (not counted yet, #429 A087) in the work before the wait
+            m.AddCodeHook(p.Segment(0x141D), 0x0464, _ => plan = true);
             // a load pause: the resource loader brings a picture (186C:0002) or a file (186C:0AB1) in the work before the wait
             m.AddCodeHook(p.Segment(0x186C), 0x0002, _ => load = true);
             m.AddCodeHook(p.Segment(0x186C), 0x0AB1, _ => load = true);
@@ -85,11 +87,12 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
                 long period = mm.Vga.FramePeriod, offset = mm.Now % period - (period - period * 45 / 449);
                 long poll = mm.InterruptInstructions - (entryInstr - entryOwn);
                 if (exitFrame >= 0) waits.Add(new Wait(o.Label, frame - exitFrame, load, entryInstr - exitInstr, entryOwn - exitOwn,
-                    ExitOffset: offset * 3_000_000 / Traders.RefEmu.Hardware.Pit.ClockHz, PollInterrupts: poll));
+                    ExitOffset: offset * 3_000_000 / Traders.RefEmu.Hardware.Pit.ClockHz, PollInterrupts: poll, BidPlan: plan));
                 exitFrame = frame;
                 exitInstr = mm.Cpu.InstructionCount;
                 exitOwn = mm.Cpu.InstructionCount - mm.InterruptInstructions;
                 load = false;
+                plan = false;
             });
         });
         return (waits, run);
@@ -492,6 +495,62 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
                          $"({music} of them one frame less behind a long music tick)");
         Assert.True(differ.Count == 0, $"end screens: the port differs in {string.Join("; ", differ.Take(20))}");
     }
+
+    /// <summary>
+    /// The trade 0B9F:0002 (call 23) of the scenario roboterkauf in weeks 0 to 3 (#429 A063, rechenzeit-folge part 5): the core
+    /// (0B9F, 0C29 with its drawing routines), the trading computer's per-frame entries and 141D:021A, the scene's output (the
+    /// stock heaps 0C29:1163/127E, the bars 146B, the transition with 21FD:0590, markers, numbers, lists, flips, fades) count the
+    /// original's work: every wait that loads nothing has exactly the original's own work (interrupts not counted), except the
+    /// one wait per ware in which the original plans the computers' bids 141D:0464 (not counted yet, A087, 15 000–17 300
+    /// instructions, still the same frames). Frames: every wait takes the original's frames, except at most
+    /// <see cref="TradePhaseWaits"/> waits per week with the same own work that end one frame earlier or later at a frame
+    /// boundary (the interrupts of the original run in another phase, A065/A066); a week's frames lie within ±2 of the original's
+    /// (user's measure for movements, PR #434).
+    /// Counter-check (local): before part 5's rest the game's trade counted none of the core's own instructions (the step's
+    /// load recorder dropped the cost counter): the role choice was 332–353 instructions short per frame, the bidding 1 157–1 178.
+    /// </summary>
+    // [DIFFERENTIAL] 0B9F:0002 – instruction count per frame in the whole game (weeks 0 to 3)
+    // [DIFFERENTIAL] 0C29:0086 – instruction count per frame in the whole game (with 141D:021A and the heaps 0C29:1163)
+    // [DIFFERENTIAL] 0B9F:080C – instruction count per frame in the whole game (with 21FD:0590)
+    // [DIFFERENTIAL] 0C29:015C – instruction count per frame in the whole game (the role choice)
+    // [DIFFERENTIAL] 0C29:01B7 – instruction count per frame in the whole game (the bidding)
+    [GameDataFact]
+    public void Trade_counts_the_work_of_the_original()
+    {
+        var (original, run) = Original("roboterkauf");
+        var port = Port("roboterkauf", run);
+        int plans = 0;
+        for (int w = 0; w < 4; w++)
+        {
+            string label = $"w{w}c23";
+            var a = original.Where(x => x.Label == label).ToList();
+            var b = port.Where(x => x.Label == label).ToList();
+            Assert.True(a.Count == b.Count && a.Count > 1000, $"{label}: {a.Count} waits in the original, {b.Count} in the port");
+            var differ = new List<string>();
+            int compared = 0, phase = 0;
+            for (int i = 1; i < a.Count; i++)
+            {
+                if (a[i].Load) continue;
+                compared++;
+                if (a[i].BidPlan) plans++;
+                bool work = a[i].OwnWork == b[i].Work || (a[i].BidPlan && a[i].OwnWork > b[i].Work);
+                bool frames = a[i].Frames == b[i].Frames;
+                if (work && !frames && a[i].OwnWork == b[i].Work && Math.Abs(a[i].Frames - b[i].Frames) == 1) { phase++; frames = true; }
+                if (!work || !frames)
+                    differ.Add($"{i}: work {a[i].OwnWork}/{b[i].Work}, frames {a[i].Frames}/{b[i].Frames}");
+            }
+            long fa = a.Skip(1).Where(x => !x.Load).Sum(x => x.Frames), fb = b.Skip(1).Zip(a.Skip(1)).Where(x => !x.Second.Load).Sum(x => x.First.Frames);
+            output.WriteLine($"{label}: {compared - differ.Count} of {compared} waits with the original's work and frames " +
+                             $"({phase} one frame off at the boundary); frames {fa}/{fb}");
+            Assert.True(differ.Count == 0, $"{label}: the port differs in {string.Join("; ", differ.Take(20))}");
+            Assert.True(phase <= TradePhaseWaits, $"{label}: {phase} waits one frame off");
+            Assert.True(Math.Abs(fa - fb) <= 2, $"{label}: frames {fb} against {fa}");
+        }
+        Assert.True(plans >= 4, $"only {plans} bid plans");
+    }
+
+    /// <summary>Waits per week of the trade that may end one frame off with the original's own work (interrupt phase).</summary>
+    private const int TradePhaseWaits = 2;
 
     /// <summary>Every wait of <paramref name="call"/> in the first weeks that loads nothing with the original's work and frames.</summary>
     /// <remarks>

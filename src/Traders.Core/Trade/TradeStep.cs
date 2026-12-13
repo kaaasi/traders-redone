@@ -61,5 +61,8 @@ public sealed class TradeStep(ITradeHost host, ITradeAi ai, Func<int, ImageFileL
 
         public void ReadControls(Dgroup d) => host.ReadControls(d);
         public IEnumerable<FieldWait> PauseCheck(Dgroup d) => host.PauseCheck(d);
+
+        // the trade's own instructions (#429): without this the game's trade counted only the host's routines
+        public Phases.LogicCost? Cost => host.Cost;
     }
 }

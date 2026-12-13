@@ -50,9 +50,10 @@ Beispiel:  Traders.exe D:\Spiele\Traders\DOS --scale 4 --aspect
 - Das Fenster ist in der Größe veränderbar und skaliert das 320x200-Bild; der Ton wird über das Audiogerät des Rechners
   ausgegeben (OPL2-Nachbildung statt AdLib-Karte).
 - Ladepausen (Bilder laden und entpacken) sind kürzer als im Original. Bewegungen und Spielablauf sollen dagegen genau so
-  schnell sein wie das Original auf einem Rechner mit 3 Mio. Befehlen je Sekunde; das ist noch nicht überall erreicht
-  (Roboterkampf, Endbilder; in der Roboteraufstellung schwankt schon das Original je nach Zeitgeber um einige
-  Bilder, der Port bleibt in dieser Spanne). Was schneller wirkt als gewohnt, bitte melden (Abschnitt 5).
+  schnell sein wie das Original auf einem Rechner mit 3 Mio. Befehlen je Sekunde; gemessen weichen Bewegungen
+  höchstens um 1 Bild ab, außer bei der Endmusik der Endbilder (bis 5 Bilder schneller) und im Roboterladen und in
+  der Roboteraufstellung (dort schwankt schon das Original je nach Zeitgeber um einige Bilder, der Port bleibt in
+  dieser Spanne). Was schneller wirkt als gewohnt, bitte melden (Abschnitt 5).
 - Der Ton soll dem Original gleichen; hörbare Abweichungen sind Fehler und sollen gemeldet werden (Abschnitt 5).
 - Alles andere soll dem Original entsprechen. Jede Abweichung, die Ihnen auffällt, ist ein Fehler.
 

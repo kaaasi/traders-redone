@@ -197,11 +197,11 @@ public static class TradeCost
     }
 
     /// <summary>Instructions of 0B9F:080C (the transition) without its waits, per line <paramref name="line"/> up to its first wait.</summary>
-    // [ORIGINAL] 0B9F:080C instruction count: 8 with the call of 21FD:0590; per line 23 with the calls of 0A96:001B and 0A69:000B
+    // [ORIGINAL] 0B9F:080C instruction count: 6 with the call of 21FD:0590, 2 after its waits (xor si, jmp); per line 23 with the calls of 0A96:001B and 0A69:000B
     // (twice), from line 49 6 for the seventh test and on it 7 with the call of 21FD:03EB and 2; 2 for the card test, on card 1
-    // 5 with the call of 21FD:0185(1) and 2; 2 with the call of 0A96:06A8 and the increment; 101 loop tests of 2; 9 with the calls
-    // of 21FD:04DA and 21FD:051F and the return
-    public const long TransitionEntry = 8, TransitionExit = 9;
+    // 5 with the call of 21FD:0185(1) and 2; 2 with the call of 0A96:06A8 and the increment; 101 loop tests of 2; 5 with the calls
+    // of 21FD:04DA and 21FD:051F, 4 for the return after the flip's waits
+    public const long TransitionEntry = 6, TransitionShown = 2, TransitionExit = 5, TransitionReturn = 4;
 
     /// <summary>Instructions of a line of 0B9F:080C up to the palette step (or the card test), with the loop test before it.</summary>
     public static long TransitionLine(short line) => 2 + 23 + (line >= 0x31 ? 6 + (line % 7 == 0 ? 7 : 0) : 0);

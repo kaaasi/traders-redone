@@ -434,13 +434,15 @@ public static class Trade
     /// </summary>
     // [ORIGINAL] 0B9F:080C – frames; the drawing (0A69:000B, 21FD:03EB, 21FD:04DA) is the scene's
     // [ORIGINAL] 21FD:0590 – 0B67:0238 (show, retrace), 0B67:028F (retrace)
-    // [ORIGINAL] 0B9F:080C instruction count: TradeCost.TransitionEntry, TransitionLine per line, TransitionExit
+    // [ORIGINAL] 0B9F:080C instruction count: TradeCost.TransitionEntry, after the two waits of 21FD:0590 TransitionShown,
+    // TransitionLine per line, TransitionExit, after the flip TransitionReturn
     public static IEnumerable<FieldWait> Transition(Dgroup d, ITradeHost host)
     {
         Emit(host, TradeEventKind.Transition);
         C(host, TradeCost.TransitionEntry);
         yield return FieldWait.Retrace;
         yield return FieldWait.Retrace;
+        C(host, TradeCost.TransitionShown);
         bool vga = d.S16(Planting.CardMode) == 1;
         for (short si = 0; si < 0x64; si++)
         {
@@ -461,6 +463,7 @@ public static class Trade
         }
         C(host, 2 + TradeCost.TransitionExit);
         foreach (var w in Planting.Flip(d)) yield return w;
+        C(host, TradeCost.TransitionReturn);
     }
 
     /// <summary>

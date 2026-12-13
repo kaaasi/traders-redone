@@ -124,8 +124,10 @@ Befehle von `0B9F` (`0002`, `005C`, `009E`, `00FE`, `01E1`, `024A`, `02BE`, `032
 `06A0`/`078A` in `WarePrices`, der Übergang `080C`) und `0C29` (Ablauf `0001`, `0046`, `0086`, `015C`, `01B7`, `0323`, `03B2`,
 `051A`, `0FB9` und die Zeichenroutinen `0635`/`065C`/`0739`/`0BD9`/`0C8A`/`1050`, `09BB`, `0B1F`, `0B60`, `0CC1`, `0D6A`, `0E01`,
 `0F68`, `109F`, `1108`, `134D`, `04BD` mit `21FD:026C/02C9`; `TradeCost`), dazu `21FD:04E5/04F9`, `LDIV` und die Toneffekte; im
-Spiel zählt der Wirt `0E9E:037A` und `21FD:0245`. Die Bildprimitive `0C29:1163/146B` und die Listen- und Treiberroutinen zählt
-die Ausgabe. Prüfung: `TradeCostTests` (Befunddatei [0D73_00D3_rechenzeit.md](0D73_00D3_rechenzeit.md)).
+Spiel zählt der Wirt `0E9E:037A` und `21FD:0245`; der Schritt (`TradeStep`) reicht den Zähler an den Kern durch (seit
+Fortsetzung 3, vorher zählte im Spiel nur der Wirt). Die Bildprimitive `0C29:1163/127E/146B`, `21FD:0590` im Übergang und die
+Listen- und Treiberroutinen zählt die Ausgabe (`TradeScene`). Prüfung: `TradeCostTests`, Zeitachse
+`ComputingTimeDifferentialTests.Trade_counts_the_work_of_the_original` (Befunddatei [0D73_00D3_rechenzeit.md](0D73_00D3_rechenzeit.md)).
 
 ## Szene (Teil 3)
 
