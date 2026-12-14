@@ -210,7 +210,7 @@ public sealed class RobotPhaseStep : IHaltingWeekStepHandler
         RobotPhasePart.Purchase => _purchase,
         RobotPhasePart.FadeOut => new FadeOutStep(_outputs.Shared),
         RobotPhasePart.Field => Field = new BattleFieldStep(_outputs.Field, _cost),
-        RobotPhasePart.Preparation => new RobotBattlePreparationStep(_cost),
+        RobotPhasePart.Preparation => new RobotBattlePreparationStep(),
         RobotPhasePart.LineupMarks => LineupStep.ResetMarks(),
         RobotPhasePart.StrengthPanels => LineupStep.StrengthPanels(_lineupHost),
         RobotPhasePart.PanelValues => LineupStep.PanelValues(_lineupHost),

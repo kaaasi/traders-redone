@@ -192,7 +192,8 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
 - **Kampf ganz gezählt** (Spur `rechenzeit-kampf` Teil 2, PR #439 Fortsetzung 2): der Verteiler `150F:07C2` mit allen Befehlen
   (`0844`, `0964`, `09CA`, `0AB4`, `0BB6`/`0C0B`, `0C60`, `0C7E`, `0DCC`, `0DEC`, `0FA3`, `0FD4`, `100B`) und Hilfen (`0406`,
   `000B`, `11E9`, `12CF`, `13C6`, `140E`, `15AB`, `15E2`, `15F2`, `1629`, `1644`, `random`); die Vorbereitung `150F:012E` mit
-  `02C2`, `0331`, `0406`, `0438`, `04D1`, `05BB`, `065A` in `0362` und im Schritt `1C68:0046` (`RobotBattlePreparationStep`);
+  `02C2`, `0331`, `0406`, `0438`, `04D1`, `05BB`, `065A` in `0362` (im Schritt `1C68:0046` nach dem Kampffeld steckt sie im
+  angepassten Mittel `BattleFieldStep.BuildCost`: einzeln gezählt wäre sie doppelt, `Robot_purchase_…` 37 statt 33 Bilder);
   `0EDE:00F1` mit den Zügen `016D`/`0224` (`16D2`, `0623`/`06B0`, `073E`, `091F`, `1CD1`, `0548`, `0A37`, `09EA`, `1E7E:09FD`,
   Hilfen `0489`, `09C3`, `0322`, `1826`, `1851`, `1AAC`, `1D67`, `1DB2`, `1DCF` mit `1C68:0E87`, `1DFF`, `1EA8`, `1F3F`, `1F78`,
   `1FC3`, `2284`, `225F`, `22CF`, `2333`, `2346`, `235F`, `23AA`, `21AF:0412`/`045E`, `150F:1B56`, `1E7E:08D3`, `0535:0AE1/0B3F/095C`)
