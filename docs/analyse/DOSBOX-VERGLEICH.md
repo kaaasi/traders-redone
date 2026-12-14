@@ -599,7 +599,11 @@ Drift weiter 0). Ursache ist weder die Interruptphase noch ungezählte Logik, so
   der Abfrageschleife um 6 000–22 000 Befehle, die das Interruptmodell des Ports nicht zählt (Marker A073 in `HostSound.cs`: der
   vorherige Zeitgeber-Handler mit Musik als Mittel von 1 394 Befehlen); die Arbeit jedes Wartens ist gleich
   (`End_screens_count_the_work_of_the_original`), dort ist der Port ein Bild schneller. A073 ist darum Klasse **V** (Drift über
-  ±2; Behebung folgt in Spur `rechenzeit-kampf`, Nutzerentscheidung V oder E wie A066 offen; Review-P3-3 zu PR #434).
+  ±2; Review-P3-3 zu PR #434). Nutzerentscheidung 13.12.2026: beheben. **Behoben** in Spur `rechenzeit-kampf` Teil 1 (PR #439):
+  jeder Musiktick zählt genau, und ein Interrupt über den ganzen Rücklauf verdeckt ihn der Abfrageschleife; das Original
+  selbst braucht für Abend und Rangbild über 16 Interruptphasen 4 678–4 686 Bilder, der Port 4 679
+  (`End_screens_count_the_work_of_the_original`); die Drift 5 der Folge liegt damit in der Spanne des Originals (Maßstab ±2 um
+  die Spanne). Endstand der Tabellen folgt mit Teil 5.
 
 Offen (A063/A084/A088): Logik des Wettbewerbs `1F63:0B03`, die Routinen eines Kampfdurchlaufs und das Kampfende (in beiden Läufen
 ohne Bildunterschied: Roboterkampf Drift 0, Wettbewerb 1), `141D:0008/0464` (gleiche Bilder in `roboterkauf` Wochen 0–3).
