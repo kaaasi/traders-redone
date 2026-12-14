@@ -624,6 +624,25 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     public void Stations_count_the_work_of_the_original() => AssertWork("roboterkauf", 11, 4, 700);
 
     /// <summary>
+    /// The purchase 08CF:0004 (call 29) of the scenario roboterkauf in weeks 0 to 3 (#429 A063, spur rechenzeit-phasen part 2):
+    /// the layout 0082, the countdown 21FD:04E5, the street 1348 (0609:1ED9, 1256, the border 13C5 with its random draws, the
+    /// decoration 15F5, the shops 15C6, 1981, the clock 18B5, the draw 161F, the price line 1543 with LXMUL and LDIV), the ranks,
+    /// the players 00CD (0609:1879, 1AC0, 1FCC, 21FD:060D) and the shop loop 01BD with 0E9E:037A, the street 029A (0609:1FE0,
+    /// the computer's choice 03E5 with 0DEF, 05F1, 0AF0, 0914), the shops 04BA, 069F, 09F1, the lotto 0CD5 with 0E53, the draw
+    /// 0F4D, the blinking 115C, the countdown tick 21FD:04F9 with 21FD:0245 and the clock 1935, then 0609:21BA and 21AF:000D count
+    /// the original's work: every wait that loads nothing has exactly the original's work (interrupts not counted) and the same
+    /// number of frames (at most <see cref="HiddenRetraceWaits"/> per week one frame off behind a hidden retrace).
+    /// Counter-check (local): before part 2 the street's set-up wait was 21 661–23 128 instructions short (7 frames instead of
+    /// 8) and every pass of the shop loop 10 to 3 000; with 0609:1256 charged without 0609:1F04 the set-up wait is 18 short.
+    /// </summary>
+    // [DIFFERENTIAL] 08CF:0004 – instruction count per frame in the whole game (weeks 0 to 3)
+    // [DIFFERENTIAL] 08CF:01BD – instruction count per frame in the whole game (the shop loop)
+    // [DIFFERENTIAL] 08CF:1348 – instruction count per frame in the whole game (the street's set-up)
+    // [DIFFERENTIAL] 08CF:0F4D – instruction count per frame in the whole game (the draw)
+    [GameDataFact]
+    public void Purchase_counts_the_work_of_the_original() => AssertWork("roboterkauf", 29, 4, 1000);
+
+    /// <summary>
     /// The trade 0B9F:0002 (call 23) of the scenario roboterkauf in weeks 0 to 3 (#429 A063, rechenzeit-folge part 5): the core
     /// (0B9F, 0C29 with its drawing routines), the trading computer's per-frame entries and 141D:021A, the scene's output (the
     /// stock heaps 0C29:1163/127E, the bars 146B, the transition with 21FD:0590, markers, numbers, lists, flips, fades) count the

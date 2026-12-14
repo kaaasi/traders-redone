@@ -68,14 +68,29 @@ internal sealed class PurchaseHarness
         (0x08CF, 0x18B5, 0, nameof(PurchaseEventKind.DrawClock)),
     ];
 
-    public PurchaseHarness()
+    /// <param name="cost">
+    /// For the cost tests (#429): hardware interrupts masked, the call overhead of <see cref="OriginalProgram.Call"/> measured,
+    /// and only the output (0A96, 0A69) and sound (21A7:0054) replaced; the game's drawing routines of 08CF and 0609 run, so
+    /// <see cref="Outcome.Instructions"/> counts their own instructions too.
+    /// </param>
+    public PurchaseHarness(bool cost = false)
     {
         _initial = _program.DataSegment();
         var m = _program.Machine;
+        if (cost)
+        {
+            m.Out8(0x21, 0xFF);
+            _program.WriteByte(DgroupLayout.KeyState + 0x19, 0);
+            long i = m.Cpu.InstructionCount, q = m.InterruptInstructions;
+            _program.Call(0x21FD, 0x0245, []);
+            _overhead = m.Cpu.InstructionCount - i - (m.InterruptInstructions - q) - 6;
+        }
         foreach (var (seg, off, args, name) in Stubs)
         {
+            if (cost && seg is not (0x0A96 or 0x0A69 or 0x21A7)) continue;
             m.AddCodeHook(_program.Segment(seg), off, _ =>
             {
+                _stubHits++;
                 if (_inBorder) return;
                 short[] a = Enumerable.Range(0, args).Select(i => (short)_program.StackArgument(i)).ToArray();
                 if (name == nameof(PurchaseEventKind.Text) && a[3] == (short)_program.Dgroup) a[3] = PurchaseRules.DataSegment;
@@ -112,6 +127,11 @@ internal sealed class PurchaseHarness
         }
     }
 
+    private readonly long _overhead;
+
+    /// <summary>Far returns of the stubs in the current call, those inside 0609:13C5 included (not recorded).</summary>
+    private long _stubHits;
+
     private short Player() => (sbyte)_program.ReadByte(P.Player);
 
     private short Word(int offset) => (short)_program.ReadWord((ushort)offset);
@@ -131,8 +151,9 @@ internal sealed class PurchaseHarness
         }
     }
 
+    /// <summary><paramref name="Instructions"/>: from entry to return without the stubs' far returns (cost harness).</summary>
     public sealed record Outcome(byte[] DataSegment, uint RandomState, IReadOnlyList<string> Calls, int Result, Exception? Fault,
-        int Events, int Draws);
+        int Events, int Draws, long Instructions = 0);
 
     /// <summary>Calls the routine in the original on <paramref name="input"/>.</summary>
     public Outcome RunOriginal(Dgroup input, ushort segment, ushort offset, ushort[] args)
@@ -146,9 +167,11 @@ internal sealed class PurchaseHarness
         _calls.Clear();
         _randomArguments.Clear();
         _inBorder = false;
+        _stubHits = 0;
         int before = m.Log.Events.Count;
         Exception? fault = null;
         int result = 0;
+        long i0 = m.Cpu.InstructionCount, q0 = m.InterruptInstructions;
         try
         {
             var (ax, dx) = _program.Call(segment, offset, args);
@@ -158,8 +181,9 @@ internal sealed class PurchaseHarness
         {
             fault = e;
         }
+        long n = m.Cpu.InstructionCount - i0 - (m.InterruptInstructions - q0) - _overhead - _stubHits;
         return new Outcome(_program.DataSegment(), _program.RandomState, _calls.ToList(), result, fault, m.Log.Events.Count - before,
-            _randomArguments.Count);
+            _randomArguments.Count, n);
     }
 
     /// <summary>
@@ -198,6 +222,9 @@ internal sealed class PurchaseHarness
     {
         public List<string> Calls { get; } = [];
 
+        /// <summary>The computing time the port charges (cost tests), null otherwise.</summary>
+        public Traders.Core.Phases.LogicCost? Cost { get; init; }
+
         public ITextMemory Texts { get; } = new TestTextMemory();
 
         public void Emit(PurchaseEvent e) => Calls.Add(Format(e.Kind.ToString(), e.Args));
@@ -212,6 +239,23 @@ internal sealed class PurchaseHarness
         });
 
         public void ComputerTurn(Dgroup d, short x, short y) => throw new InvalidOperationException("no computer turn in 08CF");
+    }
+
+    /// <summary>
+    /// The instructions of 08CF:<paramref name="offset"/> in the original (the cost harness) and those the port charges for
+    /// the same input, without the sound effects' bodies 21A7:0054 (replaced in the original; charged by the port through
+    /// <c>SoundCost.Effect</c>).
+    /// </summary>
+    public (long Original, long Port) Cost(Dgroup input, ushort offset, Action<Dgroup, OriginalRandom, Recorder> port, params ushort[] args)
+    {
+        var original = RunOriginal(input, 0x08CF, offset, args);
+        if (original.Fault is not null) throw new InvalidOperationException($"original faulted: {original.Fault.Message}");
+        var d = new Dgroup((byte[])input.Bytes.Clone());
+        var random = new OriginalRandom(new RecordedClock([]), input.U32(DgroupLayout.RandomSeed));
+        var recorder = new Recorder { Cost = new Traders.Core.Phases.LogicCost() };
+        port(d, random, recorder);
+        long sounds = recorder.Calls.Count(c => c.StartsWith(nameof(PurchaseEventKind.Sound) + "("));
+        return (original.Instructions, recorder.Cost.Instructions - sounds * Traders.Core.Sound.SoundCost.Effect(input));
     }
 
     /// <summary>The test texts at TextSegment (read only; anything else reads as 0).</summary>

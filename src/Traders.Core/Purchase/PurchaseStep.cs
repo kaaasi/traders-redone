@@ -54,6 +54,8 @@ public sealed class PurchaseStep(IPurchaseHost host, Func<int, ImageFileLengths>
     {
         public ITextMemory Texts => host.Texts;
 
+        public LogicCost? Cost => host.Cost;
+
         public void Emit(PurchaseEvent e) => host.Emit(e);
 
         public void Emit(FieldEvent e)

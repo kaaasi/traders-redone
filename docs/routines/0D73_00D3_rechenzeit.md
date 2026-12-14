@@ -309,8 +309,19 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   `[APPROX]` A089 (K): `random(0)` (`01C3` bei Piratenstärke 1) mit `time()` der C-Bibliothek als im RefEmu gemessener Betrag
   (427; hängt am Datum). Ergebnis (Szenario `roboterkauf`, Wochen 0–3, 4 495 Warten): jedes Warten ohne Ladepause mit Arbeit und
   Bildzahl des Originals; vorher das Sternfeld 2 statt 7 Bilder (241 622 Befehle zu wenig) und 700–1 100 Warten je Woche zu kurz.
+- **Einkauf ganz gezählt** (Spur `rechenzeit-phasen` Teil 2, PR #441): `Purchase`/`PurchaseRules` zählen über
+  `IPurchaseOutput.Cost` Zweig für Zweig mit `[ORIGINAL]` das Segment `08CF` (`0004`, `0082`, `00CD`, `01BD`, `029A`, `039C`,
+  `03E5`, `0455`, `0492`, `04BA` mit dem Verlassen `0521`, `05F1`, `066D`, `069F` (Sprungtabelle `07FD`), `0813`, `084F`, `0886`,
+  `0914`, `09C4`, `09F1`, `0AF0`, `0BE1`, `0CD5`, `0DEF`, `0E53`, `0F4D`, `115C`, `1348`, `1543`, `161F`, `178D`), die eigenen
+  Befehle seiner Zeichenroutinen (`PurchaseCost.Own`: `15C6`, `15F5`, `1688`, `16B4`, `16F5`, `172A`, `1859`, `18B5`, `1935`,
+  `193E`, `1981` mit den 5 Befehlen hinter dem Segmentende) und der Feldroutinen `0609:18E5`, `1879`, `1978`, `1AC0`, `1ED9`,
+  `1256` mit `1F04`, `1FCC`, `21BA`, `21AF:000D`, dazu `random`, LXMUL, LDIV, `0609:1FE0`/`1B72`/`13C5` und `0825:06CB` mit
+  ihren Kosten, `0E9E:037A`, `21FD:04E5`/`04F9` mit `0245`, `21FD:026C`, `0609:11E7`, die eigenen Befehle von `21FD:060D` und die
+  Toneffekte. Das Laden `186C:0002` und `0609:1F2D` liegen in der Ladepause (wie A082). Ergebnis (Szenario `roboterkauf`, Wochen
+  0–3): jedes Warten ohne Ladepause mit Arbeit und Bildzahl des Originals; vorher der Aufbau der Straße 7 statt 8 Bilder (21 661–
+  23 128 Befehle zu wenig) und jeder Durchlauf der Ladenschleife 10 bis 3 000 Befehle zu kurz.
 - **Noch nicht gezählt** (A063, Klasse V, Stand PR #439 Fortsetzung 3, Messung `roboterkauf` Wochen 0–3, Arbeit je Warten ohne
-  Interrupts; Aufruf 11 seit PR #441 gezählt, oben): Einkauf `08CF:0004` (Aufruf 29: 806 Warten, bis 23 000), Zusatzphase `1DEF:000C` (Aufruf 24, Woche 3:
+  Interrupts; Aufrufe 11 und 29 seit PR #441 gezählt, oben): Zusatzphase `1DEF:000C` (Aufruf 24, Woche 3:
   435 Warten, bis 58 000) und Wochenereignisse (Aufruf 9, Woche 2: 518 Warten, bis 5 700); in der Wochenbilanz (Aufruf 3) liegen
   7 Warten je Woche um höchstens 10 Befehle verschoben (Summe gleich, `Report_wait_…`). Ebenso offen: die [APPROX]-Mittel des
   Kampffelds (`BattleFieldStep.BuildCost`) und der Ladenaufbaus (`RobotShop.SetUpCost`), die Kampfvorbereitung und die
@@ -448,6 +459,12 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   LDIV, `random` und `21AF:0412/045E` laufen im Original. Beim Schreiben vom Test gefunden: `random(0)` ohne `time()` (427).
   `ComputingTimeDifferentialTests.Stations_count_the_work_of_the_original`: Aufruf 11, Szenario `roboterkauf`, Wochen 0–3, jedes
   Warten ohne Ladepause mit Arbeit und Bildzahl des Originals.
+- `tests/Traders.Tests/Timing/PurchaseCostTests.cs` (Spur `rechenzeit-phasen` Teil 2): jede Routine von `08CF` für die
+  Zufallszustände von `PurchaseRulesDifferentialTests` (`PurchaseHarness(cost: true)`: nur Ausgabe `0A96`/`0A69` und Ton
+  `21A7:0054` als `retf`, deren eine Anweisung abgezogen – auch die nicht aufgezeichneten in `0609:13C5` –, die Tonrümpfe auf der
+  Port-Seite abgezogen; die Zeichenroutinen von `08CF` und `0609` laufen im Original): gleiche Befehlszahl vom Einsprung bis zum
+  Rücksprung. Beim Schreiben vom Test gefunden: `0609:1256` ohne `1F04` (18). `ComputingTimeDifferentialTests.Purchase_counts_the_work_of_the_original`:
+  Aufruf 29, Szenario `roboterkauf`, Wochen 0–3, jedes Warten ohne Ladepause mit Arbeit und Bildzahl des Originals.
 - Messproben: `RETRACE_PROBE_OUT=<datei> [RETRACE_PROBE_SCENARIO=<szenario>] [CALL_PROBE_LABEL=w0c26|23CD|ALL]
   TR_REQUIRE_GAMEDATA=1 dotnet test tests/Traders.Tests -c Release --filter RetraceCost`; Zeitachse je Warten RefEmu gegen Port:
   `RETRACE_PROBE_OUT=1 PROBE_WORK_OUT=<csv> [RETRACE_PROBE_SCENARIO=roboterkauf RETRACE_PROBE_CALL=18 RETRACE_PROBE_WEEKS=4]

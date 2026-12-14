@@ -79,6 +79,7 @@ TEIL_MUSTER_2=(
   Traders.Tests.Timing.ComputingTimeDifferentialTests.End_screens
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Trade_counts
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Stations_count
+  Traders.Tests.Timing.ComputingTimeDifferentialTests.Purchase_counts
   Traders.Tests.Robots.
   Traders.Tests.Disasters.
 )
