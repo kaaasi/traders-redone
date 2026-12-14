@@ -16,8 +16,6 @@ public static class NewGameLand
     /// <summary>The same, charging its computing time to <paramref name="c"/> (#429; from the catastrophe 111D:02E8).</summary>
     // [ORIGINAL] 0E31:0361 instruction count: push, mov, cmp, jnz (4); RANDOM call 0379, jmp (2), REAL call 0465 (1); pop bp,
     // retf (2)
-    // [APPROX] REAL land 0E31:0465 is not counted (A085): its work falls into the wait of the delay after the catastrophe's
-    // message; the RANDOM land of the default game is.
     public static void Create(Dgroup d, OriginalRandom random, Phases.LogicCost? c)
     {
         if (d.U8(L.LandType) == 0)
@@ -28,7 +26,7 @@ public static class NewGameLand
         else
         {
             c?.Charge(4 + 1 + 2);
-            Real(d, random);
+            Real(d, random, c);
         }
     }
 
@@ -84,20 +82,37 @@ public static class NewGameLand
 
     /// <summary>Land type REAL: one seed per quality, then fields at growing distance r around the seeds.</summary>
     // [ORIGINAL] 0E31:0465
-    public static void Real(Dgroup d, OriginalRandom random)
+    public static void Real(Dgroup d, OriginalRandom random) => Real(d, random, null);
+
+    // [ORIGINAL] 0E31:0465 instruction count: 7 to the size test, 3 or 2 for the radius, 23 to the field loops (as 0379); 2 to the
+    // seeds, per seed test 2 + 1 and 2 for the last, per draw 4 + random(columns − 1) + 6 + random(rows − 1) + 13, 33 for the
+    // seed; 2 to the growth, per round 2 + 1 for its test, 2 to the passes, 2 for the last pass test, 5 for the radius (+ 1 for
+    // the wrap); per pass 2 + 1 for its test, 2 to the qualities, 2 for the last and 1; per quality 2 + 1 for its test, 7 for the
+    // fields left (+ 1 to skip), 3 + random(1) + 3, 6 + random(r) + 3 or 4 + random(r) + 4, twice 3 + random(1) + 3 (+ 3 for the
+    // sign), 18 for x below 0, 4 for x past the columns, 2 for y below 0, 4 for y past the rows, 1 to skip outside, 11 for the
+    // quality test (+ 1 to skip), 18 to take it, 1; 2 + 4 at the end
+    private static void Real(Dgroup d, OriginalRandom random, Phases.LogicCost? c)
     {
         short cols = d.S16(L.FieldColumns), rows = d.S16(L.FieldRows);
         byte maxRadius = unchecked((byte)((cols > rows ? cols : rows) - 1)); // low byte + 0FFh
         Span<sbyte> left = stackalloc sbyte[3];
         left.Fill(PerQuality(d));
         short remaining = Int16Math.S(left[0] + left[1] + left[2]);
+        if (c is not null) c.Charge(7 + (cols > rows ? 3 : 2) + 23 + FillCost(d) + 2 + 2 + 2 + 2 + 4);
         FillQuality3(d);
 
         Span<sbyte> seedX = stackalloc sbyte[3], seedY = stackalloc sbyte[3];
         for (int q = 0; q <= 2; q++)
         {
+            c?.Charge(2 + 1 + 33);
             int index;
-            do index = DrawField(d, random);
+            do
+            {
+                if (c is not null)
+                    c.Charge(4 + OriginalRandom.Cost(random.Seed, Int16Math.S(cols - 1)) + 6
+                        + OriginalRandom.Cost(Seeds(random.Seed, Int16Math.S(cols - 1)), Int16Math.S(rows - 1)) + 13);
+                index = DrawField(d, random);
+            }
             while (d.S8(L.FieldQuality + index) != 3);
             seedX[q] = d.S8(L.LoopX);
             seedY[q] = d.S8(L.LoopY);
@@ -110,29 +125,98 @@ public static class NewGameLand
         byte radius = 1;
         while (remaining > 0) // checked before every round: 0E31:058F jumps to the test at 06D2
         {
+            c?.Charge(2 + 1 + 2 + 2 + 5);
             for (int pass = 0; pass <= 5; pass++)
+            {
+                c?.Charge(2 + 1 + 2 + 2 + 1);
                 for (int q = 0; q <= 2; q++)
                 {
-                    if (left[q] <= 0) continue;
+                    c?.Charge(2 + 1 + 7 + 1);
+                    if (left[q] <= 0)
+                    {
+                        c?.Charge(1);
+                        continue;
+                    }
                     sbyte r = unchecked((sbyte)radius);
                     sbyte dx, dy;
-                    if (random.Next(1) == 0) { dx = r; dy = unchecked((sbyte)random.Next(r)); }
-                    else { dx = unchecked((sbyte)random.Next(r)); dy = r; }
-                    if (random.Next(1) == 0) dx = unchecked((sbyte)-dx);
-                    if (random.Next(1) == 0) dy = unchecked((sbyte)-dy);
+                    if (c is not null) c.Charge(3 + OriginalRandom.Cost(random.Seed, 1) + 3);
+                    if (random.Next(1) == 0)
+                    {
+                        if (c is not null) c.Charge(6 + OriginalRandom.Cost(random.Seed, r) + 3);
+                        dx = r;
+                        dy = unchecked((sbyte)random.Next(r));
+                    }
+                    else
+                    {
+                        if (c is not null) c.Charge(4 + OriginalRandom.Cost(random.Seed, r) + 4);
+                        dx = unchecked((sbyte)random.Next(r));
+                        dy = r;
+                    }
+                    if (c is not null) c.Charge(3 + OriginalRandom.Cost(random.Seed, 1) + 3);
+                    if (random.Next(1) == 0)
+                    {
+                        c?.Charge(3);
+                        dx = unchecked((sbyte)-dx);
+                    }
+                    if (c is not null) c.Charge(3 + OriginalRandom.Cost(random.Seed, 1) + 3);
+                    if (random.Next(1) == 0)
+                    {
+                        c?.Charge(3);
+                        dy = unchecked((sbyte)-dy);
+                    }
                     sbyte x = unchecked((sbyte)(seedX[q] + dx)), y = unchecked((sbyte)(seedY[q] + dy));
                     d.Set(L.LoopX, x);
                     d.Set(L.LoopY, y);
-                    if (x < 0 || x >= cols || y < 0 || y >= rows) continue;
+                    c?.Charge(18);
+                    bool outside = x < 0;
+                    if (!outside)
+                    {
+                        c?.Charge(4);
+                        outside = x >= cols;
+                    }
+                    if (!outside)
+                    {
+                        c?.Charge(2);
+                        outside = y < 0;
+                    }
+                    if (!outside)
+                    {
+                        c?.Charge(4);
+                        outside = y >= rows;
+                    }
+                    if (outside)
+                    {
+                        c?.Charge(1);
+                        continue;
+                    }
                     int index = x * L.FieldRowsMax + y;
-                    if (d.S8(L.FieldQuality + index) != 3) continue;
+                    c?.Charge(11);
+                    if (d.S8(L.FieldQuality + index) != 3)
+                    {
+                        c?.Charge(1);
+                        continue;
+                    }
+                    c?.Charge(18);
                     d.Set(L.FieldQuality + index, (sbyte)q);
                     left[q]--;
                     remaining--;
                 }
+            }
             radius = unchecked((byte)(radius + 1));
-            if (radius > maxRadius) radius = 1;
+            if (radius > maxRadius)
+            {
+                c?.Charge(1);
+                radius = 1;
+            }
         }
+    }
+
+    /// <summary>The generator's state after one draw of random(<paramref name="n"/>) from <paramref name="seed"/>.</summary>
+    private static uint Seeds(uint seed, short n)
+    {
+        var r = new OriginalRandom(new RecordedClock([]), seed);
+        r.Next(n);
+        return r.Seed;
     }
 
     /// <summary>Visits every field row by row with the global loop variables DS:2F00 (row) and DS:2EB0 (column).</summary>

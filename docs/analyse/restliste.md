@@ -23,11 +23,11 @@ Abdeckungsüberblicks ([abdeckung-grafik/](abdeckung-grafik/README.md)): Klasse 
 
 <!-- BEGIN generiert: tools/markerliste.py – nicht von Hand ändern -->
 
-**Zählung:** 53 Dateien, 72 Markerzeilen (= `grep -rc '\[APPROX\]' src/ | awk -F: '$2>0{n++;s+=$2}END{print n,s}'`); 16 IDs entfallen.
+**Zählung:** 52 Dateien, 71 Markerzeilen (= `grep -rc '\[APPROX\]' src/ | awk -F: '$2>0{n++;s+=$2}END{print n,s}'`); 17 IDs entfallen.
 
 | Klasse | Bedeutung | Stellen |
 |---|---|---:|
-| V | v1.0-Blocker | 2 |
+| V | v1.0-Blocker | 1 |
 | D | nur DOSBox/Video | 1 |
 | E | bewusst | 36 |
 | K | kosmetisch | 33 |
@@ -90,7 +90,6 @@ Stelle relativ zu `src/`; Schlüssel = Datei + Wortlaut (`tools/markerliste.py`,
 | A074 | `Traders.Core/Robots/Lineup/Lineup.cs:193` | `e5c5c760df` | [APPROX] Not counted routine by routine (card dispatch, C library multiplications): the work of the lineup's… | neu | K | Programmablauf | Rechenzeit Aufstellung (#429) | Objektroutinen 21AF:022B/00CA im Aufbau der Aufstellung (0535:0BFD) als gemessener Betrag (3 651 Befehle, VGA) statt Routine für Routine; ein Warten. | ComputingTimeDifferentialTests.Lineup_counts_the_work_of_the_original (Arbeit je Warten gleich); Kommentar Lineup.cs |  |  |
 | A075 | `Traders.Core/Robots/Lineup/Lineup.cs:201` | `c8f1e7e00d` | [APPROX] Measured like ObjectSetUpCost: 5 567 instructions of the wait between the last player's set-up and t… | neu | K | Programmablauf | Rechenzeit Aufstellung (#429) | 21AF:0412 (vier Zeiger), 21FD:026C und der Beginn der Aufblende im Aufbau der Aufstellung als gemessener Betrag (5 567 Befehle, VGA); ein Warten. | ComputingTimeDifferentialTests.Lineup_counts_the_work_of_the_original (Arbeit je Warten gleich); Kommentar Lineup.cs |  |  |
 | A071 | `Traders.Core/Robots/Purchase/RobotShop.cs:125` | `59ccc5f7c4` | [APPROX] Measured in the RefEmu (default game, robot week 0): 32 943 instructions with four computers, 26 652… | neu | K | Programmablauf | Rechenzeit Roboterladen (#429) | Aufbau des Ladens (Kaufplan 16D6:000E, 1C68:0B75 selbst) als Betrag je Computer; dieselbe Bildzahl (7). | RobotShopCostTests (gleiche Bildzahl), ComputingTimeDifferentialTests; Kommentar RobotShop.cs |  |  |
-| A085 | `Traders.Core/Rules/NewGameLand.cs:19` | `fae03598be` | [APPROX] REAL land 0E31:0465 is not counted (A085): its work falls into the wait of the delay after the catas… | neu | V | Programmablauf | Rechenzeit Katastrophen (#429) | In der Katastrophe Art 0 (111D:0264) zählt die neue Bodengüte bei echtem Land (0E31:0465, Einstellung REAL) nicht; Zufallsland (Standard) zählt. Ihre Arbeit fällt ins Warten der Pause 21FD:0185(100) nach der Meldung (Port dort kürzer). | Teil 3 der Spur rechenzeit-folge (PR #434); CatastropheCostTests prüft nur RANDOM |  | M |
 | A037 | `Traders.Core/Rules/Wealth.cs:187` | `50d408cb4b` | [APPROX] offsets behind the data segment image (from week -4168, #74 R3R-2) throw instead of writing | neu | K | Regeln | Vermögen außerhalb des Datensegments | Versätze hinter dem Datensegment (ab Woche −4168) lösen eine Ausnahme aus, statt zu schreiben. | Kommentar Wealth.cs (#74 R3R-2); kommt im Spiel nicht vor |  |  |
 | A038 | `Traders.Core/Sound/SoundControl.cs:76` | `393c110397` | [APPROX] The file check 186C:0A6C before loading (disk request when the file is missing) is dropped (F2 = A, | neu | E | Laden/Speichern | Dateiprüfung vor dem Musikladen | Die Dateiprüfung 186C:0A6C vor dem Laden (Diskettenanforderung bei fehlender Datei) entfällt. | Nutzerentscheidung R4 F2 = A, docs/routines/186C_ressourcenlader.md |  |  |
 | A072 | `Traders.Core/Sound/SoundCost.cs:22` | `4a30218fbb` | [APPROX] Routines outside the game code (C library and sound driver) with the counts measured in the robot sh… | neu | K | Programmablauf | Rechenzeit Ton (#429) | Geräteroutinen des Tons (0000:06FE/0750, 218B:0153, 27C6:041B) als gemessene Konstanten; die Effektroutine anderer Geräte als AdLib zählt nicht. | RobotShopCostTests (AdLib, Musik an und aus gleich); Kommentar SoundCost.cs |  |  |
@@ -133,6 +132,7 @@ IDs ohne Markerzeile (aus dem vorigen Block).
 | A080 | `Traders.Core/Week/WaitLoop.cs:83 (zuletzt im Block)` | `c34f334bd8` | Wortlaut geändert oder entfernt |  |
 | A083 | `Traders.Core/Field/Planting.cs:256 (zuletzt im Block)` | `3f2a429fe5` | Wortlaut geändert oder entfernt |  |
 | A084 | `Traders.Core/Robots/Combat/Battle.cs:250 (zuletzt im Block)` | `ceba7e286b` | Wortlaut geändert oder entfernt |  |
+| A085 | `Traders.Core/Rules/NewGameLand.cs:19 (zuletzt im Block)` | `fae03598be` | Wortlaut geändert oder entfernt |  |
 | A087 | `Traders.Core/Trade/TradeComputer.cs:17 (zuletzt im Block)` | `a82b988380` | Wortlaut geändert oder entfernt |  |
 | A088 | `Traders.Core/Trade/TradeComputer.cs:17 (zuletzt im Block)` | `596357033c` | Wortlaut geändert oder entfernt |  |
 
