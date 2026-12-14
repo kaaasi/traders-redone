@@ -643,6 +643,23 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     public void Purchase_counts_the_work_of_the_original() => AssertWork("roboterkauf", 29, 4, 1000);
 
     /// <summary>
+    /// The extra phase 1DEF:000C (call 24) of the scenario roboterkauf (week 3; #429 A063, spur rechenzeit-phasen part 3): the
+    /// decision 00DB, the notice 0105 (0609:1ED9, 1256, the typewriter 0A69:0288), the board 0173, 01AF, 020E, 0227 (the border
+    /// 0609:13C5, the cells 0308, 0609:1912), the players 03CD (0609:1FCC), the walk 04A9 with 0E9E:037A, 21FD:0245, 0609:1FE0,
+    /// the pick-ups 0651 with 06F8, the computers' direction 07AD and 0609:215E, the wait loop 21FD:0004(0), 0609:21BA and the
+    /// credit 0751 count the original's work: every wait that loads nothing has exactly the original's work (interrupts not
+    /// counted) and the same number of frames (at most <see cref="HiddenRetraceWaits"/> per week one frame off behind a hidden
+    /// retrace; week 3 has one each way).
+    /// Counter-check (local): before part 3 the board's set-up wait was 5 634 instructions short and every typed character 50 or
+    /// 53, every pass of the walk 10 to 900.
+    /// </summary>
+    // [DIFFERENTIAL] 1DEF:000C – instruction count per frame in the whole game (week 3)
+    // [DIFFERENTIAL] 1DEF:04A9 – instruction count per frame in the whole game (the walk)
+    // [DIFFERENTIAL] 1DEF:0227 – instruction count per frame in the whole game (the board)
+    [GameDataFact]
+    public void Extra_phase_counts_the_work_of_the_original() => AssertWork("roboterkauf", 24, 4, 1000, 1);
+
+    /// <summary>
     /// The trade 0B9F:0002 (call 23) of the scenario roboterkauf in weeks 0 to 3 (#429 A063, rechenzeit-folge part 5): the core
     /// (0B9F, 0C29 with its drawing routines), the trading computer's per-frame entries and 141D:021A, the scene's output (the
     /// stock heaps 0C29:1163/127E, the bars 146B, the transition with 21FD:0590, markers, numbers, lists, flips, fades) count the

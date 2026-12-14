@@ -22,7 +22,7 @@ public class ExtraDifferentialTests
     private const ushort Seg = ExtraHarness.Seg;
 
     /// <summary>Random state of the phase; the RefEmu's DS (and with <paramref name="board"/> its scratch arrays) gets it.</summary>
-    private static ExtraBoard Arrange(ExtraHarness h, Random r, bool keepGame = false, bool board = true)
+    internal static ExtraBoard Arrange(ExtraHarness h, Random r, bool keepGame = false, bool board = true)
     {
         var p = h.Program;
         if (!keepGame) p.Machine.Mem.WriteBlock(Traders.RefEmu.Cpu.Memory.Linear(p.Dgroup, 0), h.Initial);

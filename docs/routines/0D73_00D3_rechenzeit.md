@@ -320,9 +320,18 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Toneffekte. Das Laden `186C:0002` und `0609:1F2D` liegen in der Ladepause (wie A082). Ergebnis (Szenario `roboterkauf`, Wochen
   0–3): jedes Warten ohne Ladepause mit Arbeit und Bildzahl des Originals; vorher der Aufbau der Straße 7 statt 8 Bilder (21 661–
   23 128 Befehle zu wenig) und jeder Durchlauf der Ladenschleife 10 bis 3 000 Befehle zu kurz.
+- **Zusatzphase ganz gezählt** (Spur `rechenzeit-phasen` Teil 3, PR #441): `ExtraPhase` zählt über `IExtraHost.Cost` Zweig
+  für Zweig mit `[ORIGINAL]` das Segment `1DEF` (`000C`, `00DB`, `0105`, `0173`, `01AF`, `020E`, `0227`, `0308`, `03CD`, `04A9`,
+  `0647`, `0651`, `06F8`, `0751`, `07AD`), dazu die Feldroutinen `0609:1912`, `1ED9`, `1256`, `13C5`, `1FCC`, `1FE0`, `215E`,
+  `21BA`, `11E7`, `random`, `0E9E:037A`, die Schreibmaschine `0A69:0288` (`TypewriterCost`), `21FD:026C`, die eigenen Befehle
+  von `21FD:060D` (5/3) und `0245` (6), `Planting.Move` und die Toneffekte. Das Laden `186C:0002` mit `0609:1F2D` liegt in der
+  Ladepause (wie A082). Ergebnis (Szenario `roboterkauf`, Wochen 0–3): jedes Warten ohne Ladepause mit der Arbeit des
+  Originals; zwei Warten enden wegen der Interruptphase ein Bild früher bzw. später (A066, verdeckter Rücklauf); vorher 435
+  Warten zu kurz (bis 58 000 Befehle). Prüfung: `ExtraCostTests` (Aufbau, Hinweis, Spieler, Aufsammeln, Richtung, Gutschrift
+  für die Zufallszustände der Differenztests), `Extra_phase_counts_the_work_of_the_original`. Gegenproben (lokal): `03CD` je
+  Spieler 1 Befehl mehr → `ExtraCostTests` rot (300 Fälle); `04A9` je Durchlauf 1 Befehl mehr → Zeitachse rot (Woche 3).
 - **Noch nicht gezählt** (A063, Klasse V, Stand PR #439 Fortsetzung 3, Messung `roboterkauf` Wochen 0–3, Arbeit je Warten ohne
-  Interrupts; Aufrufe 11 und 29 seit PR #441 gezählt, oben): Zusatzphase `1DEF:000C` (Aufruf 24, Woche 3:
-  435 Warten, bis 58 000) und Wochenereignisse (Aufruf 9, Woche 2: 518 Warten, bis 5 700); in der Wochenbilanz (Aufruf 3) liegen
+  Interrupts; Aufrufe 11, 24 und 29 seit PR #441 gezählt, oben): Wochenereignisse (Aufruf 9, Woche 2: 518 Warten, bis 5 700); in der Wochenbilanz (Aufruf 3) liegen
   7 Warten je Woche um höchstens 10 Befehle verschoben (Summe gleich, `Report_wait_…`). Ebenso offen: die [APPROX]-Mittel des
   Kampffelds (`BattleFieldStep.BuildCost`) und der Ladenaufbaus (`RobotShop.SetUpCost`), die Kampfvorbereitung und die
   Stärketafeln `0535:078A`/`08ED` (655 Befehle im zweiten Warten nach dem Feld). Dort ist der Port schneller, nie langsamer; die
