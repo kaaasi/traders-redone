@@ -35,10 +35,19 @@ public static class RobotLineupAi
     /// and clears rows 2..5: the edges of the coarse grid count as marked.
     /// </summary>
     // [ORIGINAL] 12C8:000B
-    public static void ResetMarks(Dgroup d)
+    public static void ResetMarks(Dgroup d) => ResetMarks(d, null);
+
+    /// <summary><see cref="ResetMarks(Dgroup)"/> charging the original's instructions to <paramref name="cost"/> (#429).</summary>
+    // [ORIGINAL] 12C8:000B instruction count: 4 to the loop, 2 per row test (nine), per row 8 (rows 0, 1), 9 (2 to 5) or 10 (6, 7);
+    // 2 for the return
+    public static void ResetMarks(Dgroup d, LogicCost? cost)
     {
+        cost?.Charge(4 + 9 * 2 + 2);
         for (sbyte row = 0; row <= 7; row++)
+        {
+            cost?.Charge(row <= 1 ? 8 : row <= 5 ? 9 : 10);
             d.Set(At(Marks, row), row <= 1 || row >= 6 ? (byte)0xC3 : (byte)0);
+        }
     }
 
     /// <summary>

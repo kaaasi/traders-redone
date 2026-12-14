@@ -85,10 +85,12 @@ TEIL_MUSTER_2=(
   Traders.Tests.Robots.
   Traders.Tests.Disasters.
 )
-# Part 3: AI and phase tests. Everything else (the remainder, part 4) is the rest.
+# Part 3: AI and phase tests and the battle field's cost test (spur rechenzeit-phasen part 5). Everything else (the remainder,
+# part 4) is the rest.
 TEIL_MUSTER_3=(
   Traders.Tests.Ai.
   Traders.Tests.Phases.
+  Traders.Tests.Timing.BattleFieldCostTests
 )
 teil_filter() {   # teil_filter <n> -> filter expression for dotnet test
   local n="$1" i m out=""

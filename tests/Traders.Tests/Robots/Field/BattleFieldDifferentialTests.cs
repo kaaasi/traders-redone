@@ -113,14 +113,14 @@ public class BattleFieldDifferentialTests
         new Traders.Presentation.Robots.FieldScene(layers).Play(commands);
 
     /// <summary>A machine at the entry of 1E7E:0004 of robot week <paramref name="k"/> of the captured game.</summary>
-    private static Case At(int k) => new(RobotFieldStates.Resume(k));
+    internal static Case At(int k) => new(RobotFieldStates.Resume(k));
 
     /// <summary>
     /// Random input on a real state: seed, page index, player byte, robot and start cells, labels and robot frames, player
     /// types and robot cycle; the
     /// grid, the plan and the hole count with garbage (0004 must overwrite them).
     /// </summary>
-    private static void Vary(Case c, Random r, int n)
+    internal static void Vary(Case c, Random r, int n)
     {
         for (int i = 0; i < L.Size * L.Size; i++) c.P.WriteByte((ushort)(L.Grid + i), (byte)r.Next(256));
         for (int i = 0; i < L.PlanSize * L.PlanSize; i++) c.P.WriteByte((ushort)(L.Plan + i), (byte)r.Next(3));

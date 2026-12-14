@@ -285,7 +285,8 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// for every wait of the shop (up to its last flip) and of the fade-out before the battle field (with 21AF:0472, 1C68:03C8,
     /// 006B and the own instructions of 1C68:000B, #429 A063) the counted work of the port equals the original's work without
     /// hardware interrupts; the
-    /// set-up (an [APPROX] amount) and the battle field 1E7E:0004 ([APPROX] per random number) take the original's frames (±1).
+    /// set-up (an [APPROX] amount) takes the original's frames and the battle field 1E7E:0004 (counted routine by routine since
+    /// spur rechenzeit-phasen part 5; its work is checked in <see cref="Lineup_counts_the_work_of_the_original"/>) ±1.
     /// The shop's frames per week lie within the original's span over the timer phase ±2
     /// (<see cref="Robot_phase_takes_frames_within_the_span_of_the_original_over_the_timer_phase"/>, A066): the timer interrupts
     /// run the effect machine's ticks with their exact instruction counts and the effects from their point in the work on, but
@@ -336,13 +337,19 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The lineup 0535:000A after the battle field in call 18 of the scenario roboterkauf, weeks 1 to 3 (#429, A063): for every
-    /// wait from the third after the field to the last one before the battle (the original's waits in 0EDE are
-    /// labelled with k) the counted work of the port equals the original's without hardware interrupts – the lineup AI 12C8, the
-    /// lineup loop 0535:012B with its routines, the set-up 00B4 with the computers' plans 12C8:003B. Exceptions: the waits up to
-    /// the second after the field (its [APPROX] amount, the preparation 0EDE and the strength panels, 656 instructions short), and <see cref="LineupSlack"/> instructions in the first pass after
-    /// the fade-in.
+    /// The battle field and the lineup after it in call 18 of the scenario roboterkauf, weeks 1 to 3 (#429, A063/A070, spur
+    /// rechenzeit-phasen part 5): for every wait from the field's on to the last one before the battle (the original's waits in
+    /// 0EDE are labelled with k) the counted work of the port equals the original's without hardware interrupts – the field
+    /// 1E7E:0004, the preparation 150F:012E, 12C8:000B, the strength panels 0535:078A and the values 08ED, the lineup's set-up
+    /// (0BFD with 21AF:022B/00CA, 00B4 with the computers' plans 12C8:003B, 0C88 with 21AF:0412, 21FD:026C, 0B8D), the lineup AI
+    /// 12C8 and the loop 0535:012B with its routines. Counter-check (local): 1E7E:07AA and 0535:08ED per player 1 instruction
+    /// more → red (week 1: field 1 391 853/1 391 991, the values' wait 102 751/102 755).
     /// </summary>
+    // [DIFFERENTIAL] 1E7E:0004 – instruction count per frame in the whole game (weeks 1 to 3, with 150F:012E, 12C8:000B)
+    // [DIFFERENTIAL] 0535:078A – instruction count per frame in the whole game (with 07CA)
+    // [DIFFERENTIAL] 0535:08ED – instruction count per frame in the whole game (with 0EDE:1EA8, 1F3F)
+    // [DIFFERENTIAL] 0535:0BFD – instruction count per frame in the whole game (with 21AF:022B, 00CA)
+    // [DIFFERENTIAL] 0535:0C88 – instruction count per frame in the whole game (with 21AF:0412)
     // [DIFFERENTIAL] 0535:012B – instruction count per frame in the whole game (weeks 1 to 3)
     // [DIFFERENTIAL] 12C8:0539 – instruction count per frame in the whole game
     // [DIFFERENTIAL] 0535:00B4 – instruction count per frame in the whole game (with 12C8:003B)
@@ -361,13 +368,10 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             int end = a.FindIndex(field, x => x.Label.EndsWith('k'));
             if (end < 0) end = a.Count;
             var wrong = new List<string>();
-            for (int i = field + 3; i < end; i++)
-            {
-                long diff = a[i].OwnWork - b[i].Work;
-                if (diff != 0 && !(diff > 0 && diff <= LineupSlack)) wrong.Add($"{i - field}: {a[i].OwnWork}/{b[i].Work}");
-            }
-            long fa = a.Skip(field + 2).Take(end - field - 2).Sum(x => x.Frames), fb = b.Skip(field + 2).Take(end - field - 2).Sum(x => x.Frames);
-            output.WriteLine($"{label}: lineup waits {field + 2}–{end - 1}: original {fa} frames, port {fb}");
+            for (int i = field; i < end; i++)
+                if (a[i].OwnWork != b[i].Work) wrong.Add($"{i - field}: {a[i].OwnWork}/{b[i].Work}");
+            long fa = a.Skip(field).Take(end - field).Sum(x => x.Frames), fb = b.Skip(field).Take(end - field).Sum(x => x.Frames);
+            output.WriteLine($"{label}: field and lineup waits {field}–{end - 1}: original {fa} frames, port {fb}");
             Assert.True(wrong.Count == 0, $"{label}: {wrong.Count} lineup waits differ in the counted work (index after the field: original/port): {string.Join(", ", wrong.Take(20))}");
             weeks++;
         }
@@ -944,9 +948,6 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// in the port against 545–549 in the original; the work of every wait is equal, three waits end at the frame boundary.
     /// </summary>
     private const int PhaseSpanTolerance = 2;
-
-    /// <summary>Instructions the port's lineup may count less in a wait (not yet located, at most one wait per week).</summary>
-    private const int LineupSlack = 8;
 
     /// <summary>Index of the set-up wait of the robot shop (after the picture load and eight fade-out stages of five waits).</summary>
     private const int SetUpWait = 40;

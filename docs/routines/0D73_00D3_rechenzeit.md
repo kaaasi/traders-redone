@@ -93,9 +93,8 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   (Ladepause) und dem Aufbau zwischen Ab- und Aufblende.
 - `[APPROX]` **Aufbau des Ladens** (`RobotShop.SetUpCost`): Kaufplan `16D6:000E`, die eigenen Befehle von `0B75`, `17FE`, Palette
   als Betrag je Computer (6 291) + 7 779, gemessen mit drei und vier Computern; dieselbe Bildzahl (7).
-- `[APPROX]` **Kampffeld** `1E7E:0004` (`BattleFieldStep.BuildCost`): 251 200 + 450 je Zufallszahl, angepasst an die drei
-  Kampffelder des Szenarios `roboterkauf` (958–1 309 Zufallszahlen, Rest −113 bis +340 von 0,68–0,84 Mio. Befehlen). Vorher
-  Port 17/19/16 statt 33/38/32 Bilder.
+- **Kampffeld** `1E7E:0004` (seit Spur `rechenzeit-phasen` Teil 5 Zweig für Zweig, `BattleField.Build(…, cost)`; vorher A070:
+  251 200 + 450 je Zufallszahl). Unten „Kampffeld und Aufstellung ganz gezählt“.
 - **Zeitgeber-Interrupts** (`ComputingTime`, Zusatz-Fortsetzung 1, A065): Je Interrupt des Modells (72,8 Hz, PIT-Teiler 4000h)
   läuft der Ton-Tick des Hosts (`HostSound.Tick`: Effektmaschine `0000:0732`, auf jedem vierten Tick der Musiktreiber), und
   seine Länge ist die Interruptlänge: `27C6:03E4` 15 Befehle `[ORIGINAL]` (bei Weitergabe 13 + vorheriger Handler), dazu der
@@ -120,8 +119,8 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   `0AE1`, `0B3F`, `0CB3`, `0D04`, Aufbau `000A`, `00B4`, `0BFD`, `0C88`, `0B8D`, `063A`, dazu `21AF:0472/045E`, die eigenen
   Befehle von `21FD:060D` und die Feldhelfer `1E7E:083F/0870/088D/0DB3` (`FieldCells.*Cost`); `0E9E:000E` zählt jetzt auch in
   der Aufstellung. Der Kern zählt die eigenen Befehle der Zeichenroutinen von `0535` (Aufrufe eingeschlossen); die gerufenen
-  Treiber- und Listenroutinen zählen die Ausgabeschichten. `[APPROX]` (A074, A075): die Objektroutinen `21AF:022B/00CA`
-  (3 651) und `21AF:0412`, `21FD:026C` mit dem Beginn der Aufblende (5 567) als je ein gemessener Betrag. Die Toneffekte der
+  Treiber- und Listenroutinen zählen die Ausgabeschichten. Die Objektroutinen `21AF:022B/00CA` und `21AF:0412`, `21FD:026C`
+  (bis Spur `rechenzeit-phasen` Teil 5 gemessene Beträge A074, A075) zählen seitdem genau (unten). Die Toneffekte der
   Aufstellung zählen mit `SoundCost.Effect`, ohne Stelle in der Arbeit (kein `ChargeSound`: die Stopps `(n, 0)` sind keine
   Effektbefehle des Hosts).
 - **Phase der Zeitgeber-Interrupts** (Spur `rechenzeit-rest` Teil 1, A066, #432): Das Programm stellt den PIT nur einmal ein
@@ -342,11 +341,26 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Ergebnis (Szenario `roboterkauf`, Woche 2, 916 Warten): jedes Warten ab dem zweiten mit Arbeit und Bildzahl des Originals;
   vorher 518 Warten zu kurz (bis 5 700 Befehle). Gegenprobe (lokal): nach jedem Ton und am Ende von `0736` ohne Ausfall
   je 1 Befehl mehr → `IncidentsCostTests` rot (26 von 30 Szenarien), Zeitachse rot (Warten 72: 112/113).
+- **Kampffeld und Aufstellung ganz gezählt** (Spur `rechenzeit-phasen` Teil 5, PR #441): `BattleField.Build(d, random, commands,
+  cost)` zählt mit `[ORIGINAL]` je Zweig `1E7E:0004` (Zeilen- und Spaltenschleife mit den Randtests, Versuche der Hindernisse,
+  Roboter `08F1` mit `FieldCells.DrawRobotCost`), `0132` (Füllen, Löcher mit den Grenztests je Versuch, Nachbarn und
+  Diagonalen, Teilezuordnung, je Bit `07AA`), `049C` (Nachbarn, Tabellensuche, Diagonalen bei 0Fh), `06A7` je Art, `07AA`,
+  `07E8`, `0812`, `09C4`, dazu `random` und `0DB3` (`FieldCells.CellCost`); die Listenroutinen `0A96` zählt die Ausgabe. Im
+  Schritt danach zählen `150F:012E` (`RobotBattlePreparation.Prepare(d, cost)`, wie im Kampf), `12C8:000B` (96,
+  `RobotLineupAi.ResetMarks(d, cost)`), die Stärketafeln `0535:078A` mit `07CA` (134 je Spieler) und die Werte `08ED` mit
+  `0EDE:1EA8` (37/36) und `1F3F` (26); im Aufbau der Aufstellung `0BFD` mit `ObjectRoutineCost` für `21AF:022B/00CA` (174/125
+  auf VGA), `0C88` mit `21AF:0412` (32), `21FD:026C` (5 392); die Befehle von `0535:000A` und `00B4` liegen jetzt im Warten, in
+  dem das Original sie ausführt (vorher 12 bzw. 35 ein Warten zu früh; ausgeglichen durch die Beträge A074/A075 und den
+  Spielraum `LineupSlack` 8, beide entfallen). Prüfung: `BattleFieldCostTests` (vier echte Roboterwochen und 24 veränderte
+  Eingaben: Original von Einsprung bis Rücksprung = Kern + Ausgabe der Listenroutinen), `Lineup_counts_the_work_of_the_original`
+  (`roboterkauf` Wochen 1–3: jedes Warten vom Kampffeld bis vor den Kampf mit der Arbeit des Originals, auch das Kampffeld
+  1 391 853 / 1 621 135 / 1 340 937 Befehle und das Warten der Werte, vorher 655 zu wenig). Gegenprobe (lokal): `07AA` 1 Befehl
+  mehr → alle 28 Fälle rot, Zeitachse rot (Woche 1 Kampffeld 1 391 853 / 1 391 991); `08ED` je Spieler 1 mehr → Warten der Werte
+  102 751 / 102 755.
 - **Noch nicht gezählt** (A063, Klasse V, Stand PR #439 Fortsetzung 3, Messung `roboterkauf` Wochen 0–3, Arbeit je Warten ohne
   Interrupts; Aufrufe 9, 11, 24 und 29 seit PR #441 gezählt, oben): in der Wochenbilanz (Aufruf 3) liegen
-  7 Warten je Woche um höchstens 10 Befehle verschoben (Summe gleich, `Report_wait_…`). Ebenso offen: die [APPROX]-Mittel des
-  Kampffelds (`BattleFieldStep.BuildCost`) und der Ladenaufbaus (`RobotShop.SetUpCost`), die Kampfvorbereitung und die
-  Stärketafeln `0535:078A`/`08ED` (655 Befehle im zweiten Warten nach dem Feld). Dort ist der Port schneller, nie langsamer; die
+  7 Warten je Woche um höchstens 10 Befehle verschoben (Summe gleich, `Report_wait_…`). Ebenso offen: das [APPROX]-Mittel des
+  Ladenaufbaus (`RobotShop.SetUpCost`; Kampffeld, Kampfvorbereitung und Stärketafeln seit Teil 5 gezählt, oben). Dort ist der Port schneller, nie langsamer; die
   Bilder der Bewegungen liegen nach `DOSBOX-VERGLEICH.md` §7.11 überall innerhalb des Maßstabs.
 
 ## Prüfung
@@ -486,6 +500,10 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Port-Seite abgezogen; die Zeichenroutinen von `08CF` und `0609` laufen im Original): gleiche Befehlszahl vom Einsprung bis zum
   Rücksprung. Beim Schreiben vom Test gefunden: `0609:1256` ohne `1F04` (18). `ComputingTimeDifferentialTests.Purchase_counts_the_work_of_the_original`:
   Aufruf 29, Szenario `roboterkauf`, Wochen 0–3, jedes Warten ohne Ladepause mit Arbeit und Bildzahl des Originals.
+- `tests/Traders.Tests/Timing/BattleFieldCostTests.cs` (Spur `rechenzeit-phasen` Teil 5): `1E7E:0004` für die vier echten
+  Roboterwochen von `RobotFieldStates` und 24 veränderte Eingaben: Befehle des Originals vom Einsprung bis zum Rücksprung (ohne
+  Interrupts, Aufrufrahmen gemessen) = Kern (`BattleField.Build(…, cost)`) + Ausgabe (`ModeXDriver.Instructions` beim Abspielen
+  der Befehle). `ComputingTimeDifferentialTests.Lineup_counts_the_work_of_the_original` prüft seitdem jedes Warten ab dem Kampffeld.
 - Messproben: `RETRACE_PROBE_OUT=<datei> [RETRACE_PROBE_SCENARIO=<szenario>] [CALL_PROBE_LABEL=w0c26|23CD|ALL]
   TR_REQUIRE_GAMEDATA=1 dotnet test tests/Traders.Tests -c Release --filter RetraceCost`; Zeitachse je Warten RefEmu gegen Port:
   `RETRACE_PROBE_OUT=1 PROBE_WORK_OUT=<csv> [RETRACE_PROBE_SCENARIO=roboterkauf RETRACE_PROBE_CALL=18 RETRACE_PROBE_WEEKS=4]
