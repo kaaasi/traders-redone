@@ -102,7 +102,7 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Rückruf – mit Effektmaschine deren **genaue** Befehlszahl des Ticks (`EffectMachine.TickInstructions`, jede Zahl mit Adressbereich
   am Code, Differenztest je Tick in `EffectsDifferentialTests`/`EffectsSequenceTests`), sonst `27C6:041A` (1). Der vorherige
   Handler `[APPROX]`: 5 Befehle ohne Musik, 1 394 im Mittel mit Musik (RefEmu mit FXDRIVER gemessen; die Befehle des
-  Musiktreibers je Tick sind nicht gezählt). Gemessen im RefEmu (Szenario `roboterkauf`, 65 483 Interrupts): ohne Effektrückruf
+  Musiktreibers je Tick waren nicht gezählt – seit Spur `rechenzeit-kampf` Teil 1 genau, unten). Gemessen im RefEmu (Szenario `roboterkauf`, 65 483 Interrupts): ohne Effektrückruf
   16, mit ihm 15 + Tick, bei Weitergabe ohne Musik 18 + Tick – das Modell trifft jede dieser Längen.
   Effekte zählen ab ihrer Stelle in der Arbeit: Die Ladenlogik meldet den Aufruf `21A7:0054` (`LogicCost.ChargeSound`), der Host
   hält die Effektbefehle des Rücklaufs zurück (`HostSound.Defer`) und führt jeden vor dem ersten Interrupt aus, der nach seiner
@@ -179,10 +179,30 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   (18 022, auf VGA fest), `150F:004C` ganz (Rangliste `0825:06CB`, LUDIV `0000:4F90` – neu `LongMath.UDivCost` –, LXMUL,
   `random`), `0388` mit `1D67`/`22CF`, `0489`, `051C` (`1DB2` mit `0535:095C`, `1DCF` und `1C68:0E87`, `1DFF`, `150F:1B56`,
   `21FD:060D`) und `150F:000B`, `1CBB` mit `21FD:026C` (5 392) und `02C9` (45 je Farbe) und `0535:0B8D`; je Durchlauf dazu
-  `0E9E:000E` und `21FD:0245`. Die Zielwahl `150F:18A0` zählt als Mittelwert (A084). Ergebnis (Szenario `roboterkauf`, Wochen
+  `0E9E:000E` und `21FD:0245`. Die Zielwahl `150F:18A0` zählte als Mittelwert (A084, seit PR #439 genau, s. u.). Ergebnis (Szenario `roboterkauf`, Wochen
   1–3): jedes Warten vom Eintritt bis zum ersten Durchlauf mit Arbeit und Bildzahl des Originals; vorher waren die vier
   Panel-Warten 1 statt 2 Bilder (21 400–21 800 bzw. je 1 133 Befehle zu wenig), danach im Durchlauf je 800–1 100 statt
   1 100–1 400 Befehle zu wenig.
+- **Kampf genauer** (Spur `rechenzeit-kampf` Teil 2, PR #439, erster Schritt): `150F:18A0` mit `18F1` (LMOD `0000:4F98`,
+  `random(3)`), `1A8E`, `1AD8` und `1BFE` zählt Zweig für Zweig (`CombatAi.ChooseTarget(d, random, cost)`), am Kampfbeginn in
+  `0388` und im Durchlauf in `150F:06E4`; A084 entfällt. Im Durchlauf zählen dazu `06E4` (eigene Befehle, ohne den Verteiler
+  `07C2` mit seinen Befehlen), `0EDE:0362` mit dem Blitz `1D7E` (die Palettenstufe `21FD:03EB` zählt in der Ausgabe; ohne die
+  Vorbereitung `150F:012E`), der Bewegungston `23BA` mit `21A7:0054` und die Feldanimation `1E7E:0BCA` mit `0C87` und `0DB3`
+  (der Zellblit `0A96:0311` zählt in der Ausgabe).
+- **Kampf ganz gezählt** (Spur `rechenzeit-kampf` Teil 2, PR #439 Fortsetzung 2): der Verteiler `150F:07C2` mit allen Befehlen
+  (`0844`, `0964`, `09CA`, `0AB4`, `0BB6`/`0C0B`, `0C60`, `0C7E`, `0DCC`, `0DEC`, `0FA3`, `0FD4`, `100B`) und Hilfen (`0406`,
+  `000B`, `11E9`, `12CF`, `13C6`, `140E`, `15AB`, `15E2`, `15F2`, `1629`, `1644`, `random`); die Vorbereitung `150F:012E` mit
+  `02C2`, `0331`, `0406`, `0438`, `04D1`, `05BB`, `065A` in `0362` (im Schritt `1C68:0046` nach dem Kampffeld steckt sie im
+  angepassten Mittel `BattleFieldStep.BuildCost`: einzeln gezählt wäre sie doppelt, `Robot_purchase_…` 37 statt 33 Bilder);
+  `0EDE:00F1` mit den Zügen `016D`/`0224` (`16D2`, `0623`/`06B0`, `073E`, `091F`, `1CD1`, `0548`, `0A37`, `09EA`, `1E7E:09FD`,
+  Hilfen `0489`, `09C3`, `0322`, `1826`, `1851`, `1AAC`, `1D67`, `1DB2`, `1DCF` mit `1C68:0E87`, `1DFF`, `1EA8`, `1F3F`, `1F78`,
+  `1FC3`, `2284`, `225F`, `22CF`, `2333`, `2346`, `235F`, `23AA`, `21AF:0412`/`045E`, `150F:1B56`, `1E7E:08D3`, `0535:0AE1/0B3F/095C`)
+  und den Treffern `0BEF` (`0C0D`, `0DC7`, `1007`, `1039` mit `150F:1774`, `11DA` mit `1E7E:083F`, `12E8` mit `1E7E:0E21`,
+  `136C` mit `1E7E:08F1`, `150F:1736` und der Beute `141A` (LXMUL/LDIV), `167B`), `0FA1`, `1D26`, `189C` (`1B83`, `1E7E:088D/08B5`);
+  das Ende (`2333`, `23AA`, `1C2D` je Spieler, `0535:06CE`). Ausgabe bleibt der Ausgabe: die Listenroutinen `0A96`, `0A69:0090`,
+  `23CD:06DE` und der Farbzweig von `1FC3` nach dem Lesen des Bildpunkts (`CombatScene`: 5 + 1, wenn die Farbe passt),
+  `21FD:0665` (eigene Befehle in `FieldScene`). Der Ton `21A7:0054` zählt mit `SoundCost` (Teile außerhalb des Spielcodes
+  weiter `[APPROX]`).
 - **Wochenbilanz ganz gezählt** (Spur `rechenzeit-folge` Teil 1, PR #434): `Report` zählt mit `ReportCost` die eigenen Befehle von
   `0825:000A`, des Wischers `09C9` (je Spaltenpaar bis zur Blendstufe und danach, VGA und andere Karten), `0072` mit `0609:1ED9`,
   `1256`/`1F04`, `1879` und den eigenen Befehlen von `21FD:05DB`, `0178` mit `086F`, `088D`, `08EB`, `096D`, `0813` je Spieler
@@ -222,8 +242,8 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   (Tabellensuche des Anzeigemodus, je Modus der Zweig, `LXMUL 0000:4F4E`, `0000:5101` mit Übertrag). In der Ausgabe zählt
   `21FD:0590` der Endszene jetzt seine eigenen Befehle (`GraphicsLayers.DrawOnShownPageSteps`). Ergebnis (Szenario
   `h2-h6-partie`, Ende in Woche 1): jedes der 7 149 Warten ohne Ladepause mit der Arbeit des Originals; Bilder gleich bis auf 22
-  Warten, in denen ein langer Musik-Tick des Originals (Endmusik, 6 000–22 000 Befehle in der Abfrageschleife; Marker A073, der
-  Musiktick als Mittel 1 394, Klasse V, Behebung in Spur `rechenzeit-kampf`) das Warten
+  Warten, in denen ein langer Musik-Tick des Originals (Endmusik, 6 000–22 000 Befehle in der Abfrageschleife; damals Marker
+  A073, der Musiktick als Mittel 1 394; behoben in Spur `rechenzeit-kampf` Teil 1, unten) das Warten
   über den Rücklauf schiebt (Port ein Bild weniger). Vorher war jedes Aufdecken `069A` 2,8 Mio. Befehle zu kurz (8 statt 73–133
   Bilder).
 - **Handel gezählt, Kern** (Spur `rechenzeit-folge` Teil 5, PR #434 Fortsetzung 2): `Trade`/`TradeRules` zählen über
@@ -243,16 +263,46 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   zählt seine Befehle an der Stelle im Bild (6 vor `0590`, 2 nach dessen Warten, 5 vor dem Seitenwechsel, 4 danach), der
   Computer `141D:021A` (85–103, `TradeAiCostTests.Demand_costs_…`, 2 000 Zufallszustände, Gegenprobe Computerzweig +1 → 1 000
   Fälle rot). **Zeitachse** (`Trade_counts_the_work_of_the_original`, `roboterkauf` Wochen 0–3, 15 829 Warten ohne Ladepause):
-  jedes Warten mit der eigenen Arbeit des Originals außer dem Warten der Gebotsplanung `141D:0464` (A088, gleiche Bilder): dort
-  fehlen dem Port genau die eigenen Befehle dieses Aufrufs, im Original je Aufruf gemessen von `141D:0464` bis zur Rückkehr
-  `0C29:007A` (9 Aufrufe, 15 161–17 296; Review-P3-2: vorher ließ der Test jeden Fehlbetrag zu, Gegenprobe `C(host, 0)` vor
-  `StartBidding` jetzt rot); Bilder gleich bis auf zwei Warten in Woche 3 an der Bildgrenze (gleiche Arbeit, Interruptphase), Wochensumme
+  jedes Warten mit der eigenen Arbeit des Originals, seit PR #439 Fortsetzung 2 auch das Warten der Gebotsplanung `141D:0464`
+  (mit `021A`, `04A5`, `05A3`, `0E09`, `0806` mit `0ED7`, `0F01`) und die Vorbereitung `141D:0008` (mit `0029`, `008C`, LDIV,
+  LXMUL; A088 entfällt; vorher fehlten dort je Aufruf 15 161–17 296 Befehle); Bilder gleich bis auf zwei Warten in Woche 3 an der Bildgrenze (gleiche Arbeit, Interruptphase), Wochensumme
   4 647 / 4 645. Gegenprobe: ohne Durchreichen des Zählers rot (Übergang je Bild 4 833 / 4 797).
-- **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen
-  (Wettbewerb `1F63:0B03`, im Handel `141D:0008/0464` (A088) u. a.), im Roboterkampf die Routinen eines Durchlaufs (`150F:06E4`, `00F1`, `23BA`,
-  `1E7E:0BCA`, `0362`) und das Ende; dort ist der Port
-  schneller, nie langsamer, wo sie einen Schritt über die Bildgrenze treibt (Stand und Messwerte: `DOSBOX-VERGLEICH.md` §7.5,
-  §7.7).
+- **Musiktick je Tick gezählt** (Spur `rechenzeit-kampf` Teil 1, A073, Nutzerentscheidung 13.12.2026: beheben): Der Musiktreiber
+  zählt jeden Aufruf seines Takts `CS:1262` genau (`FxMusicDriver.TickInstructions`: Eingang, Muster, je Kanal die Zelle mit
+  Instrument `0225` (Operatorspeicher `05DA`, Register `0711` mit `0A06`, `0831`, `075D`, `0856`, `08B8`, `090B`, `095E`, `0A5E`),
+  Lautstärke `02DA`, Beugung `0359` mit Frequenz `0AA8`/`0B8D` (Oktavschritte), NoteOff `0455`, NoteOn `039B` (Trommeln), Tempo,
+  Fahrt, Ende mit `1CA4` und dem Bibliotheksaufruf `0FB4`; je OPL-Schreibung `0008` 56 Befehle). Der Host rechnet je
+  weitergegebenem Tick 13 + BIOS-Handler 5 (ruft `CS:1262` zuerst) + den Tick des Treibers, am Ende eines Stücks dazu den
+  DOS-Filter `27C6:058B` für Funktion 25h (15). Statt des Mittels 1 394 (Marker A073, entfällt) hat jeder Tick seine Länge
+  (TRADINTR/TRADMENU/TRAD_END im Mittel 1 669, bis 21 296). Neu im Warten: Läuft ein Interrupt von vor dem Rücklaufbeginn bis
+  nach dessen Ende (RefEmu: 45 von 449 Zeilen), sieht die zweite Abfrageschleife `0D73:00E8` diesen Rücklauf nicht, und das
+  Warten endet erst mit dem nächsten (`ComputingTime.AdvanceTimer`) – so verlängert die Endmusik im Original Warten um ein Bild.
+  Welche Warten das trifft, hängt von der Interruptphase ab (A066): Das Original selbst braucht für Abend und Rangbild (Warten
+  2502–7120 in `h2-h6-partie`) über 16 Phasen 4 678–4 686 Bilder, der Port 4 679 (ohne verdeckten Rücklauf 4 668).
+  Prüfung: `MusicDriverCostTests` (die drei Stücke mit den Kennungen des Spiels bis zum Ende bzw. über eine Wiederholung,
+  Stopp, Wechsel, Ausblenden bis zum Ende; 24 Zufallsmodule mit Schlagzeug, Beugung über 3FFFh, Tempo 1–3, Ein- und
+  Ausblenden: jeder Tick gleich), `HostSoundInterruptCostTests` (DOS 25h im gebooteten Spiel: 15), `End_screens_count_…`
+  (Arbeit je Warten gleich; je Abschnitt zwischen Ladepausen Port innerhalb der Spanne des Originals über 16 Phasen ±2).
+- **Fat Mike und Wettbewerb ganz gezählt** (Spur `rechenzeit-kampf` Teil 5, PR #439 Fortsetzung 3): das ganze Segment `1F63`
+  zählt Zweig für Zweig (`FatMikePhase`, `ContestPhase`; Einzelheiten in [1F63_000F_fatmike.md](1F63_000F_fatmike.md) und
+  [1F63_0B03_wettbewerb.md](1F63_0B03_wettbewerb.md)), dazu die eigenen Befehle von `21FD:060D` (5/3), `21FD:026C`, `21FD:05DB`,
+  `21AF:0412` und `0472`, die Toneffekte und die Pausenprüfung. Vorher kam keine Zählung des Segments an (die Hüllen der Schritte
+  reichten `Cost` nicht weiter). Prüfung: `FatMikeCostTests`, `Fat_Mike_counts_the_work_of_the_original` (`roboterkauf` Wochen 0–3,
+  `wochen` Wochen 0–2) und `Contest_counts_the_work_of_the_original` (`roboterkauf` Woche 2): jedes Warten ohne Laden mit Arbeit und
+  Bildzahl des Originals.
+- **Aufruf 18 um den Laden** (ebenda): die eigenen Befehle von `1C68:000B` (Bedingung, die Fernaufrufe, Rücksprung;
+  `RobotPhaseStep`), der Rest von `1C68:00A5` (`21AF:0472`, `03C8`) und die Entscheidung `006B` mit `0EDE:0322`/`1826`
+  (`RobotReadiness.AnyoneFights(d, cost)`). Die Warten der Abblende vor dem Kampffeld haben nun die Arbeit des Originals
+  (`Robot_purchase_counts_…` prüft sie mit). Der Aufruf von `0535:000A` liegt in der Zählung der Aufstellung (gezählt hier ergibt
+  sich im ersten Warten der Aufstellung 1 Befehl zu viel).
+- **Noch nicht gezählt** (A063, Klasse V, Stand PR #439 Fortsetzung 3, Messung `roboterkauf` Wochen 0–3, Arbeit je Warten ohne
+  Interrupts): die Spiellogik von Stationen/Rakete/Piraten (Aufruf 11: 700–1 100 Warten je Woche, bis 242 000 Befehle in einem
+  Warten, dort 5 Bilder), Einkauf `08CF:0004` (Aufruf 29: 806 Warten, bis 23 000), Zusatzphase `1DEF:000C` (Aufruf 24, Woche 3:
+  435 Warten, bis 58 000) und Wochenereignisse (Aufruf 9, Woche 2: 518 Warten, bis 5 700); in der Wochenbilanz (Aufruf 3) liegen
+  7 Warten je Woche um höchstens 10 Befehle verschoben (Summe gleich, `Report_wait_…`). Ebenso offen: die [APPROX]-Mittel des
+  Kampffelds (`BattleFieldStep.BuildCost`) und der Ladenaufbaus (`RobotShop.SetUpCost`), die Kampfvorbereitung und die
+  Stärketafeln `0535:078A`/`08ED` (655 Befehle im zweiten Warten nach dem Feld). Dort ist der Port schneller, nie langsamer; die
+  Bilder der Bewegungen liegen nach `DOSBOX-VERGLEICH.md` §7.11 überall innerhalb des Maßstabs.
 
 ## Prüfung
 - `tests/Traders.Tests/Timing/DriverCostTests.cs`: Befehlszahl des Ports gleich der des Originals (RefEmu, Interrupts
@@ -355,10 +405,27 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Seitenwechseln** gleich, `18A0` getrennt gemessen (Mittel und Spanne in der Ausgabe); `150F:004C` für 1 500 Zustände wie
   `StartBattle_matches_the_original` (Kanten des Vergleichs, beide Zufallszweige). Ausgaberoutinen `0A96` und `21FD:051F` als
   `retf`, deren eine Anweisung abgezogen. Beim Schreiben vom Test gefunden: `21FD:02C9` in `0B8D` (Wetter 3/5) fehlte.
+- `BattleCostTests` (PR #439): `Target_choice_…` (`18A0` für 1 500 Zustände wie `ChooseTarget_matches_the_original`, 30–2 548
+  Befehle; Gegenprobe Indextest 5 → 4: rot), `Move_choice_…` (`06E4` für 2 000 Zustände, `07C2` vom Eintritt bis zur Rückkehr
+  gemessen und abgezogen; Gegenprobe 6 → 5: rot), `Flags_…` (`0362` mit `1D7E`, `21FD:03EB` und `150F:012E` als `retf`),
+  `Move_sound_…` (`23BA` mit `21A7:0054`, Ton an/aus), `Field_animation_…` (`1E7E:0BCA` mit `0C87`/`0DB3`, `0A96:0311` als
+  `retf`); `Start_costs_…` vergleicht `0388` jetzt mit `18A0`.
+- `BattleCostTests.Move_choice_…` (PR #439 Fortsetzung 2): `06E4` mit `07C2` und allen Befehlen für 4 000 Zustände ohne Abzug,
+  jeder Befehl mindestens 20-mal erreicht (Gegenprobe 41 → 40 je Versuch von `0844` bzw. 12 → 11 im Steigungstest von `12CF`:
+  rot); `Battle_preparation_…` (`012E` für 200 Pläne, 12 759–162 291 Befehle; Gegenprobe 22 → 21 in `0331`: rot);
+  `Flags_…` ohne Stub für `012E`. `BattleStepCostTests`: `Moves_…` (`016D`/`0224`, 1 200 Zustände, jede Routine mindestens 10-mal;
+  Gegenprobe 59 → 58 in `073E` bzw. 17 → 16 in `1FC3`: rot), `Hits_…` (`0BEF`, `0FA1`, `1D26`, `189C`, 2 400 Zustände mit gezielten
+  Treffern und Minenuhr; Gegenprobe 52 → 51 in `1039` bzw. 21 → 20 in `150F:1774`: rot), `Battle_step_…` (`00F1` für alle vier
+  Spieler, 600 Zustände; Gegenprobe 7 → 6: rot), `Battle_end_…` (`1C2D`, `0535:06CE`; Gegenprobe 13 → 12: rot); Ausgaberoutinen und
+  `21A7:0054` als Stub, der Tonrumpf (`SoundCost`) je Aufruf abgezogen. `TradeAiCostTests.Entries_before_the_bidding_…`
+  (`141D:0008`, `0464`, 1 600 Zustände; Gegenprobe 39 → 38 in `05A3` bzw. 38 → 37 in `0806`: rot).
+- `ComputingTimeDifferentialTests.Battle_passes_count_the_work_of_the_original` (PR #439 Fortsetzung 2): Szenario `roboterkauf`,
+  Wochen 1–3, jedes Warten nach dem Kopf bis zum Kampfende mit Arbeit und Bildzahl des Originals (Woche 1: 6 471 Warten; vor dem
+  Zählen der Einsprung-Instruktion von `21FD:0665` fehlte genau 1 Befehl im letzten Warten).
 - `ComputingTimeDifferentialTests.Battle_head_counts_the_work_of_the_original` (Fortsetzung 3): Szenario `roboterkauf`,
   Wochen 1–3, die 48 Warten nach dem Eintritt in `0EDE:0009` (Abblende, vier Panels, Palette, Aufblende, erster Durchlauf)
-  mit Arbeit und Bildzahl des Originals; nur im Warten nach dem letzten Panel darf die Arbeit um die Spanne von `18A0` abweichen
-  (A084). Gegenprobe: der Stand vor der Zählung (Probe zu `f770b86`) hatte in diesen Warten 21 369–21 840, je 1 133 und
+  mit Arbeit und Bildzahl des Originals, seit PR #439 ohne Toleranz (vorher durfte das Warten nach dem letzten Panel um die
+  Spanne von `18A0` abweichen, A084). Gegenprobe: der Stand vor der Zählung (Probe zu `f770b86`) hatte in diesen Warten 21 369–21 840, je 1 133 und
   6 212–6 273 Befehle und vier Bilder je Kampf weniger.
 - Messproben: `RETRACE_PROBE_OUT=<datei> [RETRACE_PROBE_SCENARIO=<szenario>] [CALL_PROBE_LABEL=w0c26|23CD|ALL]
   TR_REQUIRE_GAMEDATA=1 dotnet test tests/Traders.Tests -c Release --filter RetraceCost`; Zeitachse je Warten RefEmu gegen Port:

@@ -59,6 +59,12 @@ mod 3 ≠ 2: kein Bild, kein Zustand.
 `ContestStep` (Aufruf 30; eingebunden von Spur `woche`). Gerufen statt nachgebaut: `FatMikePhase.SceneFrames`/`ScaleFrames`,
 `Planting.SetupFrames`/`PassFrames`/`Flip`, Warteschleife `Week.WaitLoop` (Modus 4).
 
+**Rechenzeit (#429 A063, Spur `rechenzeit-kampf` Teil 5):** `0B03`, `11AD` und die Zeile `0A69:0243` mit `01AD`
+(`TypewriterCost`, ohne die Schleife von `0288`) zählen ihre eigenen Befehle Zweig für Zweig an `host.Cost`, dazu `21FD:026C`,
+`21FD:05DB`, `21FD:060D` (5/3), die Toneffekte; `0D24` und `01B2` zählen wie bei Fat Mike. Prüfung:
+`ComputingTimeDifferentialTests.Contest_counts_the_work_of_the_original` (`roboterkauf` Woche 2, jedes Warten ohne Laden mit Arbeit
+und Bildzahl des Originals bis in die zweite Feldrunde); vorher fehlten 113 Warten bis 6 256 Befehle.
+
 ## Prüfung
 
 `tests/Traders.Tests/FatMike/ContestDifferentialTests.cs`: `11AD` (Gewinnermasken auch ≠ 0/1, beliebige Farben), `0B03` aus

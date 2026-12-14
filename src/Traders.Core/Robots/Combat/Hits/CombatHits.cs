@@ -1,3 +1,4 @@
+using Traders.Core.Phases;
 using Traders.Core.Ai.Combat;
 using Traders.Core.Field;
 using Traders.Core.Robots.Combat.Helpers;
@@ -35,14 +36,27 @@ public static class CombatHits
     private static void Sound(IList<HitCommand> commands, ushort channel, ushort effect) =>
         commands.Add(new HitCommand(HitCommandKind.Sound, channel, effect));
 
+    /// <summary>A sound call 21A7:0054 with its body (#429; the arguments and the stack fix-up are the caller's).</summary>
+    private static void Sound(Dgroup d, IList<HitCommand> commands, ushort channel, ushort effect, LogicCost? k)
+    {
+        k?.ChargeSound(Traders.Core.Sound.SoundCost.Effect(d));
+        Sound(commands, channel, effect);
+    }
+
     private static void AddWord(Dgroup d, int at, int delta) => d.Set(at, Int16Math.S(d.S16(at) + delta));
 
     /// <summary>0EDE:0BEF – the shot of p flies: ShotWeapon[p] = 0 → <see cref="StraightShot"/>, else <see cref="Rocket"/>.</summary>
     // [ORIGINAL] 0EDE:0BEF
-    public static void Fly(Dgroup d, OriginalRandom random, IList<HitCommand> commands)
+    // [ORIGINAL] 0EDE:0BEF instruction count: 7 for the weapon, 1 with the call (+ 1 for the jump after 0C0D), 2 for the return
+    public static void Fly(Dgroup d, OriginalRandom random, IList<HitCommand> commands, LogicCost? k = null)
     {
-        if (d.U8(At(L.ShotWeapon, P(d))) == 0) StraightShot(d, random, commands);
-        else Rocket(d, random, commands);
+        k?.Charge(7 + 1 + 2);
+        if (d.U8(At(L.ShotWeapon, P(d))) == 0)
+        {
+            k?.Charge(1);
+            StraightShot(d, random, commands, k);
+        }
+        else Rocket(d, random, commands, k);
     }
 
     /// <summary>
@@ -54,35 +68,73 @@ public static class CombatHits
     /// LastCellX = FFh, and without ammunition (Robot376C[p] = 0) the robot goes back to the start (1851).
     /// </summary>
     // [ORIGINAL] 0EDE:0C0D
-    public static void StraightShot(Dgroup d, OriginalRandom random, IList<HitCommand> commands)
+    // [ORIGINAL] 0EDE:0C0D instruction count: 58 with the call of 235F, 11 with the call of 1039, 6 for the last x; same x 6 for
+    // the last y; same cell 1 + 7 with the call of 12E8, 4 after it, 2 (end) or 1; else 7 with the call of 1007 and 4, 7 with
+    // the call of 11DA and 4, 7 with the call of 12E8 and 4, 5 for RocketFlying, 2 at the first that ends it or 11 to remember
+    // the cell, 1; 2 for the end test, 26 to end (+ 1 with the call of 1851 without ammunition); 3 for the return
+    public static void StraightShot(Dgroup d, OriginalRandom random, IList<HitCommand> commands, LogicCost? k = null)
     {
+        k?.Charge(58 + 11 + 6 + 2 + 3);
         sbyte direction = d.S8(Word(L.ShotDirection, P(d)));
         AddWord(d, Word(L.ShotX10, P(d)), d.S8(At(StepX, direction)));
         AddWord(d, Word(L.ShotY10, P(d)), d.S8(At(StepY, direction)));
         sbyte x = unchecked((sbyte)Int16Math.Div(Int16Math.S(Int16Math.Div(d.S16(Word(L.ShotX10, P(d))), 10) - 50), 8));
         sbyte y = unchecked((sbyte)Int16Math.Div(Int16Math.S(Int16Math.Div(d.S16(Word(L.ShotY10, P(d))), 10) + 9), 8));
-        CombatHelpers.PlaceShotObject(d);
+        CombatHelpers.PlaceShotObject(d, k);
         AddWord(d, Word(L.ShotRange, P(d)), -1);
         AddWord(d, Word(L.ShotSteps, P(d)), 1);
-        Proximity(d, random, commands);
+        Proximity(d, random, commands, k);
         bool end;
-        if (d.S8(At(LastCellX, P(d))) == x && d.S8(At(LastCellY, P(d))) == y)
-            end = Reach(d, random, x, y, commands) == 1;
-        else if (Bounds(d, x, y) == 0 || CellHit(d, x, y, commands) == 1 || Reach(d, random, x, y, commands) == 1
-                 || d.U8(At(L.RocketFlying, P(d))) == 0)
-            end = true;
+        bool same = d.S8(At(LastCellX, P(d))) == x;
+        if (same)
+        {
+            k?.Charge(6);
+            same = d.S8(At(LastCellY, P(d))) == y;
+        }
+        if (same)
+        {
+            k?.Charge(1 + 7 + 4);
+            end = Reach(d, random, x, y, commands, k) == 1;
+            k?.Charge(end ? 2 : 1);
+        }
         else
         {
-            d.Set(At(LastCellX, P(d)), x);
-            d.Set(At(LastCellY, P(d)), y);
-            end = false;
+            k?.Charge(7 + 4 + 1);
+            end = Bounds(d, x, y, k) == 0;
+            if (!end)
+            {
+                k?.Charge(7 + 4);
+                end = CellHit(d, x, y, commands, k) == 1;
+            }
+            if (!end)
+            {
+                k?.Charge(7 + 4);
+                end = Reach(d, random, x, y, commands, k) == 1;
+            }
+            if (!end)
+            {
+                k?.Charge(5);
+                end = d.U8(At(L.RocketFlying, P(d))) == 0;
+            }
+            if (end) k?.Charge(2);
+            else
+            {
+                k?.Charge(11);
+                d.Set(At(LastCellX, P(d)), x);
+                d.Set(At(LastCellY, P(d)), y);
+            }
         }
         if (!end) return;
+        k?.Charge(26);
         d.Set(Word(L.ShotRange, P(d)), (short)0);
         d.Set(Word(ExplosionFrame, P(d)), (short)0);
         d.Set(Word(L.ShotState, P(d)), (short)2);
         d.Set(At(LastCellX, P(d)), (byte)0xFF);
-        if (d.U16(At(L.Robot376C, Int16Math.S(P(d) << 2))) == 0) CombatHelpers.ResetRobot(d);
+        if (d.U16(At(L.Robot376C, Int16Math.S(P(d) << 2))) == 0)
+        {
+            k?.Charge(1);
+            CombatHelpers.ResetRobot(d, k);
+        }
     }
 
     /// <summary>
@@ -93,43 +145,84 @@ public static class CombatHits
     /// ExplosionFrame = 0, ShotState = 2. RocketStep = 2 at last.
     /// </summary>
     // [ORIGINAL] 0EDE:0DC7
-    public static void Rocket(Dgroup d, OriginalRandom random, IList<HitCommand> commands)
+    // [ORIGINAL] 0EDE:0DC7 instruction count: 19 for the step counter, 1 to leave, 5 for the return; 28 to the x test, towards the
+    // robot 2 (+ 1 to speed up) and 1, else 2 (+ 1); 13 to the y test, the same; 49 with the call of 235F, 13 for the image timer
+    // (+ 28 at 0); 1 with the call of 1039, 2 after it, without a hit 15 for the steps; to end 5 for the rockets (+ 5 with the
+    // call of 21A7:0054 and 2 when none is left) and 10; 4 for the step
+    public static void Rocket(Dgroup d, OriginalRandom random, IList<HitCommand> commands, LogicCost? k = null)
     {
+        k?.Charge(19 + 5);
         byte step = unchecked((byte)(d.U8(At(RocketStep, P(d))) - 1));
         d.Set(At(RocketStep, P(d)), step);
-        if (step != 0) return;
+        if (step != 0)
+        {
+            k?.Charge(1);
+            return;
+        }
         sbyte q = d.S8(At(L.RocketTarget, P(d)));
         short vx = d.S16(Word(L.ShotDirX, P(d))), vy = d.S16(Word(L.ShotDirY, P(d)));
-        if (d.S16(Word(L.RobotX10, q)) > d.S16(Word(L.ShotX10, P(d)))) { if (vx < 10) vx++; }
-        else if (vx > -10) vx--;
-        if (d.S16(Word(L.RobotY10, q)) > d.S16(Word(L.ShotY10, P(d)))) { if (vy < 10) vy++; }
-        else if (vy > -10) vy--;
+        k?.Charge(28 + 2 + 13 + 2 + 49 + 13 + 1 + 2 + 4);
+        if (d.S16(Word(L.RobotX10, q)) > d.S16(Word(L.ShotX10, P(d))))
+        {
+            k?.Charge(1);
+            if (vx < 10)
+            {
+                k?.Charge(1);
+                vx++;
+            }
+        }
+        else if (vx > -10)
+        {
+            k?.Charge(1);
+            vx--;
+        }
+        if (d.S16(Word(L.RobotY10, q)) > d.S16(Word(L.ShotY10, P(d))))
+        {
+            k?.Charge(1);
+            if (vy < 10)
+            {
+                k?.Charge(1);
+                vy++;
+            }
+        }
+        else if (vy > -10)
+        {
+            k?.Charge(1);
+            vy--;
+        }
         d.Set(Word(L.ShotDirX, P(d)), vx);
         d.Set(Word(L.ShotDirY, P(d)), vy);
         AddWord(d, Word(L.ShotX10, P(d)), Int16Math.Div(Int16Math.S(vx * 10), 10));
         AddWord(d, Word(L.ShotY10, P(d)), Int16Math.Div(Int16Math.S(vy * 10), 10));
-        CombatHelpers.PlaceShotObject(d);
+        CombatHelpers.PlaceShotObject(d, k);
         byte timer = unchecked((byte)(d.U8(At(RocketImageTimer, P(d))) - 1));
         d.Set(At(RocketImageTimer, P(d)), timer);
         if (timer == 0)
         {
+            k?.Charge(28);
             d.Set(At(RocketImage, P(d)), (byte)(d.U8(At(RocketImage, P(d))) ^ 1));
             int frame = At(L.ObjectFrame, Int16Math.S(P(d) * L.ObjectStride));
             d.Set(frame, Int16Math.S(d.S8(At(RocketImage, P(d))) + 4));
             d.Set(At(RocketImageTimer, P(d)), (byte)10);
         }
-        bool end = Proximity(d, random, commands) == 1;
+        bool end = Proximity(d, random, commands, k) == 1;
         if (!end)
         {
+            k?.Charge(15);
             short steps = Int16Math.S(d.S16(Word(L.ShotSteps, P(d))) + 1);
             d.Set(Word(L.ShotSteps, P(d)), steps);
             end = steps == 400;
         }
         if (end)
         {
+            k?.Charge(5 + 10);
             byte left = unchecked((byte)(d.U8(L.RocketsInFlight) - 1));
             d.Set(L.RocketsInFlight, left);
-            if (left == 0) Sound(commands, 2, 0);
+            if (left == 0)
+            {
+                k?.Charge(5 + 2);
+                Sound(d, commands, 2, 0, k);
+            }
             d.Set(Word(ExplosionFrame, P(d)), (short)0);
             d.Set(Word(L.ShotState, P(d)), (short)2);
         }
@@ -141,16 +234,28 @@ public static class CombatHits
     /// below 4 it becomes the frame of shot object p, else the object is hidden (23AA) and ShotState[p] = 0.
     /// </summary>
     // [ORIGINAL] 0EDE:0FA1
-    public static void FadeExplosion(Dgroup d)
+    // [ORIGINAL] 0EDE:0FA1 instruction count: 8 for the countdown (+ 1 to leave), 15 for the frame, 14 below 4, else 1 with the
+    // call of 23AA and 5; 2 for the return
+    public static void FadeExplosion(Dgroup d, LogicCost? k = null)
     {
-        if (Int16Math.Mod(d.S16(L.BattleCountdown), 6) != 0) return;
+        k?.Charge(8 + 2);
+        if (Int16Math.Mod(d.S16(L.BattleCountdown), 6) != 0)
+        {
+            k?.Charge(1);
+            return;
+        }
         short frame = Int16Math.S(d.S16(Word(ExplosionFrame, P(d))) + 1);
         d.Set(Word(ExplosionFrame, P(d)), frame);
+        k?.Charge(15);
         if (frame < 4)
+        {
+            k?.Charge(14);
             d.Set(At(L.ObjectFrame, Int16Math.S(P(d) * L.ObjectStride)), d.S16(Word(ExplosionFrame, P(d))));
+        }
         else
         {
-            CombatHelpers.HideShot(d);
+            k?.Charge(1 + 5);
+            CombatHelpers.HideShot(d, k);
             d.Set(Word(L.ShotState, P(d)), (short)0);
         }
     }
@@ -159,9 +264,13 @@ public static class CombatHits
     /// 0EDE:1007(x, y) – 1 when 0 ≤ x ≤ 25 and 1 ≤ y ≤ 24 (signed words); else Robot4BBA[p] = 0 and 0.
     /// </summary>
     // [ORIGINAL] 0EDE:1007
-    public static byte Bounds(Dgroup d, short x, short y)
+    // [ORIGINAL] 0EDE:1007 instruction count: 4 to the first test, 2 per further test, 6 to refuse or 2 to allow, 2 for the return
+    public static byte Bounds(Dgroup d, short x, short y, LogicCost? k = null)
     {
-        if (x >= 0 && x <= 0x19 && y >= 1 && y <= 0x18) return 1;
+        int tests = x < 0 ? 1 : x > 0x19 ? 2 : y < 1 ? 3 : 4;
+        bool inside = x >= 0 && x <= 0x19 && y >= 1 && y <= 0x18;
+        k?.Charge(4 + 2 * (tests - 1) + (inside ? 2 : 6) + 2);
+        if (inside) return 1;
         d.Set(At(L.Robot4BBA, P(d)), (byte)0);
         return 0;
     }
@@ -174,38 +283,87 @@ public static class CombatHits
     /// Robot4BBA[p] = 1, result 1. No robot → 0.
     /// </summary>
     // [ORIGINAL] 0EDE:1039
-    public static byte Proximity(Dgroup d, OriginalRandom random, IList<HitCommand> commands)
+    // [ORIGINAL] 0EDE:1039 instruction count: 17 to the loop, 2 + 1 per loop test that continues, 2 + 2 + 5 without a robot; per
+    // player 4 for p, 3 for the mode, 6 per bound test, 1 for the jump past it, 1 for the next; 5 for the weapon; straight 5 for
+    // RocketFlying (2 + 5 to leave when spent), 52 to the reach test, 2 or 1, 4 with the call of 150F:1774, 11 with the call of
+    // 21A7:0054, 3; rocket 1 + 10 with the call of 21A7:0054, 2; 8 + 5 to return 1
+    public static byte Proximity(Dgroup d, OriginalRandom random, IList<HitCommand> commands, LogicCost? k = null)
     {
         short sx = d.S16(Word(L.ShotX10, P(d))), sy = d.S16(Word(L.ShotY10, P(d)));
+        k?.Charge(17 + 5);
         for (short q = 0; q <= 3; q++)
         {
-            if (P(d) == q || d.U8(At(L.RobotPhaseMode, q)) != 0x10) continue;
+            k?.Charge(2 + 1 + 4);
+            if (P(d) == q)
+            {
+                k?.Charge(1 + 1);
+                continue;
+            }
+            k?.Charge(3);
+            if (d.U8(At(L.RobotPhaseMode, q)) != 0x10)
+            {
+                k?.Charge(1 + 1);
+                continue;
+            }
             short rx = d.S16(Word(L.RobotX10, q));
-            if (rx < Int16Math.S(sx - 0x28) || rx > Int16Math.S(sx + 0x28)) continue;
+            k?.Charge(6);
+            if (rx < Int16Math.S(sx - 0x28))
+            {
+                k?.Charge(1 + 1);
+                continue;
+            }
+            k?.Charge(6);
+            if (rx > Int16Math.S(sx + 0x28))
+            {
+                k?.Charge(1 + 1);
+                continue;
+            }
             short ry = d.S16(Word(L.RobotY10, q));
-            if (ry < Int16Math.S(sy - 0x28) || ry > Int16Math.S(sy + 0x28)) continue;
+            k?.Charge(6);
+            if (ry < Int16Math.S(sy - 0x28))
+            {
+                k?.Charge(1 + 1);
+                continue;
+            }
+            k?.Charge(6);
+            if (ry > Int16Math.S(sy + 0x28))
+            {
+                k?.Charge(1 + 1);
+                continue;
+            }
+            k?.Charge(5);
             if (d.U8(At(L.ShotWeapon, P(d))) == 0)
             {
-                if (d.U8(At(L.RocketFlying, P(d))) == 0) return 0;
+                k?.Charge(5);
+                if (d.U8(At(L.RocketFlying, P(d))) == 0)
+                {
+                    k?.Charge(2);
+                    return 0;
+                }
                 byte part = d.U8(At(L.RobotParts + 2, Int16Math.S(P(d) * 6)));
                 byte damage = unchecked((byte)((byte)(Int16Math.Div(part, 10) + 1) << 1));
                 d.Set(At(L.Robot37A6, q), unchecked((byte)(d.U8(At(L.Robot37A6, q)) + damage)));
                 short remainder = Int16Math.Mod(d.S16(Word(L.ShotDirection, P(d))), 4);
                 short factor = Int16Math.S(Int16Math.Div(d.U8(At(L.RobotParts + 3, Int16Math.S(q * 6))), 10) + 1);
                 short limit = Int16Math.S(d.U8(At(ReachFactor, remainder)) * factor);
-                CombatAi.React(d, random, q, (short)(d.S16(Word(L.ShotSteps, P(d))) > limit ? 0 : 1));
+                bool within = d.S16(Word(L.ShotSteps, P(d))) <= limit;
+                k?.Charge(52 + (within ? 2 : 1) + 4 + 11 + 3);
+                CombatAi.React(d, random, q, (short)(within ? 1 : 0), k);
                 d.Set(At(L.RocketFlying, P(d)), (byte)0);
-                Sound(commands, 0, 0x3F);
+                Sound(d, commands, 0, 0x3F, k);
             }
             else
             {
+                k?.Charge(1 + 10 + 2);
                 d.Set(At(L.Robot37A6, q), unchecked((byte)(d.U8(At(L.Robot37A6, q)) + 0x28)));
-                Sound(commands, 0, 0x40);
+                Sound(d, commands, 0, 0x40, k);
             }
+            k?.Charge(8);
             d.Set(At(L.HitFlash, q), (byte)4);
             d.Set(At(L.Robot4BBA, P(d)), (byte)1);
             return 1;
         }
+        k?.Charge(2 + 2);
         return 0;
     }
 
@@ -216,41 +374,75 @@ public static class CombatHits
     /// with sound (0, 42h); all others get sound (0, 42h) and an empty cell (1E7E:08D3). Result 1.
     /// </summary>
     // [ORIGINAL] 0EDE:11DA
-    public static byte CellHit(Dgroup d, short x, short y, IList<HitCommand> commands)
+    // [ORIGINAL] 0EDE:11DA instruction count: 15 for bit 0 (2 to leave), 12 for the steps, 4 with the call of 09C3 and 4 after it,
+    // 2 for kind 2; to stop 9 with the call of 21A7:0054 and 4; 2 for kind 5, 3 with the call of 136C and 8; 6 for kind 4, 3
+    // with the call of 167B and 3; 2 for kind 7, 8 for the obstacle, 6 with the call of 1E7E:083F, 6 with the call of 21A7:0054
+    // and 4; else 5 with the call of 21A7:0054, 5 with the call of 1E7E:08D3 and 4; 5 for the return
+    public static byte CellHit(Dgroup d, short x, short y, IList<HitCommand> commands, LogicCost? k = null)
     {
         byte cell = d.U8(Cell(x, y));
-        if ((cell & 1) == 0) return 0;
-        byte kind = (byte)(cell / 8);
-        if (d.S16(Word(L.ShotSteps, P(d))) > 0x10
-            || (CombatHelpers.Quadrant(x, y) == d.U8(L.ActivePlayer) && kind != 2))
+        k?.Charge(15 + 5);
+        if ((cell & 1) == 0)
         {
+            k?.Charge(2);
+            return 0;
+        }
+        byte kind = (byte)(cell / 8);
+        k?.Charge(12);
+        bool stop = d.S16(Word(L.ShotSteps, P(d))) > 0x10;
+        if (!stop)
+        {
+            k?.Charge(4 + CombatHelpers.QuadrantCost(x, y) + 4);
+            if (CombatHelpers.Quadrant(x, y) == d.U8(L.ActivePlayer))
+            {
+                k?.Charge(2);
+                stop = kind != 2;
+            }
+        }
+        if (stop)
+        {
+            k?.Charge(9 + 4);
             d.Set(At(L.Robot4BBA, P(d)), (byte)0);
-            Sound(commands, 0, 0x41);
+            Sound(d, commands, 0, 0x41, k);
             return 1;
         }
+        k?.Charge(2);
         if (kind == 5)
         {
-            RobotHit(d, x, y, commands);
+            k?.Charge(3 + 8);
+            RobotHit(d, x, y, commands, k);
             d.Set(At(L.Robot4BBA, P(d)), (byte)3);
             return 1;
         }
         d.Set(At(L.Robot4BBA, P(d)), (byte)2);
-        if (kind == 4) RemoveMarker(d, x, y);
-        else if (kind >= 7)
+        k?.Charge(6);
+        if (kind == 4)
         {
-            sbyte obstacle = unchecked((sbyte)(kind - 8));
-            if (obstacle >= 0)
+            k?.Charge(3 + 3);
+            RemoveMarker(d, x, y, k);
+        }
+        else
+        {
+            k?.Charge(2);
+            if (kind >= 7)
             {
-                var field = new List<FieldCommand>(1);
-                FieldCells.PlaceKind(d, Int16Math.U(x), Int16Math.U(y), Int16Math.U(obstacle), field);
-                foreach (var c in field) commands.Add(HitCommand.From(c));
-                Sound(commands, 0, 0x42);
-                return 1;
+                k?.Charge(8);
+                sbyte obstacle = unchecked((sbyte)(kind - 8));
+                if (obstacle >= 0)
+                {
+                    k?.Charge(6 + FieldCells.PlaceKindCost(Int16Math.U(y)) + 6 + 4);
+                    var field = new List<FieldCommand>(1);
+                    FieldCells.PlaceKind(d, Int16Math.U(x), Int16Math.U(y), Int16Math.U(obstacle), field);
+                    foreach (var c in field) commands.Add(HitCommand.From(c));
+                    Sound(d, commands, 0, 0x42, k);
+                    return 1;
+                }
             }
         }
-        Sound(commands, 0, 0x42);
+        k?.Charge(5 + 5 + 4);
+        Sound(d, commands, 0, 0x42, k);
         var cleared = new List<CombatCommand>(1);
-        CombatHelpers.ClearCell(d, Int16Math.U(x), Int16Math.U(y), cleared);
+        CombatHelpers.ClearCell(d, Int16Math.U(x), Int16Math.U(y), cleared, k);
         foreach (var c in cleared) commands.Add(HitCommand.From(c));
         return 1;
     }
@@ -260,19 +452,29 @@ public static class CombatHits
     /// ShotY10/10) (1E7E:0E21, one draw); Robot4BBA[p] = 0, sound (0, 43h), 1.
     /// </summary>
     // [ORIGINAL] 0EDE:12E8
-    public static byte Reach(Dgroup d, OriginalRandom random, short x, short y, IList<HitCommand> commands)
+    // [ORIGINAL] 0EDE:12E8 instruction count: 8 for the range, 2 + 2 to return 0; 12 for the cell, on a free cell 20 with the call
+    // of 1E7E:0E21 and 2; 9 with the call of 21A7:0054, 4 after it, 2 for the return. 1E7E:0E21: 6 + random(1) + 20 with the
+    // call of 0A96:013B, 4
+    public static byte Reach(Dgroup d, OriginalRandom random, short x, short y, IList<HitCommand> commands, LogicCost? k = null)
     {
-        if (d.S16(Word(L.ShotRange, P(d))) != 0) return 0;
+        k?.Charge(8 + 2);
+        if (d.S16(Word(L.ShotRange, P(d))) != 0)
+        {
+            k?.Charge(2);
+            return 0;
+        }
+        k?.Charge(12 + 9 + 4);
         if (d.U8(Cell(x, y)) / 8 == 0)
         {
+            k?.Charge(20 + 2);
             short dy = Int16Math.Div(d.S16(Word(L.ShotY10, P(d))), 10);
             short dx = Int16Math.S(Int16Math.Div(d.S16(Word(L.ShotX10, P(d))), 10) + 4);
             var debris = new List<CombatCommand>(1);
-            CombatHelpers.Debris(random, Int16Math.U(dx), Int16Math.U(dy), debris);
+            CombatHelpers.Debris(random, Int16Math.U(dx), Int16Math.U(dy), debris, k);
             foreach (var c in debris) commands.Add(HitCommand.From(c));
         }
         d.Set(At(L.Robot4BBA, P(d)), (byte)0);
-        Sound(commands, 0, 0x43);
+        Sound(d, commands, 0, 0x43, k);
         return 1;
     }
 
@@ -282,25 +484,55 @@ public static class CombatHits
     /// and (2, 44h), the AI forgets it as a target (150F:1736(q)) and p takes its loot (141A(q)).
     /// </summary>
     // [ORIGINAL] 0EDE:136C
-    public static void RobotHit(Dgroup d, short x, short y, IList<HitCommand> commands)
+    // [ORIGINAL] 0EDE:136C instruction count: 6 to the loop, 2 + 1 per loop test that continues, 2 + 3 at the end; per player 4 for
+    // p (+ 1 for the jump), 5 for x (+ 6 for x − 1, + 1 for the jump), the same for y, 1 for the next; for the robot 4 with the
+    // call of 1E7E:08F1, 10 with the first call of 21A7:0054, 7 with the second, 5 with the call of 150F:1736, 3 with the call
+    // of 141A, 2 and 3
+    public static void RobotHit(Dgroup d, short x, short y, IList<HitCommand> commands, LogicCost? k = null)
     {
+        k?.Charge(6 + 3);
         for (short q = 0; q <= 3; q++)
         {
-            if (P(d) == q) continue;
+            k?.Charge(2 + 1 + 4);
+            if (P(d) == q)
+            {
+                k?.Charge(1 + 1);
+                continue;
+            }
             int rx = d.U8(At(BattleFieldLayout.RobotX, q));
-            if (rx != Int16Math.U(x) && rx + 1 != Int16Math.U(x)) continue;
+            k?.Charge(5);
+            if (rx != Int16Math.U(x))
+            {
+                k?.Charge(6);
+                if (rx + 1 != Int16Math.U(x))
+                {
+                    k?.Charge(1 + 1);
+                    continue;
+                }
+            }
             int ry = d.U8(At(BattleFieldLayout.RobotY, q));
-            if (ry != Int16Math.U(y) && ry + 1 != Int16Math.U(y)) continue;
+            k?.Charge(5);
+            if (ry != Int16Math.U(y))
+            {
+                k?.Charge(6);
+                if (ry + 1 != Int16Math.U(y))
+                {
+                    k?.Charge(1 + 1);
+                    continue;
+                }
+            }
+            k?.Charge(4 + FieldCells.DrawRobotCost(d, Int16Math.U(q), 1) + 10 + 7 + 5 + 3 + 2);
             var field = new List<FieldCommand>(5);
             FieldCells.DrawRobot(d, Int16Math.U(q), 1, field);
             foreach (var c in field) commands.Add(HitCommand.From(c));
             d.Set(L.BattleFlags, (byte)(d.U8(L.BattleFlags) | 2));
-            Sound(commands, 0, 0x44);
-            Sound(commands, 2, 0x44);
-            CombatAi.DropTarget(d, q);
-            Loot(d, q, commands);
+            Sound(d, commands, 0, 0x44, k);
+            Sound(d, commands, 2, 0x44, k);
+            CombatAi.DropTarget(d, q, k);
+            Loot(d, q, commands, k);
             return;
         }
+        k?.Charge(2);
     }
 
     /// <summary>
@@ -311,14 +543,28 @@ public static class CombatHits
     /// its low word added to Robot4BDA[p]; Robot2C26[p] = 1000.
     /// </summary>
     // [ORIGINAL] 0EDE:141A
-    public static void Loot(Dgroup d, short q, IList<HitCommand> commands)
+    // [ORIGINAL] 0EDE:141A instruction count: 37 + 1 + 2 for the share (+ 2 below 20h), 17 + 1 + 2 for the money share (+ 2 below
+    // 4), 1 with the call of 0535:095C, 13 with the call of 0A69:0090, 14 with the call of 0A96:0311, 3 to the loop; 2 + 1 per
+    // loop test that continues and 2 for the last; per ware 20 with the call of LXMUL 0000:4F4E, 3 with the call of LDIV
+    // 0000:4F89, 22 with the call of 0A96:057A, 42 after it; 12 with the call of LXMUL, 3 with the call of LDIV, 18 with the call
+    // of 0A96:05FB, 31 to the return
+    public static void Loot(Dgroup d, short q, IList<HitCommand> commands, LogicCost? k = null)
     {
         short x0 = Int16Math.S(d.S16(Word(LineupLayout.PanelX, P(d))) + 8);
         short y0 = Int16Math.S(d.S16(Word(LineupLayout.PanelY, P(d))) + 4);
         int share = Int16Math.S((Int16Math.Div(d.U8(At(L.RobotParts, Int16Math.S(P(d) * 6))), 10) + 1) * 10);
-        if (share < 0x14) share = 0x14;
+        k?.Charge(37 + 1 + 2 + 17 + 1 + 2 + 1 + Lineup.Lineup.ClearPanelCost + 13 + 14 + 3 + 2 + 12 + 3 + 18 + 31);
+        if (share < 0x14)
+        {
+            k?.Charge(2);
+            share = 0x14;
+        }
         int money = Int16Math.S((Int16Math.Div(d.U8(At(L.RobotParts + 1, Int16Math.S(P(d) * 6))), 10) + 1) << 1);
-        if (money < 4) money = 4;
+        if (money < 4)
+        {
+            k?.Charge(2);
+            money = 4;
+        }
         Lineup.Lineup.ClearPanel(d, new PanelOutput(commands));
         commands.Add(new HitCommand(HitCommandKind.Text, Int16Math.U(x0), Int16Math.U(y0 + 0x0F), 0x2C, d.U16(LootText),
             d.U16(LootText + 2), 1, 0xFFFF));
@@ -327,7 +573,9 @@ public static class CombatHits
         {
             short w = d.S16(L.LoopWare);
             int stock = At(L.Stock, Int16Math.S(Int16Math.S(q << 3) + Int16Math.S(w << 1)));
-            int m = LongMath.Div(LongMath.Mul(share, d.S16(stock)), 100);
+            int product = LongMath.Mul(share, d.S16(stock));
+            k?.Charge(2 + 1 + 20 + LongMath.MulCost(share, d.S16(stock)) + 3 + LongMath.DivCost(product, 100) + 22 + 42);
+            int m = LongMath.Div(product, 100);
             commands.Add(new HitCommand(HitCommandKind.Number, Int16Math.U(x0 + 0x11), Int16Math.U(y0 + (w << 3) + 0x1A),
                 Int16Math.U(m), Int16Math.U(m >> 16), 3, 0, 0xFFFF));
             d.Set(stock, Int16Math.S(d.S16(stock) - m));
@@ -335,7 +583,10 @@ public static class CombatHits
             AddWord(d, At(L.Robot3D22, Int16Math.S(Int16Math.S(P(d) << 3) + Int16Math.S(w << 1))), m);
         }
         int cash = At(L.Cash, Int16Math.S(q << 2)), cashHigh = At(L.Cash + 2, Int16Math.S(q << 2));
-        int g = LongMath.Div(LongMath.Mul(money, (d.U16(cashHigh) << 16) | d.U16(cash)), 100);
+        int whole = (d.U16(cashHigh) << 16) | d.U16(cash);
+        int moneyProduct = LongMath.Mul(money, whole);
+        k?.Charge(LongMath.MulCost(money, whole) + LongMath.DivCost(moneyProduct, 100));
+        int g = LongMath.Div(moneyProduct, 100);
         commands.Add(new HitCommand(HitCommandKind.Money, Int16Math.U(x0 + 2), Int16Math.U(y0 + 0x3A), Int16Math.U(g),
             Int16Math.U(g >> 16), 5, 0, 0xFFFF));
         int left = ((d.U16(cashHigh) << 16) | d.U16(cash)) - g;
@@ -350,29 +601,60 @@ public static class CombatHits
     /// sign-extended) is removed (MarkerX = FFh).
     /// </summary>
     // [ORIGINAL] 0EDE:167B
-    public static void RemoveMarker(Dgroup d, short x, short y)
+    // [ORIGINAL] 0EDE:167B instruction count: 6 to the loop, 4 for the return; per player 2 + 2 for its loop tests (2 each), 2 + 2
+    // at the end of its slots and 1 for the next; per slot 8 for x (+ 1 + 1 when it differs), 8 for y (+ 1 + 1), 6 to remove
+    public static void RemoveMarker(Dgroup d, short x, short y, LogicCost? k = null)
     {
+        k?.Charge(6 + 4);
         for (short j = 0; j < 4; j++)
         {
+            k?.Charge(2 + 2);
             for (sbyte i = 0; i < Markers; i++)
             {
-                if (d.S8(Marker(LineupLayout.MarkerX, j, i)) != x || d.S8(Marker(LineupLayout.MarkerY, j, i)) != y) continue;
+                k?.Charge(2 + 8);
+                if (d.S8(Marker(LineupLayout.MarkerX, j, i)) != x)
+                {
+                    k?.Charge(1 + 1);
+                    continue;
+                }
+                k?.Charge(8);
+                if (d.S8(Marker(LineupLayout.MarkerY, j, i)) != y)
+                {
+                    k?.Charge(1 + 1);
+                    continue;
+                }
+                k?.Charge(6);
                 d.Set(Marker(LineupLayout.MarkerX, j, i), (byte)0xFF);
                 return;
             }
+            k?.Charge(2 + 1);
         }
+        k?.Charge(2);
     }
 
     /// <summary>
     /// 0EDE:1D26 – LaserCooldown[p] −1; at 8 the robot's pose 2 (1D67(2)), at 0 pose 0 (1D67(0)).
     /// </summary>
     // [ORIGINAL] 0EDE:1D26
-    public static void CountDownCooldown(Dgroup d)
+    // [ORIGINAL] 0EDE:1D26 instruction count: 19 for the count, 3 with the call of 1D67(2) and 2 at 8; else 2, at 0 3 with the call
+    // of 1D67(0) and 1; 3 for the return
+    public static void CountDownCooldown(Dgroup d, LogicCost? k = null)
     {
+        k?.Charge(19 + 3);
         short left = Int16Math.S(d.S16(Word(L.LaserCooldown, P(d))) - 1);
         d.Set(Word(L.LaserCooldown, P(d)), left);
-        if (left == 8) CombatHelpers.SetTurn(d, 2);
-        else if (left == 0) CombatHelpers.SetTurn(d, 0);
+        if (left == 8)
+        {
+            k?.Charge(3 + 2);
+            CombatHelpers.SetTurn(d, 2, k);
+            return;
+        }
+        k?.Charge(2);
+        if (left == 0)
+        {
+            k?.Charge(3 + 1);
+            CombatHelpers.SetTurn(d, 0, k);
+        }
     }
 
     /// <summary>
@@ -383,8 +665,13 @@ public static class CombatHits
     /// becomes a mine cell (1E7E:08B5), sound (0, 45h) and one mine less. In that last branch MineTimer[p] = MineTicks[t].
     /// </summary>
     // [ORIGINAL] 0EDE:189C
-    public static void Mines(Dgroup d, OriginalRandom random, IList<HitCommand> commands)
+    // [ORIGINAL] 0EDE:189C instruction count: 38 to the first timer test, 6 with the call of 1B83 and 2; 13 for the second, 6 for
+    // the target, 11 for the marker, 25 with the call of 1E7E:088D and 2, 1; 6 for 0 (+ 1 to leave); 11 for the mines (+ 1 for
+    // none), 5 for the slot (+ 1 for the wrap), 16 for its marker (+ 1 for none), 27 with the call of 1AAC, 14 after it, for a
+    // target 25 with the call of 1E7E:08B5, 7 with the call of 21A7:0054 and 7; 12 for the timer; 3 for the return
+    public static void Mines(Dgroup d, OriginalRandom random, IList<HitCommand> commands, LogicCost? k = null)
     {
+        k?.Charge(38 + 3);
         sbyte slot = d.S8(At(MineSlot, P(d)));
         sbyte type = unchecked((sbyte)(d.U8(At(L.RobotType, P(d))) + 1));
         int ticks = Word(MineTicks, type);
@@ -392,43 +679,66 @@ public static class CombatHits
         d.Set(Word(MineTimer, P(d)), timer);
         if (timer == Int16Math.S(d.S16(ticks) - 7))
         {
-            Explode(d, random, d.S16(Word(MineTarget, P(d))), commands);
+            k?.Charge(6 + 2);
+            Explode(d, random, d.S16(Word(MineTarget, P(d))), commands, k);
             return;
         }
+        k?.Charge(13);
         if (d.S16(Word(MineTimer, P(d))) == Int16Math.S(d.S16(ticks) - 8))
         {
-            if (d.S16(Word(MineTarget, P(d))) != -1 && d.U8(Marker(LineupLayout.MarkerX, P(d), slot)) != 0xFF)
+            k?.Charge(6 + 1);
+            if (d.S16(Word(MineTarget, P(d))) != -1)
             {
-                short y = d.S8(Marker(LineupLayout.MarkerY, P(d), slot));
-                short x = d.S8(Marker(LineupLayout.MarkerX, P(d), slot));
-                var field = new List<FieldCommand>(1);
-                FieldCells.PlaceMarker(d, Int16Math.U(x), Int16Math.U(y), field);
-                foreach (var c in field) commands.Add(HitCommand.From(c));
+                k?.Charge(11);
+                if (d.U8(Marker(LineupLayout.MarkerX, P(d), slot)) != 0xFF)
+                {
+                    short y = d.S8(Marker(LineupLayout.MarkerY, P(d), slot));
+                    short x = d.S8(Marker(LineupLayout.MarkerX, P(d), slot));
+                    k?.Charge(25 + FieldCells.PlaceMarkerCost(Int16Math.U(y)) + 2);
+                    var field = new List<FieldCommand>(1);
+                    FieldCells.PlaceMarker(d, Int16Math.U(x), Int16Math.U(y), field);
+                    foreach (var c in field) commands.Add(HitCommand.From(c));
+                }
             }
             return;
         }
-        if (d.S16(Word(MineTimer, P(d))) != 0) return;
+        k?.Charge(6);
+        if (d.S16(Word(MineTimer, P(d))) != 0)
+        {
+            k?.Charge(1);
+            return;
+        }
+        k?.Charge(11 + 12);
         d.Set(Word(MineTarget, P(d)), (short)-1);
         if (d.U16(Word(L.Robot2EF8, P(d))) != 0)
         {
             slot = unchecked((sbyte)(slot + 1));
-            if (slot >= 7) slot = 0;
+            k?.Charge(5 + 16);
+            if (slot >= 7)
+            {
+                k?.Charge(1);
+                slot = 0;
+            }
             d.Set(At(MineSlot, P(d)), slot);
             if (d.U8(Marker(LineupLayout.MarkerX, P(d), slot)) != 0xFF)
             {
                 short y = d.S8(Marker(LineupLayout.MarkerY, P(d), slot));
                 short x = d.S8(Marker(LineupLayout.MarkerX, P(d), slot));
-                d.Set(Word(MineTarget, P(d)), CombatHelpers.NearestEnemy(d, x, y, 3));
+                k?.Charge(27 + 14);
+                d.Set(Word(MineTarget, P(d)), CombatHelpers.NearestEnemy(d, x, y, 3, k));
                 if (d.S16(Word(MineTarget, P(d))) != -1)
                 {
                     y = d.S8(Marker(LineupLayout.MarkerY, P(d), slot));
                     x = d.S8(Marker(LineupLayout.MarkerX, P(d), slot));
+                    k?.Charge(25 + 14 + FieldCells.CellCost(Int16Math.U(y)) + 7 + 7);
                     MineCell(d, Int16Math.U(x), Int16Math.U(y), commands);
-                    Sound(commands, 0, 0x45);
+                    Sound(d, commands, 0, 0x45, k);
                     AddWord(d, Word(L.Robot2EF8, P(d)), -1);
                 }
             }
+            else k?.Charge(1);
         }
+        else k?.Charge(1);
         d.Set(Word(MineTimer, P(d)), d.S16(ticks));
     }
 
@@ -438,22 +748,35 @@ public static class CombatHits
     /// debris at (8·X + 34h + rx, 8·Y − 7 + ry) (1E7E:0E21, one more draw).
     /// </summary>
     // [ORIGINAL] 0EDE:1B83
-    public static void Explode(Dgroup d, OriginalRandom random, short q, IList<HitCommand> commands)
+    // [ORIGINAL] 0EDE:1B83 instruction count: 9 for q (+ 1 to leave), 3 + random(1) + 3, a hit 9 with the call of 21A7:0054 and
+    // 3; else 18 for the cell, on a free cell 3 + random(6) + 11 + random(6) + 9 with the call of 1E7E:0E21, 2; 5 for the return
+    public static void Explode(Dgroup d, OriginalRandom random, short q, IList<HitCommand> commands, LogicCost? k = null)
     {
-        if (q == -1) return;
+        k?.Charge(9 + 5);
+        if (q == -1)
+        {
+            k?.Charge(1);
+            return;
+        }
+        if (k is not null) k.Charge(3 + OriginalRandom.Cost(random.Seed, 1) + 3);
         if (random.Next(1) == 0)
         {
+            k?.Charge(9 + 3);
             d.Set(At(L.Robot37A6, q), unchecked((byte)(d.U8(At(L.Robot37A6, q)) + 8)));
             d.Set(At(L.HitFlash, q), (byte)4);
-            Sound(commands, 0, 0x46);
+            Sound(d, commands, 0, 0x46, k);
             return;
         }
         short cx = d.S16(Word(L.RobotCellX, q)), cy = d.S16(Word(L.RobotCellY, q));
+        k?.Charge(18);
         if (d.U8(Cell(cx, cy)) / 8 != 0) return;
-        short y = Int16Math.S(Int16Math.S((cy << 3) - 7) + random.Next(6));
+        if (k is not null) k.Charge(3 + OriginalRandom.Cost(random.Seed, 6) + 11);
+        short ry = random.Next(6);
+        if (k is not null) k.Charge(OriginalRandom.Cost(random.Seed, 6) + 9 + 2);
+        short y = Int16Math.S(Int16Math.S((cy << 3) - 7) + ry);
         short x = Int16Math.S(Int16Math.S((cx << 3) + 0x34) + random.Next(6));
         var debris = new List<CombatCommand>(1);
-        CombatHelpers.Debris(random, Int16Math.U(x), Int16Math.U(y), debris);
+        CombatHelpers.Debris(random, Int16Math.U(x), Int16Math.U(y), debris, k);
         foreach (var c in debris) commands.Add(HitCommand.From(c));
     }
 

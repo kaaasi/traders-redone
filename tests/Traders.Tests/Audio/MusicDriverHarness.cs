@@ -34,9 +34,12 @@ internal sealed class MusicDriverHarness
     private readonly List<(byte, byte)> _portWrites = [];
     private int _traceSeen;
 
-    public MusicDriverHarness()
+    /// <param name="directory">Directory with FXDRIVER.EXE and the modules (default: the original files).</param>
+    public MusicDriverHarness(string? directory = null)
     {
-        Machine = new PcMachine(new MachineOptions { HostDirectory = TestGameData.DosDir, RecordSoundDriver = false });
+        directory ??= TestGameData.DosDir;
+        string File(string name) => Path.Combine(directory, name);
+        Machine = new PcMachine(new MachineOptions { HostDirectory = directory, RecordSoundDriver = false });
         Machine.RunResidentProgram("FXDRIVER.EXE");
         // Only Tick() may run the driver's timer handler: IRQ 0 masked, so function 01h's int 8 hook never fires.
         Machine.Pic.Write(0x21, 0x01);
@@ -44,7 +47,7 @@ internal sealed class MusicDriverHarness
         Machine.Cpu.Sp = 0xFFF0;
         ushort code = Machine.Mem.Read16(0, 0x64 * 4 + 2);
         Load = (ushort)(code - FxDriverImage.CodeParagraph);
-        var image = FxDriverImage.Load(TestGameData.Dos("FXDRIVER.EXE"));
+        var image = FxDriverImage.Load(File("FXDRIVER.EXE"));
         DataSegment = (ushort)(Load + image.DataParagraph);
         var m = Machine.Mem;
         byte[] stub = [0xCD, 0x64, 0xCB]; // int 64h; retf
@@ -52,7 +55,7 @@ internal sealed class MusicDriverHarness
         byte[] tick = [0x9C, 0x9A, 0x62, 0x12, (byte)code, (byte)(code >> 8), 0xCB]; // pushf; call far code:1262; retf
         for (int i = 0; i < tick.Length; i++) m.Write8(StubSegment, (ushort)(TickStub + i), tick[i]);
         _trace = new OplTrace(Machine);
-        Port = new FxMusicDriver(image, name => File.Exists(TestGameData.Dos(name)) ? File.ReadAllBytes(TestGameData.Dos(name)) : null);
+        Port = new FxMusicDriver(image, name => System.IO.File.Exists(File(name)) ? System.IO.File.ReadAllBytes(File(name)) : null);
         Port.Written += (r, v) => _portWrites.Add((r, v));
         Port.Install();
         TakeWrites();
@@ -99,10 +102,16 @@ internal sealed class MusicDriverHarness
     /// <summary>One call of the timer handler on both sides (the port only while its timer is hooked).</summary>
     public void Tick()
     {
+        long before = Machine.Cpu.InstructionCount;
         Machine.CallFar(StubSegment, TickStub, []);
+        TickInstructions = Machine.Cpu.InstructionCount - before;
         Ticks++;
         if (Port.TimerActive) Port.Tick(FirstTimerTick + TimerTicksPerCall * Ticks);
     }
+
+    /// <summary>Instructions of the RefEmu in the last <see cref="Tick"/>: the stub (pushf, call far, retf), CS:1262 with the old
+    /// int 8 handler it calls and, at the end of a piece, the DOS call that restores int 8.</summary>
+    public long TickInstructions { get; private set; }
 
     /// <summary>The game's start sequence (TON §3): 06h (BX = 0), 05h, 24 × 10h with the buffers of one block.</summary>
     public void Boot()

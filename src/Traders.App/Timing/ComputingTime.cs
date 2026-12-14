@@ -53,7 +53,8 @@ public sealed class ComputingTime
     /// </summary>
     // [APPROX] Timer interrupts of the reference at 72,8 Hz with a phase of the port's own (the original's phase depends on the
     // time since the start, which differs with shorter load pauses). Each runs the host's sound tick there, so its length is the
-    // effect machine's exact count for that tick (EffectMachine.TickInstructions, #429 A065). Before each interrupt the sound
+    // exact count for that tick of the effect machine and of the music driver (EffectMachine.TickInstructions,
+    // FxMusicDriver.TickInstructions, #429 A073). Before each interrupt the sound
     // commands issued up to its point in the work are executed (RunSound with that driver count), the rest after the last
     // interrupt of the retrace. The phase cannot follow the original's: the PIT is programmed once (27C6:03A7) and never
     // again in play, so the original's phase is its whole time since the start, which a frame of difference anywhere before
@@ -86,25 +87,43 @@ public sealed class ComputingTime
     private double _pendingTimer;
 
     /// <summary>
-    /// Moves the timer phase on by <paramref name="frames"/> frames (the next retrace starts then); the interrupts during the
-    /// wait run their sound ticks too (ahead of the display frames; the sound output schedules them by their tick).
+    /// Moves the timer phase on by <paramref name="frames"/> frames (the next retrace starts then) and returns the frames the
+    /// wait takes: one more for each retrace an interrupt hides from the poll loop. The interrupts during the wait run their
+    /// sound ticks too (ahead of the display frames; the sound output schedules them by their tick).
     /// </summary>
-    private void AdvanceTimer(long frames)
+    private long AdvanceTimer(long frames)
     {
-        double t = _pendingTimer, next = frames * FrameInstructions, last = 0;
+        double t = _pendingTimer, last = 0, next;
         long length = 0;
-        while (t < next)
+        while (true)
         {
-            last = t;
-            length = NextInterrupt();
-            t += TimerInstructions;
+            next = frames * FrameInstructions;
+            while (t < next)
+            {
+                last = t;
+                length = NextInterrupt();
+                t += TimerInstructions;
+            }
+            // [ORIGINAL] 0D73:00D3 – the second poll loop (00E8) waits for the retrace bit: an interrupt that runs from before the
+            // retrace's start until after its end (the end of the long music ticks, 6 000–22 000 instructions, #429 A073) hides
+            // that retrace, and the wait ends with the next one (RefEmu: retrace 45 of 449 lines of the frame)
+            if (last + length - next < RetraceInstructions) break;
+            frames++;
+            HiddenRetraces++;
         }
         _nextTimer = t - next;
         // [ORIGINAL] 0D73:00D3 – the poll loop sees the retrace only after an interrupt taken in it returns: an interrupt that
         // still runs at the start of the retrace delays the wait's end and so shortens the next work's frame (RefEmu,
         // scenario roboterkauf: a wait ending 236 instructions after the retrace start behind a tick of 262).
         _exitDelay = Math.Max(0, last + length - next);
+        return frames;
     }
+
+    /// <summary>Retraces hidden from the poll loop by an interrupt so far (diagnostics).</summary>
+    public long HiddenRetraces { get; private set; }
+
+    /// <summary>Instructions of the reference in the vertical retrace of a frame (RefEmu: 45 of 449 lines, bit 3 of 3DAh).</summary>
+    private const double RetraceInstructions = (double)(HostClock.FramePeriod * 45 / 449) * InstructionsPerSecond / HostClock.PitHz;
 
     /// <summary>Instructions of the reference from the start of the current retrace to the end of its wait (0D73:00F7).</summary>
     private double _exitDelay;
@@ -185,7 +204,7 @@ public sealed class ComputingTime
         RunSound?.Invoke(long.MaxValue);
         LastInterruptWork = withInterrupts - _work;
         long frames = Frames(withInterrupts);
-        if (TimerInterrupts) AdvanceTimer(frames);
+        if (TimerInterrupts) frames = AdvanceTimer(frames);
         Waited?.Invoke(frames);
         _liveFrom = VideoFrame + frames - 1;
         NextRetrace = VideoFrame + frames;

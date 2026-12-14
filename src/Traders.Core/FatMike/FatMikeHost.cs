@@ -36,7 +36,7 @@ public sealed class FatMikeHost(Action<FieldEvent> field, Action<FatMikeEvent> f
     public Phases.LogicCost? Cost => cost;
 
     // 0E9E:037A – ControlReader.ReadActions
-    public void ReadControls(Dgroup d) => ControlReader.ReadActions(d, _devices);
+    public void ReadControls(Dgroup d) => ControlReader.ReadActions(d, _devices, cost);
 
     // 21FD:0245 – Planting.Pause
     public IEnumerable<FieldWait> PauseCheck(Dgroup d) => Planting.Pause(d);

@@ -1,6 +1,7 @@
 using Traders.Core.Ai;
 using Traders.Core.Ai.Combat;
 using Traders.Core.Field;
+using Traders.Core.Phases;
 using Traders.Core.Robots.Combat.Helpers;
 using Traders.Core.Robots.Combat.Hits;
 using Traders.Core.Robots.Combat.Moves;
@@ -83,7 +84,8 @@ public static class Battle
     // [ORIGINAL] 0EDE:0009 instruction count of the head (#429): 5 to the call of 21FD:03B4, 1 + 1 with the call of 20AC, 1
     // with the call of 150F:004C, 1 with the call of 0388; 4 for the battle state, 1 with the call of 1CBB, 1 with the call of
     // 21FD:0353; 1 + 1 to the loop test. The loop test 2 (BattleAlive ≠ 0), 4 (BattleFlags ≠ 0) or 6; 2 for the Esc test, 1 to
-    // leave. The routines of a pass other than the control reader and the pause check, and the end, are not counted (A063).
+    // leave. A pass: see PassFrames. The end: 1 with the call of 21FD:0665 (its own work the output's), 2 to the player loop, 2 per
+    // loop test, per player 1 with the call of 2333, 1 with the call of 23AA, 1 with the call of 1C2D and 1; 2 for the return
     public static IEnumerable<FieldWait> Run(Dgroup d, OriginalRandom random, ICombatHost host)
     {
         var c = host.Cost;
@@ -117,13 +119,16 @@ public static class Battle
             }
             foreach (var w in PassFrames(d, random, host)) yield return w;
         }
+        c?.Charge(1);
         Emit(host, FieldEventKind.LastFrame);
         foreach (var w in Planting.Flip(d)) yield return w;
+        c?.Charge(2 + 2 + 2);
         ForPlayers(d, () =>
         {
-            CombatHelpers.HideRobot(d);
-            CombatHelpers.HideShot(d);
-            Payout(d);
+            c?.Charge(2 + 1 + 1 + 1 + 1);
+            CombatHelpers.HideRobot(d, c);
+            CombatHelpers.HideShot(d, c);
+            Payout(d, c);
         });
     }
 
@@ -186,7 +191,7 @@ public static class Battle
         foreach (var w in host.PauseCheck(d)) yield return w;
         foreach (var w in Flags(d, host)) yield return w;
         c?.Charge(10);
-        CombatAi.ChooseMoves(d, random);
+        CombatAi.ChooseMoves(d, random, c);
         host.ReadControls(d);
         d.Set(L.BattleMoved, (byte)0);
         MovesAndHits(d, random, host);
@@ -246,12 +251,6 @@ public static class Battle
     // [ORIGINAL] 21FD:02C9 instruction count: 45 (BattleCostTests.Palette_costs…)
     public const long ColourCost = 45;
 
-    /// <summary>Instructions of 150F:18A0 for one computer at the start of the battle (#429).</summary>
-    // [APPROX] The target choice 150F:18A0 (18F1, 1A8E, 1AD8, 1BFE) is not counted routine by routine: the mean of the RefEmu
-    // over the start states of BattleCostTests (computers of a real battle, random parts and ranks); it falls into the wait
-    // after the last panel, whose work is far from a frame border (A063).
-    public const long TargetCost = 150;
-
     /// <summary>
     /// 0EDE:0388 – per player: pose 1D67(0), start cell 0489, RobotDirection = 0, panel 051C (one page flip), mode 0Fh,
     /// ShotState = 0, Robot37A6 = 0, HitFlash = 0, Robot3C98 (dword) = 0, FireDelay (dword) = 0, Robot3D22[0..3] = 0 (loop
@@ -260,7 +259,7 @@ public static class Battle
     // [ORIGINAL] 0EDE:0388
     // [ORIGINAL] 0EDE:0388 instruction count: 4 + 3 to the first player; per player 11 with the calls of 1D67(0), 0489 and
     // 051C, 93 after 051C, 3 to the next player (2 after the last); 2, per seat 2 + 5, a computer 4 + 150F:000B (18) + 2 with
-    // 150F:18A0, 1 for the next seat; 2 + 2 for the return. 1D67: 10 with 22CF (26 when HitFlash[p] ≠ 0, else 27); 0489: 67
+    // the call of 150F:18A0 (its body counted by CombatAi.ChooseTarget), 1 for the next seat; 2 + 2 for the return. 1D67: 10 with 22CF (26 when HitFlash[p] ≠ 0, else 27); 0489: 67
     public static IEnumerable<FieldWait> Start(Dgroup d, OriginalRandom random, ICombatOutput o)
     {
         var c = o.Cost;
@@ -271,9 +270,9 @@ public static class Battle
         {
             c?.Charge(2 + 5 + 1);
             if (d.U8(Byte4(L.IsComputer, P(d))) != 1) return;
-            c?.Charge(4 + 18 + 2 + TargetCost);
+            c?.Charge(4 + 18 + 2);
             CombatAi.ResetOrders(d, P(d));
-            CombatAi.ChooseTarget(d, random);
+            CombatAi.ChooseTarget(d, random, c);
         });
     }
 
@@ -353,12 +352,30 @@ public static class Battle
     /// bit 1 → the flash 1D7E (its frame).
     /// </summary>
     // [ORIGINAL] 0EDE:0362
+    // [ORIGINAL] 0EDE:0362 instruction count: 4 to the flag test, 1 + 2 to the return when no flag is set; else 2 for bit 0
+    // (+ 1 for the call of 150F:012E), 2 for bit 1 (+ 1 for the call of 1D7E), 2 for the return
     public static IEnumerable<FieldWait> Flags(Dgroup d, ICombatOutput o)
     {
-        if (d.U8(L.BattleFlags) == 0) yield break;
-        if ((d.U8(L.BattleFlags) & 1) != 0) RobotBattlePreparation.Prepare(d);
+        var c = o.Cost;
+        c?.Charge(4);
+        if (d.U8(L.BattleFlags) == 0)
+        {
+            c?.Charge(1 + 2);
+            yield break;
+        }
+        c?.Charge(2);
+        if ((d.U8(L.BattleFlags) & 1) != 0)
+        {
+            c?.Charge(1);
+            RobotBattlePreparation.Prepare(d, c);
+        }
+        c?.Charge(2);
         if ((d.U8(L.BattleFlags) & 2) != 0)
+        {
+            c?.Charge(1);
             foreach (var w in Flash(d, o)) yield return w;
+        }
+        c?.Charge(2);
     }
 
     /// <summary>
@@ -367,12 +384,16 @@ public static class Battle
     /// </summary>
     // [ORIGINAL] 0EDE:1D7E
     // [ORIGINAL] 21FD:03EB – 2295:00C5 (one retrace) only when DS:090E = 1; the palette work is the output layers'
+    // [ORIGINAL] 0EDE:1D7E instruction count: 11 with the call of 21FD:03EB; after it 2 + 5, 4 when the counter turns negative,
+    // 2 for the return
     public static IEnumerable<FieldWait> Flash(Dgroup d, ICombatOutput o)
     {
+        o.Cost?.Charge(11);
         Emit(o, CombatEventKind.PaletteStep, FlashColour, Int16Math.Div(d.S8(FlashCounter), 3));
         if (d.S16(Planting.CardMode) == 1) yield return FieldWait.Retrace;
         sbyte counter = unchecked((sbyte)(d.S8(FlashCounter) - 1));
         d.Set(FlashCounter, counter);
+        o.Cost?.Charge(2 + 5 + 2 + (counter < 0 ? 4 : 0));
         if (counter >= 0) yield break;
         d.Set(L.BattleFlags, (byte)(d.U8(L.BattleFlags) & 0xFD));
         d.Set(FlashCounter, FlashStart);
@@ -383,34 +404,55 @@ public static class Battle
     /// then 189C. The command lists go out after each routine.
     /// </summary>
     // [ORIGINAL] 0EDE:00F1
+    // [ORIGINAL] 0EDE:00F1 instruction count: 4 to the loop, 2 per loop test, 2 for the return; per player 7 for the mode, 0Fh 1
+    // with the call of 0224 and 1, else 2 and for 10h 1 with the call of 016D and 1, else 1; 7 for the shot state, 1 with the
+    // call of 0BEF and 1, else 2 and for 2 1 with the call of 0FA1 and 1, else 1; 6 for the cooldown (+ 1 with the call of
+    // 1D26), 1 with the call of 189C, 1 for the next player
     public static void MovesAndHits(Dgroup d, OriginalRandom random, ICombatOutput o)
     {
+        var c = o.Cost;
         var commands = new List<CombatCommand>();
         var hits = new List<HitCommand>();
+        c?.Charge(4 + 2 + 2);
         ForPlayers(d, () =>
         {
+            c?.Charge(2 + 7 + 7 + 6 + 1 + 1);
             switch (d.U8(Byte4(L.RobotPhaseMode, P(d))))
             {
                 case 0x0F:
-                    CombatMoves.WaitMove(d, commands);
+                    c?.Charge(1 + 1);
+                    CombatMoves.WaitMove(d, commands, c);
                     break;
                 case 0x10:
-                    CombatMoves.FieldMove(d, random, commands);
+                    c?.Charge(2 + 1 + 1);
+                    CombatMoves.FieldMove(d, random, commands, c);
+                    break;
+                default:
+                    c?.Charge(2 + 1);
                     break;
             }
             Emit(o, commands);
             switch (d.S16(Word4(L.ShotState, P(d))))
             {
                 case 1:
-                    CombatHits.Fly(d, random, hits);
+                    c?.Charge(1 + 1);
+                    CombatHits.Fly(d, random, hits, c);
                     break;
                 case 2:
-                    CombatHits.FadeExplosion(d);
+                    c?.Charge(2 + 1 + 1);
+                    CombatHits.FadeExplosion(d, c);
+                    break;
+                default:
+                    c?.Charge(2 + 1);
                     break;
             }
             Emit(o, hits);
-            if (d.S16(Word4(L.LaserCooldown, P(d))) != 0) CombatHits.CountDownCooldown(d);
-            CombatHits.Mines(d, random, hits);
+            if (d.S16(Word4(L.LaserCooldown, P(d))) != 0)
+            {
+                c?.Charge(1);
+                CombatHits.CountDownCooldown(d, c);
+            }
+            CombatHits.Mines(d, random, hits, c);
             Emit(o, hits);
         });
     }
@@ -421,15 +463,29 @@ public static class Battle
     /// listing).
     /// </summary>
     // [ORIGINAL] 0EDE:23BA
+    // [ORIGINAL] 0EDE:23BA instruction count: 4 to the test of BattleMoved, 2 for the test of MovedBefore, 5 with the call of
+    // 21A7:0054 and 2 after it, 1 for the jump of the first branch, 4 for the tail 23F1 with the return
     public static void MoveSound(Dgroup d, ICombatOutput o)
     {
+        var c = o.Cost;
+        c?.Charge(4 + 2 + 4);
         if (d.U8(L.BattleMoved) == 0)
         {
-            if (d.U8(MovedBefore) == 1) Emit(o, FieldEventKind.Sound, 1, 0);
+            c?.Charge(1);
+            if (d.U8(MovedBefore) == 1) Sound(d, o, 0);
         }
         else if (d.U8(MovedBefore) == 0)
-            Emit(o, FieldEventKind.Sound, 1, BattleLayout.MoveSound);
+            Sound(d, o, BattleLayout.MoveSound);
         d.Set(MovedBefore, d.U8(L.BattleMoved));
+    }
+
+    /// <summary>The sound call 21A7:0054(1, <paramref name="b"/>) of 23BA with its instructions (5 before, 2 after).</summary>
+    private static void Sound(Dgroup d, ICombatOutput o, short b)
+    {
+        o.Cost?.Charge(5);
+        o.Cost?.ChargeSound(Traders.Core.Sound.SoundCost.Effect(d));
+        Emit(o, FieldEventKind.Sound, 1, b);
+        o.Cost?.Charge(2);
     }
 
     /// <summary>
@@ -438,26 +494,43 @@ public static class Battle
     /// (x + 1, y, 5), (x + 2, y, 3) and y + step y (signed bytes); then FieldAnimFrames − 1 and FieldAnimDelay = 0Ah.
     /// </summary>
     // [ORIGINAL] 1E7E:0BCA
+    // [ORIGINAL] 1E7E:0BCA instruction count: 4 to the frame test, 1 + 2 to the return without frames; 5 for the delay, 1 + 2 to
+    // the return while it is not 0; 2 for the step test; with step y = 0 the calls of 0C87 with 5, 7 and 8 before and 1 after
+    // each, 4 for x; otherwise 5, 7 and 8 before and 1 after each, 3 for y; 2 for the counters and 2 for the return
     public static void FieldAnimation(Dgroup d, ICombatOutput o)
     {
-        if (d.S16(L.FieldAnimFrames) == 0) return;
+        var c = o.Cost;
+        c?.Charge(4);
+        if (d.S16(L.FieldAnimFrames) == 0)
+        {
+            c?.Charge(1 + 2);
+            return;
+        }
         short delay = Int16Math.S(d.S16(L.FieldAnimDelay) - 1);
         d.Set(L.FieldAnimDelay, delay);
-        if (delay != 0) return;
+        c?.Charge(5);
+        if (delay != 0)
+        {
+            c?.Charge(1 + 2);
+            return;
+        }
         var cells = new List<FieldCommand>();
+        c?.Charge(2 + 5 + 1 + 7 + 1 + 8 + 1 + 2 + 2);
         if (d.U8(L.FieldAnimStepY) == 0)
         {
-            AnimationPiece(d, d.S16(L.FieldAnimX), d.S16(L.FieldAnimY), 0, cells);
-            AnimationPiece(d, d.S16(L.FieldAnimX), Add(d.S16(L.FieldAnimY), 1), 4, cells);
-            AnimationPiece(d, d.S16(L.FieldAnimX), Add(d.S16(L.FieldAnimY), 2), 1, cells);
+            AnimationPiece(d, d.S16(L.FieldAnimX), d.S16(L.FieldAnimY), 0, cells, c);
+            AnimationPiece(d, d.S16(L.FieldAnimX), Add(d.S16(L.FieldAnimY), 1), 4, cells, c);
+            AnimationPiece(d, d.S16(L.FieldAnimX), Add(d.S16(L.FieldAnimY), 2), 1, cells, c);
             d.Set(L.FieldAnimX, Add(d.S16(L.FieldAnimX), d.S8(L.FieldAnimStepX)));
+            c?.Charge(4);
         }
         else
         {
-            AnimationPiece(d, d.S16(L.FieldAnimX), d.S16(L.FieldAnimY), 2, cells);
-            AnimationPiece(d, Add(d.S16(L.FieldAnimX), 1), d.S16(L.FieldAnimY), 5, cells);
-            AnimationPiece(d, Add(d.S16(L.FieldAnimX), 2), d.S16(L.FieldAnimY), 3, cells);
+            AnimationPiece(d, d.S16(L.FieldAnimX), d.S16(L.FieldAnimY), 2, cells, c);
+            AnimationPiece(d, Add(d.S16(L.FieldAnimX), 1), d.S16(L.FieldAnimY), 5, cells, c);
+            AnimationPiece(d, Add(d.S16(L.FieldAnimX), 2), d.S16(L.FieldAnimY), 3, cells, c);
             d.Set(L.FieldAnimY, Add(d.S16(L.FieldAnimY), d.S8(L.FieldAnimStepY)));
+            c?.Charge(3);
         }
         d.Set(L.FieldAnimFrames, Int16Math.S(d.S16(L.FieldAnimFrames) - 1));
         d.Set(L.FieldAnimDelay, AnimDelay);
@@ -471,24 +544,57 @@ public static class Battle
     /// AnimValue[4k + piece]·8).
     /// </summary>
     // [ORIGINAL] 1E7E:0C87
-    public static void AnimationPiece(Dgroup d, short x, short y, short piece, IList<FieldCommand> cells)
+    // [ORIGINAL] 1E7E:0C87 instruction count: 19 to the test v = 4, 2 for v = 3, 2 for v below 7, 2 for v up to 0Ch, 2 for v = 2
+    // (each exit 1 + 5); 2 for piece 4 and 2 for piece 5 (each 9 + 0DB3 + 1 + 1 + 5); 4 for v = 0 (+ 2), 2 for v = 6 (+ 2), else
+    // 1 + 20 for the row; 31 + 0DB3 + 1 + 5
+    public static void AnimationPiece(Dgroup d, short x, short y, short piece, IList<FieldCommand> cells, LogicCost? c = null)
     {
         int grid = At(BattleFieldLayout.Grid + y, Int16Math.S(x * BattleFieldLayout.Stride));
         byte v = (byte)(d.U8(grid) / 8);
-        if (v is 4 or 3) return;
-        if (v >= 7 && v <= 0x0C) return;
-        if (v == 2) return;
+        c?.Charge(19);
+        if (v == 4)
+        {
+            c?.Charge(1 + 5);
+            return;
+        }
+        c?.Charge(2);
+        if (v == 3)
+        {
+            c?.Charge(1 + 5);
+            return;
+        }
+        c?.Charge(2);
+        if (v >= 7)
+        {
+            c?.Charge(2);
+            if (v <= 0x0C)
+            {
+                c?.Charge(1 + 5);
+                return;
+            }
+        }
+        c?.Charge(2);
+        if (v == 2)
+        {
+            c?.Charge(1 + 5);
+            return;
+        }
         ushort ux = Int16Math.U(x), uy = Int16Math.U(y);
+        c?.Charge(2);
         if (piece == 4)
         {
+            c?.Charge(9 + FieldCells.CellCost(uy) + 1 + 1 + 5);
             FieldCells.Cell(d, 0x50, 0x10, ux, uy, 0, cells);
             return;
         }
+        c?.Charge(2);
         if (piece == 5)
         {
+            c?.Charge(9 + FieldCells.CellCost(uy) + 1 + 1 + 5);
             FieldCells.Cell(d, 0x68, 0x10, ux, uy, 0, cells);
             return;
         }
+        c?.Charge(4 + (v == 0 ? 2 : 2 + (v == 6 ? 2 : 1 + 20)) + 31 + FieldCells.CellCost(uy) + 1 + 5);
         byte k = v switch
         {
             0 => 3,
@@ -507,14 +613,22 @@ public static class Battle
     /// then Cash[p] (dword) + Robot4BDA[p] (sign-extended).
     /// </summary>
     // [ORIGINAL] 0EDE:1C2D
-    public static void Payout(Dgroup d)
+    // [ORIGINAL] 0EDE:1C2D instruction count: 4 to the loop, 2 per loop test, per ware 25 (+ 10 above 3E7h) and 1, 17 for the cash
+    // and the return
+    public static void Payout(Dgroup d, LogicCost? k = null)
     {
+        k?.Charge(4 + 2 + 17);
         for (d.Set(L.LoopWare, (short)0); d.S16(L.LoopWare) <= 3; d.Set(L.LoopWare, Add(d.S16(L.LoopWare), 1)))
         {
+            k?.Charge(2 + 25 + 1);
             short loot = d.S16(Ware(L.Robot3D22, d));
             int stock = Ware(L.Stock, d);
             d.Set(stock, Int16Math.S(d.S16(stock) + loot));
-            if (d.S16(stock) > StockLimit) d.Set(Ware(L.Stock, d), StockLimit);
+            if (d.S16(stock) > StockLimit)
+            {
+                k?.Charge(10);
+                d.Set(Ware(L.Stock, d), StockLimit);
+            }
         }
         int money = d.S16(Word4(L.Robot4BDA, P(d)));
         int cash = Dword4(L.Cash, P(d));
@@ -527,17 +641,26 @@ public static class Battle
     /// + v − 6 (words).
     /// </summary>
     // [ORIGINAL] 0535:06CE
-    public static void CountPieces(Dgroup d)
+    // [ORIGINAL] 0535:06CE instruction count: 5 to the loops, 3 for the return; per row 2 + 1 for its test, 2, 2 after its cells and
+    // 1; per cell 2 + 1 for its test, 21 with the call of 0EDE:09C3, 5 after it, 6 for v = 4, else 2 and 6 for v = 3, else 2 for
+    // v below 7, 2 for v above 0Ch, 13 to add; 1 for the next cell; 2 after the rows
+    public static void CountPieces(Dgroup d, LogicCost? k = null)
     {
+        k?.Charge(5 + 2 + 3);
         for (byte y = 0; y <= 0x19; y++)
+        {
+            k?.Charge(2 + 1 + 2 + 2 + 1);
             for (byte x = 0; x <= 0x19; x++)
             {
                 byte v = (byte)(d.U8(At(BattleFieldLayout.Grid, x * BattleFieldLayout.Stride + y)) / 8);
+                k?.Charge(2 + 1 + 21 + CombatHelpers.QuadrantCost(x, y) + 5 + 1
+                    + (v == 4 ? 6 : 2 + (v == 3 ? 6 : 2 + (v < 7 ? 0 : 2 + (v > 0x0C ? 0 : 13)))));
                 d.Set(L.ActivePlayer, CombatHelpers.Quadrant(x, y));
                 if (v == 4) Increment(d, L.Robot3016, 1);
                 else if (v == 3) Increment(d, L.Robot33DC, 1);
                 else if (v >= 7 && v <= 0x0C) Increment(d, L.Robot40EC, v - 6);
             }
+        }
     }
 
     private static void Increment(Dgroup d, int table, int by)

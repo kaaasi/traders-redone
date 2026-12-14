@@ -1,4 +1,4 @@
-# 27C6:0043 / 27C6:03E4 / 27C6:037A / 27C6:03C3 / 27C6:041B / 27C6:0000 / 27C6:0027 / 27C6:00AC / 27C6:00D2 / 27C6:0551 / 27C6:0576 / 27C6:00E6 – Tastatur, Zeitgeber, Vektoren
+# 27C6:0043 / 27C6:03E4 / 27C6:037A / 27C6:03C3 / 27C6:041B / 27C6:0000 / 27C6:0027 / 27C6:00AC / 27C6:00D2 / 27C6:0551 / 27C6:0576 / 27C6:00E6 / 27C6:058B – Tastatur, Zeitgeber, Vektoren
 
 - **Ladebild-Adresse:** Segment `27C6` (Dateioffset `0x2B260`, Länge `0x5B0`, Assembler, kein C-Rahmen). Unterbrechungsroutinen
   ohne eigenen Einsprung: Tastatur `27C6:0043` (IRQ 1, `int 9`), Zeitgeber `27C6:03E4` (IRQ 0, `int 8`), DOS-Filter `27C6:058B`
@@ -26,7 +26,9 @@
 - **`03C3` Zeitgeber aus:** PIT-Teiler `FFFFh` (nicht `0` = 65 536; Abweichung ≈ 0,0015 % vom BIOS-Takt), alten Vektor zurück.
 - **`0551` / `0576` DOS-Filter:** setzt bzw. entfernt `058B` als `int 21h`. `058B` fängt „Vektor 8 lesen“ (liefert `[CS:040E]`)
   und „Vektor 8 setzen“ (schreibt nur `[CS:0412]`, das Ziel der Weitergabe) ab; alles andere geht an das alte `int 21h`. Ein
-  später geladener Treiber hängt sich damit hinter den Spielhandler statt ihn zu ersetzen.
+  später geladener Treiber hängt sich damit hinter den Spielhandler statt ihn zu ersetzen. Befehle für „Vektor 8 setzen“
+  (Rechenzeit, #429 A073; so setzt FXDRIVER am Ende eines Stücks `int 8` zurück): `pushf`, `cmp`, `jnz`, `cmp`, `jz` (5), dann
+  `05A7`–`2821:0007` (10) – zusammen 15 (`HostSound.DosSetTimerVector`, Differenztest `HostSoundInterruptCostTests`).
 - **`0000` / `0027`:** `int 9` auf `0043` setzen (alten Vektor in `DS:1159`) bzw. zurück. **`00AC`:** Tastentabelle `3D47…3DC6`
   löschen und den BIOS-Tastaturpuffer leeren: nur das niedrige Byte des Kopfzeigers `0040:001A` wird nach `0040:001C` (Ende)
   kopiert (`27C6:00C5`, Byte statt Wort; ohne Folge für den Port, der BIOS-Puffer hat keine Entsprechung). **`00D2`:** `DS:115D` = 0, warten bis ein Make kommt (Nachtrag R9 Spur `ende`: aufgerufen nur von `20B3:0083`; Port `EndScreens.WaitKey` – `115D` = 0, je Bild ein Abfragen, bis der Tastaturtreiber zählt; `WaitKeyDifferentialTests`).

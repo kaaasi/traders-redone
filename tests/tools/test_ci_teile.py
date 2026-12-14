@@ -1,5 +1,7 @@
 """Tests for tools/ci-teile.py (exactly-once check of the split CI run)."""
+import contextlib
 import importlib.util
+import io
 import os
 import tempfile
 import unittest
@@ -31,7 +33,20 @@ def write(directory, name, lines):
     return path
 
 
+def quiet_pruefen(expected, parts):
+    """ci.pruefen with its output captured (review B-6, PR #435: the expected FEHLER lines stay out of the log of pruefen.sh)."""
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        rc = ci.pruefen(expected, parts)
+    return rc, out.getvalue()
+
+
 class CiTeileTests(unittest.TestCase):
+    def assertFails(self, expected, parts):
+        rc, text = quiet_pruefen(expected, parts)
+        self.assertEqual(rc, 1)
+        self.assertIn("FEHLER", text)
+
     def test_liste_reads_class_and_name_of_every_result(self):
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, "a.trx"), "w", encoding="utf-8") as f:
@@ -43,30 +58,30 @@ class CiTeileTests(unittest.TestCase):
             exp = write(d, "e.txt", ["a", "b", "c"])
             p1 = write(d, "1.txt", ["a"])
             p2 = write(d, "2.txt", ["b", "c"])
-            self.assertEqual(ci.pruefen(exp, [p1, p2]), 0)
+            self.assertEqual(quiet_pruefen(exp, [p1, p2])[0], 0)
 
     def test_missing_test_fails(self):
         with tempfile.TemporaryDirectory() as d:
             exp = write(d, "e.txt", ["a", "b", "c"])
-            self.assertEqual(ci.pruefen(exp, [write(d, "1.txt", ["a"]), write(d, "2.txt", ["b"])]), 1)
+            self.assertFails(exp, [write(d, "1.txt", ["a"]), write(d, "2.txt", ["b"])])
 
     def test_duplicate_test_fails(self):
         with tempfile.TemporaryDirectory() as d:
             exp = write(d, "e.txt", ["a", "b"])
-            self.assertEqual(ci.pruefen(exp, [write(d, "1.txt", ["a", "b"]), write(d, "2.txt", ["b"])]), 1)
+            self.assertFails(exp, [write(d, "1.txt", ["a", "b"]), write(d, "2.txt", ["b"])])
 
     def test_extra_test_fails(self):
         with tempfile.TemporaryDirectory() as d:
             exp = write(d, "e.txt", ["a"])
-            self.assertEqual(ci.pruefen(exp, [write(d, "1.txt", ["a", "z"])]), 1)
+            self.assertFails(exp, [write(d, "1.txt", ["a", "z"])])
 
     def test_all_parts_without_data_skip_the_check_but_a_mix_fails(self):
         with tempfile.TemporaryDirectory() as d:
             exp = write(d, "e.txt", ["a"])
             n1 = write(d, "1.txt", [ci.NO_DATA])
             n2 = write(d, "2.txt", [ci.NO_DATA])
-            self.assertEqual(ci.pruefen(exp, [n1, n2]), 0)
-            self.assertEqual(ci.pruefen(exp, [n1, write(d, "3.txt", ["a"])]), 1)
+            self.assertEqual(quiet_pruefen(exp, [n1, n2])[0], 0)
+            self.assertFails(exp, [n1, write(d, "3.txt", ["a"])])
 
 
 if __name__ == "__main__":

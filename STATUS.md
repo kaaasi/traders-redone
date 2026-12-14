@@ -212,7 +212,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `0535:041F` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupFrameDifferentialTests.cs`, `LineupDifferentialTests.cs`, `LineupCostTests.cs` | ✅ |
 | `0535:05E8` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
 | `0535:063A` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
-| `0535:06CE` | [0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md) | `src/Traders.Core/Robots/Combat/Battle.cs` | `CombatSceneDifferentialTests.cs`, `BattleDifferentialTests.cs` | ✅ |
+| `0535:06CE` | [0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md) | `src/Traders.Core/Robots/Combat/Battle.cs` | `CombatSceneDifferentialTests.cs`, `BattleDifferentialTests.cs`, `BattleStepCostTests.cs` | ✅ |
 | `0535:078A` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupFrameDifferentialTests.cs`, `LineupDifferentialTests.cs`, `LineupGameStateDifferentialTests.cs` | ✅ |
 | `0535:07CA` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupFrameDifferentialTests.cs`, `LineupDifferentialTests.cs` | ✅ |
 | `0535:08ED` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupFrameDifferentialTests.cs`, `LineupDifferentialTests.cs`, `LineupGameStateDifferentialTests.cs` | ✅ |
@@ -451,12 +451,12 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `0E9E:0264` | [0E9E_000E_steuerung.md](docs/routines/0E9E_000E_steuerung.md) | `src/Traders.Core/Input/ControlReader.cs` | `ControlReaderDifferentialTests.cs` | ✅ |
 | `0E9E:0312` | [0E9E_000E_steuerung.md](docs/routines/0E9E_000E_steuerung.md) | `src/Traders.Core/Input/ControlReader.cs` | `ControlReaderDifferentialTests.cs` | ✅ |
 | `0E9E:037A` | [0E9E_000E_steuerung.md](docs/routines/0E9E_000E_steuerung.md) | `src/Traders.Core/Input/ControlReader.cs` | `ControlReaderDifferentialTests.cs`, `LogicCostTests.cs` | ✅ |
-| `0EDE:0009` | [0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md) | `src/Traders.Core/Robots/Combat/Battle.cs` | `HostRobotPhaseDifferentialTests.cs`, `CombatSceneDifferentialTests.cs`, `BattleFrameDifferentialTests.cs` | ✅ |
-| `0EDE:00F1` | [0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md) | `src/Traders.Core/Robots/Combat/Battle.cs` | `CombatSceneDifferentialTests.cs`, `BattleDifferentialTests.cs` | ✅ |
-| `0EDE:016D` | [0EDE_016D_zug.md](docs/routines/0EDE_016D_zug.md) | `src/Traders.Core/Robots/Combat/Moves/CombatMoves.cs` | `CombatMovesDifferentialTests.cs`, `CombatMovesGameDifferentialTests.cs` | ✅ |
-| `0EDE:0224` | [0EDE_016D_zug.md](docs/routines/0EDE_016D_zug.md) | `src/Traders.Core/Robots/Combat/Moves/CombatMoves.cs` | `CombatMovesDifferentialTests.cs`, `CombatMovesGameDifferentialTests.cs` | ✅ |
-| `0EDE:0322` | [1C68_000B_roboterphase.md](docs/routines/1C68_000B_roboterphase.md) | `src/Traders.Core/Robots/Purchase/RobotReadiness.cs` | `RobotPurchaseRulesDifferentialTests.cs` | ✅ |
-| `0EDE:0362` | [0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md) | `src/Traders.Core/Robots/Combat/Battle.cs` | `CombatSceneDifferentialTests.cs`, `BattleDifferentialTests.cs` | ✅ |
+| `0EDE:0009` | [0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md) | `src/Traders.Core/Robots/Combat/Battle.cs` | `HostRobotPhaseDifferentialTests.cs`, `CombatSceneDifferentialTests.cs`, `BattleFrameDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
+| `0EDE:00F1` | [0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md) | `src/Traders.Core/Robots/Combat/Battle.cs` | `CombatSceneDifferentialTests.cs`, `BattleDifferentialTests.cs`, `BattleStepCostTests.cs` | ✅ |
+| `0EDE:016D` | [0EDE_016D_zug.md](docs/routines/0EDE_016D_zug.md) | `src/Traders.Core/Robots/Combat/Moves/CombatMoves.cs` | `BattleStepCostTests.cs`, `CombatMovesDifferentialTests.cs`, `CombatMovesGameDifferentialTests.cs` | ✅ |
+| `0EDE:0224` | [0EDE_016D_zug.md](docs/routines/0EDE_016D_zug.md) | `src/Traders.Core/Robots/Combat/Moves/CombatMoves.cs` | `BattleStepCostTests.cs`, `CombatMovesDifferentialTests.cs`, `CombatMovesGameDifferentialTests.cs` | ✅ |
+| `0EDE:0322` | [1C68_000B_roboterphase.md](docs/routines/1C68_000B_roboterphase.md) | `src/Traders.Core/Robots/Combat/Helpers/CombatHelpers.cs`, `src/Traders.Core/Robots/Purchase/RobotReadiness.cs` | `RobotPurchaseRulesDifferentialTests.cs` | ✅ |
+| `0EDE:0362` | [0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md) | `src/Traders.Core/Robots/Combat/Battle.cs` | `CombatSceneDifferentialTests.cs`, `BattleCostTests.cs`, `BattleDifferentialTests.cs` | ✅ |
 | `0EDE:0388` | [0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md) | `src/Traders.Core/Robots/Combat/Battle.cs` | `BattleCostTests.cs`, `BattleDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
 | `0EDE:0489` | [0EDE_1D67_kampfhilfen.md](docs/routines/0EDE_1D67_kampfhilfen.md) | `src/Traders.Core/Robots/Combat/Helpers/CombatHelpers.cs` | `CombatHelpersDifferentialTests.cs` | ✅ |
 | `0EDE:051C` | [0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md) | `src/Traders.Core/Robots/Combat/Battle.cs` | `CombatSceneDifferentialTests.cs`, `BattleDifferentialTests.cs` | ✅ |
@@ -468,10 +468,10 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `0EDE:09C3` | [0EDE_1D67_kampfhilfen.md](docs/routines/0EDE_1D67_kampfhilfen.md) | `src/Traders.Core/Robots/Combat/Helpers/CombatHelpers.cs` | `CombatHelpersDifferentialTests.cs` | ✅ |
 | `0EDE:09EA` | [0EDE_016D_zug.md](docs/routines/0EDE_016D_zug.md) | `src/Traders.Core/Robots/Combat/Moves/CombatMoves.cs` | `CombatMovesDifferentialTests.cs` | ✅ |
 | `0EDE:0A37` | [0EDE_016D_zug.md](docs/routines/0EDE_016D_zug.md) | `src/Traders.Core/Robots/Combat/Moves/CombatMoves.cs` | `CombatMovesDifferentialTests.cs` | ✅ |
-| `0EDE:0BEF` | [0EDE_0BEF_treffer.md](docs/routines/0EDE_0BEF_treffer.md) | `src/Traders.Core/Robots/Combat/Hits/CombatHits.cs` | `CombatHitsDifferentialTests.cs`, `CombatHitsGameDifferentialTests.cs` | ✅ |
+| `0EDE:0BEF` | [0EDE_0BEF_treffer.md](docs/routines/0EDE_0BEF_treffer.md) | `src/Traders.Core/Robots/Combat/Hits/CombatHits.cs` | `BattleStepCostTests.cs`, `CombatHitsDifferentialTests.cs`, `CombatHitsGameDifferentialTests.cs` | ✅ |
 | `0EDE:0C0D` | [0EDE_0BEF_treffer.md](docs/routines/0EDE_0BEF_treffer.md) | `src/Traders.Core/Robots/Combat/Hits/CombatHits.cs` | `CombatHitsDifferentialTests.cs` | ✅ |
 | `0EDE:0DC7` | [0EDE_0BEF_treffer.md](docs/routines/0EDE_0BEF_treffer.md) | `src/Traders.Core/Robots/Combat/Hits/CombatHits.cs` | `CombatHitsDifferentialTests.cs` | ✅ |
-| `0EDE:0FA1` | [0EDE_0BEF_treffer.md](docs/routines/0EDE_0BEF_treffer.md) | `src/Traders.Core/Robots/Combat/Hits/CombatHits.cs` | `CombatHitsDifferentialTests.cs`, `CombatHitsGameDifferentialTests.cs` | ✅ |
+| `0EDE:0FA1` | [0EDE_0BEF_treffer.md](docs/routines/0EDE_0BEF_treffer.md) | `src/Traders.Core/Robots/Combat/Hits/CombatHits.cs` | `BattleStepCostTests.cs`, `CombatHitsDifferentialTests.cs`, `CombatHitsGameDifferentialTests.cs` | ✅ |
 | `0EDE:1007` | [0EDE_0BEF_treffer.md](docs/routines/0EDE_0BEF_treffer.md) | `src/Traders.Core/Robots/Combat/Hits/CombatHits.cs` | `CombatHitsDifferentialTests.cs` | ✅ |
 | `0EDE:1039` | [0EDE_0BEF_treffer.md](docs/routines/0EDE_0BEF_treffer.md) | `src/Traders.Core/Robots/Combat/Hits/CombatHits.cs` | `CombatHitsDifferentialTests.cs` | ✅ |
 | `0EDE:11DA` | [0EDE_0BEF_treffer.md](docs/routines/0EDE_0BEF_treffer.md) | `src/Traders.Core/Robots/Combat/Hits/CombatHits.cs` | `CombatHitsDifferentialTests.cs`, `CombatHitsGameDifferentialTests.cs` | ✅ |
@@ -480,15 +480,15 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `0EDE:141A` | [0EDE_0BEF_treffer.md](docs/routines/0EDE_0BEF_treffer.md) | `src/Traders.Core/Robots/Combat/Hits/CombatHits.cs` | `CombatHitsDifferentialTests.cs`, `CombatHitsGameDifferentialTests.cs` | ✅ |
 | `0EDE:167B` | [0EDE_0BEF_treffer.md](docs/routines/0EDE_0BEF_treffer.md) | `src/Traders.Core/Robots/Combat/Hits/CombatHits.cs` | `CombatHitsDifferentialTests.cs` | ✅ |
 | `0EDE:16D2` | [0EDE_016D_zug.md](docs/routines/0EDE_016D_zug.md) | `src/Traders.Core/Robots/Combat/Moves/CombatMoves.cs` | `BattleFrameDifferentialTests.cs`, `CombatMovesDifferentialTests.cs` | ✅ |
-| `0EDE:1826` | [1C68_000B_roboterphase.md](docs/routines/1C68_000B_roboterphase.md) | `src/Traders.Core/Robots/Purchase/RobotReadiness.cs` | `RobotPurchaseRulesDifferentialTests.cs` | ✅ |
+| `0EDE:1826` | [1C68_000B_roboterphase.md](docs/routines/1C68_000B_roboterphase.md) | `src/Traders.Core/Robots/Combat/Helpers/CombatHelpers.cs`, `src/Traders.Core/Robots/Purchase/RobotReadiness.cs` | `RobotPurchaseRulesDifferentialTests.cs` | ✅ |
 | `0EDE:1851` | [0EDE_1D67_kampfhilfen.md](docs/routines/0EDE_1D67_kampfhilfen.md) | `src/Traders.Core/Robots/Combat/Helpers/CombatHelpers.cs` | `CombatHelpersDifferentialTests.cs` | ✅ |
-| `0EDE:189C` | [0EDE_0BEF_treffer.md](docs/routines/0EDE_0BEF_treffer.md) | `src/Traders.Core/Robots/Combat/Hits/CombatHits.cs` | `CombatHitsDifferentialTests.cs`, `CombatHitsGameDifferentialTests.cs` | ✅ |
+| `0EDE:189C` | [0EDE_0BEF_treffer.md](docs/routines/0EDE_0BEF_treffer.md) | `src/Traders.Core/Robots/Combat/Hits/CombatHits.cs` | `BattleStepCostTests.cs`, `CombatHitsDifferentialTests.cs`, `CombatHitsGameDifferentialTests.cs` | ✅ |
 | `0EDE:1AAC` | [0EDE_1D67_kampfhilfen.md](docs/routines/0EDE_1D67_kampfhilfen.md) | `src/Traders.Core/Robots/Combat/Helpers/CombatHelpers.cs` | `CombatHelpersDifferentialTests.cs` | ✅ |
 | `0EDE:1B83` | [0EDE_0BEF_treffer.md](docs/routines/0EDE_0BEF_treffer.md) | `src/Traders.Core/Robots/Combat/Hits/CombatHits.cs` | `BattleFrameDifferentialTests.cs`, `CombatHitsDifferentialTests.cs`, `CombatHitsGameDifferentialTests.cs` | ✅ |
-| `0EDE:1C2D` | [0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md) | `src/Traders.Core/Robots/Combat/Battle.cs` | `BattleDifferentialTests.cs` | ✅ |
+| `0EDE:1C2D` | [0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md) | `src/Traders.Core/Robots/Combat/Battle.cs` | `BattleDifferentialTests.cs`, `BattleStepCostTests.cs` | ✅ |
 | `0EDE:1CBB` | [0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md) | `src/Traders.Core/Robots/Combat/Battle.cs` | `BattleCostTests.cs`, `BattleDifferentialTests.cs` | ✅ |
 | `0EDE:1CD1` | [0EDE_016D_zug.md](docs/routines/0EDE_016D_zug.md) | `src/Traders.Core/Robots/Combat/Moves/CombatMoves.cs` | `CombatMovesDifferentialTests.cs` | ✅ |
-| `0EDE:1D26` | [0EDE_0BEF_treffer.md](docs/routines/0EDE_0BEF_treffer.md) | `src/Traders.Core/Robots/Combat/Hits/CombatHits.cs` | `CombatHitsDifferentialTests.cs`, `CombatHitsGameDifferentialTests.cs` | ✅ |
+| `0EDE:1D26` | [0EDE_0BEF_treffer.md](docs/routines/0EDE_0BEF_treffer.md) | `src/Traders.Core/Robots/Combat/Hits/CombatHits.cs` | `BattleStepCostTests.cs`, `CombatHitsDifferentialTests.cs`, `CombatHitsGameDifferentialTests.cs` | ✅ |
 | `0EDE:1D67` | [0EDE_1D67_kampfhilfen.md](docs/routines/0EDE_1D67_kampfhilfen.md) | `src/Traders.Core/Robots/Combat/Helpers/CombatHelpers.cs` | `CombatHelpersDifferentialTests.cs` | ✅ |
 | `0EDE:1D7E` | [0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md) | `src/Traders.Core/Robots/Combat/Battle.cs` | `CombatSceneDifferentialTests.cs`, `BattleDifferentialTests.cs`, `BattleFrameDifferentialTests.cs` | ✅ |
 | `0EDE:1DB2` | [0EDE_1D67_kampfhilfen.md](docs/routines/0EDE_1D67_kampfhilfen.md) | `src/Traders.Core/Robots/Combat/Helpers/CombatHelpers.cs` | `CombatHelpersDifferentialTests.cs` | ✅ |
@@ -497,7 +497,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `0EDE:1EA8` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupFrameDifferentialTests.cs`, `LineupDifferentialTests.cs` | ✅ |
 | `0EDE:1F3F` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupFrameDifferentialTests.cs`, `LineupDifferentialTests.cs` | ✅ |
 | `0EDE:1F78` | [0EDE_016D_zug.md](docs/routines/0EDE_016D_zug.md) | `src/Traders.Core/Robots/Combat/Moves/CombatMoves.cs` | `CombatMovesDifferentialTests.cs` | ✅ |
-| `0EDE:1FC3` | [0EDE_1D67_kampfhilfen.md](docs/routines/0EDE_1D67_kampfhilfen.md) | `src/Traders.Core/Robots/Combat/Helpers/CombatHelpers.cs` | `CombatHelpersDifferentialTests.cs` | ✅ |
+| `0EDE:1FC3` | [0EDE_1D67_kampfhilfen.md](docs/routines/0EDE_1D67_kampfhilfen.md) | `src/Traders.Core/Robots/Combat/Helpers/CombatHelpers.cs`, `src/Traders.Presentation/Robots/Combat/CombatScene.cs` | `CombatHelpersDifferentialTests.cs` | ✅ |
 | `0EDE:20AC` | [0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md) | `src/Traders.Core/Robots/Combat/Battle.cs` | `BattleCostTests.cs`, `BattleDifferentialTests.cs` | ✅ |
 | `0EDE:225F` | [0EDE_016D_zug.md](docs/routines/0EDE_016D_zug.md) | `src/Traders.Core/Robots/Combat/Moves/CombatMoves.cs` | `CombatMovesDifferentialTests.cs` | ✅ |
 | `0EDE:2284` | [0EDE_1D67_kampfhilfen.md](docs/routines/0EDE_1D67_kampfhilfen.md) | `src/Traders.Core/Robots/Combat/Helpers/CombatHelpers.cs` | `CombatHelpersDifferentialTests.cs` | ✅ |
@@ -506,7 +506,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `0EDE:2346` | [0EDE_016D_zug.md](docs/routines/0EDE_016D_zug.md) | `src/Traders.Core/Robots/Combat/Moves/CombatMoves.cs` | `CombatMovesDifferentialTests.cs` | ✅ |
 | `0EDE:235F` | [0EDE_1D67_kampfhilfen.md](docs/routines/0EDE_1D67_kampfhilfen.md) | `src/Traders.Core/Robots/Combat/Helpers/CombatHelpers.cs` | `CombatHelpersDifferentialTests.cs` | ✅ |
 | `0EDE:23AA` | [0EDE_1D67_kampfhilfen.md](docs/routines/0EDE_1D67_kampfhilfen.md) | `src/Traders.Core/Robots/Combat/Helpers/CombatHelpers.cs` | `CombatHelpersDifferentialTests.cs` | ✅ |
-| `0EDE:23BA` | [0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md) | `src/Traders.Core/Robots/Combat/Battle.cs` | `BattleDifferentialTests.cs` | ✅ |
+| `0EDE:23BA` | [0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md) | `src/Traders.Core/Robots/Combat/Battle.cs` | `BattleCostTests.cs`, `BattleDifferentialTests.cs` | ✅ |
 | `111D:0009` | [111D_0009_katastrophen.md](docs/routines/111D_0009_katastrophen.md) | `src/Traders.Core/Disasters/Catastrophes.cs`, `src/Traders.Core/Phases/CatastropheGuardStep.cs` | `HostLoadedWeekFrameDifferentialTests.cs`, `CatastropheFrameDifferentialTests.cs`, `StarShowDifferentialTests.cs`, `CatastropheGuardDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
 | `111D:0112` | [111D_0112_regelseite.md](docs/routines/111D_0112_regelseite.md) | `src/Traders.Core/Disasters/Catastrophes.cs` | `StarShowDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
 | `111D:0264` | [111D_0009_katastrophen.md](docs/routines/111D_0009_katastrophen.md) | `src/Traders.Core/Disasters/Catastrophes.cs` | `StarShowDifferentialTests.cs`, `CatastropheCostTests.cs` | ✅ |
@@ -556,12 +556,12 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `135D:0935` | [135D_000E_computerzug.md](docs/routines/135D_000E_computerzug.md) | `src/Traders.Core/Ai/Planting.cs` | `PlantingDifferentialTests.cs`, `PlantingGameStateDifferentialTests.cs` | ✅ |
 | `135D:0A59` | [135D_000E_computerzug.md](docs/routines/135D_000E_computerzug.md) | `src/Traders.Core/Ai/Planting.cs` | `PlantingDifferentialTests.cs` | ✅ |
 | `135D:0AB3` | [135D_000E_computerzug.md](docs/routines/135D_000E_computerzug.md) | `src/Traders.Core/Ai/Planting.cs` | `PlantingDifferentialTests.cs`, `PlantingGameStateDifferentialTests.cs` | ✅ |
-| `141D:0008` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs` | ✅ |
+| `141D:0008` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs`, `TradeAiCostTests.cs` | ✅ |
 | `141D:0029` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs` | ✅ |
 | `141D:008C` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs` | ✅ |
 | `141D:021A` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs`, `TradeAiCostTests.cs` | ✅ |
 | `141D:0397` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs`, `TradeAiCostTests.cs` | ✅ |
-| `141D:0464` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs` | ✅ |
+| `141D:0464` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs`, `TradeAiCostTests.cs` | ✅ |
 | `141D:04A5` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs` | ✅ |
 | `141D:05A3` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs` | ✅ |
 | `141D:0806` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs` | ✅ |
@@ -575,7 +575,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `141D:0F01` | [141D_0008_handelski.md](docs/routines/141D_0008_handelski.md) | `src/Traders.Core/Ai/TradeAi.cs` | `TradeAiDifferentialTests.cs` | ✅ |
 | `150F:000B` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiTargets.cs` | `CombatAiTargetsDifferentialTests.cs` | ✅ |
 | `150F:004C` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs`, `src/Traders.Core/Rules/LongMath.cs` | `CombatAiGameDifferentialTests.cs`, `CombatAiMovesDifferentialTests.cs`, `BattleCostTests.cs`, `BattleFrameDifferentialTests.cs` | ✅ |
-| `150F:012E` | [150F_012E_kampfvorbereitung.md](docs/routines/150F_012E_kampfvorbereitung.md) | `src/Traders.Core/Ai/RobotBattlePreparation.cs` | `RobotBattlePreparationDifferentialTests.cs` | ✅ |
+| `150F:012E` | [150F_012E_kampfvorbereitung.md](docs/routines/150F_012E_kampfvorbereitung.md) | `src/Traders.Core/Ai/RobotBattlePreparation.cs` | `RobotBattlePreparationDifferentialTests.cs`, `BattleCostTests.cs` | ✅ |
 | `150F:02C2` | [150F_012E_kampfvorbereitung.md](docs/routines/150F_012E_kampfvorbereitung.md) | `src/Traders.Core/Ai/RobotBattlePreparation.cs` | `RobotBattlePreparationDifferentialTests.cs` | ✅ |
 | `150F:0331` | [150F_012E_kampfvorbereitung.md](docs/routines/150F_012E_kampfvorbereitung.md) | `src/Traders.Core/Ai/RobotBattlePreparation.cs` | `RobotBattlePreparationDifferentialTests.cs` | ✅ |
 | `150F:0406` | [150F_012E_kampfvorbereitung.md](docs/routines/150F_012E_kampfvorbereitung.md) | `src/Traders.Core/Ai/RobotBattlePreparation.cs` | `RobotBattlePreparationDifferentialTests.cs` | ✅ |
@@ -583,8 +583,8 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `150F:04D1` | [150F_012E_kampfvorbereitung.md](docs/routines/150F_012E_kampfvorbereitung.md) | `src/Traders.Core/Ai/RobotBattlePreparation.cs` | `RobotBattlePreparationDifferentialTests.cs` | ✅ |
 | `150F:05BB` | [150F_012E_kampfvorbereitung.md](docs/routines/150F_012E_kampfvorbereitung.md) | `src/Traders.Core/Ai/RobotBattlePreparation.cs` | `RobotBattlePreparationDifferentialTests.cs` | ✅ |
 | `150F:065A` | [150F_012E_kampfvorbereitung.md](docs/routines/150F_012E_kampfvorbereitung.md) | `src/Traders.Core/Ai/RobotBattlePreparation.cs` | `RobotBattlePreparationDifferentialTests.cs` | ✅ |
-| `150F:06E4` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiGameDifferentialTests.cs`, `CombatAiMovesDifferentialTests.cs`, `CombatSceneDifferentialTests.cs` | ✅ |
-| `150F:07C2` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiGameDifferentialTests.cs`, `CombatAiMovesDifferentialTests.cs` | ✅ |
+| `150F:06E4` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiGameDifferentialTests.cs`, `CombatAiMovesDifferentialTests.cs`, `CombatSceneDifferentialTests.cs`, `BattleCostTests.cs` | ✅ |
+| `150F:07C2` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiGameDifferentialTests.cs`, `CombatAiMovesDifferentialTests.cs`, `BattleCostTests.cs` | ✅ |
 | `150F:0844` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
 | `150F:0964` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
 | `150F:09CA` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
@@ -609,11 +609,11 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `150F:1644` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
 | `150F:1736` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiTargets.cs` | `CombatAiTargetsDifferentialTests.cs` | ✅ |
 | `150F:1774` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiTargets.cs` | `CombatAiTargetsDifferentialTests.cs`, `BattleFrameDifferentialTests.cs` | ✅ |
-| `150F:18A0` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiTargets.cs` | `CombatAiTargetsDifferentialTests.cs` | ✅ |
+| `150F:18A0` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiTargets.cs` | `CombatAiTargetsDifferentialTests.cs`, `BattleCostTests.cs` | ✅ |
 | `150F:18F1` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiTargets.cs` | `CombatAiTargetsDifferentialTests.cs`, `BattleFrameDifferentialTests.cs` | ✅ |
 | `150F:1A8E` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiTargets.cs` | `CombatAiTargetsDifferentialTests.cs` | ✅ |
 | `150F:1AD8` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiTargets.cs` | `CombatAiTargetsDifferentialTests.cs` | ✅ |
-| `150F:1B56` | [150F_1B56_kampfstufe.md](docs/routines/150F_1B56_kampfstufe.md) | `src/Traders.Core/Robots/Shared/RobotHelpers.cs` | `RobotHelpersDifferentialTests.cs` | ✅ |
+| `150F:1B56` | [150F_1B56_kampfstufe.md](docs/routines/150F_1B56_kampfstufe.md) | `src/Traders.Core/Robots/Combat/Helpers/CombatHelpers.cs`, `src/Traders.Core/Robots/Shared/RobotHelpers.cs` | `RobotHelpersDifferentialTests.cs` | ✅ |
 | `150F:1BFE` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiTargets.cs` | `CombatAiTargetsDifferentialTests.cs` | ✅ |
 | `16D6:000E` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs`, `RobotPurchaseGameDifferentialTests.cs` | ✅ |
 | `16D6:0067` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs`, `RobotPhaseFrameDifferentialTests.cs` | ✅ |
@@ -834,22 +834,22 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `1E7E:08F1` | [1E7E_0004_kampffeld.md](docs/routines/1E7E_0004_kampffeld.md) | `src/Traders.Core/Robots/Field/FieldCells.cs` | `FieldCellsDifferentialTests.cs` | ✅ |
 | `1E7E:09C4` | [1E7E_0004_kampffeld.md](docs/routines/1E7E_0004_kampffeld.md) | `src/Traders.Core/Robots/Field/BattleField.cs` | `BattleFieldDifferentialTests.cs` | ✅ |
 | `1E7E:09FD` | [0EDE_016D_zug.md](docs/routines/0EDE_016D_zug.md) | `src/Traders.Core/Robots/Combat/Moves/CombatMoves.cs` | `BattleFrameDifferentialTests.cs`, `CombatMovesDifferentialTests.cs` | ✅ |
-| `1E7E:0BCA` | [0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md) | `src/Traders.Core/Robots/Combat/Battle.cs` | `CombatSceneDifferentialTests.cs`, `BattleDifferentialTests.cs`, `BattleFrameDifferentialTests.cs` | ✅ |
+| `1E7E:0BCA` | [0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md) | `src/Traders.Core/Robots/Combat/Battle.cs` | `CombatSceneDifferentialTests.cs`, `BattleCostTests.cs`, `BattleDifferentialTests.cs`, `BattleFrameDifferentialTests.cs` | ✅ |
 | `1E7E:0C87` | [0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md) | `src/Traders.Core/Robots/Combat/Battle.cs` | `CombatSceneDifferentialTests.cs`, `BattleDifferentialTests.cs` | ✅ |
 | `1E7E:0DB3` | [1E7E_0004_kampffeld.md](docs/routines/1E7E_0004_kampffeld.md) | `src/Traders.Core/Robots/Field/FieldCells.cs` | `FieldCellsDifferentialTests.cs` | ✅ |
 | `1E7E:0E21` | [0EDE_1D67_kampfhilfen.md](docs/routines/0EDE_1D67_kampfhilfen.md) | `src/Traders.Core/Robots/Combat/Helpers/CombatHelpers.cs` | `CombatHelpersDifferentialTests.cs` | ✅ |
 | `1F63:000F` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `ProgramHostTests.cs`, `FatMikeDifferentialTests.cs`, `FatMikeFrameDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
-| `1F63:01B2` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs` | ✅ |
+| `1F63:01B2` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
 | `1F63:0305` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs`, `FatMikeFrameDifferentialTests.cs` | ✅ |
-| `1F63:0390` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs` | ✅ |
-| `1F63:04D8` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs`, `FatMikeFrameDifferentialTests.cs` | ✅ |
-| `1F63:064A` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs` | ✅ |
-| `1F63:0711` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs` | ✅ |
+| `1F63:0390` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs`, `FatMikeCostTests.cs` | ✅ |
+| `1F63:04D8` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs`, `FatMikeFrameDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
+| `1F63:064A` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs`, `FatMikeCostTests.cs` | ✅ |
+| `1F63:0711` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs`, `FatMikeCostTests.cs` | ✅ |
 | `1F63:079A` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs`, `FatMikeFrameDifferentialTests.cs` | ✅ |
 | `1F63:08DA` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs`, `FatMikeFrameDifferentialTests.cs` | ✅ |
 | `1F63:0A8A` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs` | ✅ |
-| `1F63:0B03` | [1F63_0B03_wettbewerb.md](docs/routines/1F63_0B03_wettbewerb.md) | `src/Traders.Core/FatMike/ContestPhase.cs` | `ProgramHostTests.cs`, `ContestDifferentialTests.cs`, `FatMikeDifferentialTests.cs`, `FatMikeFrameDifferentialTests.cs` | ✅ |
-| `1F63:0C82` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs` | ✅ |
+| `1F63:0B03` | [1F63_0B03_wettbewerb.md](docs/routines/1F63_0B03_wettbewerb.md) | `src/Traders.Core/FatMike/ContestPhase.cs` | `ProgramHostTests.cs`, `ContestDifferentialTests.cs`, `FatMikeDifferentialTests.cs`, `FatMikeFrameDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
+| `1F63:0C82` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs`, `FatMikeCostTests.cs` | ✅ |
 | `1F63:0D24` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs` | ✅ |
 | `1F63:0E5C` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs` | ✅ |
 | `1F63:0E8F` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs` | ✅ |
@@ -857,14 +857,14 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `1F63:0F46` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs` | ✅ |
 | `1F63:0F84` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs` | ✅ |
 | `1F63:0FDF` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs` | ✅ |
-| `1F63:104B` | [21FD_0004_warteschleife.md](docs/routines/21FD_0004_warteschleife.md) | `src/Traders.Core/Week/WaitLoop.cs`, `src/Traders.Presentation/FatMike/FatMikeScene.cs` | `FatMikeFrameDifferentialTests.cs`, `WaitLoopDifferentialTests.cs` | ✅ |
+| `1F63:104B` | [21FD_0004_warteschleife.md](docs/routines/21FD_0004_warteschleife.md) | `src/Traders.Core/FatMike/FatMikePhase.cs`, `src/Traders.Core/Week/WaitLoop.cs`, `src/Traders.Presentation/FatMike/FatMikeScene.cs` | `FatMikeFrameDifferentialTests.cs`, `WaitLoopDifferentialTests.cs` | ✅ |
 | `1F63:113E` | [21FD_0004_warteschleife.md](docs/routines/21FD_0004_warteschleife.md) | `src/Traders.Core/FatMike/FatMikePhase.cs`, `src/Traders.Core/Week/WaitLoop.cs` | `WaitLoopCostTests.cs`, `WaitLoopDifferentialTests.cs` | ✅ |
 | `1F63:1185` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs` | ✅ |
-| `1F63:11AD` | [1F63_0B03_wettbewerb.md](docs/routines/1F63_0B03_wettbewerb.md) | `src/Traders.Core/FatMike/ContestPhase.cs` | `ContestDifferentialTests.cs`, `FatMikeFrameDifferentialTests.cs` | ✅ |
+| `1F63:11AD` | [1F63_0B03_wettbewerb.md](docs/routines/1F63_0B03_wettbewerb.md) | `src/Traders.Core/FatMike/ContestPhase.cs` | `ContestDifferentialTests.cs`, `FatMikeFrameDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
 | `1F63:1247` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs` | ✅ |
 | `1F63:13FE` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs` | ✅ |
 | `1F63:143E` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs` | ✅ |
-| `1F63:147B` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs` | ✅ |
+| `1F63:147B` | [1F63_000F_fatmike.md](docs/routines/1F63_000F_fatmike.md) | `src/Traders.Core/FatMike/FatMikePhase.cs` | `FatMikeDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
 | `20B3:0005` | [20B3_0005_endpruefung.md](docs/routines/20B3_0005_endpruefung.md) | `src/Traders.Core/Ending/EndCheck.cs`, `src/Traders.Core/Ending/EndScreens.cs` | `ProgramHostTests.cs`, `EndCheckDifferentialTests.cs`, `EndScreensDifferentialTests.cs`, `EndingFrameDifferentialTests.cs`, `PhaseMachineDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs`, `EndCheckCostTests.cs`, `EndScreensCostTests.cs` | ✅ |
 | `20B3:008E` | [20B3_008E_ende.md](docs/routines/20B3_008E_ende.md) | `src/Traders.Core/Ending/EndScreens.cs` | `EndScreensDifferentialTests.cs`, `EndScreensCostTests.cs` | ✅ |
 | `20B3:015B` | [20B3_008E_ende.md](docs/routines/20B3_008E_ende.md) | `src/Traders.Core/Ending/EndScreens.cs` | `EndScreensDifferentialTests.cs` | ✅ |
@@ -999,6 +999,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `27C6:041B` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | `src/Traders.Core/Sound/SoundControl.cs` | `SoundControlDifferentialTests.cs` | ✅ |
 | `27C6:0551` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | – | – | 🔍 |
 | `27C6:0576` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | – | – | 🔍 |
+| `27C6:058B` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | `src/Traders.App/Sound/HostSound.cs` | `HostSoundInterruptCostTests.cs` | ✅ |
 
 Status: ✅ portiert mit eigenem Differenztest (`[DIFFERENTIAL]`) · 🟢 portiert, Differenztest fehlt · 🔍 nur Befund · „über `X`“: Befund vom Listenkopf `X` geerbt (nur Far-Einsprünge desselben Segments; Differenztest wird nie geerbt, nicht in der Segmenttabelle gezählt).
 
@@ -1046,17 +1047,18 @@ Status: ✅ portiert mit eigenem Differenztest (`[DIFFERENTIAL]`) · 🟢 portie
 | `22A3` | 0x930 | 15 | 15 | 15 | 15 |
 | `2336` | 0x970 | 4 | 2 | 2 | 2 |
 | `23CD` | 0x3F90 | 25 | 30 | 30 | 30 |
-| `27C6` | 0x5B0 | 15 | 14 | 9 | 9 |
+| `27C6` | 0x5B0 | 15 | 15 | 10 | 10 |
 | `2821` | 0x2F0 | 1 | 0 | 0 | 0 |
 | `2850` | 0x8A0 | 1 | 0 | 0 | 0 |
 | `28DA` | 0x10 | 0 | 0 | 0 | 0 |
 | `28DB` | 0x10 | 0 | 0 | 0 | 0 |
-| **Summe** | **0x28DC0** | **891** | **866** | **849** | **849** |
+| **Summe** | **0x28DC0** | **891** | **867** | **850** | **850** |
 
 ### FXDRIVER.EXE (`[ORIGINAL-FX]`, Offset im entpackten Abbild)
 
 | Offset | C# (`[ORIGINAL-FX]`) | Differenztest | Status |
 |---|---|---|---|
+| `0FB4` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
 | `2928` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
 | `296B` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
 | `2993` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
@@ -1064,31 +1066,74 @@ Status: ✅ portiert mit eigenem Differenztest (`[DIFFERENTIAL]`) · 🟢 portie
 | `2AA1` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
 | `2AF5` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
 | `2B1D` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `2B45` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `2BFA` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `2C79` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `2CBB` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `2D75` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
+| `2B45` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `2B5D` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `2BFA` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `2C11` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `2C79` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `2C97` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `2CBB` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `2CE8` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `2D05` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `2D12` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `2D29` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `2D4F` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `2D75` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `2D93` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `2DBC` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `2DC9` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
 | `2DE1` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `2EFA` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
+| `2EFA` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
 | `2F55` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `3031` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `307D` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `3151` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `3176` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `31D8` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `322B` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `327E` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `3326` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `337E` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `33C8` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
+| `3031` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `307D` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `30D9` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3116` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3151` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `3176` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `31D8` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `322B` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `327E` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `3326` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `337E` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `33C8` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
 | `3403` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `34AD` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
+| `34AD` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `34EB` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3540` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3599` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
 | `3657` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs`, `MusicGameDifferentialTests.cs` | ✅ |
-| `3B82` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs`, `MusicGameDifferentialTests.cs` | ✅ |
-| `3BED` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs`, `MusicGameDifferentialTests.cs` | ✅ |
-| `405C` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `40B4` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs`, `MusicGameDifferentialTests.cs` | ✅ |
+| `3B82` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs`, `MusicGameDifferentialTests.cs` | ✅ |
+| `3B9F` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3BA6` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3BBA` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3BCB` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3BDE` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3BED` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs`, `MusicGameDifferentialTests.cs` | ✅ |
+| `3C1C` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3C1F` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3C5A` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3CE9` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3D2E` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3DCF` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3E0A` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3E70` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3E7A` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3F9B` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `4007` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `401C` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `4026` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `403D` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `4054` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `405C` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `4069` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `4076` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `409E` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `40B4` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs`, `MusicGameDifferentialTests.cs` | ✅ |
+| `40BE` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `40E6` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `40EE` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `4146` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
 | `4150` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs`, `MusicGameDifferentialTests.cs` | ✅ |
 | `4236` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs`, `MusicGameDifferentialTests.cs` | ✅ |
 | `427D` | `src/Traders.Assets/FxDriverImage.cs`, `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs`, `MusicFxDriverImageTests.cs` | ✅ |
@@ -1096,7 +1141,7 @@ Status: ✅ portiert mit eigenem Differenztest (`[DIFFERENTIAL]`) · 🟢 portie
 | `4324` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
 | `4630` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
 
-38 Offsets mit Marker, davon 38 mit Differenztest.
+82 Offsets mit Marker, davon 82 mit Differenztest.
 
 <!-- abdeckung:ende -->
 

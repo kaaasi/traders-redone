@@ -21,12 +21,19 @@ public static class TradeAi
     /// DS:45D0 = 4. Called by 0B9F:0002 at the start of every ware.
     /// </summary>
     // [ORIGINAL] 141D:0008
-    public static void Budgets(Dgroup d)
+    // [ORIGINAL] 141D:0008 instruction count: 4 to the loop, 2 per loop test, per player 1 with the call of 0029, 1 with the call of
+    // 008C and 1; 2 for the return
+    public static void Budgets(Dgroup d) => Budgets(d, null);
+
+    /// <summary>The same, charging the instructions of the original from its entry to its return to <paramref name="c"/> (#429).</summary>
+    public static void Budgets(Dgroup d, LogicCost? c)
     {
+        c?.Charge(4 + 2 + 2);
         for (SetPlayer(d, 0); Player(d) < 4; SetPlayer(d, Player(d) + 1))
         {
-            Budget(d);
-            WareBudgets(d);
+            c?.Charge(2 + 1 + 1 + 1);
+            Budget(d, c);
+            WareBudgets(d, c);
         }
     }
 
@@ -141,17 +148,28 @@ public static class TradeAi
     /// and the sellers' surplus (0F01). Leaves DS:37AA = 4.
     /// </summary>
     // [ORIGINAL] 141D:0464
-    public static void PlanBids(Dgroup d)
+    // [ORIGINAL] 141D:0464 instruction count: 4 to the loop, 2 per loop test, per player 2 with the call of 021A, 5 for the side,
+    // a buyer 1 with the call of 04A5 and 1 with the call of 05A3, 1; 1 with the call of 0E09, 1 with the call of 0806, 1 with
+    // the call of 0F01, 2 for the return
+    public static void PlanBids(Dgroup d) => PlanBids(d, null);
+
+    /// <summary>The same, charging the instructions of the original from its entry to its return to <paramref name="c"/> (#429).</summary>
+    public static void PlanBids(Dgroup d, LogicCost? c)
     {
+        c?.Charge(4 + 2 + 1 + 1 + 1 + 2);
         for (SetPlayer(d, 0); Player(d) < 4; SetPlayer(d, Player(d) + 1))
         {
-            Demand(d);
+            c?.Charge(2 + 2 + 5 + 1);
+            Demand(d, c);
             if (d.U8(B(T.Side, Player(d))) != 0) continue;
-            BidLevels(d);
-            BidUnits(d);
+            c?.Charge(1 + 1);
+            BidLevels(d, c);
+            BidUnits(d, c);
         }
+        c?.Charge(HighestBidCost(d));
         UpdateHighestBid(d);
-        SortBids(d);
+        SortBids(d, c);
+        c?.Charge(SellerSurplusCost(d));
         UpdateSellerSurplus(d);
     }
 
@@ -384,11 +402,14 @@ public static class TradeAi
 
     /// <summary>141D:0029 – DS:2D3E[p] = cash / (150 - (10000 - cash) / 83), long divisions; divisor 0 faults.</summary>
     // [ORIGINAL] 141D:0029
-    private static void Budget(Dgroup d)
+    // [ORIGINAL] 141D:0029 instruction count: 19 with the call of LDIV 0000:4F89, 15 with the second, 12 for the return
+    private static void Budget(Dgroup d, LogicCost? c)
     {
         int p = Player(d);
         int cash = d.S32(W(L.Cash, p << 2));
-        short divisor = Int16Math.S(150 - LongMath.Div(Int16Math.L(10000L - cash), 83));
+        int dividend = Int16Math.L(10000L - cash);
+        short divisor = Int16Math.S(150 - LongMath.Div(dividend, 83));
+        if (c is not null) c.Charge(19 + LongMath.DivCost(dividend, 83) + 15 + LongMath.DivCost(cash, divisor) + 12);
         d.Set(W(T.Budget, p << 2), LongMath.Div(cash, divisor));
     }
 
@@ -398,31 +419,46 @@ public static class TradeAi
     /// weights add up to 0. Leaves DS:45D0 = 4.
     /// </summary>
     // [ORIGINAL] 141D:008C
-    private static void WareBudgets(Dgroup d)
+    // [ORIGINAL] 141D:008C instruction count: 7 to the first loop, 2 per loop test (+ 1 for the jump back), per ware 1 with the
+    // call of 021A, 21 with the call of LXMUL 0000:4F4E, 36 after it; 2 to the second loop, per ware 3 for the sum, 12 for a zero
+    // sum, else 12 with the call of LXMUL, 3 with the call of LDIV 0000:4F89, 27 with the second LXMUL, 3 with the second LDIV,
+    // 13; 1 for the next ware; 3 for the return
+    private static void WareBudgets(Dgroup d, LogicCost? c)
     {
         int p = Player(d);
         var weight = new int[4];
         int sum = 0;
+        c?.Charge(7 + 2 + 2 + 2 + 3);
         for (d.Set(L.LoopWare, (short)0); d.S16(L.LoopWare) <= 3; d.Set(L.LoopWare, Int16Math.S(d.S16(L.LoopWare) + 1)))
         {
-            Demand(d);
+            c?.Charge(2 + 1 + 1 + 21 + 36);
+            Demand(d, c);
             int w = d.S16(L.LoopWare);
-            int value = LongMath.Mul(d.S32(W(T.Budget, p << 2)), Int16Math.Div(d.S16(W(T.Need, p << 1)), 10));
+            short tenth = Int16Math.Div(d.S16(W(T.Need, p << 1)), 10);
+            if (c is not null) c.Charge(LongMath.MulCost(d.S32(W(T.Budget, p << 2)), tenth));
+            int value = LongMath.Mul(d.S32(W(T.Budget, p << 2)), tenth);
             short extra = Int16Math.S(Int16Math.Div(d.S16(W(T.Reserve, p << 1)), 30) * d.S16(W(L.WarePrice, w << 1)));
             weight[w] = Int16Math.L((long)value + extra);
             sum = Int16Math.L((long)sum + weight[w]);
         }
         for (d.Set(L.LoopWare, (short)0); d.S16(L.LoopWare) <= 3; d.Set(L.LoopWare, Int16Math.S(d.S16(L.LoopWare) + 1)))
         {
+            c?.Charge(2 + 1 + 3 + 1);
             int w = d.S16(L.LoopWare);
             int target = W(T.WareBudget, (p << 4) + (w << 2));
             if (sum == 0)
             {
+                c?.Charge(12);
                 d.Set(target, 0);
                 continue;
             }
-            short percent = Int16Math.S(LongMath.Div(LongMath.Mul(100, weight[w]), sum));
-            d.Set(target, LongMath.Div(LongMath.Mul(d.S32(W(L.Cash, p << 2)), percent), 100));
+            int product = LongMath.Mul(100, weight[w]);
+            short percent = Int16Math.S(LongMath.Div(product, sum));
+            int share = LongMath.Mul(d.S32(W(L.Cash, p << 2)), percent);
+            if (c is not null)
+                c.Charge(12 + LongMath.MulCost(100, weight[w]) + 3 + LongMath.DivCost(product, sum) + 27
+                    + LongMath.MulCost(d.S32(W(L.Cash, p << 2)), percent) + 3 + LongMath.DivCost(share, 100) + 13);
+            d.Set(target, LongMath.Div(share, 100));
         }
     }
 
@@ -431,21 +467,40 @@ public static class TradeAi
     /// base + step, base, base - step (16-bit) and the ware price; the first three at least the ware price.
     /// </summary>
     // [ORIGINAL] 141D:04A5
-    private static void BidLevels(Dgroup d)
+    // [ORIGINAL] 141D:04A5 instruction count: 20 for the lower step bound (+ 1), 2 for the upper (+ 1), 50 to the loop, 2 per loop
+    // test, per level 16 with the compare against the price and its rest, 16 to raise it, 1; 5 for the return
+    private static void BidLevels(Dgroup d, LogicCost? c)
     {
         int p = Player(d);
         short basis = d.S16(W(T.Budget, p << 2));
         short step = Int16Math.Div(basis, 10);
-        if (step < 2) step = 2;
-        if (step > 20) step = 20;
+        c?.Charge(20 + 2 + 50 + 4 * 2 + 5);
+        if (step < 2)
+        {
+            c?.Charge(1);
+            step = 2;
+        }
+        if (step > 20)
+        {
+            c?.Charge(1);
+            step = 20;
+        }
         short price = d.S16(W(L.WarePrice, d.S16(L.LoopWare) << 1));
         d.Set(Level(p, 0), (int)Int16Math.S(basis + step));
         d.Set(Level(p, 1), (int)basis);
         d.Set(Level(p, 2), (int)Int16Math.S(basis - step));
         d.Set(Level(p, 3), (int)price);
         for (int i = 0; i <= 2; i++)
-            if (d.S32(Level(p, i)) < d.S16(W(L.WarePrice, d.S16(L.LoopWare) << 1)))
+        {
+            int level = d.S32(Level(p, i));
+            short wp = d.S16(W(L.WarePrice, d.S16(L.LoopWare) << 1));
+            c?.Charge(16 + CompareCost(level, wp, true) + 1);
+            if (level < wp)
+            {
+                c?.Charge(16);
                 d.Set(Level(p, i), (int)d.S16(W(L.WarePrice, d.S16(L.LoopWare) << 1)));
+            }
+        }
     }
 
     /// <summary>
@@ -455,47 +510,87 @@ public static class TradeAi
     /// current level (first with units, 4 = none) and its bid; with no units the ware budget is cleared.
     /// </summary>
     // [ORIGINAL] 141D:05A3
-    private static void BidUnits(Dgroup d)
+    // [ORIGINAL] 141D:05A3 instruction count: 20 to the first loop (2 per test, 11 per unit count), 14 to the second (2 per test,
+    // 6 per flag), 1; per test of the flags 2 + 1 for a flag not set, 2 each set; per round 2 for the need (+ 1 to leave), 2,
+    // per level 2 + 1 for its test, 13 with the compare against the budget and its rest, 6 when not affordable, else 39, 1;
+    // 2 after the levels; 2 for the rest of the need (+ 2), 1; per test of the reserve level 9 with the compare and its rest,
+    // per pass 2 for the reserve (+ 1 to leave), 29; 2 to the search, 2 per test, 11 per level (+ 1); 7 for the level 4, 19 or
+    // 20; 5 for the return
+    private static void BidUnits(Dgroup d, LogicCost? c)
     {
         int p = Player(d);
         int budget = d.S32(W(T.WareBudget, (p << 4) + (d.S16(L.LoopWare) << 2)));
+        c?.Charge(20 + 5 * 2 + 4 * 11 + 14 + 4 * 2 + 3 * 6 + 1 + 5 + 2 + 1 + 2 + 7);
         for (int i = 0; i <= 3; i++) d.Set(Units(p, i), (short)0);
         short need = d.S16(W(T.Need, p << 1));
         short reserve = d.S16(W(T.Reserve, p << 1));
         var full = new bool[3];
-        while (!(full[0] && full[1] && full[2]))
+        while (true)
         {
-            if (need <= 0) break;
+            c?.Charge(full[0] ? (full[1] ? (full[2] ? 6 : 6 + 1) : 4 + 1) : 2 + 1);
+            if (full[0] && full[1] && full[2]) break;
+            c?.Charge(2);
+            if (need <= 0)
+            {
+                c?.Charge(1);
+                break;
+            }
+            c?.Charge(2 + 2);
             for (int i = 0; i <= 2; i++)
             {
-                if (d.S32(Level(p, i)) >= budget)
+                int level = d.S32(Level(p, i));
+                c?.Charge(2 + 1 + 13 + CompareCost(level, budget, false) + 1);
+                if (level >= budget)
                 {
+                    c?.Charge(6);
                     full[i] = true;
                     continue;
                 }
+                c?.Charge(39);
                 d.Set(Units(p, i), Int16Math.S(d.S16(Units(p, i)) + 10));
                 need = Int16Math.S(need - 10);
                 budget = Int16Math.L((long)budget - d.S32(Level(p, i)));
             }
         }
-        if (need > 0) reserve = Int16Math.S(reserve + need);
-        while (d.S32(Level(p, 3)) <= budget)
+        if (need > 0)
         {
-            if (reserve <= 0) break;
+            c?.Charge(2);
+            reserve = Int16Math.S(reserve + need);
+        }
+        while (true)
+        {
+            int level = d.S32(Level(p, 3));
+            c?.Charge(9 + CompareCost(level, budget, false));
+            if (level > budget) break;
+            c?.Charge(2);
+            if (reserve <= 0)
+            {
+                c?.Charge(1);
+                break;
+            }
+            c?.Charge(29);
             d.Set(Units(p, 3), Int16Math.S(d.S16(Units(p, 3)) + 10));
             reserve = Int16Math.S(reserve - 10);
             budget = Int16Math.L((long)budget - d.S32(Level(p, 3)));
         }
         int first = 0;
-        while (first <= 3 && d.S16(Units(p, first)) <= 0) first++;
+        while (first <= 3)
+        {
+            c?.Charge(2 + 11 + 1);
+            if (d.S16(Units(p, first)) > 0) break;
+            first++;
+        }
+        if (first == 4) c?.Charge(2);
         d.Set(W(T.CurrentLevel, p << 1), (short)first);
         if (first == 4)
         {
+            c?.Charge(19);
             d.Set(W(T.CurrentBid, p << 2), 0);
             d.Set(W(T.WareBudget, (p << 4) + (d.S16(L.LoopWare) << 2)), 0);
         }
         else
         {
+            c?.Charge(20);
             d.Set(W(T.CurrentBid, p << 2), d.S32(Level(p, first)));
         }
     }
@@ -506,35 +601,63 @@ public static class TradeAi
     /// overwrites); DS:2D74 = first entry with units, then 0ED7.
     /// </summary>
     // [ORIGINAL] 141D:0806
-    private static void SortBids(Dgroup d)
+    // [ORIGINAL] 141D:0806 instruction count: 7 to the clearing loop, 2 per test, 11 per entry; 2 to the ranking, per level 2 + 1
+    // for its test, 4, per later level 2 + 1, 38 with the first compare and its rest (+ 5), 38 with the second (+ 5), 1; 2 + 1
+    // after the later levels; 2 after the levels; 2 to the ordering, per rank 2 + 1, 2, per level 2 + 1, 6 for the rank, 1 when
+    // another, else 7 for the side, 42 for a buyer or 9; 1; 2 + 1 after the levels; 2; 2 to the search, per entry 2 + 4 + 1, 2
+    // when none has units; 2 with the call of 0ED7, 5 for the return
+    private static void SortBids(Dgroup d, LogicCost? c = null)
     {
         var rank = new short[16];
+        c?.Charge(7 + 17 * 2 + 16 * 11 + 2 + 2 + 2 + 2 + 2 + 2 + 5);
         for (int i = 0; i <= 15; i++) d.Set(W(T.SortedBid, i << 2), 0);
         for (int i = 0; i <= 15; i++)
+        {
+            c?.Charge(2 + 1 + 4 + 2 + 1);
             for (int j = i + 1; j <= 15; j++)
             {
                 int a = d.S32(Level(i / 4, i % 4)), b = d.S32(Level(j / 4, j % 4));
+                c?.Charge(2 + 1 + 38 + CompareCost(a, b, false) + (a > b ? 5 : 0) + 38 + CompareCost(b, a, false) + (b >= a ? 5 : 0) + 1);
                 if (a > b) rank[j]++;
                 if (b >= a) rank[i]++;
             }
+        }
         for (int r = 0; r <= 15; r++)
+        {
+            c?.Charge(2 + 1 + 2 + 2 + 1);
             for (int j = 0; j <= 15; j++)
             {
-                if (rank[j] != r) continue;
+                c?.Charge(2 + 1 + 6 + 1);
+                if (rank[j] != r)
+                {
+                    c?.Charge(1);
+                    continue;
+                }
+                c?.Charge(7);
                 if (d.U8(B(T.Side, j / 4)) == 0)
                 {
+                    c?.Charge(42);
                     d.Set(W(T.SortedBid, r << 2), d.S32(Level(j / 4, j % 4)));
                     d.Set(W(T.SortedUnits, r << 1), d.S16(Units(j / 4, j % 4)));
                 }
                 else
                 {
+                    c?.Charge(9);
                     d.Set(W(T.SortedBid, r << 2), 0);
                     d.Set(W(T.SortedUnits, r << 1), (short)0);
                 }
             }
+        }
         short first = 0;
-        while (first <= 15 && d.S16(W(T.SortedUnits, first << 1)) <= 0) first++;
+        while (first <= 15)
+        {
+            c?.Charge(2 + 4 + 1);
+            if (d.S16(W(T.SortedUnits, first << 1)) > 0) break;
+            first++;
+        }
+        if (first > 15) c?.Charge(2);
         d.Set(T.SortedIndex, first);
+        c?.Charge(AskFloorCost(d, 0));
         UpdateAskFloor(d);
     }
 

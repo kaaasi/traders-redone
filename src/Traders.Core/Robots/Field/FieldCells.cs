@@ -69,6 +69,23 @@ public static class FieldCells
     public static void PlaceMarker(Dgroup d, ushort x, ushort y, IList<FieldCommand> commands) =>
         Cell(d, unchecked((ushort)(((short)d.S8(DgroupLayout.ActivePlayer) << 3) + 0x20)), 0x30, x, y, 0x23, commands);
 
+    /// <summary>Instructions of 1E7E:08F1(player, frame) with its four 0DB3 (#429; the label text 0A96:0525 is the output's).</summary>
+    // [ORIGINAL] 1E7E:08F1 instruction count: 10 to the loops, per row 2 + 2 + 2 per cell test and 30 with the call of 0DB3 and 2
+    // per cell, 2 + 1 after the cells; 2 after the rows, 2 for the label (+ 2 for the frame, + 27 with the call of 0A96:0525
+    // and 1), 7 for the return
+    public static long DrawRobotCost(Dgroup d, ushort player, byte frame)
+    {
+        sbyte label = d.S8(At(BattleFieldLayout.RobotLabel, player));
+        long c = 10 + 2 + 2 + 7;
+        for (ushort j = 0; j <= 1; j++)
+        {
+            c += 2 + 2 + 2 + 1;
+            for (ushort i = 0; i <= 1; i++) c += 2 + 30 + CellCost((ushort)(d.U8(At(BattleFieldLayout.RobotY, player)) + j)) + 2;
+        }
+        if (label != -1) c += 2 + (frame != 1 ? 27 + 1 : 0);
+        return c;
+    }
+
     /// <summary>
     /// [ORIGINAL] 1E7E:08F1(player, frame) – the player's robot, 2×2 cells at (RobotX[p] + i, RobotY[p] + j), j outer,
     /// i inner: tile (78h·frame + 8·i, 8·j + 8), grid value <c>FrameCellValue[frame]</c>. Then, if the label index read at

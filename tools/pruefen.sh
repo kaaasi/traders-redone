@@ -40,7 +40,11 @@ while [ $# -gt 0 ]; do
     --schnell) QUICK=1 ;;
     --hintergrund) BG=1 ;;
     --stand) QUERY=1 ;;
-    --teil) shift; TEIL="${1:-}" ;;
+    --teil)
+      shift
+      # review B-5 (PR #435): without a value the run would silently be the whole run
+      [ $# -gt 0 ] && [ -n "$1" ] || { echo "--teil braucht einen Wert: 1..n oder ohne-daten"; exit 64; }
+      TEIL="$1" ;;
     *) echo "Unbekannte Option: $1 (--schnell, --hintergrund, --stand, --teil <n|ohne-daten>)"; exit 64 ;;
   esac
   shift
@@ -61,22 +65,26 @@ TEIL_MUSTER_1=(
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Second_field
   Traders.Tests.App.
 )
-# Part 2: the other computing-time tests and the robot battles.
+# Part 2: the other computing-time tests, the robot battles and the catastrophes (moved from part 3, review B-7 of PR #435: part 3
+# was the longest job).
 TEIL_MUSTER_2=(
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Fat_Mike
+  Traders.Tests.Timing.ComputingTimeDifferentialTests.Contest_counts
+  Traders.Tests.Timing.FatMikeCostTests
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Report_wait
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Robot_purchase
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Lineup_counts
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Battle_head
+  Traders.Tests.Timing.ComputingTimeDifferentialTests.Battle_passes
   Traders.Tests.Timing.ComputingTimeDifferentialTests.End_screens
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Trade_counts
   Traders.Tests.Robots.
+  Traders.Tests.Disasters.
 )
 # Part 3: AI and phase tests. Everything else (the remainder, part 4) is the rest.
 TEIL_MUSTER_3=(
   Traders.Tests.Ai.
   Traders.Tests.Phases.
-  Traders.Tests.Disasters.
 )
 teil_filter() {   # teil_filter <n> -> filter expression for dotnet test
   local n="$1" i m out=""

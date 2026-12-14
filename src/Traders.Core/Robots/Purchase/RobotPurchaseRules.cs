@@ -91,6 +91,16 @@ public static class RobotPurchaseRules
     // [ORIGINAL] 1C68:03C8
     public static void Commit(Dgroup d)
     {
+        CommitBody(d);
+    }
+
+    /// <summary>Instructions of 1C68:03C8 from its entry to its return (no branch but the loop).</summary>
+    // [ORIGINAL] 1C68:03C8 instruction count: 4 to the loop; per player 2 + 1 for the test and the jump, 93 for the seven
+    // copies and the increment; 2 after the last, 2 for the return
+    public const long CommitCost = 4 + 4 * (2 + 1 + 93) + 2 + 2;
+
+    private static void CommitBody(Dgroup d)
+    {
         for (d.Set(L.ActivePlayer, (sbyte)0); Player(d) < 4; d.Set(L.ActivePlayer, (sbyte)(Player(d) + 1)))
         {
             int p = Player(d);

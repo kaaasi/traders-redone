@@ -599,7 +599,78 @@ Drift weiter 0). Ursache ist weder die Interruptphase noch ungezählte Logik, so
   der Abfrageschleife um 6 000–22 000 Befehle, die das Interruptmodell des Ports nicht zählt (Marker A073 in `HostSound.cs`: der
   vorherige Zeitgeber-Handler mit Musik als Mittel von 1 394 Befehlen); die Arbeit jedes Wartens ist gleich
   (`End_screens_count_the_work_of_the_original`), dort ist der Port ein Bild schneller. A073 ist darum Klasse **V** (Drift über
-  ±2; Behebung folgt in Spur `rechenzeit-kampf`, Nutzerentscheidung V oder E wie A066 offen; Review-P3-3 zu PR #434).
+  ±2; Review-P3-3 zu PR #434). Nutzerentscheidung 13.12.2026: beheben. **Behoben** in Spur `rechenzeit-kampf` Teil 1 (PR #439):
+  jeder Musiktick zählt genau, und ein Interrupt über den ganzen Rücklauf verdeckt ihn der Abfrageschleife; das Original
+  selbst braucht für Abend und Rangbild über 16 Interruptphasen 4 678–4 686 Bilder, der Port 4 679
+  (`End_screens_count_the_work_of_the_original`); die Drift 5 der Folge liegt damit in der Spanne des Originals (Maßstab ±2 um
+  die Spanne). Endstand der Tabellen folgt mit Teil 5.
 
-Offen (A063/A084/A088): Logik des Wettbewerbs `1F63:0B03`, die Routinen eines Kampfdurchlaufs und das Kampfende (in beiden Läufen
+Offen (A063/A088): Logik des Wettbewerbs `1F63:0B03`, aus einem Kampfdurchlauf `150F:07C2`, `0EDE:00F1` und `150F:012E` (seit PR #439 gezählt: `06E4`, `18A0`, `0362`, `23BA`, `1E7E:0BCA`) und das Kampfende (in beiden Läufen
 ohne Bildunterschied: Roboterkampf Drift 0, Wettbewerb 1), `141D:0008/0464` (gleiche Bilder in `roboterkauf` Wochen 0–3).
+
+### 7.11 Spur `rechenzeit-kampf`, Endstand (PR #439 Fortsetzung 3, Teil 5)
+
+Gezählt sind seit §7.10 der ganze Roboterkampf (Teil 2), die Gebotsplanung `141D:0008/0464` (Teil 3, A088 entfällt), das echte
+Land `0E31:0465` (A085 entfällt), der Musiktick je Tick (Teil 1, A073 behoben) und in Teil 5 das Segment `1F63` (Fat Mike und
+Wettbewerb Zweig für Zweig) und die eigenen Befehle von `1C68:000B` mit `006B`/`03C8`; Befund
+[0D73_00D3_rechenzeit.md](../routines/0D73_00D3_rechenzeit.md). Maßstab wie §7.10. Lauf wie §7 (`vergleich.py ablaeufe …
+--folgen 3`, Release), frisch zum Head dieser Fortsetzung (Code-Stand `2c0451a`):
+
+`h2-h6-partie` (gleich dem Stand vor Teil 5, Head `413f429`):
+
+| Ablauf | Bildwechsel RefEmu / Port | gepaart (gleiches Bild) | Abstände gleich | Bewegungen (Abstände, gleich) | größte Drift in einer Bewegung | Bewegungen mit Drift > 1 | Pausen ≠ (größte) |
+|---|---|---|---|---|---|---|---|
+| Wochenbilanz | 79 / 39 | 37 (37) | 27 von 35 | 4 (21, 17) | 0 | 0 | 4 (+1) |
+| Anbau (Feld) | 328 / 322 | 322 (322) | 290 von 320 | 8 (297, 273) | 1 | 0 | 6 (+1) |
+| Stationen, Rakete, Piraten | 274 / 261 | 260 (260) | 248 von 258 | 9 (213, 207) | 1 | 0 | 4 (+4) |
+| Ernte | 170 / 156 | 156 (156) | 145 von 154 | 10 (132, 125) | 1 | 0 | 2 (+1) |
+| Handel | 1058 / 982 | 882 (590) | 874 von 881 | 17 (740, 740) | 0 | 0 | 7 (+114) |
+| Fat Mike | 166 / 158 | 158 (158) | 153 von 157 | 4 (138, 135) | 0 | 0 | 1 (+1) |
+| Einkauf | 50 / 42 | 42 (42) | 39 von 41 | 2 (16, 16) | 0 | 0 | 2 (+1) |
+| Endprüfung, Endbilder, Rang | 1740 / 1496 | 1496 (1496) | 1430 von 1495 | 14 (1250, 1220) | 5 | 1: 5 (468) | 35 (+140) |
+  Endprüfung, Endbilder, Rang: Drift 5 in 468 Abständen ab RefEmu-Bild 21511 / Port-Bild 18180 (2 Zeilen)
+
+`roboter` (2500 s, Wochen 0–12):
+
+| Ablauf | Bildwechsel RefEmu / Port | gepaart (gleiches Bild) | Abstände gleich | Bewegungen (Abstände, gleich) | größte Drift in einer Bewegung | Bewegungen mit Drift > 1 | Pausen ≠ (größte) |
+|---|---|---|---|---|---|---|---|
+| Wochenbilanz | 447 / 228 | 216 (216) | 153 von 205 | 22 (128, 97) | 0 | 0 | 21 (+1) |
+| Katastrophen | 576 / 543 | 543 (543) | 523 von 541 | 28 (437, 431) | 1 | 0 | 12 (+137) |
+| Anbau (Feld) | 2269 / 2209 | 2209 (2209) | 2080 von 2198 | 44 (2080, 2000) | 1 | 0 | 38 (+1) |
+| Wochenereignisse | 161 / 147 | 147 (147) | 143 von 145 | 14 (98, 96) | 0 | 0 | 0 (+0) |
+| Stationen, Rakete, Piraten | 2110 / 1990 | 1982 (1982) | 1831 von 1971 | 72 (1640, 1531) | 1 | 0 | 31 (+5) |
+| Ernte | 1644 / 1755 | 1567 (1567) | 1504 von 1556 | 54 (1431, 1392) | 1 | 0 | 13 (+1) |
+| Roboterphase (Kauf, Feld) | 5142 / 4915 | 4915 (4915) | 4622 von 4905 | 38 (4839, 4570) | 5 | 5: 5 (215), 4 (293), 4 (215) | 14 (+1) |
+| Roboterkampf | 2606 / 2508 | 2508 (2508) | 2439 von 2508 | 85 (1277, 1255) | 0 | 0 | 47 (+1) |
+| Handel | 10353 / 9626 | 8407 (5691) | 8294 von 8397 | 179 (6865, 6819) | 2 | 1: 2 (113) | 57 (+114) |
+| Zusatzphase | 242 / 235 | 235 (235) | 229 von 234 | 6 (196, 194) | 1 | 0 | 3 (+2) |
+| Fat Mike | 1924 / 1838 | 1837 (1837) | 1778 von 1827 | 50 (1587, 1550) | 1 | 0 | 12 (+136) |
+| Einkauf | 1333 / 1241 | 1241 (1241) | 1216 von 1231 | 34 (949, 949) | 0 | 0 | 15 (+2) |
+| Wettbewerb | 623 / 584 | 584 (584) | 527 von 581 | 25 (501, 464) | 1 | 0 | 17 (+137) |
+  Roboterphase (Kauf, Feld): Drift 5 in 215 Abständen ab RefEmu-Bild 19515 / Port-Bild 16341 (10 Zeilen)
+  Roboterphase (Kauf, Feld): Drift 4 in 293 Abständen ab RefEmu-Bild 144737 / Port-Bild 130566 (10 Zeilen)
+  Roboterphase (Kauf, Feld): Drift 4 in 215 Abständen ab RefEmu-Bild 83146 / Port-Bild 74173 (10 Zeilen)
+  Handel: Drift 2 in 113 Abständen ab RefEmu-Bild 164958 / Port-Bild 148839 (2 Zeilen)
+
+**Gegen den Stand vor Teil 5** (`413f429`, gleicher RefEmu-Lauf): Fat Mike 1 776 → 1 778 gleiche Abstände, Pausen ≠ 13 → 12;
+Anbau 2 081 → 2 080, Roboterphase 4 621 → 4 622; im Handel eine Folge von 113 Abständen mit Drift 2 (vorher 1) – die geänderte
+Arbeit in Aufruf 18 und 26 verschiebt die Phase der Zeitgeber-Interrupts für alles Spätere (A066), die Arbeit jedes Wartens im
+Handel ist gleich (`Trade_counts_…`). `h2-h6-partie` ist unverändert (dort liegt die neue Arbeit von Fat Mike unter den
+Bildgrenzen).
+
+**Über ±2 bleiben** nur die beiden bekannten Fälle innerhalb der Spanne des Originals über die Interruptphase (A066, E):
+Roboterphase (Laden, Aufstellung; `Robot_phase_takes_frames_within_the_span…`) und Endbilder/Rang (`h2-h6-partie`,
+`End_screens_count_…`: 4 679 in 4 678–4 686). `packaging/LIESMICH.txt` nennt darum höchstens 2 Bilder (fast überall 1).
+
+**Spielablauf** (Probe P-2, temporär wie in Review #437, nicht eingecheckt: `DosboxProbe.Port` mit Rechenzeit gegen
+`--ohne-rechenzeit`, Menütasten an den Menüdurchläufen des ersten Laufs): je Wochenwechsel `DS:10D2` und SHA-256 des DGROUP in
+`roboterkauf` und `wochen` Wochen 0–4 gleich (Woche 4 `8B2EB969` bzw. `3AFBCCF1`), Tonbefehle ohne Tick im gemeinsamen Teil
+gleich (5 239/5 263 bzw. 3 867/3 871); dieselben Werte wie zum Stand vor Teil 5.
+
+**Restliste (A063, weiter V):** Fat Mike, Wettbewerb und `1C68:000B` sind je Warten genau. Die Messung dieser Fortsetzung
+(`roboterkauf` Wochen 0–3, Arbeit je Warten RefEmu ohne Interrupts gegen Port) zeigt aber ungezählte Spiellogik außerhalb des
+Auftrags von Teil 5: Stationen/Rakete/Piraten (Aufruf 11, 700–1 100 Warten je Woche, bis 242 000 Befehle in einem Warten, das
+dort 5 Bilder kürzer ist), Einkauf `08CF:0004` (Aufruf 29, 806 Warten, bis 23 000), Zusatzphase `1DEF:000C` (Aufruf 24, bis
+58 000), Wochenereignisse (Aufruf 9, bis 5 700). Ihre Bewegungen liegen in beiden Läufen bei Drift ≤ 1 (Tabellen oben). Ob A063
+damit Klasse E wird (Maßstab erfüllt, der Port nur schneller) oder eine Folgespur diese vier Aufrufe zählt, entscheidet der
+Nutzer (PR #439).

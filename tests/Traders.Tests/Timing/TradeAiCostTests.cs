@@ -122,6 +122,62 @@ public class TradeAiCostTests(ITestOutputHelper output)
         Assert.True(counts.Count >= 8, $"only {counts.Count} different paths");
     }
 
+    /// <summary>
+    /// The entries before the bidding (#429 A088): 141D:0008 (budgets of all players with 0029 and 008C, LDIV and LXMUL) and
+    /// 141D:0464 (bid plan with 021A, 04A5, 05A3, 0E09, the sorting 0806 with 0ED7, and 0F01) for random data segments (cash of
+    /// every size, sides, budgets, prices, needs and reserves of both signs): the instructions in the RefEmu from entry to return
+    /// equal what <see cref="TradeAi.Budgets(Dgroup, LogicCost?)"/> and <see cref="TradeAi.PlanBids(Dgroup, LogicCost?)"/> charge,
+    /// and the data segment agrees. Counter-check (local): 39 → 38 for adding units in 05A3, or 38 → 37 for the first compare of
+    /// 0806, turns the test red.
+    /// </summary>
+    // [DIFFERENTIAL] 141D:0008 – instruction count (with 0029, 008C, 021A, LDIV 0000:4F89 and LXMUL 0000:4F4E)
+    // [DIFFERENTIAL] 141D:0464 – instruction count (with 021A, 04A5, 05A3, 0E09, 0806, 0ED7 and 0F01)
+    [GameDataFact]
+    public void Entries_before_the_bidding_cost_the_instructions_of_the_original()
+    {
+        var p = OriginalProgram.LoadOnly(TestGameData.DosDir);
+        p.Machine.Out8(0x21, 0xFF);
+        var initial = p.DataSegment();
+        var r = new Random(0x0464);
+        var wrong = new List<string>();
+        var counts = new HashSet<long>[2] { [], [] };
+        for (int n = 0; n < 1600; n++)
+        {
+            p.Machine.Mem.WriteBlock(Traders.RefEmu.Cpu.Memory.Linear(p.Dgroup, 0), initial);
+            Arrange(p, r);
+            ArrangePlan(p, r);
+            bool plan = n % 2 == 1;
+            for (int i = 0; i < 4; i++)
+            {
+                int cash = r.Next(4) switch { 0 => r.Next(0, 3000), 1 => r.Next(-2000, 0), 2 => r.Next(0, 400_000), _ => r.Next(3000, 60_000) };
+                // 141D:0029 divides by 150 − (10000 − cash) / 83: a zero divisor faults in the original (not a case of the game)
+                if (150 - (10000L - cash) / 83 == 0) cash += 100;
+                p.WriteDword((ushort)(L.Cash + 4 * i), unchecked((uint)cash));
+                p.WriteDword((ushort)(T.Budget + 4 * i), unchecked((uint)(r.Next(3) == 0 ? r.Next(-300, 300) : r.Next(0, 3000))));
+                p.WriteWord((ushort)(L.WarePrice + 2 * i), (ushort)r.Next(1, 300));
+                if (plan && r.Next(2) == 0) p.WriteDword((ushort)(T.WareBudget + 16 * i + 4 * r.Next(4)), (uint)r.Next(0, 40_000));
+            }
+            var d = new Dgroup(p.DataSegment());
+            var cost = new LogicCost();
+            if (plan) TradeAi.PlanBids(d, cost);
+            else TradeAi.Budgets(d, cost);
+            long original = LogicCostTests.Count(p, 0x141D, plan ? (ushort)0x0464 : (ushort)0x0008, []);
+            counts[plan ? 1 : 0].Add(original);
+            var after = p.DataSegment();
+            for (int i = 0; i < L.Size; i++)
+                if (after[i] != d.Bytes[i])
+                {
+                    wrong.Add($"case {n}: DS:{i:X4} differs");
+                    break;
+                }
+            if (original != cost.Instructions) wrong.Add($"{(plan ? "0464" : "0008")} case {n}: original {original}, port {cost.Instructions}");
+        }
+        foreach (var w in wrong.Take(30)) output.WriteLine(w);
+        output.WriteLine($"0008: {counts[0].Count} counts ({counts[0].Min()}–{counts[0].Max()}), 0464: {counts[1].Count} ({counts[1].Min()}–{counts[1].Max()})");
+        Assert.True(wrong.Count == 0, $"{wrong.Count} cases differ: {string.Join("; ", wrong.Take(10))}");
+        Assert.True(counts[0].Count > 100 && counts[1].Count > 100, "too few different paths");
+    }
+
     // [DIFFERENTIAL] 141D:0397 – instruction count (with random 21FD:01BA)
     // [DIFFERENTIAL] 141D:09F3 – instruction count (with 0A1D, 0BFD, 0ED7 and random 21FD:01BA)
     // [DIFFERENTIAL] 141D:0E67 – instruction count (with 0F01, 0ED7)

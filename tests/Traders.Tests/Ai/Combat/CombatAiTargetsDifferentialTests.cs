@@ -268,7 +268,7 @@ public class CombatAiTargetsDifferentialTests
     }
 
     /// <summary>Moves the state of the current player past the early exits of 18F1 (gate, rank, parts) for half the cases.</summary>
-    private static void Favour(Dgroup d, Random r)
+    internal static void Favour(Dgroup d, Random r)
     {
         int c = d.S8(DgroupLayout.ActivePlayer);
         d.Set(DgroupLayout.Robot376C + 4 * c, (ushort)r.Next(18, 60));

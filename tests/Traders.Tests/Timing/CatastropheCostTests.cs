@@ -49,7 +49,12 @@ public class CatastropheCostTests
             }
     }
 
-    // [DIFFERENTIAL] 0E31:0361 – instruction count of RANDOM land (with 0379 and 21FD:01BA)
+    /// <summary>
+    /// The new land 0E31:0361 for RANDOM (0379) and, since PR #439 (A085 removed), REAL land (0465: seeds and growth with five or
+    /// six draws per try) on random field sizes, qualities and seeds. Counter-check (local): 18 → 17 for taking a field in
+    /// 0465 turns the test red.
+    /// </summary>
+    // [DIFFERENTIAL] 0E31:0361 – instruction count of RANDOM and REAL land (with 0379, 0465 and 21FD:01BA)
     [GameDataFact]
     public void Random_land_costs_the_instructions_of_the_original()
     {
@@ -62,7 +67,7 @@ public class CatastropheCostTests
             p.Machine.Mem.WriteBlock(Traders.RefEmu.Cpu.Memory.Linear(p.Dgroup, 0), initial);
             p.WriteWord(L.FieldColumns, (ushort)r.Next(2, 10));
             p.WriteWord(L.FieldRows, (ushort)r.Next(2, 7));
-            p.WriteByte(L.LandType, 0);
+            p.WriteByte(L.LandType, (byte)(n % 2));
             for (int i = 0; i < 9 * 6; i++) p.WriteByte((ushort)(L.FieldQuality + i), (byte)r.Next(4));
             uint seed = (uint)r.Next() * 2654435761u + (uint)n;
             p.WriteDword(OriginalProgram.RandomStateOffset, seed);
@@ -123,8 +128,8 @@ public class CatastropheCostTests
             }
             var c = CatastropheDifferentialTests.CaseFor(seed);
             CatastropheDifferentialTests.SetState(p, c);
-            // REAL land 0E31:0465 is not counted (A085): RANDOM land only
-            p.WriteByte(L.LandType, 0);
+            // RANDOM and REAL land (0E31:0465, counted since PR #439)
+            p.WriteByte(L.LandType, (byte)(seed % 2));
             p.Call(0x0825, 0x06CB);
             var d = new Dgroup(p.DataSegment().AsSpan(0, L.Size).ToArray());
             var random = new OriginalRandom(new Clock(), d.U32(L.RandomSeed));
