@@ -400,34 +400,55 @@ public static class Battle
     /// then 189C. The command lists go out after each routine.
     /// </summary>
     // [ORIGINAL] 0EDE:00F1
+    // [ORIGINAL] 0EDE:00F1 instruction count: 4 to the loop, 2 per loop test, 2 for the return; per player 7 for the mode, 0Fh 1
+    // with the call of 0224 and 1, else 2 and for 10h 1 with the call of 016D and 1, else 1; 7 for the shot state, 1 with the
+    // call of 0BEF and 1, else 2 and for 2 1 with the call of 0FA1 and 1, else 1; 6 for the cooldown (+ 1 with the call of
+    // 1D26), 1 with the call of 189C, 1 for the next player
     public static void MovesAndHits(Dgroup d, OriginalRandom random, ICombatOutput o)
     {
+        var c = o.Cost;
         var commands = new List<CombatCommand>();
         var hits = new List<HitCommand>();
+        c?.Charge(4 + 2 + 2);
         ForPlayers(d, () =>
         {
+            c?.Charge(2 + 7 + 7 + 6 + 1 + 1);
             switch (d.U8(Byte4(L.RobotPhaseMode, P(d))))
             {
                 case 0x0F:
-                    CombatMoves.WaitMove(d, commands);
+                    c?.Charge(1 + 1);
+                    CombatMoves.WaitMove(d, commands, c);
                     break;
                 case 0x10:
-                    CombatMoves.FieldMove(d, random, commands);
+                    c?.Charge(2 + 1 + 1);
+                    CombatMoves.FieldMove(d, random, commands, c);
+                    break;
+                default:
+                    c?.Charge(2 + 1);
                     break;
             }
             Emit(o, commands);
             switch (d.S16(Word4(L.ShotState, P(d))))
             {
                 case 1:
-                    CombatHits.Fly(d, random, hits);
+                    c?.Charge(1 + 1);
+                    CombatHits.Fly(d, random, hits, c);
                     break;
                 case 2:
-                    CombatHits.FadeExplosion(d);
+                    c?.Charge(2 + 1 + 1);
+                    CombatHits.FadeExplosion(d, c);
+                    break;
+                default:
+                    c?.Charge(2 + 1);
                     break;
             }
             Emit(o, hits);
-            if (d.S16(Word4(L.LaserCooldown, P(d))) != 0) CombatHits.CountDownCooldown(d);
-            CombatHits.Mines(d, random, hits);
+            if (d.S16(Word4(L.LaserCooldown, P(d))) != 0)
+            {
+                c?.Charge(1);
+                CombatHits.CountDownCooldown(d, c);
+            }
+            CombatHits.Mines(d, random, hits, c);
             Emit(o, hits);
         });
     }

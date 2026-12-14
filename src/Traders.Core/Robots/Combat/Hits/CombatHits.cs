@@ -1,3 +1,4 @@
+using Traders.Core.Phases;
 using Traders.Core.Ai.Combat;
 using Traders.Core.Field;
 using Traders.Core.Robots.Combat.Helpers;
@@ -39,7 +40,7 @@ public static class CombatHits
 
     /// <summary>0EDE:0BEF – the shot of p flies: ShotWeapon[p] = 0 → <see cref="StraightShot"/>, else <see cref="Rocket"/>.</summary>
     // [ORIGINAL] 0EDE:0BEF
-    public static void Fly(Dgroup d, OriginalRandom random, IList<HitCommand> commands)
+    public static void Fly(Dgroup d, OriginalRandom random, IList<HitCommand> commands, LogicCost? k = null)
     {
         if (d.U8(At(L.ShotWeapon, P(d))) == 0) StraightShot(d, random, commands);
         else Rocket(d, random, commands);
@@ -141,7 +142,7 @@ public static class CombatHits
     /// below 4 it becomes the frame of shot object p, else the object is hidden (23AA) and ShotState[p] = 0.
     /// </summary>
     // [ORIGINAL] 0EDE:0FA1
-    public static void FadeExplosion(Dgroup d)
+    public static void FadeExplosion(Dgroup d, LogicCost? k = null)
     {
         if (Int16Math.Mod(d.S16(L.BattleCountdown), 6) != 0) return;
         short frame = Int16Math.S(d.S16(Word(ExplosionFrame, P(d))) + 1);
@@ -367,7 +368,7 @@ public static class CombatHits
     /// 0EDE:1D26 – LaserCooldown[p] −1; at 8 the robot's pose 2 (1D67(2)), at 0 pose 0 (1D67(0)).
     /// </summary>
     // [ORIGINAL] 0EDE:1D26
-    public static void CountDownCooldown(Dgroup d)
+    public static void CountDownCooldown(Dgroup d, LogicCost? k = null)
     {
         short left = Int16Math.S(d.S16(Word(L.LaserCooldown, P(d))) - 1);
         d.Set(Word(L.LaserCooldown, P(d)), left);
@@ -383,7 +384,7 @@ public static class CombatHits
     /// becomes a mine cell (1E7E:08B5), sound (0, 45h) and one mine less. In that last branch MineTimer[p] = MineTicks[t].
     /// </summary>
     // [ORIGINAL] 0EDE:189C
-    public static void Mines(Dgroup d, OriginalRandom random, IList<HitCommand> commands)
+    public static void Mines(Dgroup d, OriginalRandom random, IList<HitCommand> commands, LogicCost? k = null)
     {
         sbyte slot = d.S8(At(MineSlot, P(d)));
         sbyte type = unchecked((sbyte)(d.U8(At(L.RobotType, P(d))) + 1));
