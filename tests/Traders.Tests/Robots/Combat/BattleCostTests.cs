@@ -3,6 +3,7 @@ using Traders.Core.Field;
 using Traders.Core.Menus;
 using Traders.Core.Phases;
 using Traders.Core.Robots.Combat;
+using Traders.Core.Robots.Field;
 using Traders.Core.State;
 using Traders.RefEmu;
 using Traders.Tests.Ai.Combat;
@@ -202,11 +203,11 @@ public class BattleCostTests(ITestOutputHelper output)
 
     /// <summary>
     /// The flags 0EDE:0362 with the flash 1D7E (BattleFlags 0 to 3, FlashCounter at random): the own work of the original from its
-    /// entry to its return equals the port's. The palette step 21FD:03EB (the output layers' work with its retrace wait) and the
-    /// battle preparation 150F:012E (not counted yet, A084) are stubbed with a far return and subtracted per call.
+    /// entry to its return equals the port's, the battle preparation 150F:012E on the real field included. The palette step
+    /// 21FD:03EB (the output layers' work with its retrace wait) is stubbed with a far return and subtracted per call.
     /// Counter-check (local): 3 instead of 4 for a negative counter in 1D7E turns the test red.
     /// </summary>
-    // [DIFFERENTIAL] 0EDE:0362 – instruction count (with 1D7E; 21FD:03EB and 150F:012E stubbed)
+    // [DIFFERENTIAL] 0EDE:0362 – instruction count (with 1D7E and 150F:012E; 21FD:03EB stubbed)
     [GameDataFact]
     public void Flags_cost_the_instructions_of_the_original()
     {
@@ -214,7 +215,7 @@ public class BattleCostTests(ITestOutputHelper output)
         var p = h.Original;
         p.Machine.Out8(0x21, 0xFF);
         long stubs = 0;
-        foreach (var (seg, off) in new (ushort, ushort)[] { (0x21FD, 0x03EB), (0x150F, 0x012E) })
+        foreach (var (seg, off) in new (ushort, ushort)[] { (0x21FD, 0x03EB) })
         {
             p.Machine.AddCodeHook(p.Segment(seg), off, _ => stubs++);
             p.Machine.Mem.Write8(p.Segment(seg), off, 0xCB);
@@ -415,4 +416,56 @@ public class BattleCostTests(ITestOutputHelper output)
 
     private static readonly ushort[] Orders =
         [0x07A6, 0x0844, 0x0964, 0x09CA, 0x0AB4, 0x0BB6, 0x0C0B, 0x0C7E, 0x0DEC, 0x0FD4, 0x100B, 0x11E9, 0x12CF, 0x140E, 0x1644];
+
+    /// <summary>
+    /// The battle preparation 150F:012E with 02C2, 0331, 0406, 0438, 04D1, 05BB and 065A on random plans, robot and start cells
+    /// and, in every fourth case, other direction tables (waves above 30 cells) as in
+    /// <see cref="Traders.Tests.Ai.RobotBattlePreparationDifferentialTests"/>: the work of the original from its entry to its
+    /// return equals the port's. Counter-check (local): 22 → 21 for queueing a cell in 0331 turns the test red.
+    /// </summary>
+    // [DIFFERENTIAL] 150F:012E – instruction count (with 02C2, 0331, 0406, 0438, 04D1, 05BB and 065A)
+    [GameDataFact]
+    public void Battle_preparation_costs_the_instructions_of_the_original()
+    {
+        var h = new CombatAiHarness();
+        h.P.Machine.Out8(0x21, 0xFF);
+        long low = long.MaxValue, high = 0;
+        for (int n = 0; n < 200; n++)
+        {
+            var r = new Random(0x012E + n);
+            var d = h.Fresh();
+            d.Set(L.ActivePlayer, (byte)r.Next(256));
+            int solid = n % 5 == 0 ? 100 : r.Next(40, 100);
+            for (int i = 0; i < BattleFieldLayout.PlanSize * BattleFieldLayout.PlanSize; i++)
+                d.Set(BattleFieldLayout.Plan + i, (byte)(r.Next(100) < solid ? (r.Next(10) == 0 ? r.Next(2, 256) : 1) : 0));
+            for (int p = 0; p < 4; p++)
+            {
+                d.Set(BattleFieldLayout.RobotX + p, PlanCell(r));
+                d.Set(BattleFieldLayout.RobotY + p, PlanCell(r));
+                d.Set(BattleFieldLayout.StartX + p, PlanCell(r));
+                d.Set(BattleFieldLayout.StartY + p, PlanCell(r));
+            }
+            for (int i = 0; i < 16; i++) d.Set(Traders.Core.Ai.RobotBattlePreparation.Reach + i, (byte)r.Next(256));
+            if (n % 4 == 3)
+            {
+                for (int k = 0; k < 8; k++)
+                {
+                    d.Set(Traders.Core.Ai.RobotBattlePreparation.DirectionX + k, (sbyte)r.Next(-7, 8));
+                    d.Set(Traders.Core.Ai.RobotBattlePreparation.DirectionY + k, (sbyte)r.Next(-7, 8));
+                    d.Set(Traders.Core.Ai.RobotBattlePreparation.DirectionStep + k, (byte)r.Next(8));
+                }
+            }
+            h.Load(d);
+            long original = LogicCostTests.Count(h.P, 0x150F, 0x012E, []);
+            var ported = new Dgroup((byte[])d.Bytes.Clone());
+            var cost = new LogicCost();
+            Traders.Core.Ai.RobotBattlePreparation.Prepare(ported, cost);
+            Assert.True(original == cost.Instructions, $"012E case {n}: original {original}, port {cost.Instructions}");
+            low = Math.Min(low, original);
+            high = Math.Max(high, original);
+        }
+        output.WriteLine($"150F:012E: {low}–{high} instructions");
+    }
+
+    private static byte PlanCell(Random r) => r.Next(8) == 0 ? new byte[] { 0, 25, 26, 255 }[r.Next(4)] : (byte)r.Next(1, 25);
 }

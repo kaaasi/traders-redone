@@ -363,7 +363,7 @@ public static class Battle
         if ((d.U8(L.BattleFlags) & 1) != 0)
         {
             c?.Charge(1);
-            RobotBattlePreparation.Prepare(d);
+            RobotBattlePreparation.Prepare(d, c);
         }
         c?.Charge(2);
         if ((d.U8(L.BattleFlags) & 2) != 0)
