@@ -82,9 +82,12 @@ public sealed partial class StationPhase
     {
         // [APPROX] random(0) (01C3 with pirate presence 1) re-seeds from time() 0000:3405 of the C runtime: 01BA's own 4 + 11
         // + 8 to the return and time() with its DOS calls as measured in the RefEmu (427; it depends on the date)
-        if (Cost is not null) K(n == 0 ? 4 + 11 + 8 + 427 : OriginalRandom.Cost(_random.Seed, n));
+        if (Cost is not null) K(n == 0 ? ClockReseedCost : OriginalRandom.Cost(_random.Seed, n));
         return _random.Next(n);
     }
+
+    /// <summary>Instructions of random(0) (21FD:01BA re-seeding from time(), A089); also used by the week incidents.</summary>
+    public const long ClockReseedCost = 4 + 11 + 8 + 427;
 
     /// <summary>21A7:0054(channel, sound): the effect with its point in the work (the caller charges its call).</summary>
     private void Sound(short channel, short sound)

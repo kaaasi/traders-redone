@@ -75,8 +75,22 @@ internal sealed class IncidentsHarness
         public override string ToString() => $"frame {Frame} {Seg:X4}:{Off:X4}({A:X}, {B:X}, {C:X}, {D:X})";
     }
 
-    public IncidentsHarness()
+    /// <summary>
+    /// Cost mode (#429): interrupts masked, the routines whose counts the core charges run (0609:1ED9, 1256, 1879, 21FD:026C,
+    /// 05DB); the original's instructions are summed per frame (<see cref="Outcome.Work"/>).
+    /// </summary>
+    private readonly bool _cost;
+
+    private readonly List<long> _work = [];
+    private readonly List<long> _stubs = [];
+    private long _mark;
+    private long _stubHits;
+
+    private long Executed => _program.Machine.Cpu.InstructionCount - _program.Machine.InterruptInstructions;
+
+    public IncidentsHarness(bool cost = false)
     {
+        _cost = cost;
         // The game called time() long before (code query 21FD:0687), so the runtime's time zone names (tzset, DS:5894…) are
         // set in every real state; one call here gives the inputs the same bytes.
         _program.Call(0x0000, 0x3405, 0, 0);
@@ -88,11 +102,12 @@ internal sealed class IncidentsHarness
             bool stub = seg is 0x0A96 or 0x21A7 or 0x23CD or 0x186C or 0x21AF
                 || (seg == 0x0A69 && off is not (0x01AD or 0x0243 or 0x0288))
                 || (seg == 0x2295 && off != 0x0001)
-                || (seg == 0x0609 && off is 0x1FCC or 0x1ED9 or 0x1256 or 0x1879)
-                || (seg == Seg21FD && Stubs21FD.Contains(off));
+                || (seg == 0x0609 && (off == 0x1FCC || (!cost && off is 0x1ED9 or 0x1256 or 0x1879)))
+                || (seg == Seg21FD && Stubs21FD.Contains(off) && !(cost && off is 0x026C or 0x05DB));
             if (stub) m.AddCodeHook(_program.Segment(seg), off, mm => Stub(mm, seg, off));
         }
         // the typewriter and the number text run; their calls are logged at the entry (arguments behind the return address)
+        if (cost) m.Out8(0x21, 0xFF);
         m.AddCodeHook(_program.Segment(0x0A69), 0x0288, _ => Log(0x0A69, 0x0288, 2));
         m.AddCodeHook(_program.Segment(0x2295), 0x0001, _ => Log(0x2295, 0x0001, 2));
         foreach (var (off, onZero) in PauseEdges)
@@ -136,6 +151,7 @@ internal sealed class IncidentsHarness
 
     private void Stub(PcMachine m, ushort seg, ushort off)
     {
+        _stubHits++;
         var c = m.Cpu;
         ushort ip = c.Pop(), cs = c.Pop();
         c.IP = ip;
@@ -225,6 +241,7 @@ internal sealed class IncidentsHarness
 
     private void NextFrame()
     {
+        if (_cost) EndFrame();
         _frame++;
         WriteKeys(_keys(_frame));
     }
@@ -233,6 +250,32 @@ internal sealed class IncidentsHarness
     {
         for (int sc = 0; sc < KeyTable.Length; sc++) _program.WriteByte((ushort)(DgroupLayout.KeyState + sc), 0);
         foreach (byte sc in held) _program.WriteByte((ushort)(DgroupLayout.KeyState + sc), 1);
+    }
+
+    /// <summary>Instructions of a far call of <paramref name="seg"/>:<paramref name="off"/> (cost mode), call overhead included.</summary>
+    public long Count(ushort seg, ushort off, params ushort[] args)
+    {
+        _program.Machine.Cpu.Ss = 0x9000;
+        _program.Machine.Cpu.Sp = 0xFFF0;
+        long mark = Executed;
+        _program.Call(seg, off, args);
+        return Executed - mark;
+    }
+
+    /// <summary>The instructions <see cref="OriginalProgram.Call"/> adds to a routine's own (21FD:0245 without the pause key: 6).</summary>
+    public long CallOverhead()
+    {
+        _program.WriteByte((ushort)(DgroupLayout.KeyState + 0x19), 0);
+        return Count(Seg21FD, 0x0245) - 6;
+    }
+
+    private void EndFrame()
+    {
+        long now = Executed;
+        _work.Add(now - _mark);
+        _stubs.Add(_stubHits);
+        _mark = now;
+        _stubHits = 0;
     }
 
     /// <summary>Text memory of segment <see cref="TextSegment"/>: text line i of ENGLISCH.TXT (zero-terminated) at i·100h.</summary>
@@ -283,8 +326,11 @@ internal sealed class IncidentsHarness
         return d;
     }
 
+    /// <param name="Work">Cost mode: the original's instructions per frame (the call of 17CB:0005 included).</param>
+    /// <param name="StubHits">Cost mode: the replaced routines called per frame.</param>
     public sealed record Outcome(byte[] DataSegment, long Frames, IReadOnlyList<(long Frame, short Arg)> Random,
-        IReadOnlyList<Call> Calls, IReadOnlyList<int> Clock, IReadOnlySet<string> Visited, byte[] Texts);
+        IReadOnlyList<Call> Calls, IReadOnlyList<int> Clock, IReadOnlySet<string> Visited, byte[] Texts,
+        IReadOnlyList<long>? Work = null, IReadOnlyList<long>? StubHits = null);
 
     /// <summary>Calls 17CB:0005 in the original with <paramref name="input"/> and the keys per frame.</summary>
     public Outcome RunOriginal(Dgroup input, Func<long, IReadOnlyCollection<byte>> keys)
@@ -303,25 +349,35 @@ internal sealed class IncidentsHarness
         _clock.Clear();
         _visited.Clear();
         WriteKeys(keys(0));
+        _work.Clear();
+        _stubs.Clear();
+        _stubHits = 0;
+        _mark = Executed;
         _program.Call(Seg17CB, 0x0005);
+        if (_cost) EndFrame();
         var texts = new byte[_texts.Length];
         for (int i = 0; i < texts.Length; i++) texts[i] = m.Mem.Read8(TextSegment, (ushort)i);
         return new Outcome(_program.DataSegment(), _frame, _random.ToList(), _calls.ToList(), _clock.ToList(), _visited.ToHashSet(),
-            texts);
+            texts, _cost ? _work.ToList() : null, _cost ? _stubs.ToList() : null);
     }
 
-    public sealed record PortOutcome(Dgroup State, long Frames, IReadOnlyList<Call> Calls, WeekIncidents Incidents, byte[] Texts);
+    /// <param name="Work">With a cost receiver: the instructions the port charges per frame.</param>
+    public sealed record PortOutcome(Dgroup State, long Frames, IReadOnlyList<Call> Calls, WeekIncidents Incidents, byte[] Texts,
+        IReadOnlyList<long>? Work = null);
 
     /// <summary>
     /// Port run: frame 0 runs the coroutine to its first wait, every later frame resumes it once with the keys of that frame
     /// written to the key table first; random() is synchronised with DS:10D2 around every resume.
     /// </summary>
-    public static PortOutcome RunPort(Dgroup input, Func<long, IReadOnlyCollection<byte>> keys, IReadOnlyList<int> clock)
+    public static PortOutcome RunPort(Dgroup input, Func<long, IReadOnlyCollection<byte>> keys, IReadOnlyList<int> clock,
+        bool cost = false)
     {
         var d = new Dgroup((byte[])input.Bytes.Clone());
         var random = new OriginalRandom(new RecordedClock(clock), d.U32(DgroupLayout.RandomSeed));
         var texts = new TextMarks(MarkedTextMemory());
-        var incidents = new WeekIncidents(d, random, KeyboardOnlyDevices.Instance, texts);
+        var work = new List<long> { 0 };
+        var logic = cost ? new Traders.Core.Phases.LogicCost { Charged = n => work[^1] += n } : null;
+        var incidents = new WeekIncidents(d, random, KeyboardOnlyDevices.Instance, texts) { Cost = logic };
         using var run = incidents.Run().GetEnumerator();
         long frame = 0;
         KeyTable.Write(d, keys(0));
@@ -332,10 +388,11 @@ internal sealed class IncidentsHarness
             bool more = run.MoveNext();
             d.Set(DgroupLayout.RandomSeed, random.Seed);
             if (!more) break;
+            work.Add(0);
             if (++frame > 50_000) throw new InvalidOperationException("Port coroutine did not finish.");
             KeyTable.Write(d, keys(frame));
         }
-        return new PortOutcome(d, frame, Expand(incidents.Events, texts), incidents, texts.Memory);
+        return new PortOutcome(d, frame, Expand(incidents.Events, texts), incidents, texts.Memory, cost ? work : null);
     }
 
     /// <summary>The original calls each port event stands for.</summary>

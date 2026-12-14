@@ -105,7 +105,9 @@ public sealed class IncidentScene
                 break;
             case IncidentEventKind.Text: _lines = e.B; break;
             case IncidentEventKind.Character: Character(e.A, e.B, e.C, e.D); break;
-            case IncidentEventKind.Number: break;  // written into the text by the core
+            case IncidentEventKind.Number: // written into the text by the core; the count of 2295:0001 with sprintf is charged here
+                _gfx.Driver.Charge(GraphicsLayers.FormatNumberCost(unchecked((uint)e.A), (short)e.B));
+                break;
             case IncidentEventKind.Sound: break;   // the sound driver's
             case IncidentEventKind.WaitLoop: ApplyWaitLoop(e); break;
             default: throw new ArgumentOutOfRangeException(nameof(e), $"{e.Kind} is no event of the week incidents.");
@@ -149,15 +151,8 @@ public sealed class IncidentScene
         for (int sc = 0; sc < KeyTable.Length; sc++) _gfx.Ds[DgroupLayout.KeyState + sc] = _state.U8(DgroupLayout.KeyState + sc);
     }
 
-    /// <summary>[ORIGINAL] 21FD:0185(n) as steps: n retraces (the incidents only pass positive constants).</summary>
-    private IEnumerable<int> RetraceSteps(int n)
-    {
-        for (int i = 0; i < n; i++)
-        {
-            _gfx.WaitRetrace();
-            yield return 0;
-        }
-    }
+    /// <summary>[ORIGINAL] 21FD:0185(n) as steps: n retraces (the incidents only pass positive constants), with its count.</summary>
+    private IEnumerable<int> RetraceSteps(int n) => _gfx.WaitRetracesSteps((short)n, 0);
 
     /// <summary>
     /// [ORIGINAL] 21FD:037D(rgb12) as steps: eight stages 0…7, each 21FD:03EB (working palette, on VGA 2295:00C5: retrace wait,
@@ -168,9 +163,13 @@ public sealed class IncidentScene
     {
         var dac = _gfx.Dac.Registers;
         bool vga = LayerWord(GraphicsLayers.CardMode) == 1; // DS:090E
+        // [ORIGINAL] 21FD:037D instruction count: 5 + 2 for the loop, per stage 3 + 03EB + 8 + 0185(4) + 3 + 2, then 2 + 04DA
+        // + 2 + 21AF:04CD + 3
+        _gfx.Driver.Charge(5 + 2);
         for (ushort n = 0; n <= 7; n++)
         {
             var before = (byte[])dac.Clone();
+            _gfx.Driver.Charge(3);
             _gfx.Blend(rgb12, n);
             if (vga)
             {
@@ -179,10 +178,15 @@ public sealed class IncidentScene
                 yield return 0;
                 after.CopyTo(dac, 0);
             }
+            _gfx.Driver.Charge(8);
             foreach (int s in RetraceSteps(4)) yield return s;
+            _gfx.Driver.Charge(3 + 2);
         }
+        _gfx.Driver.Charge(2);
         _gfx.SetBlendColor(rgb12);
+        _gfx.Driver.Charge(2);
         _gfx.InvalidateAllRestoreRecords();
+        _gfx.Driver.Charge(3);
     }
 
     /// <summary>

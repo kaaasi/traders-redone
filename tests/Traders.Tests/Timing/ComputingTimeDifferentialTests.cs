@@ -660,6 +660,19 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     public void Extra_phase_counts_the_work_of_the_original() => AssertWork("roboterkauf", 24, 4, 1000, 1);
 
     /// <summary>
+    /// The week incidents 17CB:0005 (call 9) of the scenario roboterkauf (week 2; #429 A063, spur rechenzeit-phasen part 4): the
+    /// ranking 0825:06CB, the takeover 04D7, the money incident 001E with 02BD/039D and 047E, the harvest loss 0736 with
+    /// 22A3:0750, the window 0986 (0609:1ED9, 1256, 21FD:026C, 05DB), the text 09E0 with the typewriter 0A69:0288, the emblems
+    /// 0609:1879, the sounds and the wait loop 21FD:0004(0); the scene charges the fades, delays, flips and the number text
+    /// 2295:0001: every wait that loads nothing has exactly the original's work and frames (the first wait holds the tail of call
+    /// 8 and is not compared).
+    /// Counter-check (local): before part 4 the window's wait was short and every typed character, sound and emblem too.
+    /// </summary>
+    // [DIFFERENTIAL] 17CB:0005 – instruction count per frame in the whole game (week 2)
+    [GameDataFact]
+    public void Incidents_count_the_work_of_the_original() => AssertWork("roboterkauf", 9, 4, 900, 1);
+
+    /// <summary>
     /// The trade 0B9F:0002 (call 23) of the scenario roboterkauf in weeks 0 to 3 (#429 A063, rechenzeit-folge part 5): the core
     /// (0B9F, 0C29 with its drawing routines), the trading computer's per-frame entries and 141D:021A, the scene's output (the
     /// stock heaps 0C29:1163/127E, the bars 146B, the transition with 21FD:0590, markers, numbers, lists, flips, fades) count the
@@ -811,8 +824,11 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// A073). At most <see cref="HiddenRetraceWaits"/> such waits per week, and the week's frames within
     /// ±<see cref="PhaseSpanTolerance"/>.
     /// </summary>
+    // Directed (review P3-2 of PR #440): a retrace hidden in the port makes the port's wait one frame longer, one hidden in the
+    // original (interrupts in its poll loop longer than a retrace) the original's.
     private static bool HiddenByPhase(Wait a, Wait b) =>
-        a.OwnWork == b.Work && Math.Abs(a.Frames - b.Frames) == 1 && (b.Hidden > 0 || a.PollInterrupts > RetraceLength);
+        a.OwnWork == b.Work
+        && ((b.Hidden > 0 && b.Frames == a.Frames + 1) || (a.PollInterrupts > RetraceLength && a.Frames == b.Frames + 1));
 
     /// <summary>Instructions of a vertical retrace in the RefEmu (45 of 449 lines of 17 045 PIT clocks).</summary>
     private const long RetraceLength = 17045 * 45 / 449 * 3_000_000L / 1_193_182;

@@ -330,8 +330,19 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Warten zu kurz (bis 58 000 Befehle). Prüfung: `ExtraCostTests` (Aufbau, Hinweis, Spieler, Aufsammeln, Richtung, Gutschrift
   für die Zufallszustände der Differenztests), `Extra_phase_counts_the_work_of_the_original`. Gegenproben (lokal): `03CD` je
   Spieler 1 Befehl mehr → `ExtraCostTests` rot (300 Fälle); `04A9` je Durchlauf 1 Befehl mehr → Zeitachse rot (Woche 3).
+- **Wochenereignisse ganz gezählt** (Spur `rechenzeit-phasen` Teil 4, PR #441): `WeekIncidents.Cost` zählt Zweig für Zweig
+  mit `[ORIGINAL]` das Segment `17CB` (`0005`, `001E` mit den Nachbarschleifen `0042`/`0118`, `02BD`, `039D`, `047E`
+  (`AmountClassCost`), `04D7`, `0736`, `0986`, `09E0` mit den 2 Befehlen bei `186C:0000`), dazu `0825:06CB`, `22A3:0750`
+  (`ProductionSharesCost`), `0609:10D2`, `1ED9`, `1256`, `1879`, `random` (mit `random(0)` wie A089), LXMUL, LDIV, `21FD:026C`,
+  `05DB`, die eigenen Befehle von `21FD:060D` (5/3) und `0245`, die Schreibmaschine `0A69:0288` (`TypewriterCost`), die Töne
+  und die Warteschleife `21FD:0004(0)`. Die Szene (`IncidentScene`) zählt jetzt `21FD:0185` (`WaitRetracesSteps`), `037D`
+  und `2295:0001` (`GraphicsLayers.FormatNumberCost`). Prüfung: `IncidentsCostTests` (alle Szenarien der Differenztests: jedes
+  Bild mit der Befehlszahl des Originals; `047E` an den Klassengrenzen), `Incidents_count_the_work_of_the_original`.
+  Ergebnis (Szenario `roboterkauf`, Woche 2, 916 Warten): jedes Warten ab dem zweiten mit Arbeit und Bildzahl des Originals;
+  vorher 518 Warten zu kurz (bis 5 700 Befehle). Gegenprobe (lokal): nach jedem Ton und am Ende von `0736` ohne Ausfall
+  je 1 Befehl mehr → `IncidentsCostTests` rot (26 von 30 Szenarien), Zeitachse rot (Warten 72: 112/113).
 - **Noch nicht gezählt** (A063, Klasse V, Stand PR #439 Fortsetzung 3, Messung `roboterkauf` Wochen 0–3, Arbeit je Warten ohne
-  Interrupts; Aufrufe 11, 24 und 29 seit PR #441 gezählt, oben): Wochenereignisse (Aufruf 9, Woche 2: 518 Warten, bis 5 700); in der Wochenbilanz (Aufruf 3) liegen
+  Interrupts; Aufrufe 9, 11, 24 und 29 seit PR #441 gezählt, oben): in der Wochenbilanz (Aufruf 3) liegen
   7 Warten je Woche um höchstens 10 Befehle verschoben (Summe gleich, `Report_wait_…`). Ebenso offen: die [APPROX]-Mittel des
   Kampffelds (`BattleFieldStep.BuildCost`) und der Ladenaufbaus (`RobotShop.SetUpCost`), die Kampfvorbereitung und die
   Stärketafeln `0535:078A`/`08ED` (655 Befehle im zweiten Warten nach dem Feld). Dort ist der Port schneller, nie langsamer; die
