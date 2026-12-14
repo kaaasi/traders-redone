@@ -217,6 +217,13 @@ public sealed class StationsPage
         return length;
     }
 
+    /// <summary>The characters of a text in the text buffer DS:4884 (far pointer), without its terminating zero.</summary>
+    public byte[] Text(ushort offset, ushort segment)
+    {
+        int at = (segment << 4) + offset - ((_texts.BufferSegment << 4) + _texts.BufferOffset);
+        return _texts.Contents.Span.Slice(at, TextLength(offset, segment)).ToArray();
+    }
+
     /// <summary>Saved background of an object on one page: where it was drawn and the 16 × height pixels under it.</summary>
     private sealed record ObjectSlot(int X, int Y, byte[] Pixels);
 

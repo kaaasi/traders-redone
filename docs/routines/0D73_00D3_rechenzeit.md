@@ -295,9 +295,22 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   (`RobotReadiness.AnyoneFights(d, cost)`). Die Warten der Abblende vor dem Kampffeld haben nun die Arbeit des Originals
   (`Robot_purchase_counts_…` prüft sie mit). Der Aufruf von `0535:000A` liegt in der Zählung der Aufstellung (gezählt hier ergibt
   sich im ersten Warten der Aufstellung 1 Befehl zu viel).
+- **Stationen ganz gezählt** (Spur `rechenzeit-phasen` Teil 1, PR #441): `StationPhase.Cost` zählt Zweig für Zweig mit
+  `[ORIGINAL]` das ganze Segment `1B03` (`0009`, `0079`, `148B`, `1178`, `00D4`, `0101`, `0153`, `01C3`, `0201`, `02C0`, `0413`,
+  `04D4`, `0548`, `05E7`, `0632`, `1617` (mit den 6 Befehlen hinter dem Segmentende), `15D7`, `141D`, `13EE`, `0705`, `0740`,
+  `0763`, `07C4`, `0849`, `08ED`, `0CCF`, `0B7A`, `0BE7`, `0A62` mit der Sprungtabelle, `0C89`, `0CAC`, `0D75`, `1454`, `0DC0`,
+  `0E11`, `0EA9`, `10EA`, `12D7`, `131B`, `1345`, `1257`, `128D`, `139D`, `13C9`), dazu `random` (`OriginalRandom.Cost`),
+  `0E31:023D` (`NewGame.CreateStations(d, random, cost)`), `0E9E:000E`, `0609:10D2`, LDIV, `21AF:0412` (32), `045E` (9),
+  `022B`/`00CA` (`ObjectRoutineCost`), `21FD:026C`, das Pixellesen `23CD:06DE` (`PixelReadCost`), die eigenen Befehle von
+  `21FD:060D` (5/3) und `21FD:0245` (6), die Schreibmaschine `0A69:0288`/`0243`/`01AD` (`TypewriterCost`, mit Endwartezeit) und
+  die Toneffekte (`ChargeSound`). Die Szene (`StationScene`) zählt jetzt `21FD:037D`, `0185` (`WaitRetracesSteps`), `03EB`
+  (`BlendSteps`) und `0665` (4/9) wie die Feldszene. Schleifen, deren Durchlauf wartet (Meldungen in `0763`, `0DC0`, `0EA9`),
+  zählen Schleifentest vor und Inkrement nach dem Durchlauf an ihrer Stelle (vorher im Ergebnis 3 Befehle ein Warten zu früh).
+  `[APPROX]` A089 (K): `random(0)` (`01C3` bei Piratenstärke 1) mit `time()` der C-Bibliothek als im RefEmu gemessener Betrag
+  (427; hängt am Datum). Ergebnis (Szenario `roboterkauf`, Wochen 0–3, 4 495 Warten): jedes Warten ohne Ladepause mit Arbeit und
+  Bildzahl des Originals; vorher das Sternfeld 2 statt 7 Bilder (241 622 Befehle zu wenig) und 700–1 100 Warten je Woche zu kurz.
 - **Noch nicht gezählt** (A063, Klasse V, Stand PR #439 Fortsetzung 3, Messung `roboterkauf` Wochen 0–3, Arbeit je Warten ohne
-  Interrupts): die Spiellogik von Stationen/Rakete/Piraten (Aufruf 11: 700–1 100 Warten je Woche, bis 242 000 Befehle in einem
-  Warten, dort 5 Bilder), Einkauf `08CF:0004` (Aufruf 29: 806 Warten, bis 23 000), Zusatzphase `1DEF:000C` (Aufruf 24, Woche 3:
+  Interrupts; Aufruf 11 seit PR #441 gezählt, oben): Einkauf `08CF:0004` (Aufruf 29: 806 Warten, bis 23 000), Zusatzphase `1DEF:000C` (Aufruf 24, Woche 3:
   435 Warten, bis 58 000) und Wochenereignisse (Aufruf 9, Woche 2: 518 Warten, bis 5 700); in der Wochenbilanz (Aufruf 3) liegen
   7 Warten je Woche um höchstens 10 Befehle verschoben (Summe gleich, `Report_wait_…`). Ebenso offen: die [APPROX]-Mittel des
   Kampffelds (`BattleFieldStep.BuildCost`) und der Ladenaufbaus (`RobotShop.SetUpCost`), die Kampfvorbereitung und die
@@ -427,6 +440,14 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   mit Arbeit und Bildzahl des Originals, seit PR #439 ohne Toleranz (vorher durfte das Warten nach dem letzten Panel um die
   Spanne von `18A0` abweichen, A084). Gegenprobe: der Stand vor der Zählung (Probe zu `f770b86`) hatte in diesen Warten 21 369–21 840, je 1 133 und
   6 212–6 273 Befehle und vier Bilder je Kampf weniger.
+- `tests/Traders.Tests/Timing/StationsCostTests.cs` (Spur `rechenzeit-phasen` Teil 1): jede Routine von `1B03` außer den
+  Pixelroutinen (`1178`, `08ED`, `0BE7`) für die Zufallszustände von `StationsDifferentialTests` (`StationsHarness(cost: true)`:
+  Interrupts maskiert, Aufrufaufwand gemessen; Ausgaben als `retf`, deren eine Anweisung abgezogen, die vom Port selbst gezählten
+  Stummel – Schreibmaschine, `060D`/`0245` eigene, Ton, Objektroutinen, `026C` – auf der Port-Seite abgezogen
+  (`StationPhase.StubInstructions`)): gleiche Befehlszahl vom Einsprung bis zum Rücksprung, `0E31:023D`, `0E9E:000E`, `0609:10D2`,
+  LDIV, `random` und `21AF:0412/045E` laufen im Original. Beim Schreiben vom Test gefunden: `random(0)` ohne `time()` (427).
+  `ComputingTimeDifferentialTests.Stations_count_the_work_of_the_original`: Aufruf 11, Szenario `roboterkauf`, Wochen 0–3, jedes
+  Warten ohne Ladepause mit Arbeit und Bildzahl des Originals.
 - Messproben: `RETRACE_PROBE_OUT=<datei> [RETRACE_PROBE_SCENARIO=<szenario>] [CALL_PROBE_LABEL=w0c26|23CD|ALL]
   TR_REQUIRE_GAMEDATA=1 dotnet test tests/Traders.Tests -c Release --filter RetraceCost`; Zeitachse je Warten RefEmu gegen Port:
   `RETRACE_PROBE_OUT=1 PROBE_WORK_OUT=<csv> [RETRACE_PROBE_SCENARIO=roboterkauf RETRACE_PROBE_CALL=18 RETRACE_PROBE_WEEKS=4]

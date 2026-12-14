@@ -28,10 +28,11 @@ public sealed record StationsInputs(IndexedImage Atlas, byte[] Masks, TextFont F
 /// <param name="devices">Control devices for the human players' choice (0E9E:000E).</param>
 /// <param name="output">Receiver of the output calls (scene, sound).</param>
 /// <param name="files">Lengths of the picture files (as for the planting phase).</param>
+/// <param name="cost">Receiver of the phase's computing time (<see cref="StationPhase.Cost"/>, #429); null charges nothing.</param>
 // The data segment's page indices DS:082E/0830 and numbers DS:40DE must be the output's at the start (the host keeps them;
 // lane ernte).
 public sealed class StationsStep(StationsInputs inputs, IControlDevices devices, Action<StationEvent> output,
-    Func<int, ImageFileLengths> files) : IWeekStepHandler
+    Func<int, ImageFileLengths> files, LogicCost? cost = null) : IWeekStepHandler
 {
     private IEnumerator<FieldWait>? _run;
 
@@ -51,6 +52,7 @@ public sealed class StationsStep(StationsInputs inputs, IControlDevices devices,
         var page = new RulePage(RulePage.DrawPageOf(d));
         Phase = new StationPhase(d, context.Random, devices)
         {
+            Cost = cost,
             Pixels = new StationsPage(page, inputs.Atlas, inputs.Masks, inputs.Font, inputs.Texts, d),
             Output = e =>
             {

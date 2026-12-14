@@ -1,5 +1,7 @@
 using Traders.Core.Field;
 using Traders.Core.Input;
+using Traders.Core.Phases;
+using Traders.Core.Sound;
 using Traders.Core.State;
 using L = Traders.Core.State.DgroupLayout;
 using S = Traders.Core.Stations.StationsLayout;
@@ -48,6 +50,53 @@ public sealed partial class StationPhase
     /// <see cref="Pixels"/>.
     /// </summary>
     public Func<ushort, ushort, int>? TextLength { get; init; }
+
+    /// <summary>
+    /// Receiver of the computing time of the phase (#429 A063, spur rechenzeit-phasen part 1): every routine of 1B03 charges
+    /// the instructions the original executes for the same data segment – its own, those of the far calls into the game's
+    /// logic (random 21FD:01BA, 0E31:023D, 0E9E:000E, 0609:10D2, LDIV, 21AF:0412/045E/022B/00CA, the palette copy 21FD:026C,
+    /// the pixel reads 23CD:06DE), the own instructions of 21FD:060D and 21FD:0245, the typewriter 0A69:0288/0243/01AD and the
+    /// sound calls 21A7:0054; the output layers count the drawing routines, fades, retrace waits and flips themselves. Null
+    /// charges nothing.
+    /// </summary>
+    public LogicCost? Cost { get; init; }
+
+    /// <summary>
+    /// Instructions charged so far for routines the stations harness replaces by a far return (the typewriter, the own
+    /// instructions of 21FD:060D and 21FD:0245, the bodies of 21A7:0054 and the pixel reads), for the cost tests.
+    /// </summary>
+    public long StubInstructions { get; private set; }
+
+    private void K(long instructions) => Cost?.Charge(instructions);
+
+    /// <summary>Charges instructions of a routine the stations harness replaces (see <see cref="StubInstructions"/>).</summary>
+    private void Stub(long instructions)
+    {
+        if (Cost is null) return;
+        StubInstructions += instructions;
+        Cost.Charge(instructions);
+    }
+
+    /// <summary>random(n) 21FD:01BA with its instruction count (from its entry to its return).</summary>
+    private short Rand(short n)
+    {
+        // [APPROX] random(0) (01C3 with pirate presence 1) re-seeds from time() 0000:3405 of the C runtime: 01BA's own 4 + 11
+        // + 8 to the return and time() with its DOS calls as measured in the RefEmu (427; it depends on the date)
+        if (Cost is not null) K(n == 0 ? 4 + 11 + 8 + 427 : OriginalRandom.Cost(_random.Seed, n));
+        return _random.Next(n);
+    }
+
+    /// <summary>21A7:0054(channel, sound): the effect with its point in the work (the caller charges its call).</summary>
+    private void Sound(short channel, short sound)
+    {
+        if (Cost is not null)
+        {
+            long n = SoundCost.Effect(_d);
+            StubInstructions += n;
+            Cost.ChargeSound(n);
+        }
+        Emit(StationCall.Sound, channel, sound);
+    }
 
     /// <summary>Page flips 21FD:051F called by 1B03 itself so far (the controls of the next pass are read after each).</summary>
     public int Flips { get; private set; }
@@ -123,10 +172,14 @@ public sealed partial class StationPhase
 
     /// <summary>21FD:060D – list, flip (its retraces), list.</summary>
     // [ORIGINAL] 21FD:060D – 0A96:06A8, 21FD:051F, 0A96:06A8
+    // [ORIGINAL] 21FD:060D instruction count: 5 up to its flip (with its first call of 0A96:06A8 and the call of 051F), 3 after
+    // it (charged here, not by the output)
     private IEnumerable<FieldWait> ListOnBothPages()
     {
+        Stub(5);
         Emit(StationCall.ListOnBothPages);
         foreach (var w in Planting.Flip(_d)) yield return w;
+        Stub(3);
     }
 
     /// <summary>21FD:0665 – flip (its retraces), restore, list, objects.</summary>
@@ -141,6 +194,7 @@ public sealed partial class StationPhase
     // [ORIGINAL] 21FD:0245
     private IEnumerable<FieldWait> Pause()
     {
+        Stub(Planting.PauseCheckCost);
         Emit(StationCall.Pause);
         foreach (var w in Planting.Pause(_d)) yield return w;
     }
@@ -179,6 +233,11 @@ public sealed partial class StationPhase
         short finalWait)
     {
         Emit(StationCall.TypedText, x, y, w, offset, segment, colour, wait, finalWait);
+        if (offset == 0 && segment == 0)
+        {
+            Stub(7);
+            yield break;
+        }
         foreach (var f in Typewriter(offset, segment, wait, finalWait)) yield return f;
     }
 
@@ -186,33 +245,69 @@ public sealed partial class StationPhase
     /// 0A69:0288(x, y, w, far lines, count, colour, wait) – the lines i = 0 … count − 1 (signed) of the far pointer table, each
     /// typed with 0A69:0243 and final wait −1.
     /// </summary>
-    // [ORIGINAL] 0A69:0288
+    // [ORIGINAL] 0A69:0288 – instruction counts in TypewriterCost
     private IEnumerable<FieldWait> TypedLines(short x, short y, short w, short lines, short segment, short count, short colour,
         short wait)
     {
         Emit(StationCall.TypedLines, x, y, w, lines, segment, count, colour, wait);
+        Stub(TypewriterCost.Entry);
         for (short i = 0; i < count; i++)
         {
+            Stub(TypewriterCost.Line);
             int entry = Int16Math.U(lines + 4 * i); // the table lies in DS at every call in 1B03
-            foreach (var f in Typewriter(_d.S16(entry), _d.S16(Int16Math.U(entry + 2)), wait, -1)) yield return f;
+            short offset = _d.S16(entry), textSegment = _d.S16(Int16Math.U(entry + 2));
+            if (offset == 0 && textSegment == 0)
+            {
+                Stub(TypewriterCost.NullLine);
+                continue;
+            }
+            foreach (var f in Typewriter(offset, textSegment, wait, -1)) yield return f;
+            Stub(4); // 0288's add, inc and its next loop test
         }
+        Stub(TypewriterCost.Exit);
     }
 
-    // [ORIGINAL] 0A69:01AD – strlen(text) passes of 060D, 21A7:0054, 21FD:0245, 21FD:0185(wait); 0185(final wait) if > 0
+    /// <summary>The characters of a typed text (far pointer), by default from the text buffer of <see cref="Pixels"/>.</summary>
+    public Func<ushort, ushort, byte[]>? TextBytes { get; init; }
+
+    // [ORIGINAL] 0A69:0243 from its null test on (not null) and 0A69:01AD – strlen(text) passes of 060D, 21A7:0054 (not for a
+    // blank), 21FD:0245, 21FD:0185(wait); 0185(final wait) if > 0. Instruction counts in TypewriterCost (0243 without 0288's
+    // add, inc and test)
     private IEnumerable<FieldWait> Typewriter(short offset, short segment, short wait, short finalWait)
     {
-        int length = offset == 0 && segment == 0 ? 0
-            : TextLength?.Invoke((ushort)offset, (ushort)segment)
+        ushort seg = unchecked((ushort)segment);
+        byte[] text = TextLength is { } length ? new byte[length((ushort)offset, seg)]
+            : TextBytes?.Invoke((ushort)offset, seg)
               ?? (Pixels ?? throw new InvalidOperationException("Typed texts need the text buffer: set StationPhase.Pixels."))
-                  .TextLength((ushort)offset, (ushort)segment);
-        for (int i = 0; i < length; i++)
+                  .Text((ushort)offset, seg);
+        Stub(TypewriterCost.LineStart(seg));
+        for (int i = 0; i < text.Length; i++)
         {
+            Stub(TypewriterCost.BeforeFlip(seg));
             foreach (var f in Planting.Flip(_d)) yield return f;
+            Stub(TypewriterCost.AfterFlip);
+            if (text[i] != (byte)' ' && Cost is not null)
+            {
+                Stub(TypewriterCost.ClickBefore);
+                long n = SoundCost.Effect(_d);
+                StubInstructions += n;
+                Cost.ChargeSound(n);
+                Stub(TypewriterCost.ClickAfter);
+            }
+            Stub(TypewriterCost.PauseCall + Planting.PauseCheckCost + TypewriterCost.DelayCall);
             foreach (var f in Planting.Pause(_d)) yield return f;
             foreach (var f in Planting.Retraces(wait, (short)(wait >> 15))) yield return f;
+            Stub(TypewriterCost.AfterDelay);
         }
+        // 01AD's last test (TypewriterCost.LineEnd without its returns and 0288's part): strlen, cmp, ja; cmp, jng
+        Stub(7 + TypewriterCost.Strlen(seg) + 2);
         if (finalWait > 0)
+        {
+            Stub(5);
             foreach (var f in Planting.Retraces(finalWait, (short)(finalWait >> 15))) yield return f;
+            Stub(2);
+        }
+        Stub(3 + 3); // 01AD: pop si, pop bp, retf; 0243: add sp, pop bp, retf
     }
 
     private void ClearList() => Emit(StationCall.ClearList);
@@ -221,8 +316,10 @@ public sealed partial class StationPhase
 
     /// <summary>21AF:0412(object, frame) – core part: frame (+18h) and active (+0); restore records are the output's.</summary>
     // [ORIGINAL] 21AF:0412 – core part only (object records +0, +18h)
+    // [ORIGINAL] 21AF:0412 instruction count: 32
     private void ShowObject(int obj, short frame)
     {
+        K(32);
         Emit(StationCall.ShowObject, (short)obj, frame);
         _d.Set(At(S.ObjectFrame + Obj(obj)), frame);
         _d.Set(At(S.Objects + Obj(obj)), (byte)1);
@@ -230,8 +327,10 @@ public sealed partial class StationPhase
 
     /// <summary>21AF:045E(object) – inactive (+0 = 0).</summary>
     // [ORIGINAL] 21AF:045E
+    // [ORIGINAL] 21AF:045E instruction count: 9
     private void HideObject(int obj)
     {
+        K(9);
         Emit(StationCall.HideObject, (short)obj);
         _d.Set(At(S.Objects + Obj(obj)), (byte)0);
     }
@@ -242,23 +341,54 @@ public sealed partial class StationPhase
     /// 1B03:0079 – four times a random station 0…10: a station without value gets 10 (chance 1/2) or random(3), a station with
     /// a value loses it (−1). Station 11 is never drawn.
     /// </summary>
-    // [ORIGINAL] 1B03:0079
+    // [ORIGINAL] 1B03:0079 instruction count: 6 and the first loop test 2; per pass 9 with random(11), for a station without
+    // value 6 with random(2), then 2 (10) or 4 with random(3), and 4 for the store, else 3; inc and the loop test 3; 4 to the
+    // return
     public void DrawStationValues()
     {
+        K(6 + 2);
         for (int i = 0; i <= 3; i++)
         {
-            short si = _random.Next(11);
+            K(9);
+            short si = Rand(11);
             int at = At(L.StationValue + 2 * si);
-            if (_d.S16(at) == -1) _d.Set(at, _random.Next(2) != 0 ? (short)10 : _random.Next(3));
-            else _d.Set(at, (short)-1);
+            if (_d.S16(at) == -1)
+            {
+                K(6);
+                short value;
+                if (Rand(2) != 0)
+                {
+                    K(2);
+                    value = 10;
+                }
+                else
+                {
+                    K(4);
+                    value = Rand(3);
+                }
+                K(4);
+                _d.Set(at, value);
+            }
+            else
+            {
+                K(3);
+                _d.Set(at, (short)-1);
+            }
+            K(1 + 2);
         }
+        K(4);
     }
 
     /// <summary>True when any player has a rocket field (1B03:0009 checks DS:2EEA, 2EEE, 2EF2, 2EF6).</summary>
+    // [ORIGINAL] 1B03:0009 instruction count from 0011: cmp, jnz per player up to the first with rocket fields; none: 8, jmp, pop bp, retf
     public bool AnyRockets()
     {
         for (int p = 0; p < L.PlayerCount; p++)
+        {
+            K(2);
             if (RocketFields(p) != 0) return true;
+        }
+        K(1 + 2);
         return false;
     }
 
@@ -266,41 +396,72 @@ public sealed partial class StationPhase
     /// 1B03:148B – object setup: the explosion object 4 (layer 13, save buffers, five frames) and one rocket object per player
     /// (layer 15, save buffers, two frames, shown with frame 0); DS:37AA ends at 4.
     /// </summary>
-    // [ORIGINAL] 1B03:148B
+    // [ORIGINAL] 1B03:148B instruction count: 18 with the call of 21AF:022B; per explosion frame 20 with 21AF:00CA and the loop
+    // test 2 (3 + 2 passes, 2 + 2 + 2 for the starts and last tests); per player 76 with 022B, 00CA twice and 21AF:0412, the
+    // test 2 and the jump 1 (not after the last), 2 for the last test; 3 to the return
     public void SetUpObjects()
     {
+        K(18);
         _d.Set(S.ObjectLayer + Obj(S.ExplosionObject), (short)0x0D);
+        if (Cost is not null) Stub(ObjectRoutineCost.Buffers(_d, 0, 0x78, 0, 0x85));
         Emit(StationCall.ObjectBuffers, 4, 0, 0x78, 0, 0x85);
+        K(2);
         for (short si = 0; si < 3; si++)
+        {
+            K(20 + 2);
+            if (Cost is not null) Stub(ObjectRoutineCost.Image(_d, Int16Math.S((si << 4) + 0x100), 0xD3));
             Emit(StationCall.ObjectImage, 4, si, Int16Math.S((si << 4) + 0x100), 0xD3, Int16Math.S((si << 4) + 0x50), 0x28);
+        }
+        K(2 + 2);
         for (short si = 0; si < 2; si++)
+        {
+            K(24 + 2);
+            if (Cost is not null) Stub(ObjectRoutineCost.Image(_d, Int16Math.S(0x110 - (si << 4)), 0xD3));
             Emit(StationCall.ObjectImage, 4, Int16Math.S(si + 3), Int16Math.S(0x110 - (si << 4)), 0xD3, Int16Math.S(0x60 - (si << 4)), 0x28);
+        }
+        K(2);
         for (SetP(0); P < 4; SetP(P + 1))
         {
             int p = P;
+            K(2 + 1 + 76);
             _d.Set(At(S.ObjectLayer + Obj(p)), (short)0x0F);
+            if (Cost is not null) Stub(ObjectRoutineCost.Buffers(_d, 0, Int16Math.S(p * 15), 0, Int16Math.S(p * 15 + 0x3C)));
             Emit(StationCall.ObjectBuffers, (short)p, 0, Int16Math.S(p * 15), 0, Int16Math.S(p * 15 + 0x3C));
+            if (Cost is not null) Stub(ObjectRoutineCost.Image(_d, Int16Math.S((p << 4) + 0x100), 0xE2));
             Emit(StationCall.ObjectImage, (short)p, 0, Int16Math.S((p << 4) + 0x100), 0xE2, Int16Math.S(p << 4), 0x28);
+            if (Cost is not null) Stub(ObjectRoutineCost.Image(_d, Int16Math.S((p << 4) + 0x100), 0xF1));
             Emit(StationCall.ObjectImage, (short)p, 1, Int16Math.S((p << 4) + 0x100), 0xF1, 0x40, 0x28);
             ShowObject(p, 0);
         }
+        K(2 + 3); // the last test, the return
     }
 
     /// <summary>
     /// 1B03:0009 after the rocket check (<see cref="AnyRockets"/>) up to the star field: picture, objects and the fade-out.
     /// </summary>
     // part of 1B03:0009 (marker at Run)
+    // [ORIGINAL] 1B03:0009 instruction count from 002F: push, call 186C:0002, pop (the load pause), call 148B; mov, push, call 21FD:037D,
+    // pop
     public IEnumerable<FieldWait> Begin()
     {
+        K(2);
         Emit(StationCall.LoadPicture, Word(S.Picture));
+        K(1 + 1);
         SetUpObjects();
+        K(3);
         foreach (var w in FadeOut(2)) yield return w;
+        K(1);
     }
 
     /// <summary>1B03:0009 after the star field 1B03:1178: palette and fade-in, then the selection 1B03:00D4 follows.</summary>
+    // [ORIGINAL] 1B03:0009 instruction count from 004D: push ds, mov, push, call 21FD:026C (its count Planting.PaletteCopyCost), pop, pop,
+    // call 21FD:0329
     public IEnumerable<FieldWait> ShowScreen()
     {
+        K(4);
+        Stub(Planting.PaletteCopyCost);
         Emit(StationCall.BasePalette, S.Palette, Ds);
+        K(2 + 1);
         foreach (var w in FadeIn()) yield return w;
     }
 }

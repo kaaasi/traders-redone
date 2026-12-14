@@ -603,6 +603,27 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// The stations phase 1B03:0009 (call 11) of the scenario roboterkauf in weeks 0 to 3 (#429 A063, spur rechenzeit-phasen
+    /// part 1): the station values 0079, the objects 148B, the fade-out, the star field 1178 (400 random draws and 200 pixel
+    /// reads in one wait), the palette and fade-in, the choice 00D4 (new stations with 0E31:023D, marks, pirates, cursors, the
+    /// loop 02C0 with the computers' choice 05E7/0632, 0E9E:000E, 0413, 04D4, 0548, 12D7), the flight 0705 (messages 10EA typed
+    /// by 0A69:0243, rocket lines, the schedule 0849, the flight loop 08ED with 0CCF, 0B7A, 0BE7, the pirates 0A62, the flash
+    /// 0C89), the flash-out 0CAC, the lost fields 0E11 with 0609:10D2 and the bonuses 0EA9 count the original's work: every wait
+    /// that loads nothing has exactly the original's work (interrupts not counted) and the same number of frames (at most
+    /// <see cref="HiddenRetraceWaits"/> per week one frame off behind a hidden retrace).
+    /// Counter-check (local): before part 1 none of 1B03 was counted – the star field took 2 frames instead of 7 (241 622
+    /// instructions short), 700–1 100 waits per week were short; with the loop increment of the bonuses charged before a pass's
+    /// message (one wait early) the first typed character of the gem bonus in week 3 had 3 instructions too many.
+    /// </summary>
+    // [DIFFERENTIAL] 1B03:0009 – instruction count per frame in the whole game (weeks 0 to 3)
+    // [DIFFERENTIAL] 1B03:1178 – instruction count per frame in the whole game (the star field)
+    // [DIFFERENTIAL] 1B03:08ED – instruction count per frame in the whole game (the flight loop with 0BE7)
+    // [DIFFERENTIAL] 1B03:02C0 – instruction count per frame in the whole game (the choice)
+    // [DIFFERENTIAL] 1B03:0EA9 – instruction count per frame in the whole game (with 10EA and 0A69:0243)
+    [GameDataFact]
+    public void Stations_count_the_work_of_the_original() => AssertWork("roboterkauf", 11, 4, 700);
+
+    /// <summary>
     /// The trade 0B9F:0002 (call 23) of the scenario roboterkauf in weeks 0 to 3 (#429 A063, rechenzeit-folge part 5): the core
     /// (0B9F, 0C29 with its drawing routines), the trading computer's per-frame entries and 141D:021A, the scene's output (the
     /// stock heaps 0C29:1163/127E, the bars 146B, the transition with 21FD:0590, markers, numbers, lists, flips, fades) count the

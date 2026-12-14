@@ -84,25 +84,66 @@ public static class NewGame
 
     /// <summary>Twelve stations: visited flag, value and kind (6 x kind 0, 4 x kind 1, 2 x kind 2); no station chosen.</summary>
     // [ORIGINAL] 0E31:023D
-    public static void CreateStations(Dgroup d, OriginalRandom random)
+    public static void CreateStations(Dgroup d, OriginalRandom random) => CreateStations(d, random, null);
+
+    /// <summary>The same, charging its computing time to <paramref name="c"/> (#429, the stations phase 1B03:0101).</summary>
+    // [ORIGINAL] 0E31:023D instruction count: 12 and the first test 6 (cmp, jnl, jg, cmp, ja, jmp; 5 after the last station); per
+    // station 8 with random(2), then 2 (−1) or 6 with random(2) and 2 (10) or 4 with random(3); 6, 2 + 2 to the first draw;
+    // per draw 15 with random(2), an exhausted kind 1 + 2 + 2, else 13 + 2; 6; 2 and per player 6 + 2, the last test 2, 3
+    public static void CreateStations(Dgroup d, OriginalRandom random, Phases.LogicCost? c)
     {
+        short R(short n)
+        {
+            c?.Charge(OriginalRandom.Cost(random.Seed, n));
+            return random.Next(n);
+        }
+        c?.Charge(12 + 6);
         Span<int> left = [6, 4, 2];
         for (int i = 0; i <= 11; i++)
         {
+            c?.Charge(8);
             d.Set(L.StationVisited + i, (byte)0);
-            short value = random.Next(2) != 0 ? (short)-1 : random.Next(2) != 0 ? (short)10 : random.Next(3);
+            short value;
+            if (R(2) != 0)
+            {
+                c?.Charge(2);
+                value = -1;
+            }
+            else
+            {
+                c?.Charge(6);
+                if (R(2) != 0)
+                {
+                    c?.Charge(2);
+                    value = 10;
+                }
+                else
+                {
+                    c?.Charge(4);
+                    value = R(3);
+                }
+            }
             d.Set(L.StationValue + 2 * i, value);
+            c?.Charge(6 + 2 + 2);
 
             int kind = -1;
             while (kind == -1)
             {
-                int r = unchecked((byte)random.Next(2)); // 0..2, stored as byte
-                if (left[r] == 0) continue;
+                c?.Charge(15);
+                int r = unchecked((byte)R(2)); // 0..2, stored as byte
+                if (left[r] == 0)
+                {
+                    c?.Charge(1 + 2 + 2);
+                    continue;
+                }
+                c?.Charge(13 + 2);
                 left[r]--;
                 kind = r;
             }
             d.Set(L.StationKind + 2 * i, (short)kind);
+            c?.Charge(6 + (i < 11 ? 6 : 5));
         }
+        c?.Charge(2 + 4 * (6 + 2) + 2 + 3);
 
         for (d.Set(L.ActivePlayer, (sbyte)0); d.S8(L.ActivePlayer) < 4; d.Set(L.ActivePlayer, (sbyte)(d.S8(L.ActivePlayer) + 1)))
             d.Set(L.Station + 2 * d.S8(L.ActivePlayer), (short)-1);

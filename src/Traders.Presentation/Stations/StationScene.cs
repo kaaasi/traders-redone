@@ -153,20 +153,11 @@ public sealed class StationScene
     /// <summary>DS:082E of the layers: index of the page being drawn (21FD:051F).</summary>
     private ushort DrawPage => (ushort)(_gfx.Ds[GraphicsLayers.DrawPageIndex] | _gfx.Ds[GraphicsLayers.DrawPageIndex + 1] << 8);
 
-    private IEnumerable<int> Retrace()
-    {
-        _gfx.WaitRetrace();
-        yield return 0;
-    }
-
-    /// <summary>[ORIGINAL] 21FD:0185(n) as steps: n retraces, n a long (low, high); none when the high word is negative.</summary>
-    private IEnumerable<int> RetraceSteps(short low, short high)
-    {
-        if (high < 0) yield break;
-        long n = ((long)high << 16) | W(low);
-        for (long i = 0; i < n; i++)
-            foreach (int s in Retrace()) yield return s;
-    }
+    /// <summary>
+    /// [ORIGINAL] 21FD:0185(n) as steps: n retraces, n a long (low, high); none when n ≤ 0. Its own instructions are counted
+    /// (<see cref="GraphicsLayers.WaitRetracesSteps"/>, computing time #429).
+    /// </summary>
+    private IEnumerable<int> RetraceSteps(short low, short high) => _gfx.WaitRetracesSteps(low, high);
 
     /// <summary>[ORIGINAL] 21FD:060D as steps: 0A96:06A8, 21FD:051F, 0A96:06A8.</summary>
     private IEnumerable<int> ListOnBothPagesSteps()
@@ -179,7 +170,10 @@ public sealed class StationScene
     /// <summary>[ORIGINAL] 21FD:0665 as steps: 21FD:051F, 23CD:071C([082E]), 0A96:06A8, 23CD:06E9([082E]).</summary>
     private IEnumerable<int> LastFrameSteps()
     {
+        // [ORIGINAL] 21FD:0665 instruction count: 4 up to the call of 051F, 9 after it (calls included)
+        _gfx.Driver.Charge(4);
         foreach (int s in _gfx.FlipPagesSteps()) yield return s;
+        _gfx.Driver.Charge(9);
         RestoreObjects(DrawPage);
         _gfx.ExecuteList();
         DrawObjects(DrawPage);
@@ -203,32 +197,32 @@ public sealed class StationScene
 
     /// <summary>
     /// [ORIGINAL] 21FD:03EB(rgb12, steps) as steps: the working palette, on VGA the retrace wait of 2295:00C5 and then the DAC
-    /// (the DAC values become visible after the retrace).
+    /// (<see cref="GraphicsLayers.BlendSteps"/>: the work before the retrace in its frame, computing time #429).
     /// </summary>
-    private IEnumerable<int> BlendSteps(ushort rgb12, ushort steps)
-    {
-        var dac = _gfx.Dac.Registers;
-        var before = (byte[])dac.Clone();
-        _gfx.Blend(rgb12, steps);
-        if (!IsVga) yield break;
-        var after = (byte[])dac.Clone();
-        before.CopyTo(dac, 0);
-        yield return 0;
-        after.CopyTo(dac, 0);
-    }
+    private IEnumerable<int> BlendSteps(ushort rgb12, ushort steps) => _gfx.BlendSteps(rgb12, steps);
 
     /// <summary>
-    /// [ORIGINAL] 21FD:037D(rgb12) as steps: eight stages of 21FD:03EB and 21FD:0185(4); then the blend colour and 21AF:04CD.
+    /// [ORIGINAL] 21FD:037D(rgb12) as steps: eight stages of 21FD:03EB and 21FD:0185(4); then the blend colour 21FD:04DA and
+    /// 21AF:04CD.
     /// </summary>
     private IEnumerable<int> FadeOutSteps(ushort rgb12)
     {
+        // [ORIGINAL] 21FD:037D instruction count: 5 + 2 for the loop, per stage 3 + 03EB + 8 + 0185(4) + 3 + 2, then 2 + 04DA
+        // + 2 + 21AF:04CD + 3
+        _gfx.Driver.Charge(5 + 2);
         for (ushort n = 0; n <= 7; n++)
         {
+            _gfx.Driver.Charge(3);
             foreach (int s in BlendSteps(rgb12, n)) yield return s;
+            _gfx.Driver.Charge(8);
             foreach (int s in RetraceSteps(4, 0)) yield return s;
+            _gfx.Driver.Charge(3 + 2);
         }
+        _gfx.Driver.Charge(2);
         _gfx.SetBlendColor(rgb12);
+        _gfx.Driver.Charge(2);
         _gfx.InvalidateAllRestoreRecords();
+        _gfx.Driver.Charge(3);
     }
 
     /// <summary>

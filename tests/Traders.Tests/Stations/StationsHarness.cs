@@ -76,10 +76,21 @@ internal sealed class StationsHarness
     private Func<int, IReadOnlyCollection<byte>> _keys = _ => [];
     private int _pass;
 
-    public StationsHarness()
+    /// <param name="cost">
+    /// For the cost tests (#429): hardware interrupts masked and the call overhead of <see cref="OriginalProgram.Call"/> measured
+    /// before the stubs are set (21FD:0245 without a pause, 6 instructions), so <see cref="Outcome.Instructions"/> counts the
+    /// routine's own instructions from entry to return.
+    /// </param>
+    public StationsHarness(bool cost = false)
     {
         _initial = _program.DataSegment();
         var m = _program.Machine;
+        if (cost)
+        {
+            m.Out8(0x21, 0xFF);
+            _program.WriteByte(DgroupLayout.KeyState + 0x19, 0);
+            _overhead = RawCount(0x21FD, 0x0245, []) - 6;
+        }
         foreach (var (seg, off, args, call) in Stubs)
         {
             ushort s = _program.Segment(seg);
@@ -95,6 +106,16 @@ internal sealed class StationsHarness
         m.AddCodeHook(_program.Segment(0x21FD), 0x01BA, _ => _random.Add((short)_program.StackArgument(0)));
         // random(0) seeds from time() (0000:3405); its result DX:AX feeds the port's clock.
         m.AddCodeHook(_program.Segment(0x21FD), 0x01CE, mm => _clock.Add(mm.Cpu.Ax | (mm.Cpu.Dx << 16)));
+    }
+
+    private readonly long _overhead;
+
+    private long RawCount(ushort seg, ushort off, ushort[] args)
+    {
+        var m = _program.Machine;
+        long i = m.Cpu.InstructionCount, q = m.InterruptInstructions;
+        _program.Call(seg, off, args);
+        return m.Cpu.InstructionCount - i - (m.InterruptInstructions - q);
     }
 
     private void Record(StationCall call, int args)
@@ -116,8 +137,12 @@ internal sealed class StationsHarness
     /// <summary>Fresh copy of the data segment as loaded from T.EXE.</summary>
     public Dgroup Initial() => new(_initial[..DgroupLayout.Size]);
 
+    /// <summary>
+    /// <paramref name="Instructions"/>: the instructions of the call from entry to return without the far returns of the stubs
+    /// (one each) and without interrupts (meaningful for a harness made with cost = true).
+    /// </summary>
     public sealed record Outcome(byte[] DataSegment, IReadOnlyList<short> Random, IReadOnlyList<string> Calls, int Ax,
-        Exception? Fault, int Passes);
+        Exception? Fault, int Passes, long Instructions = 0);
 
     /// <summary>Calls 1B03:<paramref name="off"/>(<paramref name="args"/>) in the original with <paramref name="input"/>.</summary>
     public Outcome RunOriginal(Dgroup input, ushort off, ushort[] args, Func<int, IReadOnlyCollection<byte>>? keys = null)
@@ -136,6 +161,7 @@ internal sealed class StationsHarness
         WriteKeys(_keys(0));
         Exception? fault = null;
         int ax = 0;
+        long i0 = m.Cpu.InstructionCount, q0 = m.InterruptInstructions;
         try
         {
             ax = _program.Call(Seg, off, args).Ax;
@@ -144,23 +170,27 @@ internal sealed class StationsHarness
         {
             fault = e;
         }
-        return new Outcome(_program.DataSegment(), _random.ToList(), _calls.ToList(), ax, fault, _pass);
+        long stubs = _calls.Count(c => !Traced.Any(t => c.StartsWith(t.Call + "(", StringComparison.Ordinal)));
+        long n = m.Cpu.InstructionCount - i0 - (m.InterruptInstructions - q0) - _overhead - stubs;
+        return new Outcome(_program.DataSegment(), _random.ToList(), _calls.ToList(), ax, fault, _pass, n);
     }
 
-    public sealed record PortOutcome(Dgroup State, long RandomCalls, IReadOnlyList<string> Calls, int Result, int Passes);
+    /// <summary><paramref name="Instructions"/>: the port's charged instructions without those of the stubbed routines.</summary>
+    public sealed record PortOutcome(Dgroup State, long RandomCalls, IReadOnlyList<string> Calls, int Result, int Passes,
+        long Instructions = 0);
 
     /// <summary>
     /// Runs <paramref name="port"/> on a copy of <paramref name="input"/>; it may return a coroutine (driven to its end, keys
     /// written at the first frame after every flip of 1B03) and a result (compared with AX).
     /// </summary>
     public PortOutcome RunPort(Dgroup input, Func<StationPhase, (IEnumerable<FieldWait>? Run, Func<int>? Result)> port,
-        Func<int, IReadOnlyCollection<byte>>? keys = null)
+        Func<int, IReadOnlyCollection<byte>>? keys = null, Traders.Core.Phases.LogicCost? cost = null)
     {
         keys ??= _ => [];
         var d = new Dgroup((byte[])input.Bytes.Clone());
         var random = new OriginalRandom(new RecordedClock(_clock.ToList()), d.U32(DgroupLayout.RandomSeed));
         // The output is stubbed on both sides, so the frames of the typed texts are not compared here (no text buffer).
-        var phase = new StationPhase(d, random, KeyboardOnlyDevices.Instance) { TextLength = (_, _) => 0 };
+        var phase = new StationPhase(d, random, KeyboardOnlyDevices.Instance) { TextLength = (_, _) => 0, Cost = cost };
         KeyTable.Write(d, keys(0));
         var (run, result) = port(phase);
         int passes = 0;
@@ -177,7 +207,7 @@ internal sealed class StationsHarness
         var calls = phase.Events
             .Select(e => new StationEvent(e.Call, e.Args.Select(a => (ushort)a == _program.Dgroup ? StationEvent.DataSegment : a).ToArray()))
             .Select(e => e.ToString()).ToList();
-        return new PortOutcome(d, random.Calls, calls, r, passes);
+        return new PortOutcome(d, random.Calls, calls, r, passes, (cost?.Instructions ?? 0) - phase.StubInstructions);
     }
 
     /// <summary>
@@ -211,6 +241,20 @@ internal sealed class StationsHarness
             Assert.True(o == p, $"{label}: call {i}: original {o}, port {p}");
         }
         return ported.State;
+    }
+
+    /// <summary>
+    /// The instructions of 1B03:<paramref name="off"/> in the original (from entry to return, stubs' far returns and interrupts
+    /// not counted) and those the port charges for the same input without the stubbed routines (#429, computing time). The
+    /// port runs after the original, so random(0) gets the clock the original read.
+    /// </summary>
+    public (long Original, long Port) Cost(Dgroup input, ushort off, ushort[] args,
+        Func<StationPhase, (IEnumerable<FieldWait>? Run, Func<int>? Result)> port, Func<int, IReadOnlyCollection<byte>>? keys = null)
+    {
+        var original = RunOriginal(input, off, args, keys);
+        if (original.Fault is not null) throw new InvalidOperationException($"original faulted: {original.Fault.Message}");
+        var ported = RunPort(input, port, keys, new Traders.Core.Phases.LogicCost());
+        return (original.Instructions, ported.Instructions);
     }
 
     /// <summary>As <see cref="AssertSame"/> for a routine with a result in AX (compared as a word).</summary>
