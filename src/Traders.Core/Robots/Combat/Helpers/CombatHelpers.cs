@@ -356,8 +356,11 @@ public static class CombatHelpers
     /// 3Fh, 8, 8, x, y).
     /// </summary>
     // [ORIGINAL] 1E7E:0E21
-    public static void Debris(OriginalRandom random, ushort x, ushort y, IList<CombatCommand> commands)
+    // [ORIGINAL] 1E7E:0E21 instruction count: 6 + random(1) + 20 with the call of 0A96:013B, 4 after it (the tail past the listing:
+    // mov ax 20h, push, push si, call, add sp, pop si, pop bp, retf)
+    public static void Debris(OriginalRandom random, ushort x, ushort y, IList<CombatCommand> commands, LogicCost? k = null)
     {
+        if (k is not null) k.Charge(6 + OriginalRandom.Cost(random.Seed, 1) + 20 + 4);
         ushort s = Int16Math.U(random.Next(1) << 3);
         commands.Add(new CombatCommand(CombatCommandKind.MaskedBlit, s, 0x20, Int16Math.U(s + 0x60), 0x3F, 8, 8, x, y));
     }

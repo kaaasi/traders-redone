@@ -84,7 +84,8 @@ public static class Battle
     // [ORIGINAL] 0EDE:0009 instruction count of the head (#429): 5 to the call of 21FD:03B4, 1 + 1 with the call of 20AC, 1
     // with the call of 150F:004C, 1 with the call of 0388; 4 for the battle state, 1 with the call of 1CBB, 1 with the call of
     // 21FD:0353; 1 + 1 to the loop test. The loop test 2 (BattleAlive ≠ 0), 4 (BattleFlags ≠ 0) or 6; 2 for the Esc test, 1 to
-    // leave. The routines of a pass other than the control reader and the pause check, and the end, are not counted (A063).
+    // leave. A pass: see PassFrames. The end: 1 with the call of 21FD:0665 (its own work the output's), 2 to the player loop, 2 per
+    // loop test, per player 1 with the call of 2333, 1 with the call of 23AA, 1 with the call of 1C2D and 1; 2 for the return
     public static IEnumerable<FieldWait> Run(Dgroup d, OriginalRandom random, ICombatHost host)
     {
         var c = host.Cost;
@@ -118,13 +119,16 @@ public static class Battle
             }
             foreach (var w in PassFrames(d, random, host)) yield return w;
         }
+        c?.Charge(1);
         Emit(host, FieldEventKind.LastFrame);
         foreach (var w in Planting.Flip(d)) yield return w;
+        c?.Charge(2 + 2 + 2);
         ForPlayers(d, () =>
         {
-            CombatHelpers.HideRobot(d);
-            CombatHelpers.HideShot(d);
-            Payout(d);
+            c?.Charge(2 + 1 + 1 + 1 + 1);
+            CombatHelpers.HideRobot(d, c);
+            CombatHelpers.HideShot(d, c);
+            Payout(d, c);
         });
     }
 
@@ -609,14 +613,22 @@ public static class Battle
     /// then Cash[p] (dword) + Robot4BDA[p] (sign-extended).
     /// </summary>
     // [ORIGINAL] 0EDE:1C2D
-    public static void Payout(Dgroup d)
+    // [ORIGINAL] 0EDE:1C2D instruction count: 4 to the loop, 2 per loop test, per ware 25 (+ 10 above 3E7h) and 1, 17 for the cash
+    // and the return
+    public static void Payout(Dgroup d, LogicCost? k = null)
     {
+        k?.Charge(4 + 2 + 17);
         for (d.Set(L.LoopWare, (short)0); d.S16(L.LoopWare) <= 3; d.Set(L.LoopWare, Add(d.S16(L.LoopWare), 1)))
         {
+            k?.Charge(2 + 25 + 1);
             short loot = d.S16(Ware(L.Robot3D22, d));
             int stock = Ware(L.Stock, d);
             d.Set(stock, Int16Math.S(d.S16(stock) + loot));
-            if (d.S16(stock) > StockLimit) d.Set(Ware(L.Stock, d), StockLimit);
+            if (d.S16(stock) > StockLimit)
+            {
+                k?.Charge(10);
+                d.Set(Ware(L.Stock, d), StockLimit);
+            }
         }
         int money = d.S16(Word4(L.Robot4BDA, P(d)));
         int cash = Dword4(L.Cash, P(d));
@@ -629,17 +641,26 @@ public static class Battle
     /// + v − 6 (words).
     /// </summary>
     // [ORIGINAL] 0535:06CE
-    public static void CountPieces(Dgroup d)
+    // [ORIGINAL] 0535:06CE instruction count: 5 to the loops, 3 for the return; per row 2 + 1 for its test, 2, 2 after its cells and
+    // 1; per cell 2 + 1 for its test, 21 with the call of 0EDE:09C3, 5 after it, 6 for v = 4, else 2 and 6 for v = 3, else 2 for
+    // v below 7, 2 for v above 0Ch, 13 to add; 1 for the next cell; 2 after the rows
+    public static void CountPieces(Dgroup d, LogicCost? k = null)
     {
+        k?.Charge(5 + 2 + 3);
         for (byte y = 0; y <= 0x19; y++)
+        {
+            k?.Charge(2 + 1 + 2 + 2 + 1);
             for (byte x = 0; x <= 0x19; x++)
             {
                 byte v = (byte)(d.U8(At(BattleFieldLayout.Grid, x * BattleFieldLayout.Stride + y)) / 8);
+                k?.Charge(2 + 1 + 21 + CombatHelpers.QuadrantCost(x, y) + 5 + 1
+                    + (v == 4 ? 6 : 2 + (v == 3 ? 6 : 2 + (v < 7 ? 0 : 2 + (v > 0x0C ? 0 : 13)))));
                 d.Set(L.ActivePlayer, CombatHelpers.Quadrant(x, y));
                 if (v == 4) Increment(d, L.Robot3016, 1);
                 else if (v == 3) Increment(d, L.Robot33DC, 1);
                 else if (v >= 7 && v <= 0x0C) Increment(d, L.Robot40EC, v - 6);
             }
+        }
     }
 
     private static void Increment(Dgroup d, int table, int by)

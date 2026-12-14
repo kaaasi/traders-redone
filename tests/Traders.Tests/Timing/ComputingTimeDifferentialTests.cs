@@ -80,7 +80,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             long exitFrame = -1;
             bool load = false, plan = false;
             long planEntry = 0, planWork = 0;
-            // the trading computer's bid plan 141D:0464 (not counted yet, #429 A088) in the work before the wait: its own
+            // the trading computer's bid plan 141D:0464 (counted since PR #439, A088 removed) in the work before the wait: its own
             // instructions from the entry to the return to 0C29:007A (after the call at 0C29:0075), interrupts not counted
             m.AddCodeHook(p.Segment(0x141D), 0x0464, mm =>
             {
@@ -412,6 +412,45 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     private const int HeadWaits = 48;
 
     /// <summary>
+    /// The whole robot battle 0EDE:0009 in weeks 1 to 3 of the scenario roboterkauf (#429 A063, PR #439): every pass of the loop
+    /// (flip, pause, flags 0362 with the preparation 150F:012E and the flash, the AI's moves 150F:06E4 with the dispatcher 07C2,
+    /// the controls, moves and hits 00F1, the move sound 23BA, the field animation 1E7E:0BCA, the objects) and the end (21FD:0665,
+    /// 2333, 23AA and 1C2D per player, 0535:06CE) – every wait after the head has the original's work (interrupts not counted)
+    /// and the same number of frames. Counter-check (local): without the charges of 00F1 the passes are 600–2 000 instructions
+    /// short per wait.
+    /// </summary>
+    // [DIFFERENTIAL] 0EDE:0009 – instruction count per frame of the battle loop and its end in the whole game (weeks 1 to 3)
+    [GameDataFact]
+    public void Battle_passes_count_the_work_of_the_original()
+    {
+        var (original, port) = (Run("roboterkauf").Original, Run("roboterkauf").Port);
+        int weeks = 0, waits = 0;
+        for (int w = 1; w < 4; w++)
+        {
+            string label = $"w{w}c18";
+            var a = original.Where(x => x.Label.TrimEnd('k') == label).ToList();
+            var b = port.Where(x => x.Label == label).ToList();
+            int start = a.FindIndex(x => x.Label.EndsWith('k'));
+            if (start < 0) continue;
+            Assert.True(a.Count == b.Count, $"{label}: {a.Count} waits in the original, {b.Count} in the port");
+            var wrong = new List<string>();
+            for (int i = start + HeadWaits + 1; i < a.Count; i++)
+            {
+                long diff = a[i].OwnWork - b[i].Work;
+                if (diff != 0 || a[i].Frames != b[i].Frames)
+                    wrong.Add($"{i - start}: work {a[i].OwnWork}/{b[i].Work}, frames {a[i].Frames}/{b[i].Frames}");
+                waits++;
+            }
+            output.WriteLine($"{label}: battle passes waits {start + HeadWaits + 1}–{a.Count - 1} ({a.Count - start - HeadWaits - 1}), " +
+                             $"frames original {a.Skip(start + HeadWaits + 1).Sum(x => x.Frames)}, port {b.Skip(start + HeadWaits + 1).Sum(x => x.Frames)}; " +
+                             $"differing {wrong.Count}: {string.Join(", ", wrong.Take(30))}");
+            Assert.True(wrong.Count == 0, $"{label}: {wrong.Count} waits of the battle passes differ: {string.Join(", ", wrong.Take(30))}");
+            weeks++;
+        }
+        Assert.True(weeks >= 2 && waits > 100, $"only {weeks} battles, {waits} waits");
+    }
+
+    /// <summary>
     /// The planting phase 0609:0004 (call 8) of the scenario roboterkauf in weeks 0 to 3 (#429 A063, PR #432): the set-up
     /// 0609:00D6 (palette copy 21FD:026C, 11E7, ranking 0825:06CB, 0160, the board 1BE5 with 1256, 13C5 and 1C83, status 0204,
     /// panels 1EA3, 032A), the wait loop 21FD:0004 (mode 1) and the field loop 0609:03E0 with 0E9E:037A, 21FD:0245, 0609:047B
@@ -565,17 +604,16 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// The trade 0B9F:0002 (call 23) of the scenario roboterkauf in weeks 0 to 3 (#429 A063, rechenzeit-folge part 5): the core
     /// (0B9F, 0C29 with its drawing routines), the trading computer's per-frame entries and 141D:021A, the scene's output (the
     /// stock heaps 0C29:1163/127E, the bars 146B, the transition with 21FD:0590, markers, numbers, lists, flips, fades) count the
-    /// original's work: every wait that loads nothing has exactly the original's own work (interrupts not counted).
-    /// Two exceptions (review P3-2, PR #434):
-    /// (1) the one wait per ware in which the original plans the computers' bids 141D:0464 (not counted yet, A088): the port
-    /// lacks exactly the own instructions of that call, measured in the original from 141D:0464 to the return 0C29:007A
-    /// (15 000–17 300 per call, <see cref="BidPlanMin"/>–<see cref="BidPlanMax"/>), and takes the same frames;
-    /// (2) at most <see cref="TradePhaseWaits"/> waits per week with exactly the original's own work that end one frame earlier
-    /// or later at a frame boundary (the interrupts of the original run in another phase, A066; week 3 has two).
+    /// original's work: every wait that loads nothing has exactly the original's own work (interrupts not counted), the wait per
+    /// ware in which the original plans the computers' bids 141D:0464 included (counted routine by routine since PR #439, A088
+    /// removed; its own instructions measured from 141D:0464 to the return 0C29:007A are reported). One exception (review P3-2,
+    /// PR #434): at most <see cref="TradePhaseWaits"/> waits per week with exactly the original's own work that end one frame
+    /// earlier or later at a frame boundary (the interrupts of the original run in another phase, A066; week 3 has two).
     /// A week's frames lie within ±2 of the original's (user's measure for movements, PR #434).
     /// Counter-check (local): before part 5's rest the game's trade counted none of the core's own instructions (the step's
     /// load recorder dropped the cost counter): the role choice was 332–353 instructions short per frame, the bidding 1 157–1 178;
-    /// the call instruction before 141D:0464 not charged (Trade.cs C(host, 0) before StartBidding) → red in every bid plan wait.
+    /// the call instruction before 141D:0464 not charged (Trade.cs C(host, 0) before StartBidding) → red in every bid plan wait;
+    /// without the charges of 0464 (PR #439) the bid plan waits are 15 000–17 300 instructions short.
     /// </summary>
     // [DIFFERENTIAL] 0B9F:0002 – instruction count per frame in the whole game (weeks 0 to 3)
     // [DIFFERENTIAL] 0C29:0086 – instruction count per frame in the whole game (with 141D:021A and the heaps 0C29:1163)
@@ -606,11 +644,9 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
                     planMin = Math.Min(planMin, a[i].BidPlanWork);
                     planMax = Math.Max(planMax, a[i].BidPlanWork);
                 }
-                // the port lacks exactly the bid plan's own instructions (A088), measured in the original per call (review P3-2)
-                long expected = a[i].OwnWork - a[i].BidPlanWork;
-                bool work = expected == b[i].Work && (a[i].BidPlan || a[i].BidPlanWork == 0);
+                bool work = a[i].OwnWork == b[i].Work;
                 bool frames = a[i].Frames == b[i].Frames;
-                if (work && !frames && !a[i].BidPlan && Math.Abs(a[i].Frames - b[i].Frames) == 1) { phase++; frames = true; }
+                if (work && !frames && Math.Abs(a[i].Frames - b[i].Frames) == 1) { phase++; frames = true; }
                 if (!work || !frames)
                     differ.Add($"{i}: work {a[i].OwnWork}/{b[i].Work}, frames {a[i].Frames}/{b[i].Frames}");
             }
@@ -621,14 +657,9 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             Assert.True(phase <= TradePhaseWaits, $"{label}: {phase} waits one frame off");
             Assert.True(Math.Abs(fa - fb) <= 2, $"{label}: frames {fb} against {fa}");
         }
-        output.WriteLine($"bid plans 141D:0464: {plans}, {planMin}–{planMax} own instructions each (not counted in the port, A088)");
+        output.WriteLine($"bid plans 141D:0464: {plans}, {planMin}–{planMax} own instructions each (counted in the port)");
         Assert.True(plans >= 4, $"only {plans} bid plans");
-        // the measured span of A088 (15 000 to 17 300 instructions in roboterkauf, weeks 0 to 3)
-        Assert.True(planMin >= BidPlanMin && planMax <= BidPlanMax, $"bid plans {planMin}–{planMax} instructions, A088 documents {BidPlanMin}–{BidPlanMax}");
     }
-
-    /// <summary>The span of the bid plan's own instructions per call measured in roboterkauf, weeks 0 to 3 (A088).</summary>
-    private const long BidPlanMin = 15_000, BidPlanMax = 17_300;
 
     /// <summary>Waits per week of the trade that may end one frame off with the original's own work (interrupt phase).</summary>
     private const int TradePhaseWaits = 2;

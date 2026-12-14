@@ -146,8 +146,14 @@ public sealed class CombatScene
             // [ORIGINAL] 0A96:0311 – 8-pixel-wide blit
             case CombatCommandKind.Blit8: _gfx.AddBlit8(c.A, c.B, c.C, c.D, c.E); break;
             // [ORIGINAL] 23CD:06DE, 0A96:03FB – the pixel of the draw page read now; only on colour C a pixel of colour D
+            // [ORIGINAL] 0EDE:1FC3 instruction count of the colour branch after the read (#429): 5 with the call of 0A96:03FB, 1 after
+            // it (the core counts the spark up to the colour test)
             case CombatCommandKind.PixelIfColour:
-                if (_gfx.Driver.GetPixel(c.A, c.B) == c.C) _gfx.AddPixel(c.A, c.B, c.D);
+                if (_gfx.Driver.GetPixel(c.A, c.B) == c.C)
+                {
+                    _gfx.Driver.Charge(5 + 1);
+                    _gfx.AddPixel(c.A, c.B, c.D);
+                }
                 break;
             case CombatCommandKind.PartBar: PartBar((short)c.D, (short)c.A, (short)c.B, (short)c.C); break;
             // [ORIGINAL] 0A96:0481 – rectangle outline

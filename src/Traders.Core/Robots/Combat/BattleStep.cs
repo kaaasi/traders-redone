@@ -47,7 +47,7 @@ public sealed class BattleStep(ICombatHost host) : IWeekStepHandler
         }
         _run.Dispose();
         _run = null;
-        Battle.CountPieces(context.State);
+        Battle.CountPieces(context.State, host.Cost);
         return StepOutcome.Finished();
     }
 }

@@ -46,12 +46,18 @@ public static partial class CombatAi
     /// equals the low byte of <paramref name="target"/> gets <see cref="ResetOrders"/>(i). Called by 0EDE:136C.
     /// </summary>
     // [ORIGINAL] 150F:1736
-    public static void DropTarget(Dgroup d, short target)
+    // [ORIGINAL] 150F:1736 instruction count: 6 to the loop, 2 per loop test, 3 for the return; per player 5 for the computer
+    // test, 6 for the target, 5 with the call of 000B (18) and 1, 1 for the next
+    public static void DropTarget(Dgroup d, short target, LogicCost? k = null)
     {
+        k?.Charge(6 + 2 + 3);
         for (sbyte i = 0; i <= 3; i++)
         {
+            k?.Charge(2 + 5 + 1);
             if (d.U8(At(DgroupLayout.IsComputer + i)) != 1) continue;
+            k?.Charge(6);
             if (d.U8(At(AttackTarget + i)) != unchecked((byte)target)) continue;
+            k?.Charge(5 + 18 + 1);
             ResetOrders(d, i);
         }
     }
@@ -66,40 +72,80 @@ public static partial class CombatAi
     /// Alerted[p] = 1. Called by 0EDE:1039.
     /// </summary>
     // [ORIGINAL] 150F:1774
-    public static void React(Dgroup d, OriginalRandom random, short p, short mayIgnore)
+    // [ORIGINAL] 150F:1774 instruction count: 9 for a human (+ 1 to leave), 3 for the return; 6 for the threat (+ 5); 15 for the
+    // strength, 2 or 1, 3, stronger 7 + 2 (no ammunition) or 1, else 1; 6 for the goal; with a goal 2 (+ 1 to leave when
+    // fleeing); without one 5 for the current computer, 5 for its goal (+ 1 to leave), 6 for the attack target, 2 for
+    // stronger, 2 for flee (5 to drop c, else 1 + 1), else 2 for mayIgnore (+ 1 to leave), 3 + random(3) + 3, 1; 21 to take
+    // up c
+    public static void React(Dgroup d, OriginalRandom random, short p, short mayIgnore, LogicCost? k = null)
     {
         short q = unchecked((sbyte)p);
-        if (d.U8(At(DgroupLayout.IsComputer + q)) == 0) return;
+        k?.Charge(9 + 3);
+        if (d.U8(At(DgroupLayout.IsComputer + q)) == 0)
+        {
+            k?.Charge(1);
+            return;
+        }
         short c = Current(d);
         byte cByte = d.U8(DgroupLayout.ActivePlayer);
+        k?.Charge(6);
         if (d.U8(At(Threat + q)) == cByte)
         {
+            k?.Charge(5);
             d.Set(At(DgroupLayout.Robot4BBA + q), None);
             return;
         }
         bool stronger = d.S8(At(BattleLevelOf(c))) > d.S8(At(BattleLevelOf(q))) + 1;
         bool flee = stronger && d.U16(At(DgroupLayout.Robot376E + Int16Math.S(q << 2))) == 0;
+        k?.Charge(15 + (stronger ? 2 : 1) + 3 + (stronger ? 7 + (flee ? 2 : 1) : 1) + 6);
         if (d.U8(At(Goal + q)) != 0)
         {
-            if (flee) return;
+            k?.Charge(2);
+            if (flee)
+            {
+                k?.Charge(1);
+                return;
+            }
         }
         else
         {
-            if (d.U8(At(DgroupLayout.IsComputer + c)) == 1 && d.U8(At(Goal + c)) == 0) return;
-            if (d.U8(At(AttackTarget + q)) == cByte && stronger)
+            k?.Charge(5);
+            if (d.U8(At(DgroupLayout.IsComputer + c)) == 1)
             {
-                if (flee)
+                k?.Charge(5);
+                if (d.U8(At(Goal + c)) == 0)
                 {
-                    d.Set(At(AttackTarget + q), None);
+                    k?.Charge(1);
                     return;
                 }
             }
+            k?.Charge(6);
+            bool attacks = d.U8(At(AttackTarget + q)) == cByte;
+            if (attacks) k?.Charge(2);
+            if (attacks && stronger)
+            {
+                k?.Charge(2);
+                if (flee)
+                {
+                    k?.Charge(5);
+                    d.Set(At(AttackTarget + q), None);
+                    return;
+                }
+                k?.Charge(1 + 1);
+            }
             else
             {
-                if (unchecked((byte)mayIgnore) == 0) return;
+                k?.Charge(2);
+                if (unchecked((byte)mayIgnore) == 0)
+                {
+                    k?.Charge(1);
+                    return;
+                }
+                if (k is not null) k.Charge(3 + OriginalRandom.Cost(random.Seed, 3) + 3 + 1);
                 if (random.Next(3) != 0) return;
             }
         }
+        k?.Charge(21);
         d.Set(At(Order3480 + q), None);
         d.Set(At(DgroupLayout.Robot45C0 + q), (byte)0);
         d.Set(At(Order37C8 + q), None);
