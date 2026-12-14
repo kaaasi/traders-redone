@@ -605,5 +605,5 @@ Drift weiter 0). Ursache ist weder die Interruptphase noch ungezählte Logik, so
   (`End_screens_count_the_work_of_the_original`); die Drift 5 der Folge liegt damit in der Spanne des Originals (Maßstab ±2 um
   die Spanne). Endstand der Tabellen folgt mit Teil 5.
 
-Offen (A063/A084/A088): Logik des Wettbewerbs `1F63:0B03`, die Routinen eines Kampfdurchlaufs und das Kampfende (in beiden Läufen
+Offen (A063/A088): Logik des Wettbewerbs `1F63:0B03`, aus einem Kampfdurchlauf `150F:07C2`, `0EDE:00F1` und `150F:012E` (seit PR #439 gezählt: `06E4`, `18A0`, `0362`, `23BA`, `1E7E:0BCA`) und das Kampfende (in beiden Läufen
 ohne Bildunterschied: Roboterkampf Drift 0, Wettbewerb 1), `141D:0008/0464` (gleiche Bilder in `roboterkauf` Wochen 0–3).

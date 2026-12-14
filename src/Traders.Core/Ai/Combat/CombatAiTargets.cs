@@ -1,3 +1,4 @@
+using Traders.Core.Phases;
 using Traders.Core.Robots.Field;
 using Traders.Core.Robots.Lineup;
 using Traders.Core.Rules;
@@ -114,19 +115,30 @@ public static partial class CombatAi
     /// Called by 0EDE:0388, 150F:06E4 and 150F:100B.
     /// </summary>
     // [ORIGINAL] 150F:18A0
-    public static void ChooseTarget(Dgroup d, OriginalRandom random)
+    public static void ChooseTarget(Dgroup d, OriginalRandom random) => ChooseTarget(d, random, null);
+
+    /// <summary>The same, charging the instructions of the original from its entry to its return to <paramref name="c"/> (#429).</summary>
+    // [ORIGINAL] 150F:18A0 instruction count: 11 to the rank test, 1 for the call of 18F1 or 1BFE, 5 for the test of its result,
+    // 1 for the jump or the second call, 2 for the return; 1 more when the attack target came first and none was found (the call
+    // of 1BFE is followed by a jump)
+    public static void ChooseTarget(Dgroup d, OriginalRandom random, LogicCost? c)
     {
-        short c = Current(d);
-        d.Set(At(Goal + c), (byte)2);
-        if (d.U8(At(DgroupLayout.Rank + c)) > 1)
+        short p = Current(d);
+        d.Set(At(Goal + p), (byte)2);
+        c?.Charge(11 + 1 + 5 + 1 + 2);
+        if (d.U8(At(DgroupLayout.Rank + p)) > 1)
         {
-            ChooseAttackTarget(d, random);
-            if (d.U8(At(AttackTarget + Current(d))) == None) ChooseThreat(d);
+            ChooseAttackTarget(d, random, c);
+            if (d.U8(At(AttackTarget + Current(d))) == None)
+            {
+                c?.Charge(1);
+                ChooseThreat(d, c);
+            }
         }
         else
         {
-            ChooseThreat(d);
-            if (d.U8(At(Threat + Current(d))) == None) ChooseAttackTarget(d, random);
+            ChooseThreat(d, c);
+            if (d.U8(At(Threat + Current(d))) == None) ChooseAttackTarget(d, random, c);
         }
     }
 
@@ -139,42 +151,122 @@ public static partial class CombatAi
     /// is above c's, and a q that c cannot reach (1A8E = 0); every other q becomes the target (the last one wins) with Goal[c] = 0.
     /// </summary>
     // [ORIGINAL] 150F:18F1
-    public static void ChooseAttackTarget(Dgroup d, OriginalRandom random)
+    public static void ChooseAttackTarget(Dgroup d, OriginalRandom random) => ChooseAttackTarget(d, random, null);
+
+    /// <summary>The same, charging the instructions of the original from its entry to its return to <paramref name="k"/> (#429).</summary>
+    // [ORIGINAL] 150F:18F1 instruction count: 17 to the gate test, 1 for each jump to the return and 5 for the return; 5 for the
+    // rank test, 5 for the frame test, 4 + 1AD8 + 3 for the strength test; 2 for the common target test, then 1 + 3 for the
+    // compare with DS:37AA, 4 + 1A8E + 3 for the reach and 9 to take it; without one 25 for the parts, 3 + random(3) + 4 to the
+    // loop; per pass 2 + 1 for the loop test, 5 (+ 1 for the wrap), 4 for q = c (+ 1), 3 for the computer test, for a computer
+    // 12 + LMOD 0000:4F98 + 2 (+ 1 for an odd cash), 2 + 1AD8 + 9 for the battle level (+ 1), 5 for the robot index, for q
+    // aimed at itself 9 (+ 1), 2 + 1A8E + 3 for the reach (+ 1), 9 to take q, 1 for the next q; 2 + 1 after the last pass
+    public static void ChooseAttackTarget(Dgroup d, OriginalRandom random, LogicCost? k)
     {
         short c = Current(d);
         d.Set(At(AttackTarget + c), None);
-        if (d.U16(At(DgroupLayout.Robot376C + Int16Math.S(c << 2))) < 0x14) return;
-        if (d.U8(At(DgroupLayout.Rank + c)) == 0 && d.U8(At(BattleFieldLayout.RobotFrame + c)) == 0 && Strength(d, c) < 3)
+        k?.Charge(17);
+        if (d.U16(At(DgroupLayout.Robot376C + Int16Math.S(c << 2))) < 0x14)
+        {
+            k?.Charge(1 + 5);
             return;
+        }
+        k?.Charge(5);
+        if (d.U8(At(DgroupLayout.Rank + c)) == 0)
+        {
+            k?.Charge(5);
+            if (d.U8(At(BattleFieldLayout.RobotFrame + c)) == 0)
+            {
+                k?.Charge(4 + 3);
+                if (Strength(d, c, k) < 3)
+                {
+                    k?.Charge(1 + 5);
+                    return;
+                }
+            }
+        }
         byte common = d.U8(CommonTarget);
+        k?.Charge(2);
         if (common != None)
         {
-            if (common == d.U8(DgroupLayout.ActivePlayer)) return;
-            if (CanReach(d, unchecked((sbyte)common)) == 1)
+            k?.Charge(1 + 3);
+            if (common == d.U8(DgroupLayout.ActivePlayer))
             {
+                k?.Charge(5);
+                return;
+            }
+            k?.Charge(4 + 3);
+            if (CanReach(d, unchecked((sbyte)common), k) == 1)
+            {
+                k?.Charge(9);
                 d.Set(At(AttackTarget + c), common);
                 d.Set(At(Goal + c), (byte)0);
             }
+            k?.Charge(5);
             return;
         }
         int c6 = Int16Math.S(c * 6);
         int parts = d.U8(At(DgroupLayout.RobotParts + c6)) / 10 + d.U8(At(DgroupLayout.RobotParts + 1 + c6)) / 10;
-        if (parts < 4) return;
+        k?.Charge(25);
+        if (parts < 4)
+        {
+            k?.Charge(1 + 5);
+            return;
+        }
+        if (k is not null) k.Charge(3 + OriginalRandom.Cost(random.Seed, 3) + 4);
         short q = random.Next(3);
         for (int n = 0; n <= 3; n++)
         {
+            k?.Charge(2 + 1 + 5 + 4 + 1);
             q = Int16Math.S(q + 1);
-            if (q > 3) q = 0;
-            if (c == q) continue;
-            if (d.U8(At(DgroupLayout.IsComputer + q)) == 1
-                && LongMath.Mod(d.S32(At(DgroupLayout.Cash + Int16Math.S(c << 2))), 2) != 0) continue;
-            short strength = Strength(d, q);
-            if (d.S8(At(BattleLevelOf(c))) < strength) continue;
-            if (d.S8(At(DgroupLayout.RobotIndex + q)) == q && d.S8(At(BattleLevelOf(q))) > d.S8(At(BattleLevelOf(c)))) continue;
-            if (CanReach(d, q) == 0) continue;
+            if (q > 3)
+            {
+                k?.Charge(1);
+                q = 0;
+            }
+            if (c == q)
+            {
+                k?.Charge(1);
+                continue;
+            }
+            k?.Charge(3);
+            if (d.U8(At(DgroupLayout.IsComputer + q)) == 1)
+            {
+                int cash = d.S32(At(DgroupLayout.Cash + Int16Math.S(c << 2)));
+                k?.Charge(12 + LongMath.ModCost(cash, 2) + 2);
+                if (LongMath.Mod(cash, 2) != 0)
+                {
+                    k?.Charge(1);
+                    continue;
+                }
+            }
+            k?.Charge(2 + 9);
+            short strength = Strength(d, q, k);
+            if (d.S8(At(BattleLevelOf(c))) < strength)
+            {
+                k?.Charge(1);
+                continue;
+            }
+            k?.Charge(5);
+            if (d.S8(At(DgroupLayout.RobotIndex + q)) == q)
+            {
+                k?.Charge(9);
+                if (d.S8(At(BattleLevelOf(q))) > d.S8(At(BattleLevelOf(c))))
+                {
+                    k?.Charge(1);
+                    continue;
+                }
+            }
+            k?.Charge(2 + 3);
+            if (CanReach(d, q, k) == 0)
+            {
+                k?.Charge(1);
+                continue;
+            }
+            k?.Charge(9);
             d.Set(At(AttackTarget + c), unchecked((byte)q));
             d.Set(At(Goal + c), (byte)0);
         }
+        k?.Charge(2 + 1 + 5);
     }
 
     /// <summary>
@@ -182,14 +274,23 @@ public static partial class CombatAi
     /// 0 → 0, 1 → Robot377C[c] ≠ 0, anything else → 1. Returns AL.
     /// </summary>
     // [ORIGINAL] 150F:1A8E
-    public static byte CanReach(Dgroup d, short q)
+    public static byte CanReach(Dgroup d, short q) => CanReach(d, q, null);
+
+    /// <summary>The same, charging the instructions of the original from its entry to its return to <paramref name="k"/> (#429).</summary>
+    // [ORIGINAL] 150F:1A8E instruction count: 7 to the frame test, 10 to the test of the reach byte, 2 for its test against 1, 5
+    // for the test of Robot377C; 2 to set AL and 4 for the return
+    public static byte CanReach(Dgroup d, short q, LogicCost? k)
     {
+        k?.Charge(7 + 2 + 4);
         if (d.U8(At(BattleFieldLayout.RobotFrame + q)) == 1) return 0;
+        k?.Charge(10);
         int bx = Int16Math.U(Current(d) << 2);
         sbyte pass = d.S8(At(bx + q + RobotBattlePreparation.Reach));
         if (pass == 0) return 0;
-        if (pass == 1 && d.U8(At(DgroupLayout.Robot377C + Current(d))) == 0) return 0;
-        return 1;
+        k?.Charge(2);
+        if (pass != 1) return 1;
+        k?.Charge(5);
+        return d.U8(At(DgroupLayout.Robot377C + Current(d))) == 0 ? (byte)0 : (byte)1;
     }
 
     /// <summary>
@@ -198,16 +299,31 @@ public static partial class CombatAi
     /// (RobotType[q] = FFh), else (type + 1)·n / 4 (16-bit product, signed division). Returns AX.
     /// </summary>
     // [ORIGINAL] 150F:1AD8
-    public static short Strength(Dgroup d, short q)
+    public static short Strength(Dgroup d, short q) => Strength(d, q, null);
+
+    /// <summary>The same, charging the instructions of the original from its entry to its return to <paramref name="k"/> (#429).</summary>
+    // [ORIGINAL] 150F:1AD8 instruction count: 9 to the loop; 7 per marker (+ 1 for one in use) and 2 per loop test (8); 7 for the
+    // compare with Robot2EF8 (+ 7 for the division); 6 for the type test, 6 without a type, 7 with one; 2 + 5 for the return
+    public static short Strength(Dgroup d, short q, LogicCost? k)
     {
         int q7 = Int16Math.S(q * 7);
         short n = 0;
         for (int i = 0; i < LineupLayout.MarkerSlots; i++)
             if (d.U8(At(q7 + i + LineupLayout.MarkerX)) != None) n++;
+        k?.Charge(9 + 7 * LineupLayout.MarkerSlots + n + 2 * (LineupLayout.MarkerSlots + 1) + 7 + 6 + 2 + 5);
         int at = At(DgroupLayout.Robot2EF8 + Int16Math.S(q << 1));
-        if (d.S16(at) < Int16Math.S(n * 10)) n = Int16Math.S(d.U16(at) / 10);
+        if (d.S16(at) < Int16Math.S(n * 10))
+        {
+            k?.Charge(7);
+            n = Int16Math.S(d.U16(at) / 10);
+        }
         short type = d.S8(At(DgroupLayout.RobotType + q));
-        if (type == -1) return Int16Math.Div(n, 5);
+        if (type == -1)
+        {
+            k?.Charge(6);
+            return Int16Math.Div(n, 5);
+        }
+        k?.Charge(7);
         return Int16Math.Div(Int16Math.S((type + 1) * n), 4);
     }
 
@@ -216,20 +332,52 @@ public static partial class CombatAi
     /// (RobotIndex[i] = c) with BattleLevel[i] ≤ BattleLevel[c] + 1 or with Robot376E[c·4] ≠ 0 becomes Threat[c], Goal[c] = 1.
     /// </summary>
     // [ORIGINAL] 150F:1BFE
-    public static void ChooseThreat(Dgroup d)
+    public static void ChooseThreat(Dgroup d) => ChooseThreat(d, null);
+
+    /// <summary>The same, charging the instructions of the original from its entry to its return to <paramref name="k"/> (#429).</summary>
+    // [ORIGINAL] 150F:1BFE instruction count: 7 to the frame test, 1 + 2 for the return there; 2 to the loop, 2 per loop test;
+    // per i 3 for i = c (+ 1), 6 for the robot index (+ 1 + 1), 15 for the battle levels, 7 for Robot376E (+ 1 + 1), 10 to take
+    // i; 2 for the return
+    public static void ChooseThreat(Dgroup d, LogicCost? k)
     {
         short c = Current(d);
         byte cByte = d.U8(DgroupLayout.ActivePlayer);
-        if (d.U8(At(BattleFieldLayout.RobotFrame + c)) == 1) return;
+        k?.Charge(7 + 2);
+        if (d.U8(At(BattleFieldLayout.RobotFrame + c)) == 1)
+        {
+            k?.Charge(1);
+            return;
+        }
+        k?.Charge(2);
         for (sbyte i = 0; i <= 3; i++)
         {
-            if (unchecked((byte)i) == cByte) continue;
-            if (d.U8(At(DgroupLayout.RobotIndex + i)) != cByte) continue;
-            if (d.S8(At(BattleLevelOf(i))) > d.S8(At(BattleLevelOf(c))) + 1
-                && d.U16(At(DgroupLayout.Robot376E + Int16Math.S(c << 2))) == 0) continue;
+            k?.Charge(2 + 3);
+            if (unchecked((byte)i) == cByte)
+            {
+                k?.Charge(1);
+                continue;
+            }
+            k?.Charge(6);
+            if (d.U8(At(DgroupLayout.RobotIndex + i)) != cByte)
+            {
+                k?.Charge(1 + 1);
+                continue;
+            }
+            k?.Charge(15);
+            if (d.S8(At(BattleLevelOf(i))) > d.S8(At(BattleLevelOf(c))) + 1)
+            {
+                k?.Charge(7);
+                if (d.U16(At(DgroupLayout.Robot376E + Int16Math.S(c << 2))) == 0)
+                {
+                    k?.Charge(1 + 1);
+                    continue;
+                }
+            }
+            k?.Charge(10);
             d.Set(At(Threat + c), unchecked((byte)i));
             d.Set(At(Goal + c), (byte)1);
             return;
         }
+        k?.Charge(2);
     }
 }

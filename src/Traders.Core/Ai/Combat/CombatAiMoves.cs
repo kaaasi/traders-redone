@@ -133,28 +133,75 @@ public static partial class CombatAi
     /// Leaves DS:37AA = 4. Called once per battle frame by 0EDE:0009.
     /// </summary>
     // [ORIGINAL] 150F:06E4
-    public static void ChooseMoves(Dgroup d, OriginalRandom random)
+    public static void ChooseMoves(Dgroup d, OriginalRandom random) => ChooseMoves(d, random, null);
+
+    /// <summary>
+    /// The same, charging the instructions of the original to <paramref name="k"/> (#429): its own and those of 18A0; the
+    /// dispatcher 07C2 with its orders is not counted yet (A084).
+    /// </summary>
+    // [ORIGINAL] 150F:06E4 instruction count: 4 to the loop, 3 per loop test that continues and 2 for the last, 2 for the return;
+    // per player 5 for the computer test (+ 1 + 1 for a human), 9 to the mode test; another mode 1 + 1 with the call of 07C2 + 1;
+    // mode 0Fh 5 for the goal; with a goal 5 for RobotFights, 5 to drop it, else 6 + 5 (in the battle) or 4, then 3; without
+    // one 6, in the battle 5 + 2, else 6 for the countdown (+ 1 + 1), 5 for RobotFights (+ 1 + 1), 1 + 18A0 + 1 + 1
+    public static void ChooseMoves(Dgroup d, OriginalRandom random, LogicCost? k)
     {
+        k?.Charge(4 + 2 + 2);
         for (d.Set(DgroupLayout.ActivePlayer, (byte)0); d.S8(DgroupLayout.ActivePlayer) < 4;
              d.Set(DgroupLayout.ActivePlayer, unchecked((byte)(d.U8(DgroupLayout.ActivePlayer) + 1))))
         {
+            k?.Charge(3 + 5);
             short c = Current(d);
-            if (Byte(d, DgroupLayout.IsComputer, c) != 1) continue;
+            if (Byte(d, DgroupLayout.IsComputer, c) != 1)
+            {
+                k?.Charge(1 + 1);
+                continue;
+            }
             SetByte(d, ControlReader.Bits, c, 0);
+            k?.Charge(9);
             if (Byte(d, DgroupLayout.RobotPhaseMode, c) != 0x0F)
             {
+                k?.Charge(1 + 1 + 1);
                 Dispatch(d, random);
                 continue;
             }
             bool inBattle = (Byte(d, TradeLayout.PlayerBits, c) & d.U8(DgroupLayout.BattleAlive)) != 0;
+            k?.Charge(5);
             if (Byte(d, Goal, c) != 2)
             {
-                if (Byte(d, DgroupLayout.RobotFights, c) == 0) SetByte(d, Goal, c, 2);
-                else SetByte(d, ControlReader.Bits, c, inBattle ? (byte)0x10 : (byte)0x08);
+                k?.Charge(5);
+                if (Byte(d, DgroupLayout.RobotFights, c) == 0)
+                {
+                    k?.Charge(5 + 3);
+                    SetByte(d, Goal, c, 2);
+                }
+                else
+                {
+                    k?.Charge(6 + (inBattle ? 5 : 4) + 3);
+                    SetByte(d, ControlReader.Bits, c, inBattle ? (byte)0x10 : (byte)0x08);
+                }
+                continue;
             }
-            else if (inBattle) SetByte(d, ControlReader.Bits, c, 0x04);
-            else if (Int16Math.Mod(d.S16(DgroupLayout.BattleCountdown), 50) == 0 && Byte(d, DgroupLayout.RobotFights, c) != 0)
-                ChooseTarget(d, random);
+            k?.Charge(6);
+            if (inBattle)
+            {
+                k?.Charge(5 + 2);
+                SetByte(d, ControlReader.Bits, c, 0x04);
+                continue;
+            }
+            k?.Charge(6);
+            if (Int16Math.Mod(d.S16(DgroupLayout.BattleCountdown), 50) != 0)
+            {
+                k?.Charge(1 + 1);
+                continue;
+            }
+            k?.Charge(5);
+            if (Byte(d, DgroupLayout.RobotFights, c) == 0)
+            {
+                k?.Charge(1 + 1);
+                continue;
+            }
+            k?.Charge(1 + 1 + 1);
+            ChooseTarget(d, random, k);
         }
     }
 

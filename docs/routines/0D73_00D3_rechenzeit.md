@@ -179,10 +179,17 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   (18 022, auf VGA fest), `150F:004C` ganz (Rangliste `0825:06CB`, LUDIV `0000:4F90` – neu `LongMath.UDivCost` –, LXMUL,
   `random`), `0388` mit `1D67`/`22CF`, `0489`, `051C` (`1DB2` mit `0535:095C`, `1DCF` und `1C68:0E87`, `1DFF`, `150F:1B56`,
   `21FD:060D`) und `150F:000B`, `1CBB` mit `21FD:026C` (5 392) und `02C9` (45 je Farbe) und `0535:0B8D`; je Durchlauf dazu
-  `0E9E:000E` und `21FD:0245`. Die Zielwahl `150F:18A0` zählt als Mittelwert (A084). Ergebnis (Szenario `roboterkauf`, Wochen
+  `0E9E:000E` und `21FD:0245`. Die Zielwahl `150F:18A0` zählte als Mittelwert (A084, seit PR #439 genau, s. u.). Ergebnis (Szenario `roboterkauf`, Wochen
   1–3): jedes Warten vom Eintritt bis zum ersten Durchlauf mit Arbeit und Bildzahl des Originals; vorher waren die vier
   Panel-Warten 1 statt 2 Bilder (21 400–21 800 bzw. je 1 133 Befehle zu wenig), danach im Durchlauf je 800–1 100 statt
   1 100–1 400 Befehle zu wenig.
+- **Kampf genauer** (Spur `rechenzeit-kampf` Teil 2, PR #439, erster Schritt): `150F:18A0` mit `18F1` (LMOD `0000:4F98`,
+  `random(3)`), `1A8E`, `1AD8` und `1BFE` zählt Zweig für Zweig (`CombatAi.ChooseTarget(d, random, cost)`), am Kampfbeginn in
+  `0388` und im Durchlauf in `150F:06E4`; A084 entfällt. Im Durchlauf zählen dazu `06E4` (eigene Befehle, ohne den Verteiler
+  `07C2` mit seinen Befehlen), `0EDE:0362` mit dem Blitz `1D7E` (die Palettenstufe `21FD:03EB` zählt in der Ausgabe; ohne die
+  Vorbereitung `150F:012E`), der Bewegungston `23BA` mit `21A7:0054` und die Feldanimation `1E7E:0BCA` mit `0C87` und `0DB3`
+  (der Zellblit `0A96:0311` zählt in der Ausgabe). Offen im Durchlauf: `07C2` mit seinen Befehlen, `00F1`, `150F:012E`;
+  das Kampfende.
 - **Wochenbilanz ganz gezählt** (Spur `rechenzeit-folge` Teil 1, PR #434): `Report` zählt mit `ReportCost` die eigenen Befehle von
   `0825:000A`, des Wischers `09C9` (je Spaltenpaar bis zur Blendstufe und danach, VGA und andere Karten), `0072` mit `0609:1ED9`,
   `1256`/`1F04`, `1879` und den eigenen Befehlen von `21FD:05DB`, `0178` mit `086F`, `088D`, `08EB`, `096D`, `0813` je Spieler
@@ -371,10 +378,15 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Seitenwechseln** gleich, `18A0` getrennt gemessen (Mittel und Spanne in der Ausgabe); `150F:004C` für 1 500 Zustände wie
   `StartBattle_matches_the_original` (Kanten des Vergleichs, beide Zufallszweige). Ausgaberoutinen `0A96` und `21FD:051F` als
   `retf`, deren eine Anweisung abgezogen. Beim Schreiben vom Test gefunden: `21FD:02C9` in `0B8D` (Wetter 3/5) fehlte.
+- `BattleCostTests` (PR #439): `Target_choice_…` (`18A0` für 1 500 Zustände wie `ChooseTarget_matches_the_original`, 30–2 548
+  Befehle; Gegenprobe Indextest 5 → 4: rot), `Move_choice_…` (`06E4` für 2 000 Zustände, `07C2` vom Eintritt bis zur Rückkehr
+  gemessen und abgezogen; Gegenprobe 6 → 5: rot), `Flags_…` (`0362` mit `1D7E`, `21FD:03EB` und `150F:012E` als `retf`),
+  `Move_sound_…` (`23BA` mit `21A7:0054`, Ton an/aus), `Field_animation_…` (`1E7E:0BCA` mit `0C87`/`0DB3`, `0A96:0311` als
+  `retf`); `Start_costs_…` vergleicht `0388` jetzt mit `18A0`.
 - `ComputingTimeDifferentialTests.Battle_head_counts_the_work_of_the_original` (Fortsetzung 3): Szenario `roboterkauf`,
   Wochen 1–3, die 48 Warten nach dem Eintritt in `0EDE:0009` (Abblende, vier Panels, Palette, Aufblende, erster Durchlauf)
-  mit Arbeit und Bildzahl des Originals; nur im Warten nach dem letzten Panel darf die Arbeit um die Spanne von `18A0` abweichen
-  (A084). Gegenprobe: der Stand vor der Zählung (Probe zu `f770b86`) hatte in diesen Warten 21 369–21 840, je 1 133 und
+  mit Arbeit und Bildzahl des Originals, seit PR #439 ohne Toleranz (vorher durfte das Warten nach dem letzten Panel um die
+  Spanne von `18A0` abweichen, A084). Gegenprobe: der Stand vor der Zählung (Probe zu `f770b86`) hatte in diesen Warten 21 369–21 840, je 1 133 und
   6 212–6 273 Befehle und vier Bilder je Kampf weniger.
 - Messproben: `RETRACE_PROBE_OUT=<datei> [RETRACE_PROBE_SCENARIO=<szenario>] [CALL_PROBE_LABEL=w0c26|23CD|ALL]
   TR_REQUIRE_GAMEDATA=1 dotnet test tests/Traders.Tests -c Release --filter RetraceCost`; Zeitachse je Warten RefEmu gegen Port:

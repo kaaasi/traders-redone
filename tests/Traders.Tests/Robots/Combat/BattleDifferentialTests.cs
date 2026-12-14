@@ -38,7 +38,7 @@ public class BattleDifferentialTests(ITestOutputHelper output)
     }
 
     /// <summary>Random grid bytes with every value / 8 of 0..1Fh and random low bits.</summary>
-    private static void RandomGrid(OriginalProgram o, Random r)
+    internal static void RandomGrid(OriginalProgram o, Random r)
     {
         for (int x = 0; x < 26; x++)
             for (int y = 0; y < 26; y++)

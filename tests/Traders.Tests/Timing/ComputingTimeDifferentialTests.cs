@@ -376,9 +376,9 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// The head of the robot battle 0EDE:0009 in weeks 1 to 3 of the scenario roboterkauf (#429 A063, PR #432): from the first
     /// wait after the entry through the fade-out, the start 0388 with its four panels (20AC, 150F:004C, 051C with its routines),
     /// the palette 1CBB and the fade-in to the first pass, every wait has the original's work (interrupts not counted) and the
-    /// same number of frames; only the wait after the last panel may differ by the target choice 150F:18A0 of the computers
-    /// (<see cref="Traders.Core.Robots.Combat.Battle.TargetCost"/>, an [APPROX] mean). Counter-check (local): without the
-    /// charges of the head the four panel waits took 1 frame instead of 2 (21 400–21 800 and 1 133 instructions short).
+    /// same number of frames, the wait after the last panel with the computers' target choice 150F:18A0 included (counted routine
+    /// by routine since PR #439, A084 removed; no tolerance). Counter-check (local): without the charges of the head the four
+    /// panel waits took 1 frame instead of 2 (21 400–21 800 and 1 133 instructions short).
     /// </summary>
     // [DIFFERENTIAL] 0EDE:0388 – instruction count per frame in the whole game (weeks 1 to 3, with 20AC, 150F:004C and 1CBB)
     [GameDataFact]
@@ -398,8 +398,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             for (int i = start + 1; i <= start + HeadWaits; i++)
             {
                 long diff = a[i].OwnWork - b[i].Work;
-                bool target = i == start + TargetWait;
-                if ((diff != 0 && !(target && Math.Abs(diff) <= TargetSlack)) || a[i].Frames != b[i].Frames)
+                if (diff != 0 || a[i].Frames != b[i].Frames)
                     wrong.Add($"{i - start}: work {a[i].OwnWork}/{b[i].Work}, frames {a[i].Frames}/{b[i].Frames}");
             }
             output.WriteLine($"{label}: battle head waits {start + 1}–{start + HeadWaits}, differing: {string.Join(", ", wrong)}");
@@ -411,12 +410,6 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
 
     /// <summary>Waits of the battle head after its entry wait: fade-out 23, the panels 8, the palette 1, fade-in 15, the first pass 1.</summary>
     private const int HeadWaits = 48;
-
-    /// <summary>The wait after the last panel (the computers' target choice 150F:18A0, palette, start of the fade-in).</summary>
-    private const int TargetWait = 32;
-
-    /// <summary>The spread of 150F:18A0 per computer around its [APPROX] mean, for four computers (RefEmu: 94 to 1 078 each).</summary>
-    private const long TargetSlack = 4 * 1_000;
 
     /// <summary>
     /// The planting phase 0609:0004 (call 8) of the scenario roboterkauf in weeks 0 to 3 (#429 A063, PR #432): the set-up
