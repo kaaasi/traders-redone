@@ -370,31 +370,28 @@ public class BattleCostTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The move choice 150F:06E4 with 18A0 on the randomised move states of <see cref="CombatAiMovesDifferentialTests"/> (half the
-    /// seats computers, half the computers in mode 0Fh with BattleCountdown a multiple of 50 in a third of the cases): the work of
-    /// the original from its entry to its return without the dispatcher 07C2 (measured from its entry to its return and
-    /// subtracted; not counted yet, A084) equals the port's. Counter-check (local): 6 → 5 for the countdown test turns the test red.
+    /// The move choice 150F:06E4 with 18A0 and the dispatcher 07C2 with its orders and helpers on the randomised move states of
+    /// <see cref="CombatAiMovesDifferentialTests"/> (half the seats computers, half the computers in mode 0Fh with BattleCountdown a
+    /// multiple of 50 in a third of the cases): the work of the original from its entry to its return equals the port's.
+    /// Counter-check (local): 6 → 5 for the countdown test, 41 → 40 per try of 0844 or 12 → 11 for the slope test of 12CF turns
+    /// the test red.
     /// </summary>
-    // [DIFFERENTIAL] 150F:06E4 – instruction count (with 18A0; the dispatcher 07C2 measured apart)
+    // [DIFFERENTIAL] 150F:06E4 – instruction count (with 18A0 and 07C2)
+    // [DIFFERENTIAL] 150F:07C2 – instruction count (with 0844, 0964, 09CA, 0AB4, 0BB6, 0C0B, 0C60, 0C7E, 0DCC, 0DEC, 0FA3, 0FD4,
+    // 100B, 11E9, 12CF, 13C6, 140E, 15AB, 15E2, 15F2, 1629, 1644, 0406, 000B and 21FD:01BA)
     [GameDataFact]
     public void Move_choice_costs_the_instructions_of_the_original()
     {
         var h = new CombatAiHarness();
         var m = h.P.Machine;
         m.Out8(0x21, 0xFF);
-        long Own(Traders.RefEmu.Machine.PcMachine mm) => mm.Cpu.InstructionCount - mm.InterruptInstructions;
-        long start = 0, dispatched = 0, targets = 0;
-        bool inDispatch = false;
-        m.AddCodeHook(h.P.Segment(0x150F), 0x07C2, mm => { inDispatch = true; start = Own(mm); });
-        m.AddCodeHook(h.P.Segment(0x150F), 0x07B2, mm =>
+        var reached = new Dictionary<ushort, int>();
+        foreach (ushort at in Orders)
         {
-            if (!inDispatch) return;
-            inDispatch = false;
-            dispatched += Own(mm) - start;
-        });
-        m.AddCodeHook(h.P.Segment(0x150F), 0x07A6, _ => targets++);
-        int dispatches = 0;
-        for (int n = 0; n < 2000; n++)
+            ushort a = at;
+            m.AddCodeHook(h.P.Segment(0x150F), a, _ => reached[a] = reached.GetValueOrDefault(a) + 1);
+        }
+        for (int n = 0; n < 4000; n++)
         {
             var r = new Random(0x06E4 + n);
             var d = CombatAiMovesDifferentialTests.Arrange(h, r);
@@ -405,16 +402,17 @@ public class BattleCostTests(ITestOutputHelper output)
             }
             if (n % 3 == 0) d.Set(L.BattleCountdown, (short)(50 * r.Next(-3, 200)));
             h.Load(d);
-            long d0 = dispatched;
             long original = LogicCostTests.Count(h.P, 0x150F, 0x06E4, []);
             var ported = new Dgroup((byte[])d.Bytes.Clone());
             var random = new Traders.Core.OriginalRandom(new Traders.Core.RecordedClock([]), ported.U32(L.RandomSeed));
             var cost = new LogicCost();
             Traders.Core.Ai.Combat.CombatAi.ChooseMoves(ported, random, cost);
-            if (dispatched != d0) dispatches++;
-            Assert.True(original - (dispatched - d0) == cost.Instructions,
-                $"06E4 case {n}: original {original} with 07C2 {dispatched - d0}, port {cost.Instructions}");
+            Assert.True(original == cost.Instructions, $"06E4 case {n}: original {original}, port {cost.Instructions}");
         }
-        Assert.True(targets > 100 && dispatches > 500, $"branches: 18A0 {targets}, 07C2 {dispatches}");
+        output.WriteLine(string.Join(", ", Orders.Select(a => $"{a:X4} {reached.GetValueOrDefault(a)}")));
+        foreach (ushort a in Orders) Assert.True(reached.GetValueOrDefault(a) > 20, $"150F:{a:X4} reached {reached.GetValueOrDefault(a)} times");
     }
+
+    private static readonly ushort[] Orders =
+        [0x07A6, 0x0844, 0x0964, 0x09CA, 0x0AB4, 0x0BB6, 0x0C0B, 0x0C7E, 0x0DEC, 0x0FD4, 0x100B, 0x11E9, 0x12CF, 0x140E, 0x1644];
 }
