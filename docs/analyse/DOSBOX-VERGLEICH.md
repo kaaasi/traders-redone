@@ -456,7 +456,8 @@ Ergebnis: alle 4 583 Warten ohne Ladepause mit derselben Arbeit und Bildzahl wie
 Folge für den Roboterkauf (Aufruf 18) derselben Partie: Die Phase der Zeitgeber-Interrupts des Ports am Laden verschiebt sich
 (der Anbau davor ist jetzt so lang wie im Original); Woche 0 hat 478 statt 475 Bilder (vorher 477), jede abweichende Stelle
 mit gleicher Arbeit an der Bildgrenze (sechsmal +1, dreimal −1). Das ist A066 (Entscheidung Nutzer offen); die Toleranz des
-Tests `Robot_purchase_counts…` ist dafür auf +3 gesetzt.
+Tests `Robot_purchase_counts…` ist dafür auf +3 gesetzt. *Überholt durch §7.8:* Die Nutzerentscheidung vom 11.12.2026 (Spanne
+des Originals ±1) ersetzt diese Toleranz; A066 ist E.
 
 ### 7.8 Spur `rechenzeit-rest`, Teil 1 erledigt: Spanne des Originals über die Interruptphase (A066 E, PR #432 Fortsetzung 2)
 
@@ -468,10 +469,21 @@ Port:
 
 | Woche | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Laden | 475–477 / 478 | 453–454 / 454 | 549–552 / 550 | 492–494 / 492 | | | | | | |
-| Aufstellung | | 545–550 / 547 | 546–550 / 546 | 547–551 / 547 | 545–549 / 545 | 545–550 / 546 | 545–550 / 545 | 545–550 / 547 | 756–761 / 757 | 545–549 / 548 |
+| Laden | 475–477 / 476 | 453–454 / 454 | 549–552 / 550 | 492–494 / 492 | | | | | | |
+| Aufstellung | | 545–550 / 546 | 546–550 / 548 | 547–551 / 549 | 545–549 / 545 | 545–550 / 544 | 545–550 / 545 | 545–550 / 546 | 756–761 / 757 | 545–549 / 547 |
 
-Alle Wochen innerhalb der Spanne ±1; die feste Toleranz `ShopSlack`/`ShopShort` entfällt. Die Bewegungen mit Drift > 1 im
+Port-Spalte nachgeführt (Review-P3-2 zu #432): Stand PR #434 nach den Teilen 1 und 2 (Wochenbilanz und Ernte ganz gezählt,
+dadurch eine andere Interruptphase am Laden), Lauf des Spannentests mit `--logger "console;verbosity=detailed"`; die Spannen
+des Originals sind unverändert. Alle Werte in der Spanne ±1 (Woche 5 am Rand).
+
+Alle Wochen innerhalb der Spanne ±1; die feste Toleranz `ShopSlack`/`ShopShort` entfällt.
+
+**Nutzerentscheidung 12.12.2026 (Weg a, PR #434):** Mit den in `rechenzeit-folge` gezählten Teilen 2–4 verschob sich die
+Interruptphase weiter; die Aufstellung in Woche 4 brauchte im Port 543 Bilder bei einer Spanne des Originals von 545–549 (Arbeit
+je Warten gleich, drei Warten an der Bildgrenze). Seitdem gilt für Laden und Aufstellung die Spanne des Originals **±2 Bilder**
+(benannte Konstante `PhaseSpanTolerance` im Spannentest). Lauf zum Head `dddfefd` (vor Teil 5): Laden 476, 454, 550, 493;
+Aufstellung 546, 548, 551, 543, 545, 545, 547, 757, 547 – alle innerhalb ±2. Den Stand nach Teil 5 (Handel gezählt, wieder
+eine andere Phase in den Wochen ab 1) prüft derselbe Test im Lauf von `tools/pruefen.sh`. Die Bewegungen mit Drift > 1 im
 Ablaufvergleich (§7.5) bleiben als Folge der Phase bestehen; sie sind durch die Entscheidung gedeckt.
 
 ### 7.9 Spur `rechenzeit-rest`, Endstand (PR #432 Fortsetzung 3, Teil 4)
@@ -518,3 +530,76 @@ Bilder), Roboterphase 12 → 5 (Aufstellung gezählt, Rest Interruptphase – du
 **Über ±2 bleiben** (Folgespur, A063): Ernte 3 (`roboter`), Katastrophen 3 (`roboter`), Endprüfung/Endbilder/Rang 5
 (`h2-h6-partie`, eine Folge von 468 Abständen). Ihre Spiellogik ist noch nicht gezählt, ebenso Handel (Drift 2, im Maß) und die
 Wochenbilanz vor ihrer Warteschleife (Drift 0, aber Bildaufbau und Wischblende je Warten ungleich, Restliste A063).
+
+### 7.10 Spur `rechenzeit-folge`, Endstand (PR #434 Fortsetzung 3)
+
+Gezählt sind seit §7.9 die Wochenbilanz, die Ernte, die Katastrophen, die zweite Feldrunde, die Endprüfung mit den Endbildern und
+der Handel (bis auf die Gebotsplanung `141D:0464` und `141D:0008`, A088); Befund
+[0D73_00D3_rechenzeit.md](../routines/0D73_00D3_rechenzeit.md). Maßstab (Nutzer 11./12.12.2026): Ladepausen dürfen kürzer sein;
+Bewegungen gegen den RefEmu ±2 Bilder; wo das Original selbst mit der Interruptphase schwankt, dessen Spanne ±2 (§7.8, A066).
+Lauf wie §7 (`vergleich.py ablaeufe … --folgen 3`), frisch zum Head dieser Fortsetzung:
+
+`h2-h6-partie`:
+
+| Ablauf | Bildwechsel RefEmu / Port | gepaart (gleiches Bild) | Abstände gleich | Bewegungen (Abstände, gleich) | größte Drift in einer Bewegung | Bewegungen mit Drift > 1 | Pausen ≠ (größte) |
+|---|---|---|---|---|---|---|---|
+| Wochenbilanz | 79 / 39 | 37 (37) | 27 von 35 | 4 (21, 17) | 0 | 0 | 4 (+1) |
+| Anbau (Feld) | 328 / 322 | 322 (322) | 291 von 320 | 8 (297, 274) | 1 | 0 | 6 (+1) |
+| Stationen, Rakete, Piraten | 274 / 261 | 260 (260) | 248 von 258 | 9 (213, 207) | 1 | 0 | 4 (+4) |
+| Ernte | 170 / 156 | 156 (156) | 145 von 154 | 10 (132, 125) | 1 | 0 | 2 (+1) |
+| Handel | 1058 / 982 | 882 (590) | 874 von 881 | 17 (740, 740) | 0 | 0 | 7 (+114) |
+| Fat Mike | 166 / 158 | 158 (158) | 153 von 157 | 4 (138, 135) | 0 | 0 | 1 (+1) |
+| Einkauf | 50 / 42 | 42 (42) | 39 von 41 | 2 (16, 16) | 0 | 0 | 2 (+1) |
+| Endprüfung, Endbilder, Rang | 1740 / 1496 | 1496 (1496) | 1442 von 1495 | 14 (1250, 1227) | 5 | 1: 5 (468) | 30 (+140) |
+
+`roboter` (2500 s, Wochen 0–12):
+
+| Ablauf | Bildwechsel RefEmu / Port | gepaart (gleiches Bild) | Abstände gleich | Bewegungen (Abstände, gleich) | größte Drift in einer Bewegung | Bewegungen mit Drift > 1 | Pausen ≠ (größte) |
+|---|---|---|---|---|---|---|---|
+| Wochenbilanz | 447 / 228 | 216 (216) | 153 von 205 | 22 (128, 97) | 0 | 0 | 21 (+1) |
+| Katastrophen | 576 / 543 | 543 (543) | 523 von 541 | 28 (437, 431) | 1 | 0 | 12 (+137) |
+| Anbau (Feld) | 2269 / 2209 | 2209 (2209) | 2082 von 2198 | 44 (2080, 2002) | 1 | 0 | 38 (+1) |
+| Wochenereignisse | 161 / 147 | 147 (147) | 143 von 145 | 14 (98, 96) | 0 | 0 | 0 (+0) |
+| Stationen, Rakete, Piraten | 2110 / 1990 | 1982 (1982) | 1831 von 1971 | 72 (1640, 1531) | 1 | 0 | 31 (+5) |
+| Ernte | 1644 / 1755 | 1567 (1567) | 1504 von 1556 | 54 (1431, 1392) | 1 | 0 | 13 (+1) |
+| Roboterphase (Kauf, Feld) | 5142 / 4915 | 4915 (4915) | 4644 von 4905 | 38 (4839, 4592) | 5 | 7: 5 (215), 5 (215), 4 (343) | 14 (+1) |
+| Roboterkampf | 2606 / 2508 | 2508 (2508) | 2437 von 2508 | 85 (1277, 1255) | 0 | 0 | 49 (+1) |
+| Handel | 10353 / 9626 | 8407 (5691) | 8293 von 8397 | 179 (6865, 6820) | 1 | 0 | 59 (+114) |
+| Zusatzphase | 242 / 235 | 235 (235) | 229 von 234 | 6 (196, 194) | 1 | 0 | 3 (+2) |
+| Fat Mike | 1924 / 1838 | 1837 (1837) | 1776 von 1827 | 50 (1587, 1549) | 1 | 0 | 13 (+136) |
+| Einkauf | 1333 / 1241 | 1241 (1241) | 1216 von 1231 | 34 (949, 949) | 0 | 0 | 15 (+2) |
+| Wettbewerb | 623 / 584 | 584 (584) | 527 von 581 | 25 (501, 464) | 1 | 0 | 17 (+137) |
+
+**Gegen §7.9:** Ernte 3 → 1, Katastrophen 3 → 1, Handel 2 → 1 (`roboter`) bzw. 0 (`h2-h6-partie`); Roboterkampf bleibt 0,
+Wochenbilanz 0.
+
+**Wochenbilanz: weniger gleiche Abstände als in §7.9** (Review-P3-1 zu PR #434; beide Läufe zusammen 200 → 180 von 240 gleich,
+Drift weiter 0). Ursache ist weder die Interruptphase noch ungezählte Logik, sondern die Darstellung der Wischblende `0825:09C9`
+(Behebung nicht nötig):
+- Belegt (Fixlauf zu PR #434, `ComputingTimeProbe` mit `PROBE_WORK_OUT`, Aufruf 3, Head `4197d47` im Port unverändert): in
+  `h2-h6-partie` Wochen 0–1 hat jedes Warten außer der Ladepause dieselbe Bildzahl und dieselbe eigene Arbeit wie das Original;
+  in `roboter` (Szenario `roboterwochen`, Wochen 0–10, 3 861 Warten) ebenso, die Arbeit bis auf die Abfrageverschiebung von
+  höchstens 13 Befehlen zwischen Nachbarwarten (wie `PollShift` in `Report_wait_loop…`, das `wochen` prüft). Einzige
+  Ausnahme: Woche 9 Warten 12 mit 13/14 Bildern bei gleicher Arbeit (554 200), der Port mit 3 362 Interruptbefehlen gegen 2 213
+  im Original (Musiktick als Mittel, A073) – ein Bild, keine Logik.
+- Das Original zeichnet die Spalten jeder Wischstufe (gut 107 000 Befehle, 3 Bilder je Warten) direkt auf die gezeigte Seite; der
+  RefEmu nimmt jedes Bild mitten in dieser Arbeit auf und zeigt Zwischenstände (Wochenbilanz `h2-h6-partie` 79 Bildwechsel gegen 39
+  im Port). Der Port zeigt jede Stufe fertig am Ende ihres Wartens. Die Paarung gleicher Bilder trifft im Original das Bild, in dem
+  die letzte Spalte gezeichnet ist – oft ein Bild vor dem Wartenende. Beispiel `h2-h6-partie` Woche 1: Abstände der Stufenbilder
+  2/2/3/3 (RefEmu) gegen 3/3/3/2 (Port), danach Pause 16/15; von `5A72…` bis `E31B…` sind es in beiden Läufen 26 Bilder.
+- Darum heben sich die Abweichungen von ±1 innerhalb der Wischblende auf (Drift 0). Dass §7.9 mehr gleiche Abstände zeigte, lag
+  vermutlich an den damals noch falschen Wartelängen (Warten 2/3/10/11, PR #434 Teil 1), die zufällig näher an der Sichtbarkeit
+  im Original lagen (nicht einzeln belegt).
+
+**Über ±2 bleiben:**
+- Roboterphase (Kauf, Feld) 5 (`roboter`, Folgen von 215 und 343 Abständen): Laden und Aufstellung, deren Bildzahl im Original selbst
+  mit der Interruptphase schwankt; der Spannentest (`Robot_phase_takes_frames_within_the_span…`, ±2 um die Spanne über 16 Phasen,
+  §7.8) ist grün.
+- Endprüfung, Endbilder, Rang 5 (`h2-h6-partie`, eine Folge von 468 Abständen): die Endmusik verlängert im Original Interrupts in
+  der Abfrageschleife um 6 000–22 000 Befehle, die das Interruptmodell des Ports nicht zählt (Marker A073 in `HostSound.cs`: der
+  vorherige Zeitgeber-Handler mit Musik als Mittel von 1 394 Befehlen); die Arbeit jedes Wartens ist gleich
+  (`End_screens_count_the_work_of_the_original`), dort ist der Port ein Bild schneller. A073 ist darum Klasse **V** (Drift über
+  ±2; Behebung folgt in Spur `rechenzeit-kampf`, Nutzerentscheidung V oder E wie A066 offen; Review-P3-3 zu PR #434).
+
+Offen (A063/A084/A088): Logik des Wettbewerbs `1F63:0B03`, die Routinen eines Kampfdurchlaufs und das Kampfende (in beiden Läufen
+ohne Bildunterschied: Roboterkampf Drift 0, Wettbewerb 1), `141D:0008/0464` (gleiche Bilder in `roboterkauf` Wochen 0–3).

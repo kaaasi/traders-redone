@@ -261,14 +261,21 @@ internal static class RobotShopFrameHarness
     /// </summary>
     private static bool FromPurchase(ushort retIp) => retIp is < 0x0B75 or >= 0x14B9;
 
+    // The three switches below hold per execution context (review P3-5, PR #434): a test that sets one changes only its own
+    // runs, not those of test classes running in parallel (before, RobotShopCallProbe's probe ran in the runs of
+    // RobotShopCostTests and failed with "Collection was modified").
+    private static readonly AsyncLocal<Action<OriginalProgram>?> ProbeOfContext = new();
+    private static readonly AsyncLocal<bool> DropLogicCostOfContext = new();
+    private static readonly AsyncLocal<Action<PurchaseEvent, long>?> PortEventCostOfContext = new();
+
     /// <summary>Measuring probes only: called with the original right after it is resumed.</summary>
-    internal static Action<OriginalProgram>? Probe { get; set; }
+    internal static Action<OriginalProgram>? Probe { get => ProbeOfContext.Value; set => ProbeOfContext.Value = value; }
 
     /// <summary>Counter-check of the computing time: the core charges nothing.</summary>
-    internal static bool DropLogicCost { get; set; }
+    internal static bool DropLogicCost { get => DropLogicCostOfContext.Value; set => DropLogicCostOfContext.Value = value; }
 
     /// <summary>Measuring probes only: instructions the scene charged for each output call.</summary>
-    internal static Action<PurchaseEvent, long>? PortEventCost { get; set; }
+    internal static Action<PurchaseEvent, long>? PortEventCost { get => PortEventCostOfContext.Value; set => PortEventCostOfContext.Value = value; }
 
     public static Result Run(Script script, Mutation mutation = Mutation.None)
     {

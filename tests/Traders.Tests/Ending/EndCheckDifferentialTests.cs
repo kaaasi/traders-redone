@@ -128,7 +128,7 @@ public class EndCheckDifferentialTests
     /// Sets each player's cash DS:3CD2 so that 0825:0813 in the original gives <paramref name="wealth"/>: with cash 0 the
     /// original's ranking 0825:06CB writes the rest of the wealth to DS:2F06; the cash is the difference (32 bit).
     /// </summary>
-    private static void SetWealth(OriginalProgram p, uint[] wealth)
+    internal static void SetWealth(OriginalProgram p, uint[] wealth)
     {
         for (int i = 0; i < 4; i++) p.WriteDword((ushort)(DgroupLayout.Cash + 4 * i), 0);
         p.Call(RankingSegment, RankingEntry);

@@ -25,6 +25,9 @@ public sealed partial class GraphicsLayers
     /// </summary>
     public void SetColorRegister(ushort index, ushort rgb12)
     {
+        // [ORIGINAL] 2295:006D instruction count: 27 to the card test; VGA 7 with the call of 27C6:042E (4 + 26 for one register
+        // + 3), mov sp, pop bp, retf (3); other cards 3
+        Driver.Charge(IsVga ? 27 + 7 + 4 + 26 + 3 + 3 : 27 + 3);
         var (r, g, b) = Components(rgb12);
         if (IsVga) Dac.Write((byte)index, r, g, b);   // 27C6:042E with cx = 1, bx = index (port 3C8h gets bl)
     }

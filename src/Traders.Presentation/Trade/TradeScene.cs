@@ -202,7 +202,6 @@ public sealed class TradeScene
     private IEnumerable<int> TransitionSteps()
     {
         foreach (int s in DrawOnShownPageSteps()) yield return s;
-        var dac = _gfx.Dac.Registers;
         bool vga = Vga;
         ushort stage = 0;
         for (short i = 0; i < 0x64; i++)
@@ -213,21 +212,12 @@ public sealed class TradeScene
             if (i >= 0x31 && i % 7 == 0)
             {
                 stage++;
-                var before = (byte[])dac.Clone();
-                _gfx.Blend(3, stage);
-                if (vga)
-                {
-                    var after = (byte[])dac.Clone();
-                    before.CopyTo(dac, 0);
-                    yield return 0;
-                    after.CopyTo(dac, 0);
-                }
+                // [ORIGINAL] 21FD:03EB – the blend stage with its own instructions in the frame of its wait (#429)
+                foreach (int s in _gfx.BlendSteps(3, stage)) yield return s;
             }
+            // [ORIGINAL] 21FD:0185(1) on card 1 with its own instructions (#429)
             if (vga)
-            {
-                _gfx.WaitRetrace();
-                yield return 0;
-            }
+                foreach (int s in _gfx.WaitRetracesSteps(1, 0)) yield return s;
             _gfx.ExecuteList();
         }
         _gfx.SetBlendColor(3);
@@ -235,23 +225,10 @@ public sealed class TradeScene
     }
 
     /// <summary>
-    /// [ORIGINAL] 21FD:0590 as steps: DS:082E = DS:0830, the draw pointer DS:4516 from the page numbers DS:40DE, then
-    /// 0B67:0238(draw, page of 0830): the page shown again (retrace), draw on it; then 0B67:028F (retrace) (as DisasterScene).
+    /// [ORIGINAL] 21FD:0590 as steps with its own instructions (<see cref="GraphicsLayers.DrawOnShownPageSteps"/>, #429): draw on
+    /// the page shown, its two retrace waits (as DisasterScene).
     /// </summary>
-    private IEnumerable<int> DrawOnShownPageSteps()
-    {
-        ushort shown = Gfx16(GraphicsLayers.ShownPageIndex);
-        SetGfx16(GraphicsLayers.DrawPageIndex, shown);
-        int at = GraphicsLayers.PageNumbers + (shown << 2);
-        ushort low = Gfx16(at), high = Gfx16(at + 2);
-        SetGfx16(GraphicsLayers.CurrentDrawPage, low);
-        SetGfx16(GraphicsLayers.CurrentDrawPage + 2, high);
-        uint number = (uint)(low | high << 16);
-        _gfx.SelectPages(number, number);
-        yield return 0;
-        _gfx.WaitRetrace();
-        yield return 0;
-    }
+    private IEnumerable<int> DrawOnShownPageSteps() => _gfx.DrawOnShownPageSteps();
 
     /// <summary>
     /// [ORIGINAL] 0C29:0635: list emptied, the board of the picture (0C29:065C picture A, 0739 picture B), the base price
@@ -469,8 +446,21 @@ public sealed class TradeScene
                 break;
             default: return;
         }
+        _gfx.Driver.Charge(HeapRowCost(p, row));
         HeapLine(p, row, B(table + index), B(table + size + index), B(table + 2 * size + index), B(table + 3 * size + index), add);
     }
+
+    /// <summary>Instructions of 0C29:1163 itself (its call of 0C29:127E counted there).</summary>
+    // [ORIGINAL] 0C29:1163 instruction count: 10 to the player test, 2 for the jump table, per player up to the call of 127E
+    // and 2 after it – player 0 21 + 2, player 1 19 + 2, player 2 the index (row ≤ 9: 4, row ≥ 5Ah: 7, otherwise 5) + 15 + 2
+    // + 2, player 3 the index (row ≤ 21h: 4, otherwise 9) + 15 + 2 + 2 –, 4 for the return (#429, rechenzeit-folge part 5)
+    private static long HeapRowCost(int p, short row) => 12 + 4 + p switch
+    {
+        0 => 23,
+        1 => 21,
+        2 => (row <= 9 ? 4 : row >= 0x5A ? 7 : 5) + 19,
+        _ => (row <= 0x21 ? 4 : 9) + 19,
+    };
 
     /// <summary>
     /// [ORIGINAL] 0C29:127E(row, x1, w1, x2, w2, add) at y = DS:2BDA + 88h − row: adding draws two lines (0A69:000B) at
@@ -479,6 +469,9 @@ public sealed class TradeScene
     /// </summary>
     private void HeapLine(int p, short row, byte x1, byte w1, byte x2, byte w2, bool add)
     {
+        // [ORIGINAL] 0C29:127E instruction count: 8 to the add test, the colours 13 (add) or 7, 10 to the second test, the lines
+        // 11 + 1 + 11 + 2 or the restore 21 + 1, 5 for the return – 61 or 52 (#429, rechenzeit-folge part 5)
+        _gfx.Driver.Charge(add ? 61 : 52);
         ushort y = W(PanelY(p) + 0x88 - row);
         if (add)
         {
@@ -509,8 +502,12 @@ public sealed class TradeScene
     /// [ORIGINAL] 0C29:146B(x, y, k, colour): line (0A96:0433) from (x + 20h, y + 13h) to (x + B[056A + k] + 4,
     /// y + B[05CF + k]).
     /// </summary>
-    private void Bar(short x, short y, short k, ushort colour) =>
+    // [ORIGINAL] 0C29:146B instruction count: 23 with the call of 0A96:0433, 4 after it (#429, rechenzeit-folge part 5)
+    private void Bar(short x, short y, short k, ushort colour)
+    {
+        _gfx.Driver.Charge(27);
         _gfx.AddLine(W(x + 0x20), W(y + 0x13), W(x + B(BarDx + k) + 4), W(y + B(BarDy + k)), colour);
+    }
 
     /// <summary>
     /// [ORIGINAL] 0C29:0E01 – drawn with the driver at once, not through the list: per player the marker 10h × 28h

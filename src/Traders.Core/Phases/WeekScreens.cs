@@ -151,9 +151,9 @@ public sealed class WeekScreens
                 new TextFile(Texts(), c.State.U16(MenuLayout.TextBuffer), c.State.U16(MenuLayout.TextBuffer + 2))),
             devices, outputs.Stations, inputs.Files));
         Harvest = new DeferredStep(c => new HarvestStep(new HarvestHost(outputs.HarvestField, outputs.Harvest,
-            (offset, segment) => FarString(c.State, Texts(), offset, segment), devices), inputs.Files));
+            (offset, segment) => FarString(c.State, Texts(), offset, segment), devices, inputs.Cost), inputs.Files));
         var trade = outputs.Trade ?? (_ => { });
-        Trade = new DeferredStep(_ => new TradeStep(new TradeHost(trade, devices), TradeComputer.Instance, inputs.Files));
+        Trade = new DeferredStep(_ => new TradeStep(new TradeHost(trade, devices, inputs.Cost), new TradeComputer(inputs.Cost), inputs.Files));
         var extraField = outputs.ExtraField ?? (_ => { });
         var extra = outputs.Extra ?? (_ => { });
         Extra = new DeferredStep(c => new ExtraStep(new ExtraHost(extraField, extra,
@@ -168,11 +168,11 @@ public sealed class WeekScreens
         Purchase = new DeferredStep(c => new PurchaseStep(
             new PurchaseHost(purchase, purchaseField, new TextBufferMemory(c.State, inputs.TextBuffer), devices), inputs.Files));
         Contest = new DeferredStep(c => new ContestStep(new FatMikeHost(fatMikeField, fatMike, Far(c), devices,
-            new ContestFieldHost(contestField, Far(c), devices, c.State, inputs.Files), inputs.Cost), inputs.Files));
+            new ContestFieldHost(contestField, Far(c), devices, c.State, inputs.Files, inputs.Cost), inputs.Cost), inputs.Files));
         if (inputs.Fonts is { } fonts)
         {
             var endingHost = new GameEndingHost(outputs.EndingField ?? (_ => { }), outputs.Ending ?? (_ => { }),
-                outputs.EndingReport ?? (_ => { }));
+                outputs.EndingReport ?? (_ => { }), inputs.Cost);
             // the evening's rule page starts on the draw page of the moment and draws its texts in the driver's font of the
             // moment (EndingStep reads both from the data segment)
             Ending = new DeferredStep(c =>

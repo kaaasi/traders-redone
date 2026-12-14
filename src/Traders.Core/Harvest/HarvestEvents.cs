@@ -1,3 +1,4 @@
+using Traders.Core.Phases;
 using Traders.Core.Field;
 using Traders.Core.State;
 
@@ -72,4 +73,7 @@ public interface IHarvestHost
     /// The bytes of the zero-terminated string at the far address (without the terminator); never called for a null pointer.
     /// </summary>
     byte[] FarString(ushort offset, ushort segment);
+
+    /// <summary>Receiver of the computing time of the harvest (#429); null charges nothing.</summary>
+    LogicCost? Cost => null;
 }

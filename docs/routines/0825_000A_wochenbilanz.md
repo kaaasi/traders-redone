@@ -82,6 +82,12 @@ Warteschleife (Modus 2) ab; Werte der Tabelle aus dem Ereignis `Draw 0178`, alle
 `0609:1879` zeichnet sie mit eigener Schleifenvariable nach (`FieldScene.Emblem` liest den Spieler aus `DS:37AA` des Kerns, den
 eine Szene nicht setzen darf).
 
+## Rechenzeit (#429, Spur `rechenzeit-folge` Teil 1)
+`ReportCost` (`src/Traders.Core/Week/ReportCost.cs`) zählt die eigenen Befehle aller Routinen oben samt ihrer Langarithmetik
+(LXMUL, LDIV, LMOD, LUDIV) und der Spielroutinen `0609:1ED9/1256/1F04/1879`, `21FD:05DB`; `Report` lädt sie dort, wo es die
+Zeichenanforderung meldet, beim Wischer je Spaltenpaar (vor der Blendstufe im Bild ihres Wartens). Befund und Prüfung:
+[0D73_00D3_rechenzeit.md](0D73_00D3_rechenzeit.md).
+
 ## Prüfung
 - `tests/Traders.Tests/Week/ReportDifferentialTests.cs` (`[DIFFERENTIAL] 0825:000A`, Harness `WaitLoopHarness` mit gestubbten
   Schichten wie im Menü): ganzes Datensegment, Rahmenzahl, `random()` je Rahmen, Schichtaufrufe mit Rahmen und Argumenten.
