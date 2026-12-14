@@ -318,7 +318,8 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   `1256` mit `1F04`, `1FCC`, `21BA`, `21AF:000D`, dazu `random`, LXMUL, LDIV, `0609:1FE0`/`1B72`/`13C5` und `0825:06CB` mit
   ihren Kosten, `0E9E:037A`, `21FD:04E5`/`04F9` mit `0245`, `21FD:026C`, `0609:11E7`, die eigenen Befehle von `21FD:060D` und die
   Toneffekte. Das Laden `186C:0002` und `0609:1F2D` liegen in der Ladepause (wie A082). Ergebnis (Szenario `roboterkauf`, Wochen
-  0–3): jedes Warten ohne Ladepause mit Arbeit und Bildzahl des Originals; vorher der Aufbau der Straße 7 statt 8 Bilder (21 661–
+  0–2 ganz, Woche 3 bis zum Ende der Aufnahme des Originals nach 900 s, 1 339 Warten): jedes Warten ohne Ladepause mit Arbeit und
+  Bildzahl des Originals; vorher der Aufbau der Straße 7 statt 8 Bilder (21 661–
   23 128 Befehle zu wenig) und jeder Durchlauf der Ladenschleife 10 bis 3 000 Befehle zu kurz.
 - **Zusatzphase ganz gezählt** (Spur `rechenzeit-phasen` Teil 3, PR #441): `ExtraPhase` zählt über `IExtraHost.Cost` Zweig
   für Zweig mit `[ORIGINAL]` das Segment `1DEF` (`000C`, `00DB`, `0105`, `0173`, `01AF`, `020E`, `0227`, `0308`, `03CD`, `04A9`,

@@ -632,15 +632,17 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// 0F4D, the blinking 115C, the countdown tick 21FD:04F9 with 21FD:0245 and the clock 1935, then 0609:21BA and 21AF:000D count
     /// the original's work: every wait that loads nothing has exactly the original's work (interrupts not counted) and the same
     /// number of frames (at most <see cref="HiddenRetraceWaits"/> per week one frame off behind a hidden retrace).
+    /// Weeks 0 to 2: the original's run ends after 900 s in the purchase of week 3 (its first 1 339 waits are equal as well; the
+    /// port, with its shorter load pauses, gets further).
     /// Counter-check (local): before part 2 the street's set-up wait was 21 661–23 128 instructions short (7 frames instead of
     /// 8) and every pass of the shop loop 10 to 3 000; with 0609:1256 charged without 0609:1F04 the set-up wait is 18 short.
     /// </summary>
-    // [DIFFERENTIAL] 08CF:0004 – instruction count per frame in the whole game (weeks 0 to 3)
+    // [DIFFERENTIAL] 08CF:0004 – instruction count per frame in the whole game (weeks 0 to 2)
     // [DIFFERENTIAL] 08CF:01BD – instruction count per frame in the whole game (the shop loop)
     // [DIFFERENTIAL] 08CF:1348 – instruction count per frame in the whole game (the street's set-up)
     // [DIFFERENTIAL] 08CF:0F4D – instruction count per frame in the whole game (the draw)
     [GameDataFact]
-    public void Purchase_counts_the_work_of_the_original() => AssertWork("roboterkauf", 29, 4, 1000);
+    public void Purchase_counts_the_work_of_the_original() => AssertWork("roboterkauf", 29, 3, 1000);
 
     /// <summary>
     /// The extra phase 1DEF:000C (call 24) of the scenario roboterkauf (week 3; #429 A063, spur rechenzeit-phasen part 3): the
