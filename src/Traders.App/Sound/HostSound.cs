@@ -165,7 +165,9 @@ public sealed class HostSound : ISoundHost
         bool music = chained && Music is { TimerActive: true };
         if (music) Music!.Tick(tick);
         long n = Handler + (EffectsTicking ? Effects.TickInstructions : EmptyCallback);
-        if (chained) n += Chain + (music ? PreviousHandlerWithMusic : PreviousHandler);
+        // the previous handler: the music driver's CS:1262, which calls the BIOS handler first, or the BIOS handler alone
+        if (chained) n += Chain + PreviousHandler;
+        if (music) n += Music!.TickInstructions + (Music.TickRestoredVector ? DosSetTimerVector : 0);
         LastInterrupt = n;
     }
 
@@ -187,12 +189,18 @@ public sealed class HostSound : ISoundHost
     /// <summary>[ORIGINAL] 27C6:03E4 – 0407–0409 instead of the EOI path (3 − 5) on the ticks passed on.</summary>
     public const long Chain = 3 - 5;
 
-    // [APPROX] The previous int 8 handler (FXDRIVER's, then the BIOS of the RefEmu) measured in the RefEmu with FXDRIVER
-    // (scenario roboterkauf, #429): 5 instructions while no music plays, 1 394 on average with music (474–15 100; the music
-    // driver's instructions are not counted per tick, A065).
-    /// <summary>The previous handler while no music plays (RefEmu, FXDRIVER resident).</summary>
+    /// <summary>
+    /// The previous int 8 handler of the game's chain, the BIOS's of the reference (RefEmu: trap, int 1Ch with its trap and iret, iret;
+    /// measured in the RefEmu with FXDRIVER, scenario roboterkauf, #429). While music plays the chain's target is the music
+    /// driver's CS:1262, which calls it first (<c>FxMusicDriver.TickInstructions</c> counts the driver's own instructions,
+    /// #429 A073).
+    /// </summary>
     public const long PreviousHandler = 5;
 
-    /// <summary>The previous handler with the music driver's tick, mean of the RefEmu (main menu).</summary>
-    public const long PreviousHandlerWithMusic = 1_394;
+    /// <summary>
+    /// [ORIGINAL] 27C6:058B – the game's DOS filter for function 25h with AL = 8, by which the music driver sets int 8 back at
+    /// the end of a piece (CS:173C/17CE via the library call 0FB4): pushf, cmp, jnz, cmp, jz, then 05A7–2821:0007 (the chain's
+    /// target 27C6:0412 set, popf, pop, popf, iret).
+    /// </summary>
+    public const long DosSetTimerVector = 5 + 10;
 }

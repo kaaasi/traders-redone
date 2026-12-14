@@ -102,7 +102,7 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Rückruf – mit Effektmaschine deren **genaue** Befehlszahl des Ticks (`EffectMachine.TickInstructions`, jede Zahl mit Adressbereich
   am Code, Differenztest je Tick in `EffectsDifferentialTests`/`EffectsSequenceTests`), sonst `27C6:041A` (1). Der vorherige
   Handler `[APPROX]`: 5 Befehle ohne Musik, 1 394 im Mittel mit Musik (RefEmu mit FXDRIVER gemessen; die Befehle des
-  Musiktreibers je Tick sind nicht gezählt). Gemessen im RefEmu (Szenario `roboterkauf`, 65 483 Interrupts): ohne Effektrückruf
+  Musiktreibers je Tick waren nicht gezählt – seit Spur `rechenzeit-kampf` Teil 1 genau, unten). Gemessen im RefEmu (Szenario `roboterkauf`, 65 483 Interrupts): ohne Effektrückruf
   16, mit ihm 15 + Tick, bei Weitergabe ohne Musik 18 + Tick – das Modell trifft jede dieser Längen.
   Effekte zählen ab ihrer Stelle in der Arbeit: Die Ladenlogik meldet den Aufruf `21A7:0054` (`LogicCost.ChargeSound`), der Host
   hält die Effektbefehle des Rücklaufs zurück (`HostSound.Defer`) und führt jeden vor dem ersten Interrupt aus, der nach seiner
@@ -222,8 +222,8 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   (Tabellensuche des Anzeigemodus, je Modus der Zweig, `LXMUL 0000:4F4E`, `0000:5101` mit Übertrag). In der Ausgabe zählt
   `21FD:0590` der Endszene jetzt seine eigenen Befehle (`GraphicsLayers.DrawOnShownPageSteps`). Ergebnis (Szenario
   `h2-h6-partie`, Ende in Woche 1): jedes der 7 149 Warten ohne Ladepause mit der Arbeit des Originals; Bilder gleich bis auf 22
-  Warten, in denen ein langer Musik-Tick des Originals (Endmusik, 6 000–22 000 Befehle in der Abfrageschleife; Marker A073, der
-  Musiktick als Mittel 1 394, Klasse V, Behebung in Spur `rechenzeit-kampf`) das Warten
+  Warten, in denen ein langer Musik-Tick des Originals (Endmusik, 6 000–22 000 Befehle in der Abfrageschleife; damals Marker
+  A073, der Musiktick als Mittel 1 394; behoben in Spur `rechenzeit-kampf` Teil 1, unten) das Warten
   über den Rücklauf schiebt (Port ein Bild weniger). Vorher war jedes Aufdecken `069A` 2,8 Mio. Befehle zu kurz (8 statt 73–133
   Bilder).
 - **Handel gezählt, Kern** (Spur `rechenzeit-folge` Teil 5, PR #434 Fortsetzung 2): `Trade`/`TradeRules` zählen über
@@ -248,6 +248,22 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   `0C29:007A` (9 Aufrufe, 15 161–17 296; Review-P3-2: vorher ließ der Test jeden Fehlbetrag zu, Gegenprobe `C(host, 0)` vor
   `StartBidding` jetzt rot); Bilder gleich bis auf zwei Warten in Woche 3 an der Bildgrenze (gleiche Arbeit, Interruptphase), Wochensumme
   4 647 / 4 645. Gegenprobe: ohne Durchreichen des Zählers rot (Übergang je Bild 4 833 / 4 797).
+- **Musiktick je Tick gezählt** (Spur `rechenzeit-kampf` Teil 1, A073, Nutzerentscheidung 13.12.2026: beheben): Der Musiktreiber
+  zählt jeden Aufruf seines Takts `CS:1262` genau (`FxMusicDriver.TickInstructions`: Eingang, Muster, je Kanal die Zelle mit
+  Instrument `0225` (Operatorspeicher `05DA`, Register `0711` mit `0A06`, `0831`, `075D`, `0856`, `08B8`, `090B`, `095E`, `0A5E`),
+  Lautstärke `02DA`, Beugung `0359` mit Frequenz `0AA8`/`0B8D` (Oktavschritte), NoteOff `0455`, NoteOn `039B` (Trommeln), Tempo,
+  Fahrt, Ende mit `1CA4` und dem Bibliotheksaufruf `0FB4`; je OPL-Schreibung `0008` 56 Befehle). Der Host rechnet je
+  weitergegebenem Tick 13 + BIOS-Handler 5 (ruft `CS:1262` zuerst) + den Tick des Treibers, am Ende eines Stücks dazu den
+  DOS-Filter `27C6:058B` für Funktion 25h (15). Statt des Mittels 1 394 (Marker A073, entfällt) hat jeder Tick seine Länge
+  (TRADINTR/TRADMENU/TRAD_END im Mittel 1 669, bis 21 296). Neu im Warten: Läuft ein Interrupt von vor dem Rücklaufbeginn bis
+  nach dessen Ende (RefEmu: 45 von 449 Zeilen), sieht die zweite Abfrageschleife `0D73:00E8` diesen Rücklauf nicht, und das
+  Warten endet erst mit dem nächsten (`ComputingTime.AdvanceTimer`) – so verlängert die Endmusik im Original Warten um ein Bild.
+  Welche Warten das trifft, hängt von der Interruptphase ab (A066): Das Original selbst braucht für Abend und Rangbild (Warten
+  2502–7120 in `h2-h6-partie`) über 16 Phasen 4 678–4 686 Bilder, der Port 4 679 (ohne verdeckten Rücklauf 4 668).
+  Prüfung: `MusicDriverCostTests` (die drei Stücke mit den Kennungen des Spiels bis zum Ende bzw. über eine Wiederholung,
+  Stopp, Wechsel, Ausblenden bis zum Ende; 24 Zufallsmodule mit Schlagzeug, Beugung über 3FFFh, Tempo 1–3, Ein- und
+  Ausblenden: jeder Tick gleich), `HostSoundInterruptCostTests` (DOS 25h im gebooteten Spiel: 15), `End_screens_count_…`
+  (Arbeit je Warten gleich; je Abschnitt zwischen Ladepausen Port innerhalb der Spanne des Originals über 16 Phasen ±2).
 - **Noch nicht gezählt** (A063, Klasse V): die Spiellogik der übrigen Phasen
   (Wettbewerb `1F63:0B03`, im Handel `141D:0008/0464` (A088) u. a.), im Roboterkampf die Routinen eines Durchlaufs (`150F:06E4`, `00F1`, `23BA`,
   `1E7E:0BCA`, `0362`) und das Ende; dort ist der Port

@@ -23,11 +23,11 @@ Abdeckungsüberblicks ([abdeckung-grafik/](abdeckung-grafik/README.md)): Klasse 
 
 <!-- BEGIN generiert: tools/markerliste.py – nicht von Hand ändern -->
 
-**Zählung:** 55 Dateien, 75 Markerzeilen (= `grep -rc '\[APPROX\]' src/ | awk -F: '$2>0{n++;s+=$2}END{print n,s}'`); 13 IDs entfallen.
+**Zählung:** 55 Dateien, 74 Markerzeilen (= `grep -rc '\[APPROX\]' src/ | awk -F: '$2>0{n++;s+=$2}END{print n,s}'`); 14 IDs entfallen.
 
 | Klasse | Bedeutung | Stellen |
 |---|---|---:|
-| V | v1.0-Blocker | 5 |
+| V | v1.0-Blocker | 4 |
 | D | nur DOSBox/Video | 1 |
 | E | bewusst | 36 |
 | K | kosmetisch | 33 |
@@ -51,7 +51,6 @@ Stelle relativ zu `src/`; Schlüssel = Datei + Wortlaut (`tools/markerliste.py`,
 | A009 | `Traders.App/ProgramHost.cs:525` | `214e73f908` | [APPROX] The heap buffers of 0074 (atlas DS:45D6, masks DS:4BC6: host addresses, only their distinct ranges m… | neu | E | Programmstart | Heap-Puffer von 0DFD:0074 | Die Heap-Puffer (Atlas, Masken) liegen an Host-Adressen; nur ihre getrennten Bereiche zählen. | Plattformersatz (kein DOS-Heap), Kommentar ProgramHost.cs |  |  |
 | A010 | `Traders.App/ProgramHost.cs:620` | `69c1a5454f` | [APPROX] Disk changes and DOS errors of the original's disk menu are not modelled; a missing or wrong-sized f… | neu | E | Laden/Speichern | Diskettenmenü | Diskettenwechsel und DOS-Fehler des Diskettenmenüs sind nicht nachgebildet; eine fehlende oder falsch große Datei lässt das Laden scheitern. | Nutzerentscheidung R4 F2 = A (Spielstand als Datei), docs/routines/186C_ressourcenlader.md |  |  |
 | A011 | `Traders.App/Sound/HostSound.cs:18` | `86f9f00894` | [APPROX] Host parts: the heap block of 218B:0002 is a fixed host address (the driver keeps its own buffers);… | neu | E | Ton | Musiktreiber im Host | Der Heap-Block von 218B:0002 ist eine feste Host-Adresse; der Treiber über int 64h ist durch den Host ersetzt. | Plattformersatz (FXDRIVER als C#-Treiber), docs/routines/218B_21A7_ton.md |  |  |
-| A073 | `Traders.App/Sound/HostSound.cs:190` | `3a33f52779` | [APPROX] The previous int 8 handler (FXDRIVER's, then the BIOS of the RefEmu) measured in the RefEmu with FXD… | neu | V | Programmablauf | Rechenzeit Interrupts (#429) | Der vorherige Zeitgeber-Handler (FXDRIVER, BIOS) als gemessene Länge: 5 Befehle ohne Musik, 1 394 im Mittel mit Musik; die Befehle des Musiktreibers je Tick sind nicht gezählt (Musik: Vorspann, Menü, Endmusik). Folge: Endbilder Drift 5 Bilder (h2-h6-partie, DOSBOX-VERGLEICH.md §7.10; End_screens_count_the_work_of_the_original: 22 Warten ein Bild schneller bei gleicher Arbeit), über dem Maß ±2 – darum V (Review-P3-3 zu PR #434); Behebung folgt in Spur rechenzeit-kampf, Nutzerentscheidung (V beheben oder E wie A066) offen. | RefEmu-Messung Szenario roboterkauf (Interruptlängen je Art); Kommentar HostSound.cs |  | M |
 | A012 | `Traders.App/Sound/TypewriterClicks.cs:17` | `15939c5425` | [APPROX] Where the driver reports music playing at a click (FXDRIVER, the music of the menu still playing bec… | neu | K | Ton | Tippgeräusch bei laufender Musik | Läuft beim Tippgeräusch noch Musik, stoppt der Host sie wie das Original, DS:10A5 bleibt im Kern aber 1; der nächste Effekt fragt den Treiber erneut. | Kommentar TypewriterClicks.cs; mit dem Aufzeichnungstreiber des RefEmu Befehle und Datensegment wie im Original | Verlagerung in den Kern offen (#262) |  |
 | A013 | `Traders.App/Sound/TypewriterClicks.cs:21` | `ef63604cec` | [APPROX] 21FD:0245 (wait for the timer flag DS:3D60) is not waited for: the host's frame clock replaces the t… | neu | E | Ton | Warten auf den Zeitgeber beim Tippen | 21FD:0245 (Warten auf das Zeitgeber-Flag DS:3D60) wartet im Host nicht; der Bildtakt des Hosts ersetzt das Flag. | Plattformersatz (Host-Takt), Kommentar TypewriterClicks.cs |  |  |
 | A014 | `Traders.App/Timing/BorlandClock.cs:10` | `f73980b109` | [APPROX] Daylight saving as the Borland runtime decides it (US rule of its time: from the first Sunday in Apr… | neu | K | Host/Plattform | Sommerzeit der Uhr | Die Sommerzeit folgt der Regel der Borland-Laufzeit (US-Regel ihrer Zeit), nicht der des Host-Systems. | Kommentar BorlandClock.cs; wirkt nur auf die Uhrzeit für die Neusaat des Zufalls | Regel aus der Laufzeit nicht Stelle für Stelle in T.EXE belegt |  |
@@ -128,6 +127,7 @@ IDs ohne Markerzeile (aus dem vorigen Block).
 | A032 | `Traders.Core/Phases/StepHandling.cs:75 (zuletzt im Block)` | `67c50f2c9b` | Wortlaut geändert oder entfernt |  |
 | A061 | `Traders.Vga/ModeXCost.cs:10 (zuletzt im Block)` | `572d8a83f2` | Wortlaut geändert oder entfernt |  |
 | A065 | `Traders.App/Timing/ComputingTime.cs:39 (zuletzt im Block)` | `fc19a1ca5a` | Wortlaut geändert oder entfernt |  |
+| A073 | `Traders.App/Sound/HostSound.cs:190 (zuletzt im Block)` | `3a33f52779` | Wortlaut geändert oder entfernt |  |
 | A076 | `Traders.Core/Ai/Planting.cs:65 (zuletzt im Block)` | `6c99c957be` | Wortlaut geändert oder entfernt |  |
 | A077 | `Traders.Core/Field/FieldCursor.cs:135 (zuletzt im Block)` | `34f463e969` | Wortlaut geändert oder entfernt |  |
 | A078 | `Traders.Core/Field/FieldCursor.cs:243 (zuletzt im Block)` | `1e70e3803a` | Wortlaut geändert oder entfernt |  |

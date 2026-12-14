@@ -999,6 +999,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `27C6:041B` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | `src/Traders.Core/Sound/SoundControl.cs` | `SoundControlDifferentialTests.cs` | ✅ |
 | `27C6:0551` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | – | – | 🔍 |
 | `27C6:0576` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | – | – | 🔍 |
+| `27C6:058B` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | `src/Traders.App/Sound/HostSound.cs` | `HostSoundInterruptCostTests.cs` | ✅ |
 
 Status: ✅ portiert mit eigenem Differenztest (`[DIFFERENTIAL]`) · 🟢 portiert, Differenztest fehlt · 🔍 nur Befund · „über `X`“: Befund vom Listenkopf `X` geerbt (nur Far-Einsprünge desselben Segments; Differenztest wird nie geerbt, nicht in der Segmenttabelle gezählt).
 
@@ -1046,17 +1047,18 @@ Status: ✅ portiert mit eigenem Differenztest (`[DIFFERENTIAL]`) · 🟢 portie
 | `22A3` | 0x930 | 15 | 15 | 15 | 15 |
 | `2336` | 0x970 | 4 | 2 | 2 | 2 |
 | `23CD` | 0x3F90 | 25 | 30 | 30 | 30 |
-| `27C6` | 0x5B0 | 15 | 14 | 9 | 9 |
+| `27C6` | 0x5B0 | 15 | 15 | 10 | 10 |
 | `2821` | 0x2F0 | 1 | 0 | 0 | 0 |
 | `2850` | 0x8A0 | 1 | 0 | 0 | 0 |
 | `28DA` | 0x10 | 0 | 0 | 0 | 0 |
 | `28DB` | 0x10 | 0 | 0 | 0 | 0 |
-| **Summe** | **0x28DC0** | **891** | **866** | **849** | **849** |
+| **Summe** | **0x28DC0** | **891** | **867** | **850** | **850** |
 
 ### FXDRIVER.EXE (`[ORIGINAL-FX]`, Offset im entpackten Abbild)
 
 | Offset | C# (`[ORIGINAL-FX]`) | Differenztest | Status |
 |---|---|---|---|
+| `0FB4` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
 | `2928` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
 | `296B` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
 | `2993` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
@@ -1064,31 +1066,74 @@ Status: ✅ portiert mit eigenem Differenztest (`[DIFFERENTIAL]`) · 🟢 portie
 | `2AA1` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
 | `2AF5` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
 | `2B1D` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `2B45` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `2BFA` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `2C79` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `2CBB` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `2D75` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
+| `2B45` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `2B5D` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `2BFA` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `2C11` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `2C79` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `2C97` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `2CBB` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `2CE8` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `2D05` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `2D12` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `2D29` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `2D4F` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `2D75` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `2D93` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `2DBC` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `2DC9` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
 | `2DE1` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `2EFA` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
+| `2EFA` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
 | `2F55` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `3031` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `307D` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `3151` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `3176` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `31D8` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `322B` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `327E` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `3326` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `337E` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `33C8` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
+| `3031` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `307D` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `30D9` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3116` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3151` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `3176` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `31D8` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `322B` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `327E` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `3326` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `337E` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `33C8` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
 | `3403` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `34AD` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
+| `34AD` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `34EB` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3540` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3599` | `src/Traders.Audio/Music/FxMusicDriver.Adlib.cs` | `MusicDriverCostTests.cs` | ✅ |
 | `3657` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs`, `MusicGameDifferentialTests.cs` | ✅ |
-| `3B82` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs`, `MusicGameDifferentialTests.cs` | ✅ |
-| `3BED` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs`, `MusicGameDifferentialTests.cs` | ✅ |
-| `405C` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
-| `40B4` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs`, `MusicGameDifferentialTests.cs` | ✅ |
+| `3B82` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs`, `MusicGameDifferentialTests.cs` | ✅ |
+| `3B9F` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3BA6` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3BBA` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3BCB` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3BDE` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3BED` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs`, `MusicGameDifferentialTests.cs` | ✅ |
+| `3C1C` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3C1F` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3C5A` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3CE9` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3D2E` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3DCF` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3E0A` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3E70` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3E7A` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `3F9B` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `4007` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `401C` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `4026` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `403D` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `4054` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `405C` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs` | ✅ |
+| `4069` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `4076` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `409E` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `40B4` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs`, `MusicDriverDifferentialTests.cs`, `MusicGameDifferentialTests.cs` | ✅ |
+| `40BE` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `40E6` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `40EE` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
+| `4146` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverCostTests.cs` | ✅ |
 | `4150` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs`, `MusicGameDifferentialTests.cs` | ✅ |
 | `4236` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs`, `MusicGameDifferentialTests.cs` | ✅ |
 | `427D` | `src/Traders.Assets/FxDriverImage.cs`, `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs`, `MusicFxDriverImageTests.cs` | ✅ |
@@ -1096,7 +1141,7 @@ Status: ✅ portiert mit eigenem Differenztest (`[DIFFERENTIAL]`) · 🟢 portie
 | `4324` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
 | `4630` | `src/Traders.Audio/Music/FxMusicDriver.cs` | `MusicDriverDifferentialTests.cs` | ✅ |
 
-38 Offsets mit Marker, davon 38 mit Differenztest.
+82 Offsets mit Marker, davon 82 mit Differenztest.
 
 <!-- abdeckung:ende -->
 

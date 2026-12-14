@@ -103,6 +103,22 @@ Aufgerufen über die Kette des Zeitgebers von `T.EXE` (jeder vierte Tick, TON §
    spielt also den ersten Takt stumm und ist danach voll laut, Schritt 3 blendet über 43 Takte ein.
 6. **Ende** (`405C`): Lautsprecher aus, NoteOff 0…10, `int 8` über DOS 25h zurück, `[50]` = 0, `[6C]` = 41h.
 
+**Befehle je Takt** (Rechenzeit, #429 A073, Spur `rechenzeit-kampf` Teil 1): `FxMusicDriver.TickInstructions` zählt jeden Aufruf
+von CS:1262 vom ersten `push` bis zum `iret` – ohne den alten Handler `[16A]` (BIOS, 5) und ohne den Handler des `int 21h` beim
+Ende (im Spiel der DOS-Filter `27C6:058B`, 15). Jede Routine zählt ihre eigenen Befehle bis zum `retf`, der Aufrufer Pushes, Aufruf
+und was nach der Rückkehr folgt (die Zelladresse rechnet der Code bei jedem Zugriff neu: 12 Befehle). Eine Registerschreibung
+`0008` kostet 56. Gemessen über die drei Stücke: im Mittel 1 669, höchstens 21 296 (Zeile 0 mit allen Instrumenten). Differenztest
+`MusicDriverCostTests` (RefEmu-Befehle je Takt − Stub 4 − BIOS 5 − beim Ende `int 21h` des RefEmu 2 = Port).
+
+Zählblöcke (Bildadressen; Befehle in Klammern, Einzelheiten in den Kommentaren am Code):
+
+| Bereich | Blöcke |
+|---|---|
+| Takt `3B82` | Eingang bis `jna` (17), `3B9F` Untertakt herunterzählen (2), `3BA6` Muster (6), `3BBA` Wiederholen (2/3), `3BCB` Reihenfolge von vorn (5), `3BDE` Kanalschleife (3, je Kanal 4, Ende 2), `4007` Tempo (7), `401C` nächste Zeile (2), `4026` Musterlänge (7), `403D` nächstes Muster (4, 1), `4054` (2), `40B4`/`40BE`/`40E6` Fahrt, `4146` Ausgang (10) |
+| Kanal `3BED` | `3BF7` Zelle (14), `3C1C` keine Note (2), `3C1F` Zeile 0, `3C26`/`3C5A`/`3C80` Instrument, `3CE9`/`3CF0`/`3D2E`/`3D59`/`3D8F`/`3D9C` Lautstärke, `3DCF`/`3DD6`/`3E0A`/`3E41` Beugung, `3E70`/`3E7A`/`3E83`/`3EB2` Note, `3F9B`/`3FC0` Note aus (Befehl 4) |
+| Ende `405C`/`40EE` | `1CA4` Lautsprecher (8), `4069`/`4076` NoteOff-Schleife, `407D` DOS-Registerblock (12), `0FB4` Bibliotheksaufruf (66 ohne `int 21h`-Handler), `409E` (5) |
+| AdLib | `2928` Schreiben (56); `2B5D`/`2BD0` Instrument; `2C11`/`2C1C`/`2C4B` Lautstärke; `2C97`/`2CA3` Beugung; `2CD3`/`2CE8`/`2D05`/`2D12`/`2D29`/`2D35`/`2D3F`/`2D4F` NoteOn; `2D93`/`2DBC`/`2DC9` NoteOff; `2EFA` Operatorspeicher (146), `3031` Register (44); `30D9`/`30E6`/`30FA`/`3100`/`3116` Pegel; `34EB`/`3513` Beugung nach oben, `3540`/`356C` nach unten, `3599` Register A0h/B0h |
+
 ## 5. AdLib-Schicht (Register, Tabellen)
 
 - Schreiben `2928` (CS:0008): Register an `[1D6]`, 6 Lesezugriffe, Wert an `[1D6]` + 1, 35 Lesezugriffe.

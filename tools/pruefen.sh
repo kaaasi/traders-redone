@@ -40,7 +40,11 @@ while [ $# -gt 0 ]; do
     --schnell) QUICK=1 ;;
     --hintergrund) BG=1 ;;
     --stand) QUERY=1 ;;
-    --teil) shift; TEIL="${1:-}" ;;
+    --teil)
+      shift
+      # review B-5 (PR #435): without a value the run would silently be the whole run
+      [ $# -gt 0 ] && [ -n "$1" ] || { echo "--teil braucht einen Wert: 1..n oder ohne-daten"; exit 64; }
+      TEIL="$1" ;;
     *) echo "Unbekannte Option: $1 (--schnell, --hintergrund, --stand, --teil <n|ohne-daten>)"; exit 64 ;;
   esac
   shift

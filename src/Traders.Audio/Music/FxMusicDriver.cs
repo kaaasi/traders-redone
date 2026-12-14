@@ -334,65 +334,169 @@ public sealed partial class FxMusicDriver
 
     /// <summary>One call of the driver's timer handler (CS:1262), which the original gets on every fourth tick of the game's timer
     /// (analyse/TON.md §2). The caller keeps that rhythm and phase: <paramref name="timerTick"/> is the number of the timer
-    /// tick of this call (same unit as the effect ticks), and the writes of the call carry it.</summary>
+    /// tick of this call (same unit as the effect ticks), and the writes of the call carry it. Afterwards
+    /// <see cref="TickInstructions"/> holds the call's instructions in the original (computing time, #429 A073).</summary>
     /// <remarks>[ORIGINAL-FX] 3B82, 3BED, 405C, 40B4</remarks>
     public void Tick(long timerTick)
     {
         CurrentTick = timerTick;
+        _n = 0;
+        TickRestoredVector = false;
+        // [ORIGINAL-FX] 3B82 – nine pushes, ds, bp, pushf, call far [16A] (14; the old handler's instructions are not the
+        // driver's, the host adds them), cli, cmp [50], jna (3)
+        I(17);
         if (W(Running) > 1)
         {
+            // [ORIGINAL-FX] 3B9F – dec, jmp 1826
+            I(2);
             SetW(Running, W(Running) - 1);
+            Leave();
             return;
         }
+        // [ORIGINAL-FX] 3BA6 – pattern of the order position, cmp 40h, jc (6)
+        I(6);
         SetW(Pattern, W(Orders + 2 * W(OrderPos)));
         if (W(Pattern) >= 0x40 && W(Repeat) == 0)
         {
+            // [ORIGINAL-FX] 3BBA – cmp [7C], jnz; jmp 173C
+            I(2 + 1);
             End();
         }
         else
         {
+            // [ORIGINAL-FX] 3BBA – cmp [7C], jnz (only past the order); 3BC4 – cmp 40h, jc (2)
+            if (W(Pattern) >= 0x40) I(2);
+            I(2);
             if (W(Pattern) >= 0x40)
             {
+                // [ORIGINAL-FX] 3BCB – order position 0, pattern again (5)
+                I(5);
                 SetW(OrderPos, 0);
                 SetW(Pattern, W(Orders));
             }
+            // [ORIGINAL-FX] 3BDE – [70] = 1, [86] = 0, jmp 16DD (3); per channel cmp, jnc, jmp 12CD (3) and inc (1); the last
+            // cmp, jnc (2)
+            I(3);
             SetW(Playing, 1);
-            for (SetW(Channel, 0); W(Channel) < 0x0B; SetW(Channel, W(Channel) + 1)) PlayChannel(W(Channel));
+            for (SetW(Channel, 0); W(Channel) < 0x0B; SetW(Channel, W(Channel) + 1))
+            {
+                I(3);
+                PlayChannel(W(Channel));
+                I(1);
+            }
+            I(2);
+            // [ORIGINAL-FX] 4007 – inc [4A], 1 << ([48] − 1), cmp, ja (7)
+            I(7);
             SetW(SubTick, W(SubTick) + 1);
             if ((ushort)(1 << ((W(Exponent) - 1) & 0x1F)) <= W(SubTick))
             {
+                // [ORIGINAL-FX] 401C – [4A] = 0, inc [6A]
+                I(2);
                 SetW(SubTick, 0);
                 SetW(Row, W(Row) + 1);
             }
+            // [ORIGINAL-FX] 4026 – length of the pattern (pointer table 1430), cmp, ja (7)
+            I(7);
             var buf = CurrentBuffer();
             if (buf is null || BufferWord(buf, 0xC02) <= W(Row))
             {
+                // [ORIGINAL-FX] 403D – row 0, inc [6C], cmp 40h, jc (4); [6C] = 0 (1)
+                I(4);
                 SetW(Row, 0);
                 SetW(OrderPos, W(OrderPos) + 1);
-                if (W(OrderPos) >= 0x40) SetW(OrderPos, 0);
+                if (W(OrderPos) >= 0x40)
+                {
+                    I(1);
+                    SetW(OrderPos, 0);
+                }
             }
+            // [ORIGINAL-FX] 4054 – [50] = 1, jmp 1794
+            I(2);
             SetW(Running, 1);
         }
         // fade (CS:1794)
-        if (W(Fade) == 0) return;
-        if (W(FadeDirection) != 0) SetW(Fade, W(Fade) >= W(FadeStep) ? W(Fade) - W(FadeStep) : 0);
-        else SetW(Fade, W(Fade) + W(FadeStep));
+        // [ORIGINAL-FX] 40B4 – cmp [19E], jnz (2); jmp 1826 (1)
+        I(2);
+        if (W(Fade) == 0)
+        {
+            I(1);
+            Leave();
+            return;
+        }
+        // [ORIGINAL-FX] 40BE – cmp [17A], jz (2); fading in: cmp, jc (3), then sub, jmp, jmp (4) or [19E] = 0, jmp (2); fading
+        // out: add (2)
+        I(2);
+        if (W(FadeDirection) != 0)
+        {
+            I(3);
+            I(W(Fade) >= W(FadeStep) ? 4 : 2);
+            SetW(Fade, W(Fade) >= W(FadeStep) ? W(Fade) - W(FadeStep) : 0);
+        }
+        else
+        {
+            I(2);
+            SetW(Fade, W(Fade) + W(FadeStep));
+        }
+        // [ORIGINAL-FX] 40E6 – cmp 80h, jc (2)
+        I(2);
         if (W(Fade) >= 0x80) End();
+        Leave();
+    }
+
+    /// <summary>Instructions of the original's last <see cref="Tick"/> (CS:1262 from its first push to its iret), without the old
+    /// int 8 handler it calls first and without the handler of the DOS call that restores int 8 at the end of a piece (see
+    /// <see cref="TickRestoredVector"/>); computing time, #429 A073.</summary>
+    public long TickInstructions { get; private set; }
+
+    /// <summary>True when the last <see cref="Tick"/> ended the piece and set int 8 back with DOS function 25h (int 21h, whose
+    /// handler's instructions are the host's).</summary>
+    public bool TickRestoredVector { get; private set; }
+
+    private long _n;
+
+    /// <summary>Counts <paramref name="n"/> instructions of the original for the current tick.</summary>
+    private void I(long n) => _n += n;
+
+    /// <summary>The handler's exit: nine pops and iret.</summary>
+    private void Leave()
+    {
+        // [ORIGINAL-FX] 4146 – pop bp … pop ax, iret
+        I(10);
+        TickInstructions = _n;
     }
 
     private byte[]? CurrentBuffer() => W(Pattern) < BufferCount ? _buffers[W(Pattern)] : null;
 
     /// <summary>End of the order without repeat, or fade-out finished: voices off, timer unhooked.</summary>
+    /// <remarks>[ORIGINAL-FX] 405C, 40EE</remarks>
     private void End()
     {
-        for (SetW(Channel, 0); W(Channel) < 0x0B; SetW(Channel, W(Channel) + 1)) NoteOff(W(Channel));
+        // [ORIGINAL-FX] 405C – call far 1CA4 (1) and its own (8: speaker off, 1CA4–1CB1); [86] = 0, jmp (2)
+        I(1 + 8 + 2);
+        for (SetW(Channel, 0); W(Channel) < 0x0B; SetW(Channel, W(Channel) + 1))
+        {
+            // [ORIGINAL-FX] 4076, 4069 – cmp, jc (2); push, push cs, call 0455 (3); pop cx, inc (2)
+            I(2 + 3);
+            NoteOff(W(Channel));
+            I(2);
+        }
+        // [ORIGINAL-FX] 4076 – the last cmp, jc (2); 407D – cli, the register block of DOS 25h, call far 0FB4 (12)
+        I(2 + 12);
+        // [ORIGINAL-FX] 0FB4 – the library's DOS call for AL = 21h: frame and register load (35), the code built on the stack
+        // (mov bp, int 21h, retf 2: 3), results back with the iret trick (28); the handler of int 21h is not counted here
+        I(35 + 3 + 28);
         TimerActive = false;
+        TickRestoredVector = true;
+        // [ORIGINAL-FX] 409E – add sp, cli, [70] = 0, [50] = 0, [6C] = 41h (5)
+        I(5);
         SetW(Playing, 0);
         SetW(Running, 0);
         SetW(OrderPos, 0x41);
     }
 
     /// <summary>One channel of the current row (CS:12CD); AdLib path only (DS:0042 = 0).</summary>
+    /// <remarks>[ORIGINAL-FX] 3BED – every access to the cell computes its address anew (12 instructions, counted with the
+    /// block that does it).</remarks>
     private void PlayChannel(int ch)
     {
         var buf = CurrentBuffer();
@@ -401,34 +505,102 @@ public sealed partial class FxMusicDriver
         if (buf is not null && at + 4 <= BufferSize) buf.AsSpan(at, 4).CopyTo(cell);
         int s = ChannelState + 4 * ch;
         bool row0 = W(Row) == 0;
+        // [ORIGINAL-FX] 3BED – cmp [42], jz (2); 3BF7 – cell, cmp 0Bh, ja (14)
+        I(2 + 14);
         if (cell[0] > 0x0B)
         {
-            if (row0 || cell[1] != B(s + 1))
+            // [ORIGINAL-FX] 3C1F – cmp [6A], jz (2); 3C26 – instrument against the stored one, jnz (18), jmp 13C9 (1)
+            I(2);
+            bool change = row0;
+            if (!row0)
             {
-                if (cell[1] != 0) SetVoiceTimbre(ch, 0x1A5 + cell[1] * InstrumentSize);
+                I(18);
+                change = cell[1] != B(s + 1);
+                if (!change) I(1);
+            }
+            if (change)
+            {
+                // [ORIGINAL-FX] 3C5A – cell, cmp, jz (14); 3C80 – instrument address, pushes, call 0225 (22), add sp (1);
+                // 3CBA – store it (17)
+                I(14);
+                if (cell[1] != 0)
+                {
+                    I(22);
+                    SetVoiceTimbre(ch, 0x1A5 + cell[1] * InstrumentSize);
+                    I(1);
+                }
+                I(17);
                 SetB(s + 1, cell[1]);
             }
-            if (row0 || (ushort)(cell[2] - W(Fade)) != B(s + 2))
+            // [ORIGINAL-FX] 3CE9 – cmp [6A], jz (2); 3CF0 – volume against the stored byte, jnz (22), jmp 14AF (1)
+            I(2);
+            change = row0;
+            if (!row0)
             {
-                SetVoiceVolume(ch, cell[2] >= W(Fade) ? cell[2] - W(Fade) : 0);
+                I(22);
+                change = (ushort)(cell[2] - W(Fade)) != B(s + 2);
+                if (!change) I(1);
+            }
+            if (change)
+            {
+                // [ORIGINAL-FX] 3D2E – cell, cmp [19E], jc (16); 3D59 – pushes, call 02DA (19), pops, jmp (3); 3D8F – xor,
+                // pushes, call (5), pops (2); 3D9C – store (18)
+                I(16);
+                if (cell[2] >= W(Fade))
+                {
+                    I(19);
+                    SetVoiceVolume(ch, cell[2] - W(Fade));
+                    I(3);
+                }
+                else
+                {
+                    I(5);
+                    SetVoiceVolume(ch, 0);
+                    I(2);
+                }
+                I(18);
                 SetB(s + 2, cell[2] - B(Fade));
             }
-            if (row0 || cell[3] != B(s + 3))
+            // [ORIGINAL-FX] 3DCF – cmp [6A], jz (2); 3DD6 – bend against the stored one, jnz (18), jmp 1550 (1)
+            I(2);
+            change = row0;
+            if (!row0)
             {
+                I(18);
+                change = cell[3] != B(s + 3);
+                if (!change) I(1);
+            }
+            if (change)
+            {
+                // [ORIGINAL-FX] 3E0A – pushes, call 0359 (21), pops (2); 3E41 – store (17)
+                I(21);
                 SetVoicePitch(ch, cell[3] << 8 | 0xFF);
+                I(2 + 17);
                 SetB(s + 3, cell[3]);
             }
+            // [ORIGINAL-FX] 3E70 – cmp [4A], jz (2); not the first sub-tick: jmp 15C0, jmp 167B (2)
+            I(2);
             if (W(SubTick) == 0)
             {
+                // [ORIGINAL-FX] 3E7A – call 0455 (3), pop (1); 3E83 – note, call 039B (18), pops (2); 3EB2 – store (17), jmp (1)
+                I(3);
                 NoteOff(ch);
+                I(1 + 18);
                 NoteOn(ch, cell[0]);
+                I(2 + 17 + 1);
                 SetB(s, cell[0]);
             }
+            else I(2);
         }
+        else I(2); // [ORIGINAL-FX] 3C1C – jmp 15C0, jmp 167B
+        // [ORIGINAL-FX] 3F9B – cell, cmp 4, jnz (14); 3FC0 – clear, cmp [42], jnz (6), call 0455 (3), pop, jmp (2)
+        I(14);
         if (cell[0] == 4)
         {
+            I(6 + 3);
             SetB(s, 0);
             NoteOff(ch);
+            I(2);
         }
     }
 }

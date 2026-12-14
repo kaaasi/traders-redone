@@ -16,7 +16,7 @@ namespace Traders.Tests.Timing;
 public class ComputingTimeDifferentialTests(ITestOutputHelper output)
 {
     private sealed record Wait(string Label, long Frames, bool Load, long Work = 0, long OwnWork = 0, long Interrupts = 0,
-        long ExitOffset = 0, long PollInterrupts = 0, bool BidPlan = false, long BidPlanWork = 0);
+        long ExitOffset = 0, long PollInterrupts = 0, bool BidPlan = false, long BidPlanWork = 0, double At = 0, long Hidden = 0);
 
     /// <summary>
     /// The runs of one scenario, shared by all tests of this class (review P2-1, PR #434): the RefEmu run with its waits (and,
@@ -25,20 +25,25 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// got from its own runs before; the lists are read-only.
     /// </summary>
     private sealed record Runs(IReadOnlyList<Wait> Original, IReadOnlyList<PhaseStart> Starts, IReadOnlyList<Wait> Port,
-        int Clicks, int ClicksWithPoints);
+        int Clicks, int ClicksWithPoints, IReadOnlyList<(double T, string What)> Events);
 
     /// <summary>The scenario of <see cref="Robot_phase_takes_frames_within_the_span_of_the_original_over_the_timer_phase"/>, the only one whose shared run keeps machine snapshots.</summary>
     private const string SpanScenario = "roboterwochen";
+
+    /// <summary>The scenario of <see cref="End_screens_count_the_work_of_the_original"/>, whose shared run keeps a machine snapshot at
+    /// the start of the end screens 20B3:008E (<see cref="PhaseStart.End"/>).</summary>
+    private const string EndScenario = "h2-h6-partie";
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Runs>> Shared = new();
 
     /// <summary>The shared runs of <paramref name="scenario"/>: RefEmu and port run once per test process.</summary>
     private static Runs Run(string scenario) => Shared.GetOrAdd(scenario, s => new Lazy<Runs>(() =>
     {
-        var starts = s == SpanScenario ? new List<PhaseStart>() : null;
+        var starts = s is SpanScenario or EndScenario ? new List<PhaseStart>() : null;
         var (original, run) = Original(s, starts);
         var port = Port(s, run);
-        return new Runs(original.AsReadOnly(), (starts ?? []).AsReadOnly(), port.AsReadOnly(), Clicks, ClicksWithPoints);
+        return new Runs(original.AsReadOnly(), (starts ?? []).AsReadOnly(), port.AsReadOnly(), Clicks, ClicksWithPoints,
+            run.Events.AsReadOnly());
     })).Value;
 
     /// <summary>The RefEmu of the last <see cref="Original"/> run (diagnostics).</summary>
@@ -60,7 +65,8 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// or the lineup (0535:000A) of a week, the machine before that instruction, the index of the next wait of the call and
     /// the frame of the last wait end.
     /// </summary>
-    private sealed record PhaseStart(bool Lineup, int Week, int Index, long ExitFrame, Traders.RefEmu.Machine.MachineSnapshot Snapshot);
+    private sealed record PhaseStart(bool Lineup, int Week, int Index, long ExitFrame, Traders.RefEmu.Machine.MachineSnapshot Snapshot,
+        bool End = false);
 
     private static readonly System.Reflection.FieldInfo NextTimerIrq = typeof(Traders.RefEmu.Machine.PcMachine).GetField("_nextTimerIrq",
         System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
@@ -99,7 +105,13 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
                     System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
                 m.AddCodeHook(p.Segment(0x0535), 0x000A, mm => field.SetValue(mm, mm.Now + long.Parse(refPhase)));
             }
-            if (starts is not null)
+            if (starts is not null && scenario == EndScenario)
+            {
+                // the end screens from 20B3:008E (the label "ende" of DosboxProbe), to repeat with other timer phases (A073)
+                m.AddCodeHook(p.Segment(0x20B3), 0x008E, mm => starts.Add(new PhaseStart(false, -1, 0, exitFrame,
+                    Traders.RefEmu.Machine.MachineSnapshot.Capture(mm), End: true)));
+            }
+            else if (starts is not null)
             {
                 // capture before the instruction runs; a resumed machine starts at the same instruction (no hooks attached there)
                 var shop = Traders.Core.Phases.WeekLoop.Step(18);
@@ -118,7 +130,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
                 long poll = mm.InterruptInstructions - (entryInstr - entryOwn);
                 if (exitFrame >= 0) waits.Add(new Wait(o.Label, frame - exitFrame, load, entryInstr - exitInstr, entryOwn - exitOwn,
                     ExitOffset: offset * 3_000_000 / Traders.RefEmu.Hardware.Pit.ClockHz, PollInterrupts: poll, BidPlan: plan,
-                    BidPlanWork: planWork));
+                    BidPlanWork: planWork, At: mm.Seconds));
                 exitFrame = frame;
                 exitInstr = mm.Cpu.InstructionCount;
                 exitOwn = mm.Cpu.InstructionCount - mm.InterruptInstructions;
@@ -145,10 +157,12 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
                 Clicks++;
                 if (sound.EffectPoints.Count > 0) ClicksWithPoints++;
             };
+            long hidden = 0;
             time.Waited = frames =>
             {
                 waits.Add(new Wait(host.Machine.WeekMachine is { } wm ? $"w{wm.Week}c{wm.NextStep}" : $"p{host.Machine.NextStep}",
-                    frames, false, time.LastWork, Interrupts: time.LastInterruptWork));
+                    frames, false, time.LastWork, Interrupts: time.LastInterruptWork, Hidden: time.HiddenRetraces - hidden));
+                hidden = time.HiddenRetraces;
                 if (host.Robots?.Field is { } f && f.Draws != LastDraws) FieldDraws.Add(LastDraws = f.Draws);
             };
         });
@@ -486,41 +500,72 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// h2-h6-partie: the closing picture, the evening with its reveals, the ranking and its wipe, 0825:07C4 and the report
     /// 0825:000A(0) count the original's work (segment 20B3, 21FD:0620/0634/060D, the field routines, the object routines
     /// 21AF:022B/00CA, the pixel reads, random()): every wait that loads nothing has exactly the original's work (interrupts not
-    /// counted) and its frames. Exception (A073, HostSound.cs: the previous timer handler with music as a mean of 1 394
-    /// instructions; class V, review P3-3 of PR #434): the port's interrupt model does not count the music driver's instructions per
-    /// tick; where the original's interrupts in a wait (window and poll loop) exceed the port's by more than 4 000 instructions
-    /// (the end tune: ticks of 6 000–22 000 in the poll loop), the port may take one frame less. The cost of every stretch
-    /// between two calls is checked by <see cref="EndScreensCostTests"/>.
+    /// counted). Frames (A073, spur rechenzeit-kampf part 1): the end tune's ticks (6 000–22 000 instructions, counted per tick by
+    /// <c>FxMusicDriver.TickInstructions</c>) hide a retrace from the poll loop 0D73:00E8 when they run over it, and where that
+    /// happens depends on the timer phase, which the port cannot follow (A066). So every stretch between two load pauses takes
+    /// the port within the span of the original over <see cref="Phases"/> timer phases (the original repeated from 20B3:008E)
+    /// ±<see cref="PhaseSpanTolerance"/> frames (user's measure, 11.–13.12.2026). The cost of every stretch between two calls is
+    /// checked by <see cref="EndScreensCostTests"/>, the music ticks by <c>Audio.MusicDriverCostTests</c>.
     /// Counter-check (local): before part 4 every reveal 069A was 2.8 million instructions short (8 instead of 73 to 133
-    /// frames) and the march and moves 481–485 per step.
+    /// frames) and the march and moves 481–485 per step; without the hidden retrace (ComputingTime.AdvanceTimer) the evening and
+    /// ranking (waits 2502–7120) take the port 4 668 frames against 4 678–4 686 → red.
     /// </summary>
     // [DIFFERENTIAL] 20B3:0005 – instruction count per frame in the whole game (the end screens)
     // [DIFFERENTIAL] 20B3:069A – instruction count per frame in the whole game (the reveals of the evening)
     // [DIFFERENTIAL] 20B3:0863 – instruction count per frame in the whole game (the ranking and the wipe 0C05)
+    // [DIFFERENTIAL] 0D73:00E8 – frames of the waits with the end tune against the span of the original over the timer phase
     [GameDataFact]
     public void End_screens_count_the_work_of_the_original()
     {
-        var (original, port) = (Run("h2-h6-partie").Original, Run("h2-h6-partie").Port);
+        var (original, starts, port) = (Run(EndScenario).Original, Run(EndScenario).Starts, Run(EndScenario).Port);
         // the RefEmu labels the waits from 20B3:008E on "ende"; the port labels those after inc [4B9A] (20B3:0071: 0825:07C4, the
         // report, the key wait) with the next week
         var a = original.Where(x => x.Label == "ende").ToList();
         var b = port.Where(x => x.Label == "w1c19").Concat(port.Where(x => x.Label == "w2c19")).Take(a.Count).ToList();
         Assert.True(a.Count > 7000 && b.Count == a.Count, $"end screens: {a.Count} waits in the original, {b.Count} in the port");
         var differ = new List<string>();
-        int compared = 0, music = 0;
+        int compared = 0;
         for (int i = 0; i < a.Count; i++)
         {
             if (a[i].Load) continue;
             compared++;
-            long deficit = a[i].Work - a[i].OwnWork + a[i].PollInterrupts - b[i].Interrupts;
-            bool tick = deficit > 4_000 && b[i].Frames == a[i].Frames - 1;
-            if (tick) music++;
-            if (a[i].OwnWork != b[i].Work || (a[i].Frames != b[i].Frames && !tick))
-                differ.Add($"{i}: work {a[i].OwnWork}/{b[i].Work}, frames {a[i].Frames}/{b[i].Frames}, interrupts {deficit} more");
+            if (a[i].OwnWork != b[i].Work) differ.Add($"{i}: work {a[i].OwnWork}/{b[i].Work}");
         }
-        output.WriteLine($"end screens: {compared - differ.Count} of {compared} waits with the original's work and frames " +
-                         $"({music} of them one frame less behind a long music tick)");
+        output.WriteLine($"end screens: {compared - differ.Count} of {compared} waits with the original's work");
         Assert.True(differ.Count == 0, $"end screens: the port differs in {string.Join("; ", differ.Take(20))}");
+
+        var start = starts.Single(x => x.End);
+        // the keys after 20B3:008E (F10 let go at the end picture, Enter in the last key wait) after the wait before them
+        var keys = Run(EndScenario).Events.Where(e => e.T >= a[0].At && e.What.StartsWith("key ")).Select(e =>
+        {
+            var w = e.What.Split(' ');
+            byte code = Convert.ToByte(w[1], 16);
+            return (a.FindLastIndex(x => x.At <= e.T), (byte)(w[2] == "up" ? code | 0x80 : code));
+        }).ToList();
+        Assert.True(keys.Count >= 2, $"{keys.Count} keys in the end screens");
+        var replays = Enumerable.Range(0, Phases).Select(k => Replay(start, 0x4000L * k / Phases, a.Count, keys)).ToList();
+        Assert.All(replays, r => Assert.True(r.Count >= a.Count, $"a repetition ended at wait {r.Count} before {a.Count}"));
+        var outside = new List<string>();
+        int stretches = 0;
+        for (int from = 0; from < a.Count;)
+        {
+            int to = a.FindIndex(from + 1, x => x.Load);
+            if (to < 0) to = a.Count;
+            if (!a[from].Load || to - from > 1)
+            {
+                int first = a[from].Load ? from + 1 : from;
+                var spans = new List<long> { a.Skip(first).Take(to - first).Sum(x => x.Frames) };
+                spans.AddRange(replays.Select(r => r.Skip(first).Take(to - first).Sum()));
+                long fb = b.Skip(first).Take(to - first).Sum(x => x.Frames), min = spans.Min(), max = spans.Max();
+                output.WriteLine($"end screens waits {first}–{to - 1}: original {spans[0]} (span {min}–{max} over {Phases} phases), port {fb}");
+                if (fb < min - PhaseSpanTolerance || fb > max + PhaseSpanTolerance)
+                    outside.Add($"waits {first}–{to - 1}: port {fb}, original {min}–{max}");
+                stretches++;
+            }
+            from = to;
+        }
+        Assert.True(stretches >= 3, $"{stretches} stretches between load pauses");
+        Assert.True(outside.Count == 0, $"outside the original's span ±{PhaseSpanTolerance}: " + string.Join("; ", outside));
     }
 
     /// <summary>
@@ -613,19 +658,46 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             seen++;
             Assert.True(a.Count == b.Count && a.Count > minWaits, $"{label}: {a.Count} waits in the original, {b.Count} in the port");
             var differ = new List<string>();
-            int compared = 0;
+            int compared = 0, phase = 0;
+            long fa = 0, fb = 0;
             for (int i = 1; i < a.Count; i++)
             {
                 if (a[i].Load) continue;
                 compared++;
+                fa += a[i].Frames;
+                fb += b[i].Frames;
+                if (HiddenByPhase(a[i], b[i]))
+                {
+                    phase++;
+                    continue;
+                }
                 if (a[i].OwnWork != b[i].Work || a[i].Frames != b[i].Frames)
                     differ.Add($"{i}: work {a[i].OwnWork}/{b[i].Work}, frames {a[i].Frames}/{b[i].Frames}");
             }
-            output.WriteLine($"{label}: {compared - differ.Count} of {compared} waits with the original's work and frames");
+            output.WriteLine($"{label}: {compared - differ.Count - phase} of {compared} waits with the original's work and frames, " +
+                             $"{phase} ±1 behind a hidden retrace (frames {fa}/{fb})");
             Assert.True(differ.Count == 0, $"{label}: the port differs in {string.Join("; ", differ.Take(20))}");
+            Assert.True(phase <= HiddenRetraceWaits && Math.Abs(fa - fb) <= PhaseSpanTolerance,
+                $"{label}: {phase} waits ±1 behind a hidden retrace, frames {fa}/{fb}");
         }
         Assert.True(seen >= (minWeeks ?? weeks), $"only {seen} weeks with call {call}");
     }
+
+    /// <summary>
+    /// A wait with exactly the original's work that takes one frame more or less because an interrupt hid a retrace from the poll
+    /// loop 0D73:00E8 in one of the two runs (the port: <c>ComputingTime.HiddenRetraces</c>; the original: interrupts in its
+    /// poll loop longer than a retrace) – which wait that hits depends on the timer phase, which the port cannot follow (A066,
+    /// A073). At most <see cref="HiddenRetraceWaits"/> such waits per week, and the week's frames within
+    /// ±<see cref="PhaseSpanTolerance"/>.
+    /// </summary>
+    private static bool HiddenByPhase(Wait a, Wait b) =>
+        a.OwnWork == b.Work && Math.Abs(a.Frames - b.Frames) == 1 && (b.Hidden > 0 || a.PollInterrupts > RetraceLength);
+
+    /// <summary>Instructions of a vertical retrace in the RefEmu (45 of 449 lines of 17 045 PIT clocks).</summary>
+    private const long RetraceLength = 17045 * 45 / 449 * 3_000_000L / 1_193_182;
+
+    /// <summary>Waits per week that may differ by one frame behind a hidden retrace (<see cref="HiddenByPhase"/>).</summary>
+    private const int HiddenRetraceWaits = 2;
 
     /// <summary>
     /// Repeats the original from <paramref name="start"/> with the next timer interrupt <paramref name="shift"/> PIT clocks
@@ -633,7 +705,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// returns the frames of every wait from <see cref="PhaseStart.Index"/> on, as <see cref="Original"/> counts them, up to
     /// the wait <paramref name="stop"/> (exclusive) or, for a lineup, up to the battle 0EDE:0009.
     /// </summary>
-    private static List<long> Replay(PhaseStart start, long shift, int stop)
+    private static List<long> Replay(PhaseStart start, long shift, int stop, IReadOnlyList<(int Wait, byte Scancode)>? keys = null)
     {
         var p = Traders.RefEmu.OriginalProgram.Resume(TestGameData.DosDir, start.Snapshot);
         var m = p.Machine;
@@ -646,10 +718,12 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             long frame = mm.FrameNumber;
             frames.Add(frame - exitFrame);
             exitFrame = frame;
+            // the keys of the original run after the same wait (DosboxProbe's script by time, here by the wait)
+            foreach (var k in keys ?? []) if (k.Wait == start.Index + frames.Count - 1) mm.ScheduleScancode(mm.Seconds, k.Scancode);
             if (start.Index + frames.Count >= stop) done = true;
         });
         if (start.Lineup) m.AddCodeHook(p.Segment(0x0EDE), 0x0009, _ => done = true);
-        m.RunFor(120, mm => done || mm.Exited);
+        m.RunFor(start.End ? 400 : 120, mm => done || mm.Exited);
         Assert.True(done, $"replay of week {start.Week} ({(start.Lineup ? "lineup" : "shop")}, shift {shift}) did not reach its end");
         return frames;
     }
