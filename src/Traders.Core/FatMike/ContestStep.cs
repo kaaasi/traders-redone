@@ -59,6 +59,7 @@ public sealed class ContestStep(IContestHost host, Func<int, ImageFileLengths> f
         }
 
         public void Emit(FatMikeEvent e) => host.Emit(e);
+        public Phases.LogicCost? Cost => host.Cost;
         public void ReadControls(Dgroup d) => host.ReadControls(d);
         public IEnumerable<FieldWait> PauseCheck(Dgroup d) => host.PauseCheck(d);
         public IEnumerable<FieldWait> WaitLoop(Dgroup d, OriginalRandom random, short mode) => host.WaitLoop(d, random, mode);

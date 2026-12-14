@@ -283,10 +283,26 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   Stopp, Wechsel, Ausblenden bis zum Ende; 24 Zufallsmodule mit Schlagzeug, Beugung über 3FFFh, Tempo 1–3, Ein- und
   Ausblenden: jeder Tick gleich), `HostSoundInterruptCostTests` (DOS 25h im gebooteten Spiel: 15), `End_screens_count_…`
   (Arbeit je Warten gleich; je Abschnitt zwischen Ladepausen Port innerhalb der Spanne des Originals über 16 Phasen ±2).
-- **Noch nicht gezählt** (A063, Klasse V): die Logik des Wettbewerbs `1F63:0B03` und die eigenen Befehle von `1C68:000B`
-  zwischen seinen Fernaufrufen; dort ist der Port
-  schneller, nie langsamer, wo sie einen Schritt über die Bildgrenze treibt (Stand und Messwerte: `DOSBOX-VERGLEICH.md` §7.5,
-  §7.7).
+- **Fat Mike und Wettbewerb ganz gezählt** (Spur `rechenzeit-kampf` Teil 5, PR #439 Fortsetzung 3): das ganze Segment `1F63`
+  zählt Zweig für Zweig (`FatMikePhase`, `ContestPhase`; Einzelheiten in [1F63_000F_fatmike.md](1F63_000F_fatmike.md) und
+  [1F63_0B03_wettbewerb.md](1F63_0B03_wettbewerb.md)), dazu die eigenen Befehle von `21FD:060D` (5/3), `21FD:026C`, `21FD:05DB`,
+  `21AF:0412` und `0472`, die Toneffekte und die Pausenprüfung. Vorher kam keine Zählung des Segments an (die Hüllen der Schritte
+  reichten `Cost` nicht weiter). Prüfung: `FatMikeCostTests`, `Fat_Mike_counts_the_work_of_the_original` (`roboterkauf` Wochen 0–3,
+  `wochen` Wochen 0–2) und `Contest_counts_the_work_of_the_original` (`roboterkauf` Woche 2): jedes Warten ohne Laden mit Arbeit und
+  Bildzahl des Originals.
+- **Aufruf 18 um den Laden** (ebenda): die eigenen Befehle von `1C68:000B` (Bedingung, die Fernaufrufe, Rücksprung;
+  `RobotPhaseStep`), der Rest von `1C68:00A5` (`21AF:0472`, `03C8`) und die Entscheidung `006B` mit `0EDE:0322`/`1826`
+  (`RobotReadiness.AnyoneFights(d, cost)`). Die Warten der Abblende vor dem Kampffeld haben nun die Arbeit des Originals
+  (`Robot_purchase_counts_…` prüft sie mit). Der Aufruf von `0535:000A` liegt in der Zählung der Aufstellung (gezählt hier ergibt
+  sich im ersten Warten der Aufstellung 1 Befehl zu viel).
+- **Noch nicht gezählt** (A063, Klasse V, Stand PR #439 Fortsetzung 3, Messung `roboterkauf` Wochen 0–3, Arbeit je Warten ohne
+  Interrupts): die Spiellogik von Stationen/Rakete/Piraten (Aufruf 11: 700–1 100 Warten je Woche, bis 242 000 Befehle in einem
+  Warten, dort 5 Bilder), Einkauf `08CF:0004` (Aufruf 29: 806 Warten, bis 23 000), Zusatzphase `1DEF:000C` (Aufruf 24, Woche 3:
+  435 Warten, bis 58 000) und Wochenereignisse (Aufruf 9, Woche 2: 518 Warten, bis 5 700); in der Wochenbilanz (Aufruf 3) liegen
+  7 Warten je Woche um höchstens 10 Befehle verschoben (Summe gleich, `Report_wait_…`). Ebenso offen: die [APPROX]-Mittel des
+  Kampffelds (`BattleFieldStep.BuildCost`) und der Ladenaufbaus (`RobotShop.SetUpCost`), die Kampfvorbereitung und die
+  Stärketafeln `0535:078A`/`08ED` (655 Befehle im zweiten Warten nach dem Feld). Dort ist der Port schneller, nie langsamer; die
+  Bilder der Bewegungen liegen nach `DOSBOX-VERGLEICH.md` §7.11 überall innerhalb des Maßstabs.
 
 ## Prüfung
 - `tests/Traders.Tests/Timing/DriverCostTests.cs`: Befehlszahl des Ports gleich der des Originals (RefEmu, Interrupts

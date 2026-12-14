@@ -145,6 +145,10 @@ public sealed class RobotPhaseStep : IHaltingWeekStepHandler
         return Int16Math.Mod(d.S16(DgroupLayout.Week), cycle) != 0;
     }
 
+    // [ORIGINAL] 1C68:000B instruction count: 4 to the robot-battle test (off: 1 + 2), 9 for the cycle test (not this week:
+    // 1 + 2), 1 with the call of 00A5 (the call of 006B is charged with the purchase); 2 for the test of AL (nobody fights:
+    // 1 + 2), 3 with the call of 21FD:037D(47h), 1 + 1 with the call of 1E7E:0004, 1 with each call of 150F:012E, 12C8:000B,
+    // 0535:078A, 08ED and 0EDE:0009 (that of 000A lies in the lineup's count), 1 with the call of 0535:06CE and 2 for the return
     public StepOutcome Begin(StepContext context)
     {
         Calls++;
@@ -153,7 +157,15 @@ public sealed class RobotPhaseStep : IHaltingWeekStepHandler
         Frames = 0;
         Parts.Clear();
         _current = null;
-        if (ReturnsAtOnce(context.State)) return StepOutcome.Finished();
+        var d = context.State;
+        _cost?.Charge(4);
+        if (d.U8(DgroupLayout.RobotBattle) != 0) _cost?.Charge(9);
+        if (ReturnsAtOnce(d))
+        {
+            _cost?.Charge(1 + 2);
+            return StepOutcome.Finished();
+        }
+        _cost?.Charge(1);
         Played++;
         return Start(RobotPhasePart.Purchase, context);
     }
@@ -193,9 +205,27 @@ public sealed class RobotPhaseStep : IHaltingWeekStepHandler
         {
             // [ORIGINAL] 1C68:000B – at 0031: or al,al / jnz; nobody fights → pop bp; retf
             Fights = outcome.Result != 0;
-            if (Fights == false) return Finish();
+            _cost?.Charge(2);
+            if (Fights == false)
+            {
+                _cost?.Charge(1 + 2);
+                return Finish();
+            }
         }
-        if (_part == RobotPhasePart.Battle) return Finish();
+        if (_part == RobotPhasePart.Battle)
+        {
+            _cost?.Charge(1 + 2);
+            return Finish();
+        }
+        _cost?.Charge(_part switch
+        {
+            RobotPhasePart.Purchase => 3,
+            RobotPhasePart.FadeOut => 1 + 1,
+            // the call of 0535:000A: the original's work in the lineup's first wait equals the port's without it (it lies in the
+            // counts of lane aufstellung; charged here, Lineup_counts_the_work_of_the_original finds 1 more there)
+            RobotPhasePart.PanelValues => 0,
+            _ => 1,
+        });
         return Start(_part + 1, context);
     }
 

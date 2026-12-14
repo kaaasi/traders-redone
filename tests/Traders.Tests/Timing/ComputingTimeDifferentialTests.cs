@@ -282,8 +282,9 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
 
     /// <summary>
     /// The robot purchase (call 18) of the scenario roboterkauf in weeks 0 to 3 (FXDRIVER, the window host's computing time):
-    /// for every wait of the shop (up to its last flip) the counted work of the port equals the original's work without hardware
-    /// interrupts; the
+    /// for every wait of the shop (up to its last flip) and of the fade-out before the battle field (with 21AF:0472, 1C68:03C8,
+    /// 006B and the own instructions of 1C68:000B, #429 A063) the counted work of the port equals the original's work without
+    /// hardware interrupts; the
     /// set-up (an [APPROX] amount) and the battle field 1E7E:0004 ([APPROX] per random number) take the original's frames (±1).
     /// The shop's frames per week lie within the original's span over the timer phase ±2
     /// (<see cref="Robot_phase_takes_frames_within_the_span_of_the_original_over_the_timer_phase"/>, A066): the timer interrupts
@@ -309,8 +310,9 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             Assert.True(a.Count == b.Count && a.Count > 400, $"{label}: {a.Count} waits in the original, {b.Count} in the port");
             int field = a.FindIndex(1, x => x.Frames > 20);
             // with a battle: the fade-out 21FD:037D(47h) of 1C68:000B (eight stages of five waits) comes between shop and field;
-            // its first stage holds the take-over 1C68:03C8, 21AF:0472 and 006B, which are not counted
-            int shopEnd = field < 0 ? a.Count : field - 40;
+            // its first stage holds 21AF:0472, the take-over 1C68:03C8, the decision 006B with 0EDE:0322/1826 and 1C68:000B's
+            // own instructions (counted since spur rechenzeit-kampf part 5, A063)
+            int shopEnd = field < 0 ? a.Count : field;
             var wrong = new List<string>();
             for (int i = 1; i < shopEnd; i++)
                 if (i != SetUpWait && a[i].OwnWork != b[i].Work) wrong.Add($"{i}: {a[i].OwnWork}/{b[i].Work}");
@@ -669,6 +671,44 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// With <paramref name="minWeeks"/> set, weeks in which the call returns at once (no wait in either run) are skipped and at
     /// least that many weeks must have waits.
     /// </remarks>
+    /// <summary>
+    /// Fat Mike 1F63:000F (call 26) of the scenarios roboterkauf (weeks 0 to 3) and wochen (weeks 0 to 2; #429 A063, spur rechenzeit-kampf part 5): the
+    /// scene 0D24 with the palette 21FD:026C, the objects 1247/13FE/143E, the scale 01B2 (0C82, 0E5C, 0EC7, 21FD:060D), the
+    /// typed notice, the blinking 0305 with 104B, the prices 0390, the slides 147B, the offers 04D8 with the indicator 113E,
+    /// 0E9E:037A, 21FD:0245, the computers' choice 064A, the payments (0A69:004D, 0EC7, 0E8F, 21A7:0054) and 1185, the
+    /// indicator 0F84 with 0FDF, the verdicts 0711 with 0A8A and the punishment 079A/08DA count the original's work: every wait
+    /// that loads nothing has exactly the original's work and frames.
+    /// Counter-check (local): before part 5 Fat Mike's own logic was not counted at all – 300 to 540 waits per week were short
+    /// (the scene's wait 6 700 instructions, every offer frame 910–1 000, every bar step 206, every slide step 146–176), the
+    /// frames happened to be equal.
+    /// </summary>
+    // [DIFFERENTIAL] 1F63:000F – instruction count per frame in the whole game (two games)
+    // [DIFFERENTIAL] 1F63:04D8 – instruction count per frame in the whole game (with 064A, 0EC7, 0E8F, 1185)
+    // [DIFFERENTIAL] 1F63:01B2 – instruction count per frame in the whole game (with 0C82, 0E5C, 0EC7)
+    // [DIFFERENTIAL] 1F63:147B – instruction count per frame in the whole game (with 143E)
+    [GameDataFact]
+    public void Fat_Mike_counts_the_work_of_the_original()
+    {
+        AssertWork("roboterkauf", 26, 4, 800);
+        AssertWork("wochen", 26, 3, 800);
+    }
+
+    /// <summary>
+    /// The contest 1F63:0B03 (call 30) of the scenario roboterkauf in week 2 (#429 A063, spur rechenzeit-kampf part 5): the
+    /// scene 0D24, the scale 01B2 in the contest (0F46 for players left out), the heading 0A69:0243 typed by the core's
+    /// typewriter counts, the font 21FD:05DB, the flashing 11AD with 2295:006D and the sounds, the prizes (0A96:05FB or 0525,
+    /// 21FD:060D, 21FD:0185) and the wait loop count the original's work up to the second field round (which
+    /// <see cref="Second_field_round_counts_the_work_of_the_original"/> checks from its picture load on): every wait that loads
+    /// nothing has exactly the original's work and frames.
+    /// Counter-check (local): before part 5 113 waits of the contest were short (the scene's wait 6 256 instructions, every
+    /// typed character 50–53, every flash 99–101); with the loop's increment charged before the winner's delay (one
+    /// instruction early) two waits differ by 1 → red.
+    /// </summary>
+    // [DIFFERENTIAL] 1F63:0B03 – instruction count per frame in the whole game (week 2)
+    // [DIFFERENTIAL] 1F63:11AD – instruction count per frame in the whole game
+    [GameDataFact]
+    public void Contest_counts_the_work_of_the_original() => AssertWork("roboterkauf", 30, 4, 1000, 1);
+
     private void AssertWork(string scenario, int call, int weeks, int minWaits, int? minWeeks = null)
     {
         var (original, port) = (Run(scenario).Original, Run(scenario).Port);

@@ -102,6 +102,17 @@ statt nachgebaut: `1F63:113E` (`Week.WaitLoop.Indicator`, dafür öffentlich), `
 Original mindestens einen Eintrag an); `15BE` selbst gehört der Liste von `Traders.Vga`. `104B`, `1879`, `0A69:002C/004D/011B` und
 die `0A96`-Befehle sind Zeichenereignisse für die Szene.
 
+**Rechenzeit (#429 A063, Spur `rechenzeit-kampf` Teil 5):** Jede Routine des Segments zählt ihre eigenen Befehle Zweig für Zweig an
+`host.Cost` (Kommentare `[ORIGINAL] 1F63:… instruction count`): die Logik `0390`, `064A`, `0711` mit `0A8A`, `0C82` (auch einzeln
+mit `LogicCost`-Parameter), das Gerüst `000F`, `01B2`, `04D8`, `0305`, `147B` mit `143E`, `13FE`, `0D24`, `1247`, `0F84` mit `0FDF`,
+`1185`, `079A`/`08DA` und die Zeichenhüllen `0E5C`, `0E8F`, `0EC7`, `0F46`, `104B` (`IndicatorCost`). Dazu was die Ausgabe nicht
+zählt: die eigenen Befehle von `21FD:060D` (5 vor dem Seitenwechsel, 3 danach), `21FD:026C` (`Planting.PaletteCopyCost`),
+`21AF:0412` (32), `21AF:0472` (138), `21FD:05DB` (`ReportCost.FontCost`), `0609:1879`/`1ED9`/`1256`, `10D2`, `1CB1` und `1BE5`
+(Kosten der Spuren `anbau`/`bilanz`), die Toneffekte `21A7:0054` (`SoundCost.Effect`), `0E9E:037A` mit Kosten (`FatMikeHost`) und
+die Pausenprüfung `21FD:0245`. Die Hüllen `Listing`, `Typewriter` und die `LoadRecorder` der Schritte reichen `Cost` weiter (vorher
+kam keine Zählung des Segments an). Die Arbeit an Wartestellen ist wie im Original geteilt (etwa `1185`: 7 vor dem Seitenwechsel, 6
+danach).
+
 **Szene (Teil 3):** `src/Traders.Presentation/FatMike/FatMikeScene.cs` spielt die Ereignisse über `Traders.Vga` ab; gemeinsame
 Anforderungen (Bild, Objekte, Paletten, Blenden, Seiten, Liste, Wartebilder, Spielfeld der Strafe) über eine `FieldScene` auf
 denselben Ebenen, eigene als Einträge der Befehlsliste `0A96` (`0089`, `00E2`, `0267`, `0030`, `0A69:002C/004D/011B`, `0525`),
@@ -128,3 +139,9 @@ vier Computer; Woche 1 zahlende Menschen mit Blinken `0305` (Startwert gewählt)
 bzw. Felder verloren, Brett, Wappen, Tafel, Textzeilen, Warteschleife Modus 0); Woche 3 niemand zahlt (Warnbild `3B74`, Hinweis
 `3B94`, vier Strafen). Machbarkeitsprüfung der Strafe im Testaufbau (`08DA` endet nur bei erreichbarer Zahl). Gegenproben (rot):
 Anzeige `104B` ausgelassen, ein getipptes Zeichen ausgelassen, Vorrat ohne Schatten, ein Bild doppelt verarbeitet.
+
+Rechenzeit: `tests/Traders.Tests/Timing/FatMikeCostTests.cs` (`0390`, `064A`, `0711` mit `0A8A`, `0C82` aus 8 000 Zufallszuständen
+gegen den RefEmu vom Einsprung bis zum Rücksprung; Gegenprobe je Routine eine Konstante − 1: rot) und die Zeitachse
+`ComputingTimeDifferentialTests.Fat_Mike_counts_the_work_of_the_original` (Szenarien `roboterkauf` Wochen 0–3 und `wochen` Wochen
+0–2: jedes Warten ohne Laden mit Arbeit und Bildzahl des Originals). Vorher fehlten je Woche 300–540 Warten bis 6 700 Befehle.
+

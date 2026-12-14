@@ -69,6 +69,8 @@ TEIL_MUSTER_1=(
 # was the longest job).
 TEIL_MUSTER_2=(
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Fat_Mike
+  Traders.Tests.Timing.ComputingTimeDifferentialTests.Contest_counts
+  Traders.Tests.Timing.FatMikeCostTests
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Report_wait
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Robot_purchase
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Lineup_counts

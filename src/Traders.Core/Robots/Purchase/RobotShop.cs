@@ -113,10 +113,17 @@ public sealed class RobotShop
         // [ORIGINAL] 1C68:00A5 instruction count between the fade-in and the shop loop: the calls of 0A96:001B and 00FC
         Charge(2);
         foreach (var w in Loop()) yield return w;
+        // [ORIGINAL] 1C68:00A5 instruction count after the shop loop: 1 with the call of 21AF:0472 (138), 1 with the call of
+        // 03C8, 2 for the return; then 1C68:000B's call of 006B (1C68:0027)
+        Charge(1 + ObjectsHideCost + 1 + RobotPurchaseRules.CommitCost + 2 + 1);
         HideObjects();
         RobotPurchaseRules.Commit(_d); // 03C8
-        fights?.Invoke(RobotReadiness.AnyoneFights(_d)); // 006B, same frame
+        fights?.Invoke(RobotReadiness.AnyoneFights(_d, Cost)); // 006B, same frame
     }
+
+    /// <summary>Instructions of 21AF:0472 (045E for the objects 0…7) from its entry to its return.</summary>
+    // [ORIGINAL] 21AF:0472 instruction count: 5 to the loop, per object 2 + 3 with the near call of 045E (9) + 2, 2 + 3
+    public const long ObjectsHideCost = 5 + 8 * (2 + 3 + 9 + 2) + 2 + 3;
 
     /// <summary>
     /// Instructions of the set-up between the fade-out and the fade-in that are not counted routine by routine (#429): the
