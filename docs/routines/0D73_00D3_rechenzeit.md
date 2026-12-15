@@ -90,9 +90,14 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   `1C68` (`0D8C`, `0DEA`, `0E87`, `0EF6`, `0F41`, `0FA3`, `0FE9`, `1061`, `10A3`, `10DC`, `129F`, `1372`, `1422`), die Schichten
   `21FD:0185` (`WaitRetracesSteps`), die Blenden `0329/0353/03B4`, `04DA`, `21AF:04CD`, die Feldszene `037D` und `0665`.
   Ergebnis: Im Roboterladen ist die Arbeit vor **jedem** Warten gleich (RefEmu ohne Interrupts), außer dem Laden des Bildes
-  (Ladepause) und dem Aufbau zwischen Ab- und Aufblende.
-- `[APPROX]` **Aufbau des Ladens** (`RobotShop.SetUpCost`): Kaufplan `16D6:000E`, die eigenen Befehle von `0B75`, `17FE`, Palette
-  als Betrag je Computer (6 291) + 7 779, gemessen mit drei und vier Computern; dieselbe Bildzahl (7).
+  (Ladepause); seit Spur `rechenzeit-phasen` Teil 5 auch der Aufbau zwischen Ab- und Aufblende.
+- **Aufbau des Ladens** (Spur `rechenzeit-phasen` Teil 5; vorher A071: 7 779 + 6 291 je Computer): der Kaufplan `16D6:000E`
+  Zweig für Zweig (`RobotPurchase.Plan(d, random, cost)`: `000E`, `0067` mit `1C68:0A28`, `150F:1B56`, LDIV, `random`; `01ED`,
+  `02F7`, `037C`, `0499`, `057C`, `05DB` mit `0823`; die langen Preisvergleiche nach Hoch- und Tiefwort), die eigenen Befehle
+  von `1C68:0B75` (1 020) und `0E67` (34 je Spieler) in `PurchaseShopScene.DrawShop`, `17FE` mit `21AF:0412`, `21FD:026C` und die
+  Befehle von `00A5` dazwischen (`RobotShop.SetUpCost`). Prüfung: `RobotPurchasePlanCostTests` (1 200 Zufallszustände, jede
+  Routine), `RobotShopCostTests` und `Robot_purchase_counts_…` jetzt auch im Aufbau-Warten gleich. Gegenprobe (lokal): `0499`
+  1 Befehl mehr → 750 Fälle rot.
 - **Kampffeld** `1E7E:0004` (seit Spur `rechenzeit-phasen` Teil 5 Zweig für Zweig, `BattleField.Build(…, cost)`; vorher A070:
   251 200 + 450 je Zufallszahl). Unten „Kampffeld und Aufstellung ganz gezählt“.
 - **Zeitgeber-Interrupts** (`ComputingTime`, Zusatz-Fortsetzung 1, A065): Je Interrupt des Modells (72,8 Hz, PIT-Teiler 4000h)
@@ -359,8 +364,8 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   102 751 / 102 755.
 - **Noch nicht gezählt** (A063, Klasse V, Stand PR #439 Fortsetzung 3, Messung `roboterkauf` Wochen 0–3, Arbeit je Warten ohne
   Interrupts; Aufrufe 9, 11, 24 und 29 seit PR #441 gezählt, oben): in der Wochenbilanz (Aufruf 3) liegen
-  7 Warten je Woche um höchstens 10 Befehle verschoben (Summe gleich, `Report_wait_…`). Ebenso offen: das [APPROX]-Mittel des
-  Ladenaufbaus (`RobotShop.SetUpCost`; Kampffeld, Kampfvorbereitung und Stärketafeln seit Teil 5 gezählt, oben). Dort ist der Port schneller, nie langsamer; die
+  7 Warten je Woche um höchstens 10 Befehle verschoben (Summe gleich, `Report_wait_…`). Die [APPROX]-Mittel von Ladenaufbau,
+  Kampffeld, Kampfvorbereitung und Stärketafeln sind seit Teil 5 gezählt (oben). Der Port ist nie langsamer; die
   Bilder der Bewegungen liegen nach `DOSBOX-VERGLEICH.md` §7.11 überall innerhalb des Maßstabs.
 
 ## Prüfung

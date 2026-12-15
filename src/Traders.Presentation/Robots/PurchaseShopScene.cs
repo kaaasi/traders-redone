@@ -134,8 +134,12 @@ public sealed class PurchaseShopScene
     /// y + 18h·k + 6, k), 1372(k); list executed. Last 0A96:0C3F(DS:082E). 16-bit sums. The levels of 0B02 that 0E87 reads with
     /// DS:37AA = p come from the core with the event (<see cref="PurchaseEvent.Levels"/>, index 3p + pair).
     /// </summary>
+    // [ORIGINAL] 1C68:0B75 instruction count: 50 to the player loop, per player 3 for the loop test and 237 with the calls of the
+    // list routines and of 0E67, 0EF6, 0D8C, 0DEA and 1372; 10 for the end with the last test. 1C68:0E67: 5, 2 per pair test
+    // (four), 6 per pair with the call of 0E87, 3 for the return
     private void DrawShop(short[] levels)
     {
+        Charge(50 + 4 * (3 + 237) + 10 + 4 * (5 + 4 * 2 + 3 * 6 + 3));
         _gfx.ClearList();
         Rect(0, 0x7B, 0x140, 0x4D, 0);
         _gfx.AddBlit(0, 0xD0, 0x140, 0x30, 0, 0x4B);

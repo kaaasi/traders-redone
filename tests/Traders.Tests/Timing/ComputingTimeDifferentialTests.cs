@@ -284,9 +284,9 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// The robot purchase (call 18) of the scenario roboterkauf in weeks 0 to 3 (FXDRIVER, the window host's computing time):
     /// for every wait of the shop (up to its last flip) and of the fade-out before the battle field (with 21AF:0472, 1C68:03C8,
     /// 006B and the own instructions of 1C68:000B, #429 A063) the counted work of the port equals the original's work without
-    /// hardware interrupts; the
-    /// set-up (an [APPROX] amount) takes the original's frames and the battle field 1E7E:0004 (counted routine by routine since
-    /// spur rechenzeit-phasen part 5; its work is checked in <see cref="Lineup_counts_the_work_of_the_original"/>) ±1.
+    /// hardware interrupts, the set-up between fade-out and fade-in included (the purchase plan 16D6:000E, 1C68:0B75, 17FE and the
+    /// palette, counted routine by routine since spur rechenzeit-phasen part 5); the battle field 1E7E:0004 (its work is checked
+    /// in <see cref="Lineup_counts_the_work_of_the_original"/>) takes the original's frames ±1.
     /// The shop's frames per week lie within the original's span over the timer phase ±2
     /// (<see cref="Robot_phase_takes_frames_within_the_span_of_the_original_over_the_timer_phase"/>, A066): the timer interrupts
     /// run the effect machine's ticks with their exact instruction counts and the effects from their point in the work on, but
@@ -316,12 +316,11 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             int shopEnd = field < 0 ? a.Count : field;
             var wrong = new List<string>();
             for (int i = 1; i < shopEnd; i++)
-                if (i != SetUpWait && a[i].OwnWork != b[i].Work) wrong.Add($"{i}: {a[i].OwnWork}/{b[i].Work}");
+                if (a[i].OwnWork != b[i].Work) wrong.Add($"{i}: {a[i].OwnWork}/{b[i].Work}");
             long fa = a.Take(shopEnd).Skip(1).Sum(x => x.Frames), fb = b.Take(shopEnd).Skip(1).Sum(x => x.Frames);
             output.WriteLine($"{label}: shop waits 1–{shopEnd - 1}: original {fa} frames, port {fb}; set-up {a[SetUpWait].Frames}/{b[SetUpWait].Frames}" +
                              (field < 0 ? "" : $"; battle field {a[field].Frames}/{b[field].Frames}"));
             Assert.True(wrong.Count == 0, $"{label}: {wrong.Count} shop waits differ in the counted work: {string.Join(", ", wrong.Take(20))}");
-            Assert.True(a[SetUpWait].Frames == b[SetUpWait].Frames, $"{label}: set-up {a[SetUpWait].Frames}/{b[SetUpWait].Frames} frames");
             if (field >= 0)
             {
                 battles++;

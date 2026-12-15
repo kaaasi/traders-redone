@@ -23,14 +23,14 @@ Abdeckungsüberblicks ([abdeckung-grafik/](abdeckung-grafik/README.md)): Klasse 
 
 <!-- BEGIN generiert: tools/markerliste.py – nicht von Hand ändern -->
 
-**Zählung:** 51 Dateien, 69 Markerzeilen (= `grep -rc '\[APPROX\]' src/ | awk -F: '$2>0{n++;s+=$2}END{print n,s}'`); 20 IDs entfallen.
+**Zählung:** 50 Dateien, 68 Markerzeilen (= `grep -rc '\[APPROX\]' src/ | awk -F: '$2>0{n++;s+=$2}END{print n,s}'`); 21 IDs entfallen.
 
 | Klasse | Bedeutung | Stellen |
 |---|---|---:|
 | V | v1.0-Blocker | 1 |
 | D | nur DOSBox/Video | 1 |
 | E | bewusst | 36 |
-| K | kosmetisch | 31 |
+| K | kosmetisch | 30 |
 | X | Marker veraltet | 0 |
 | – | unklassifiziert | 0 |
 
@@ -86,7 +86,6 @@ Stelle relativ zu `src/`; Schlüssel = Datei + Wortlaut (`tools/markerliste.py`,
 | A034 | `Traders.Core/Phases/WeekScreens.cs:314` | `d756473ba8` | [APPROX] Host input: the page state is the output layers' (21FD:051F/0590 run in Traders.Vga); the core takes… | neu | E | Grafik | Seitenzustand | 21FD:051F/0590 laufen in Traders.Vga; der Kern übernimmt den Seitenzustand als Eingabe. | Architekturregel (Kern zeichnet nicht, AGENTS.md §4), Kommentar WeekScreens.cs |  |  |
 | A035 | `Traders.Core/Pixels/RulePage.cs:82` | `fc218ade33` | [APPROX] outside both pages 0 (RefEmu: VRAM cleared at the mode set, memory behind the window empty); the rea… | neu | K | Regeln | Regelseite außerhalb der Seiten | Lesungen außerhalb beider Seiten liefern 0 (RefEmu: VRAM beim Moduswechsel gelöscht). | Kommentar RulePage.cs; kommt im Spiel nicht vor |  |  |
 | A036 | `Traders.Core/Pixels/StationsPage.cs:29` | `4eeeacbfc6` | [APPROX] the panel texts 0A69:004D/011B/0243/0288 are not drawn: they lie in the message panel 70h…CFh × AFh…… | neu | K | Regeln | Stationen Regelseite | Die Fenstertexte 0A69:004D/011B/0243/0288 werden auf der Regelseite nicht gezeichnet; ihre Pixel sind dort nie 1. | Kommentar StationsPage.cs; Kollisionsprüfung bleibt gleich |  |  |
-| A071 | `Traders.Core/Robots/Purchase/RobotShop.cs:132` | `59ccc5f7c4` | [APPROX] Measured in the RefEmu (default game, robot week 0): 32 943 instructions with four computers, 26 652… | neu | K | Programmablauf | Rechenzeit Roboterladen (#429) | Aufbau des Ladens (Kaufplan 16D6:000E, 1C68:0B75 selbst) als Betrag je Computer; dieselbe Bildzahl (7). | RobotShopCostTests (gleiche Bildzahl), ComputingTimeDifferentialTests; Kommentar RobotShop.cs |  |  |
 | A037 | `Traders.Core/Rules/Wealth.cs:187` | `50d408cb4b` | [APPROX] offsets behind the data segment image (from week -4168, #74 R3R-2) throw instead of writing | neu | K | Regeln | Vermögen außerhalb des Datensegments | Versätze hinter dem Datensegment (ab Woche −4168) lösen eine Ausnahme aus, statt zu schreiben. | Kommentar Wealth.cs (#74 R3R-2); kommt im Spiel nicht vor |  |  |
 | A038 | `Traders.Core/Sound/SoundControl.cs:76` | `393c110397` | [APPROX] The file check 186C:0A6C before loading (disk request when the file is missing) is dropped (F2 = A, | neu | E | Laden/Speichern | Dateiprüfung vor dem Musikladen | Die Dateiprüfung 186C:0A6C vor dem Laden (Diskettenanforderung bei fehlender Datei) entfällt. | Nutzerentscheidung R4 F2 = A, docs/routines/186C_ressourcenlader.md |  |  |
 | A072 | `Traders.Core/Sound/SoundCost.cs:22` | `4a30218fbb` | [APPROX] Routines outside the game code (C library and sound driver) with the counts measured in the robot sh… | neu | K | Programmablauf | Rechenzeit Ton (#429) | Geräteroutinen des Tons (0000:06FE/0750, 218B:0153, 27C6:041B) als gemessene Konstanten; die Effektroutine anderer Geräte als AdLib zählt nicht. | RobotShopCostTests (AdLib, Musik an und aus gleich); Kommentar SoundCost.cs |  |  |
@@ -123,6 +122,7 @@ IDs ohne Markerzeile (aus dem vorigen Block).
 | A061 | `Traders.Vga/ModeXCost.cs:10 (zuletzt im Block)` | `572d8a83f2` | Wortlaut geändert oder entfernt |  |
 | A065 | `Traders.App/Timing/ComputingTime.cs:39 (zuletzt im Block)` | `fc19a1ca5a` | Wortlaut geändert oder entfernt |  |
 | A070 | `Traders.Core/Robots/Field/BattleFieldStep.cs:28 (zuletzt im Block)` | `003996a752` | Wortlaut geändert oder entfernt |  |
+| A071 | `Traders.Core/Robots/Purchase/RobotShop.cs:132 (zuletzt im Block)` | `59ccc5f7c4` | Wortlaut geändert oder entfernt |  |
 | A073 | `Traders.App/Sound/HostSound.cs:190 (zuletzt im Block)` | `3a33f52779` | Wortlaut geändert oder entfernt |  |
 | A074 | `Traders.Core/Robots/Lineup/Lineup.cs:193 (zuletzt im Block)` | `e5c5c760df` | Wortlaut geändert oder entfernt |  |
 | A075 | `Traders.Core/Robots/Lineup/Lineup.cs:201 (zuletzt im Block)` | `c8f1e7e00d` | Wortlaut geändert oder entfernt |  |

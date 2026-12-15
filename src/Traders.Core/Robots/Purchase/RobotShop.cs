@@ -103,8 +103,8 @@ public sealed class RobotShop
         Emit(PurchaseCall.FadeOut, 0x553);
         foreach (var w in Planting.Fade(_d, FadeOutRetraces)) yield return w;
         DrawShop();
-        RobotPurchase.Plan(_d, _random); // 16D6:000E
-        Charge(SetUpCost());
+        RobotPurchase.Plan(_d, _random, Cost); // 16D6:000E
+        Charge(SetUpCost);
         ShowObjects();
         Emit(PurchaseCall.BasePalette, S.Palette, Ds);
         Emit(PurchaseCall.FadeIn);
@@ -126,19 +126,13 @@ public sealed class RobotShop
     public const long ObjectsHideCost = 5 + 8 * (2 + 3 + 9 + 2) + 2 + 3;
 
     /// <summary>
-    /// Instructions of the set-up between the fade-out and the fade-in that are not counted routine by routine (#429): the
-    /// purchase plan 16D6:000E of the computers, the own instructions of 1C68:0B75 and of 00A5 around them, 17FE, the palette.
+    /// Instructions of the set-up between the fade-out and the fade-in besides the purchase plan 16D6:000E (counted in
+    /// <see cref="RobotPurchase.Plan"/>) and the drawing of 1C68:0B75 (the scene's): 1C68:00A5 around them, 17FE and 21FD:026C (#429).
     /// </summary>
-    // [APPROX] Measured in the RefEmu (default game, robot week 0): 32 943 instructions with four computers, 26 652 with three;
-    // per computer 6 291 (mostly 16D6:000E, 26 358 for four), the rest 7 779. The plan's work depends on the computers' robots
-    // and draws; the frame of the set-up (7 in both measurements) is what counts here (finding 0D73_00D3_rechenzeit.md).
-    private long SetUpCost()
-    {
-        int computers = 0;
-        for (int p = 0; p < 4; p++)
-            if (!IsHuman(p)) computers++;
-        return 7_779 + 6_291L * computers;
-    }
+    // [ORIGINAL] 1C68:00A5 instruction count after the fade-out 21FD:037D up to the fade-in: 1 (pop), 3 with the calls of 0B75,
+    // 16D6:000E and 17FE, 6 with the call of 21FD:026C (5 392), 1 with the call of 21FD:0329; 1C68:17FE: 4, 2 per player test,
+    // per player 9 with the call of 21AF:0412 (32), 2 for the return
+    private const long SetUpCost = 1 + 3 + 6 + Combat.Battle.BasePaletteCost + 1 + 4 + 5 * 2 + 4 * (9 + 32) + 2;
 
     /// <summary>1C68:177F – per player the pointer object: layer word +2 = 0Bh, save buffers and frame 0.</summary>
     // [ORIGINAL] 1C68:177F

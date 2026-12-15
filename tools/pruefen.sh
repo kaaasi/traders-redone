@@ -91,6 +91,7 @@ TEIL_MUSTER_3=(
   Traders.Tests.Ai.
   Traders.Tests.Phases.
   Traders.Tests.Timing.BattleFieldCostTests
+  Traders.Tests.Timing.RobotPurchasePlanCostTests
 )
 teil_filter() {   # teil_filter <n> -> filter expression for dotnet test
   local n="$1" i m out=""

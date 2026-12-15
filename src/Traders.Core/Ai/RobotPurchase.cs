@@ -30,15 +30,20 @@ public static class RobotPurchase
 
     /// <summary>16D6:000E – ranking 0825:06CB, then for every computer player the plan 0067, the list 05DB, ListIndex 0 and TargetItem = ShoppingList[0].</summary>
     // [ORIGINAL] 16D6:000E
-    public static void Plan(Dgroup d, OriginalRandom random)
+    // [ORIGINAL] 16D6:000E instruction count: 3 with the call of 0825:06CB, 2 to the loop, 2 per player test, per player 5 + 1
+    // (+ 18 with the calls of 0067 and 05DB for a computer), 2 for the return
+    public static void Plan(Dgroup d, OriginalRandom random, LogicCost? c = null)
     {
-        Ranking.Apply(d); // 0825:06CB
+        c?.Charge(3 + 2 + 2 + 2);
+        Ranking.Apply(d, c); // 0825:06CB
         for (sbyte p = 0; p < DgroupLayout.PlayerCount; p = (sbyte)(d.S8(DgroupLayout.ActivePlayer) + 1))
         {
             d.Set(DgroupLayout.ActivePlayer, p);
+            c?.Charge(2 + 5 + 1);
             if (d.U8(At(DgroupLayout.IsComputer + p)) != 1) continue;
-            PlanPlayer(d, random);
-            BuildList(d);
+            c?.Charge(18);
+            PlanPlayer(d, random, c);
+            BuildList(d, c);
             d.Set(At(ListIndex + p), (byte)0);
             d.Set(At(TargetItem + p), d.U8(At(ShoppingList + Int16Math.S(p * 12))));
         }
@@ -52,9 +57,18 @@ public static class RobotPurchase
     /// rest for 037C, whose leftover goes to 01ED too.
     /// </summary>
     // [ORIGINAL] 16D6:0067
-    public static void PlanPlayer(Dgroup d, OriginalRandom random)
+    // [ORIGINAL] 16D6:0067 instruction count: 6, the counts 9 · 2 + 8 · 10, 2, the levels 4 · 2 + 3 · 7, 50 for the credits, the
+    // prices 9 · 2 + 8 · (7 + 1C68:0A28); 10 with the call of 150F:1B56, 5 (+ 9 + LDIV from level 2), 5 (+ 11 + random from level
+    // 4, + 2 when it is 0), 16 with the call of 037C, 7 with the call of 01ED, 4 for the return
+    public static void PlanPlayer(Dgroup d, OriginalRandom random, LogicCost? c = null)
     {
         short p = P(d);
+        if (c is not null)
+        {
+            long n = 6 + 9 * 2 + 8 * 10 + 2 + 4 * 2 + 3 * 7 + 50 + 9 * 2;
+            for (short i = 0; i <= 7; i++) n += 7 + RobotHelpers.ItemPriceCost(d, i);
+            c.Charge(n + 10 + Robots.Combat.Helpers.CombatHelpers.BattleLevelCost(d) + 5 + 5 + 16 + 7 + 4);
+        }
         for (short i = 0; i <= 7; i++) d.Set(Cell(PlanCount, p, i), (short)0);
         for (int i = 0; i <= 2; i++) d.Set(At(PlanPartLevel + Int16Math.S(p * 3) + i), (byte)0);
         d.Set(At(PlanType + p), (byte)0xFF);
@@ -71,15 +85,35 @@ public static class RobotPurchase
         int reserve = d.S32(At(RobotBudget + p4));
         RobotHelpers.UpdateBattleLevel(d); // 150F:1B56
         if (d.S8(At(RobotSharedLayout.BattleLevel + p)) > 1)
+        {
+            c?.Charge(9 + LongMath.DivCost(reserve, 2));
             reserve = LongMath.Div(reserve, 2);
+        }
         if (d.S8(At(RobotSharedLayout.BattleLevel + p)) > 3)
         {
             short n = Int16Math.S(d.U8(At(DgroupLayout.Rank + p)) + 1);
-            if (random.Next(n) == 0) reserve = 0;
+            c?.Charge(11 + OriginalRandom.Cost(random.Seed, n));
+            if (random.Next(n) == 0)
+            {
+                c?.Charge(2);
+                reserve = 0;
+            }
         }
         int rest = unchecked(d.S32(At(RobotBudget + p4)) - reserve);
-        reserve = unchecked(reserve + BuyStock(d, rest));
-        BuyParts(d, reserve);
+        reserve = unchecked(reserve + BuyStock(d, rest, c));
+        BuyParts(d, reserve, c);
+    }
+
+    /// <summary>
+    /// Instructions of the price comparison of 16D6:02F7 and 057C from the long compare on (hiLess 0, hiGreater 1, equal 3), and
+    /// the routine's result: price ≤ money + credit as the original compares it (high words signed, low words unsigned).
+    /// </summary>
+    private static (long Instructions, bool Affordable) Compare(short price, int sum)
+    {
+        short hi = (short)(sum >> 16), priceHi = (short)(price < 0 ? -1 : 0);
+        if (priceHi < hi) return (0, true);
+        if (priceHi > hi) return (1, false);
+        return (3, (ushort)price <= (ushort)sum);
     }
 
     /// <summary>
@@ -88,31 +122,57 @@ public static class RobotPurchase
     /// item 1 ×10 until 1 runs out, item 3 ×1000 and, for Rank 0, pair 0 at levels 1..6. Leaves its money in PlanMoney.
     /// </summary>
     // [ORIGINAL] 16D6:01ED
-    public static void BuyParts(Dgroup d, int money)
+    // [ORIGINAL] 16D6:01ED instruction count: 9, the credits 4 · 2 + 3 · 4, 7 with each call of 0499 or 02F7 with its pushes and
+    // pops (6 for 02F7(1/2, level), 8 for 02F7(0, level − 2)), 2; per level test 2, per level 2 (+ 5 from level 2), 2, 2 + 1 (inc);
+    // the loop 2 + 1 per round; 5 for the rank test, for rank 0 2 + 7 · 2 + 6 · 7; 3 for the return
+    public static void BuyParts(Dgroup d, int money, LogicCost? c = null)
     {
+        c?.Charge(9 + 4 * 2 + 3 * 4 + 7 + 2 + 10 * 2 + 7 + 5 + 3);
         SetMoney(d, money);
         for (int i = 0; i <= 2; i++) d.Set(PartCredit + 2 * i, (short)0);
-        BuyItem(d, 1, 20);
+        BuyItem(d, 1, 20, c);
         for (short level = 0; level <= 8; level++)
         {
-            if (level >= 2 && d.U8(At(DgroupLayout.Rank + P(d))) != 0)
+            c?.Charge(2 + 2 + 7 + 2 + 1);
+            if (level >= 2)
             {
-                BuyPart(d, 0, Int16Math.S(level - 2));
-                BuyItem(d, 1, 3);
+                c?.Charge(5);
+                if (d.U8(At(DgroupLayout.Rank + P(d))) != 0)
+                {
+                    c?.Charge(8 + 7);
+                    BuyPart(d, 0, Int16Math.S(level - 2), c);
+                    BuyItem(d, 1, 3, c);
+                }
             }
             if (level <= 6)
             {
-                BuyPart(d, 1, level);
-                BuyPart(d, 2, level);
+                c?.Charge(6 + 6);
+                BuyPart(d, 1, level, c);
+                BuyPart(d, 2, level, c);
             }
-            BuyItem(d, 2, 1);
-            if (level == 4) BuyItem(d, 4, 1);
+            BuyItem(d, 2, 1, c);
+            if (level == 4)
+            {
+                c?.Charge(7);
+                BuyItem(d, 4, 1, c);
+            }
         }
-        do BuyItem(d, 2, 1);
-        while (BuyItem(d, 1, 10) != 0);
-        BuyItem(d, 3, 1000);
+        do
+        {
+            c?.Charge(7 + 7 + 2 + 1);
+            BuyItem(d, 2, 1, c);
+        }
+        while (BuyItem(d, 1, 10, c) != 0);
+        BuyItem(d, 3, 1000, c);
         if (d.U8(At(DgroupLayout.Rank + P(d))) == 0)
-            for (short level = 1; level <= 6; level++) BuyPart(d, 0, level);
+        {
+            c?.Charge(2 + 2);
+            for (short level = 1; level <= 6; level++)
+            {
+                c?.Charge(2 + 7);
+                BuyPart(d, 0, level, c);
+            }
+        }
     }
 
     /// <summary>
@@ -121,12 +181,22 @@ public static class RobotPurchase
     /// Returns 1 if bought or the price is not positive, 0 if too expensive.
     /// </summary>
     // [ORIGINAL] 16D6:02F7
-    public static byte BuyPart(Dgroup d, short slot, short level)
+    // [ORIGINAL] 16D6:02F7 instruction count: 12 with the call of 1C68:0A28, 4; 2 for a price ≤ 0; else 16, the compare (0, 1 or 3)
+    // and 19 when bought, 2 when not; 4 for the return
+    public static byte BuyPart(Dgroup d, short slot, short level, LogicCost? c = null)
     {
-        short price = RobotHelpers.ItemPrice(d, Int16Math.S(Int16Math.S(slot * 7) + level + 12));
-        if (price <= 0) return 1;
+        short item = Int16Math.S(Int16Math.S(slot * 7) + level + 12);
+        c?.Charge(12 + RobotHelpers.ItemPriceCost(d, item) + 4 + 4);
+        short price = RobotHelpers.ItemPrice(d, item);
+        if (price <= 0)
+        {
+            c?.Charge(2);
+            return 1;
+        }
         int credit = At(PartCredit + Int16Math.S(slot << 1));
-        if (price > unchecked(Money(d) + d.S16(credit))) return 0;
+        var (compare, affordable) = Compare(price, unchecked(Money(d) + d.S16(credit)));
+        c?.Charge(16 + compare + (affordable ? 19 : 2));
+        if (!affordable) return 0;
         short p = P(d);
         d.Set(At(PlanPartLevel + Int16Math.S(p * 3) + slot), unchecked((byte)level));
         SetMoney(d, unchecked(Money(d) - Int16Math.S(price - d.S16(credit))));
@@ -140,27 +210,55 @@ public static class RobotPurchase
     /// item 6 ×108 and 3 ×6 / 5 ×8 until one runs out. Returns PlanMoney.
     /// </summary>
     // [ORIGINAL] 16D6:037C
-    public static int BuyStock(Dgroup d, int money)
+    // [ORIGINAL] 16D6:037C instruction count: 9, 7 with each call of 0499 and 2 for its result test (+ 1 to leave or to loop),
+    // 2 to the rounds; per round test 2, per round three calls, 2 + 2 (+ 5 with the call of 057C) for rounds 2…5 (2 for rounds 0
+    // and 1), 1; 7 for the count test, with 7: 2, per outer test 2, per outer round 2 + inner tests of 2 and 1 (inc), per inner
+    // round two calls + 1; 7 for the return
+    public static int BuyStock(Dgroup d, int money, LogicCost? c = null)
     {
+        c?.Charge(9 + 7 + 2 + 7 + 7 + 7);
         SetMoney(d, money);
         d.Set(TypeCredit, (short)0);
-        BuyItem(d, 6, 27);
-        for (short i = 0; i < 7; i++)
+        BuyItem(d, 6, 27, c);
+        bool Call(short item, short n)
         {
-            if (BuyItem(d, 7, 1) != 1) break;
-            if (BuyItem(d, 3, 20) != 1) break;
-            if (BuyItem(d, 5, 16) != 1) break;
-            if (i >= 2 && i <= 5) BuyType(d, Int16Math.S(i - 2));
+            c?.Charge(7 + 2);
+            if (BuyItem(d, item, n, c) == 1) return true;
+            c?.Charge(1);
+            return false;
+        }
+        for (short i = 0; ; i++)
+        {
+            c?.Charge(2);
+            if (i >= 7) break;
+            if (!Call(7, 1)) break;
+            if (!Call(3, 20)) break;
+            if (!Call(5, 16)) break;
+            c?.Charge(2 + (i >= 2 ? 2 : 0) + 1);
+            if (i >= 2 && i <= 5)
+            {
+                c?.Charge(5);
+                BuyType(d, Int16Math.S(i - 2), c);
+            }
         }
         if (d.S16(Cell(PlanCount, P(d), 7)) == 7)
+        {
+            c?.Charge(2 + 2);
             for (int i = 0; i < 4; i++)
-                for (int j = 0; j <= 6; j++)
+            {
+                c?.Charge(2 + 2 + 1);
+                for (int j = 0; ; j++)
                 {
-                    if (BuyItem(d, 3, 6) != 1) break;
-                    if (BuyItem(d, 5, 8) != 1) break;
+                    c?.Charge(2);
+                    if (j > 6) break;
+                    if (!Call(3, 6)) break;
+                    if (!Call(5, 8)) break;
+                    c?.Charge(1);
                 }
-        BuyItem(d, 6, 108);
-        while (BuyItem(d, 3, 6) == 1 && BuyItem(d, 5, 8) == 1) { }
+            }
+        }
+        BuyItem(d, 6, 108, c);
+        while (Call(3, 6) && Call(5, 8)) c?.Charge(1);
         return Money(d);
     }
 
@@ -171,18 +269,29 @@ public static class RobotPurchase
     /// reached that bound, else 1.
     /// </summary>
     // [ORIGINAL] 16D6:0499
-    public static byte BuyItem(Dgroup d, short item, short n)
+    // [ORIGINAL] 16D6:0499 instruction count: 20 with the call of LDIV 0000:4F89, 17 (+ 11 above the limit), 2 (+ 1 to clamp),
+    // 5, 5 (from the credit) or 14 (paid), 12, 2 and 5 for the return
+    public static byte BuyItem(Dgroup d, short item, short n, LogicCost? c = null)
     {
         int item2 = Int16Math.S(item << 1);
         ushort limit = d.U16(At(RobotItemLimit + item2));
         short price = d.S16(At(PlanPrice + item2));
         int creditAt = At(PlanCredit + item2);
+        c?.Charge(20 + LongMath.DivCost(Money(d), price) + 17 + 2 + 5 + 12 + 2 + 5);
         short most = Int16Math.S(d.S16(creditAt) + LongMath.Div(Money(d), price));
         int countAt = Cell(PlanCount, P(d), item);
         if (Int16Math.U(d.S16(countAt) + most) > limit)
+        {
+            c?.Charge(11);
             most = Int16Math.S(limit - d.U16(countAt));
-        if (n > most) n = most;
+        }
+        if (n > most)
+        {
+            c?.Charge(1);
+            n = most;
+        }
         short credit = d.S16(creditAt);
+        c?.Charge(credit >= n ? 5 : 14);
         if (credit >= n)
             d.Set(creditAt, Int16Math.S(credit - n));
         else
@@ -199,11 +308,17 @@ public static class RobotPurchase
     /// sets PlanType and books the difference. Returns 1 if bought, else 0.
     /// </summary>
     // [ORIGINAL] 16D6:057C
-    public static byte BuyType(Dgroup d, short type)
+    // [ORIGINAL] 16D6:057C instruction count: 7 with the call of 1C68:0A28, 16, the compare (0, 1 or 3), 13 when bought, 2 when
+    // not; 3 for the return
+    public static byte BuyType(Dgroup d, short type, LogicCost? c = null)
     {
-        short price = RobotHelpers.ItemPrice(d, Int16Math.S(type + 8));
+        short item = Int16Math.S(type + 8);
+        long priceCost = RobotHelpers.ItemPriceCost(d, item);
+        short price = RobotHelpers.ItemPrice(d, item);
         short credit = d.S16(TypeCredit);
-        if (price > unchecked(Money(d) + credit)) return 0;
+        var (compare, affordable) = Compare(price, unchecked(Money(d) + credit));
+        c?.Charge(7 + priceCost + 16 + compare + (affordable ? 13 : 2) + 3);
+        if (!affordable) return 0;
         d.Set(At(PlanType + P(d)), unchecked((byte)type));
         SetMoney(d, unchecked(Money(d) - Int16Math.S(price - credit)));
         d.Set(TypeCredit, price);
@@ -215,27 +330,46 @@ public static class RobotPurchase
     /// (PlanType + 8) and the planned levels of the part pairs 0..2 (slot·7 + level + 12) if not done, ended by 0.
     /// </summary>
     // [ORIGINAL] 16D6:05DB
-    public static void BuildList(Dgroup d)
+    // [ORIGINAL] 16D6:05DB instruction count: 6; per item test 2, per item 4 + 0823 + 3, then 1 (done) or 12, and 1; 5 for the
+    // type (+ 10 + 0823 + 3, + 12 when not done); 2, per slot test 2, per slot 11, 1 for level 0, else 20 + 0823 + 3 (+ 12) and 1;
+    // 13 for the end
+    public static void BuildList(Dgroup d, LogicCost? c = null)
     {
+        c?.Charge(6 + 2 + 5 + 2 + 2 + 13);
         sbyte count = 0;
         void Add(sbyte item)
         {
+            c?.Charge(12);
             d.Set(At(ShoppingList + Int16Math.S(P(d) * 12) + count), item);
             count++;
         }
+        byte Test(sbyte item, long before)
+        {
+            c?.Charge(before + (c is null ? 0 : DoneCost(d, item)) + 3);
+            return Done(d, item);
+        }
         for (sbyte item = 0; item <= 7; item++)
-            if (Done(d, item) != 1) Add(item);
+        {
+            c?.Charge(2 + 1);
+            if (Test(item, 4) != 1) Add(item);
+            else c?.Charge(1);
+        }
         if (d.U8(At(PlanType + P(d))) != 0xFF)
         {
             sbyte item = unchecked((sbyte)(d.U8(At(PlanType + P(d))) + 8));
-            if (Done(d, item) == 0) Add(item);
+            if (Test(item, 10) == 0) Add(item);
         }
         for (sbyte slot = 0; slot <= 2; slot++)
         {
+            c?.Charge(2 + 11 + 1);
             byte level = d.U8(At(PlanPartLevel + Int16Math.S(P(d) * 3) + slot));
-            if (level == 0) continue;
+            if (level == 0)
+            {
+                c?.Charge(1);
+                continue;
+            }
             sbyte item = unchecked((sbyte)(slot * 7 + level + 12));
-            if (Done(d, item) == 0) Add(item);
+            if (Test(item, 20) == 0) Add(item);
         }
         d.Set(At(ShoppingList + Int16Math.S(P(d) * 12) + count), (byte)0);
     }
