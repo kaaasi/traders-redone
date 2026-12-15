@@ -213,17 +213,17 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `0535:05E8` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
 | `0535:063A` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
 | `0535:06CE` | [0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md) | `src/Traders.Core/Robots/Combat/Battle.cs` | `CombatSceneDifferentialTests.cs`, `BattleDifferentialTests.cs`, `BattleStepCostTests.cs` | ✅ |
-| `0535:078A` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupFrameDifferentialTests.cs`, `LineupDifferentialTests.cs`, `LineupGameStateDifferentialTests.cs` | ✅ |
+| `0535:078A` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupFrameDifferentialTests.cs`, `LineupDifferentialTests.cs`, `LineupGameStateDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
 | `0535:07CA` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupFrameDifferentialTests.cs`, `LineupDifferentialTests.cs` | ✅ |
-| `0535:08ED` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupFrameDifferentialTests.cs`, `LineupDifferentialTests.cs`, `LineupGameStateDifferentialTests.cs` | ✅ |
+| `0535:08ED` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupFrameDifferentialTests.cs`, `LineupDifferentialTests.cs`, `LineupGameStateDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
 | `0535:095C` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
 | `0535:0995` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
 | `0535:0A07` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
 | `0535:0AE1` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
 | `0535:0B3F` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
 | `0535:0B8D` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupFrameDifferentialTests.cs`, `LineupDifferentialTests.cs` | ✅ |
-| `0535:0BFD` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
-| `0535:0C88` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
+| `0535:0BFD` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
+| `0535:0C88` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
 | `0535:0CB3` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs`, `LineupCostTests.cs` | ✅ |
 | `0535:0D04` | [0535_000A_aufstellung.md](docs/routines/0535_000A_aufstellung.md) | `src/Traders.Core/Robots/Lineup/Lineup.cs` | `LineupDifferentialTests.cs` | ✅ |
 | `0609:0004` | [0609_0004_anbau.md](docs/routines/0609_0004_anbau.md) | `src/Traders.Core/Field/Planting.cs` | `HostPlantingFrameDifferentialTests.cs`, `PlantingDifferentialTests.cs`, `PlantingFrameDifferentialTests.cs` | ✅ |
@@ -249,7 +249,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `0609:0EDD` | [0609_047B_cursor.md](docs/routines/0609_047B_cursor.md) | `src/Traders.Core/Field/FieldCursor.cs`, `src/Traders.Core/Field/FieldPictureCost.cs` | `FieldCursorDifferentialTests.cs` | ✅ |
 | `0609:0F0D` | [0609_047B_cursor.md](docs/routines/0609_047B_cursor.md) | `src/Traders.Core/Field/FieldCursor.cs` | `FieldCursorDifferentialTests.cs` | ✅ |
 | `0609:0F70` | [0609_047B_cursor.md](docs/routines/0609_047B_cursor.md) | `src/Traders.Core/Field/FieldCursor.cs` | `FieldCursorDifferentialTests.cs` | ✅ |
-| `0609:0FA9` | [0609_0004_anbau.md](docs/routines/0609_0004_anbau.md) | `src/Traders.Core/Field/Planting.cs` | `PlantingDifferentialTests.cs` | ✅ |
+| `0609:0FA9` | [0609_0004_anbau.md](docs/routines/0609_0004_anbau.md) | `src/Traders.Core/Field/Planting.cs` | `PlantingDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
 | `0609:100F` | [0609_100F_nachbar.md](docs/routines/0609_100F_nachbar.md) | `src/Traders.Core/Field/PlantingAiHelpers.cs` | `PlantingAiHelpersDifferentialTests.cs`, `PlantingDifferentialTests.cs` | ✅ |
 | `0609:1072` | [0609_10D2_feldart.md](docs/routines/0609_10D2_feldart.md) | `src/Traders.Core/Field/FieldGrid.cs` | `FieldGridDifferentialTests.cs` | ✅ |
 | `0609:10A7` | [0609_10D2_feldart.md](docs/routines/0609_10D2_feldart.md) | `src/Traders.Core/Field/FieldGrid.cs` | `FieldGridDifferentialTests.cs` | ✅ |
@@ -261,10 +261,10 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `0609:1540` | [0609_0C73_anbauszene.md](docs/routines/0609_0C73_anbauszene.md) | `src/Traders.Core/Field/FieldPictureCost.cs`, `src/Traders.Presentation/Field/FieldScene.cs` | `PlantingSceneDifferentialTests.cs` | ✅ |
 | `0609:1854` | [0609_1256_rahmen.md](docs/routines/0609_1256_rahmen.md) | `src/Traders.Core/Field/FieldPictureCost.cs`, `src/Traders.Presentation/Field/FieldScene.cs` | `FieldSceneDifferentialTests.cs`, `PlantingDifferentialTests.cs` | ✅ |
 | `0609:1879` | [0609_1256_rahmen.md](docs/routines/0609_1256_rahmen.md) | `src/Traders.Core/Week/ReportCost.cs`, `src/Traders.Presentation/Events/IncidentScene.cs`, `src/Traders.Presentation/Field/FieldScene.cs`, `src/Traders.Presentation/Week/ReportScene.cs` | `FieldSceneDifferentialTests.cs`, `WeekReportSceneDifferentialTests.cs` | ✅ |
-| `0609:18E5` | [0609_0C73_anbauszene.md](docs/routines/0609_0C73_anbauszene.md) | `src/Traders.Core/Harvest/Harvest.cs`, `src/Traders.Presentation/Field/FieldScene.cs` | `PlantingSceneDifferentialTests.cs` | ✅ |
+| `0609:18E5` | [0609_0C73_anbauszene.md](docs/routines/0609_0C73_anbauszene.md) | `src/Traders.Core/Harvest/Harvest.cs`, `src/Traders.Core/Purchase/PurchaseCost.cs`, `src/Traders.Presentation/Field/FieldScene.cs` | `PlantingSceneDifferentialTests.cs` | ✅ |
 | `0609:1912` | [0609_0C73_anbauszene.md](docs/routines/0609_0C73_anbauszene.md) | `src/Traders.Core/Harvest/Harvest.cs`, `src/Traders.Presentation/Extra/ExtraScene.cs`, `src/Traders.Presentation/Field/FieldScene.cs` | `PlantingSceneDifferentialTests.cs` | ✅ |
 | `0609:193C` | [0609_0C73_anbauszene.md](docs/routines/0609_0C73_anbauszene.md) | `src/Traders.Presentation/Field/FieldScene.cs` | `PlantingSceneDifferentialTests.cs` | ✅ |
-| `0609:1978` | [0609_0C73_anbauszene.md](docs/routines/0609_0C73_anbauszene.md) | `src/Traders.Presentation/Field/FieldScene.cs` | `PlantingSceneDifferentialTests.cs` | ✅ |
+| `0609:1978` | [0609_0C73_anbauszene.md](docs/routines/0609_0C73_anbauszene.md) | `src/Traders.Core/Purchase/PurchaseCost.cs`, `src/Traders.Presentation/Field/FieldScene.cs` | `PlantingSceneDifferentialTests.cs` | ✅ |
 | `0609:1A03` | [0609_0C73_anbauszene.md](docs/routines/0609_0C73_anbauszene.md) | `src/Traders.Core/Field/Planting.cs`, `src/Traders.Presentation/Field/FieldScene.cs` | `PlantingDifferentialTests.cs`, `PlantingSceneDifferentialTests.cs` | ✅ |
 | `0609:1A61` | [0609_1256_rahmen.md](docs/routines/0609_1256_rahmen.md) | `src/Traders.Presentation/Field/FieldScene.cs` | `FieldSceneDifferentialTests.cs`, `PlantingSceneDifferentialTests.cs` | ✅ |
 | `0609:1A97` | [0609_0C73_anbauszene.md](docs/routines/0609_0C73_anbauszene.md) | `src/Traders.Core/Field/FieldPictureCost.cs`, `src/Traders.Presentation/Field/FieldScene.cs` | `PlantingDifferentialTests.cs`, `PlantingSceneDifferentialTests.cs` | ✅ |
@@ -282,7 +282,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `0609:1FCC` | [0609_0004_anbau.md](docs/routines/0609_0004_anbau.md) | `src/Traders.Core/Field/Planting.cs`, `src/Traders.Core/Week/WaitLoop.cs` | `PlantingDifferentialTests.cs` | ✅ |
 | `0609:1FE0` | [0609_0004_anbau.md](docs/routines/0609_0004_anbau.md) | `src/Traders.Core/Field/Planting.cs` | `ExtraDifferentialTests.cs`, `PlantingDifferentialTests.cs` | ✅ |
 | `0609:215E` | [0609_047B_cursor.md](docs/routines/0609_047B_cursor.md) | `src/Traders.Core/Field/FieldCursor.cs` | `ExtraDifferentialTests.cs`, `FieldCursorDifferentialTests.cs` | ✅ |
-| `0609:21BA` | [0609_047B_cursor.md](docs/routines/0609_047B_cursor.md) | `src/Traders.Core/Field/FieldCursor.cs` | `FieldCursorDifferentialTests.cs`, `HarvestDifferentialTests.cs` | ✅ |
+| `0609:21BA` | [0609_047B_cursor.md](docs/routines/0609_047B_cursor.md) | `src/Traders.Core/Field/FieldCursor.cs`, `src/Traders.Core/Purchase/PurchaseCost.cs` | `FieldCursorDifferentialTests.cs`, `HarvestDifferentialTests.cs` | ✅ |
 | `0825:000A` | [0825_000A_wochenbilanz.md](docs/routines/0825_000A_wochenbilanz.md) | `src/Traders.Core/Week/Report.cs`, `src/Traders.Core/Week/ReportCost.cs` | `ReportPictureStepTests.cs`, `WeekReportSceneDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs`, `ReportCostTests.cs`, `ReportDifferentialTests.cs`, `ReportMultiWeekTests.cs` | ✅ |
 | `0825:0072` | [0825_000A_wochenbilanz.md](docs/routines/0825_000A_wochenbilanz.md) | `src/Traders.Core/Week/Report.cs`, `src/Traders.Core/Week/ReportCost.cs`, `src/Traders.Presentation/Week/ReportScene.cs` | `WeekReportSceneDifferentialTests.cs`, `ReportCostTests.cs`, `ReportDifferentialTests.cs` | ✅ |
 | `0825:0178` | [0825_000A_wochenbilanz.md](docs/routines/0825_000A_wochenbilanz.md) | `src/Traders.Core/Week/Report.cs`, `src/Traders.Core/Week/ReportCost.cs`, `src/Traders.Presentation/Week/ReportScene.cs` | `WeekReportSceneDifferentialTests.cs`, `ReportCostTests.cs`, `ReportDifferentialTests.cs` | ✅ |
@@ -299,47 +299,47 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `0825:08EB` | [0825_0813_vermoegen.md](docs/routines/0825_0813_vermoegen.md) | `src/Traders.Core/Rules/LongMath.cs`, `src/Traders.Core/Rules/Wealth.cs` | `WealthProductionDifferentialTests.cs` | ✅ |
 | `0825:096D` | [0825_0813_vermoegen.md](docs/routines/0825_0813_vermoegen.md) | `src/Traders.Core/Rules/Wealth.cs` | `WealthProductionDifferentialTests.cs` | ✅ |
 | `0825:09C9` | [0825_000A_wochenbilanz.md](docs/routines/0825_000A_wochenbilanz.md) | `src/Traders.Core/Week/Report.cs`, `src/Traders.Core/Week/ReportCost.cs`, `src/Traders.Presentation/Week/ReportScene.cs` | `WeekReportSceneDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs`, `ReportCostTests.cs`, `ReportDifferentialTests.cs` | ✅ |
-| `08CF:0004` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/Purchase.cs` | `ProgramHostTests.cs`, `PurchaseFrameDifferentialTests.cs` | ✅ |
-| `08CF:0082` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
+| `08CF:0004` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/Purchase.cs` | `ProgramHostTests.cs`, `PurchaseFrameDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
+| `08CF:0082` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs`, `PurchaseCostTests.cs` | ✅ |
 | `08CF:00CD` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/Purchase.cs` | `PurchaseFrameDifferentialTests.cs` | ✅ |
-| `08CF:01BD` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/Purchase.cs` | `PurchaseFrameDifferentialTests.cs` | ✅ |
-| `08CF:029A` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRealGameDifferentialTests.cs`, `PurchaseRulesDifferentialTests.cs` | ✅ |
-| `08CF:039C` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
-| `08CF:03E5` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
-| `08CF:0455` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
+| `08CF:01BD` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/Purchase.cs` | `PurchaseFrameDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
+| `08CF:029A` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRealGameDifferentialTests.cs`, `PurchaseRulesDifferentialTests.cs`, `PurchaseCostTests.cs` | ✅ |
+| `08CF:039C` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs`, `PurchaseCostTests.cs` | ✅ |
+| `08CF:03E5` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs`, `PurchaseCostTests.cs` | ✅ |
+| `08CF:0455` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs`, `PurchaseCostTests.cs` | ✅ |
 | `08CF:0492` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
-| `08CF:04BA` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
-| `08CF:05F1` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
+| `08CF:04BA` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs`, `PurchaseCostTests.cs` | ✅ |
+| `08CF:05F1` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs`, `PurchaseCostTests.cs` | ✅ |
 | `08CF:066D` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
-| `08CF:069F` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
+| `08CF:069F` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs`, `PurchaseCostTests.cs` | ✅ |
 | `08CF:0813` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
 | `08CF:084F` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
-| `08CF:0886` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
-| `08CF:0914` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
+| `08CF:0886` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs`, `PurchaseCostTests.cs` | ✅ |
+| `08CF:0914` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs`, `PurchaseCostTests.cs` | ✅ |
 | `08CF:09C4` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
-| `08CF:09F1` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
-| `08CF:0AF0` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRealGameDifferentialTests.cs`, `PurchaseRulesDifferentialTests.cs` | ✅ |
+| `08CF:09F1` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs`, `PurchaseCostTests.cs` | ✅ |
+| `08CF:0AF0` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRealGameDifferentialTests.cs`, `PurchaseRulesDifferentialTests.cs`, `PurchaseCostTests.cs` | ✅ |
 | `08CF:0BE1` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
-| `08CF:0CD5` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRealGameDifferentialTests.cs`, `PurchaseRulesDifferentialTests.cs` | ✅ |
-| `08CF:0DEF` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
-| `08CF:0E53` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
-| `08CF:0F4D` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRealGameDifferentialTests.cs`, `PurchaseRulesDifferentialTests.cs` | ✅ |
-| `08CF:115C` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
+| `08CF:0CD5` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRealGameDifferentialTests.cs`, `PurchaseRulesDifferentialTests.cs`, `PurchaseCostTests.cs` | ✅ |
+| `08CF:0DEF` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs`, `PurchaseCostTests.cs` | ✅ |
+| `08CF:0E53` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs`, `PurchaseCostTests.cs` | ✅ |
+| `08CF:0F4D` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRealGameDifferentialTests.cs`, `PurchaseRulesDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs`, `PurchaseCostTests.cs` | ✅ |
+| `08CF:115C` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs`, `PurchaseCostTests.cs` | ✅ |
 | `08CF:11D7` | [08CF_11D7_edelsteinkurs.md](docs/routines/08CF_11D7_edelsteinkurs.md) | `src/Traders.Core/Rules/GemPrice.cs` | `RandomRulesDifferentialTests.cs` | ✅ |
-| `08CF:1348` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRealGameDifferentialTests.cs`, `PurchaseRulesDifferentialTests.cs` | ✅ |
-| `08CF:1543` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
-| `08CF:15C6` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Presentation/Purchase/PurchaseScene.cs` | `PurchaseFrameDifferentialTests.cs` | ✅ |
+| `08CF:1348` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRealGameDifferentialTests.cs`, `PurchaseRulesDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs`, `PurchaseCostTests.cs` | ✅ |
+| `08CF:1543` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs`, `PurchaseCostTests.cs` | ✅ |
+| `08CF:15C6` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseCost.cs`, `src/Traders.Presentation/Purchase/PurchaseScene.cs` | `PurchaseFrameDifferentialTests.cs` | ✅ |
 | `08CF:15F5` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Presentation/Purchase/PurchaseScene.cs` | `PurchaseFrameDifferentialTests.cs` | ✅ |
 | `08CF:161F` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
 | `08CF:1688` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Presentation/Purchase/PurchaseScene.cs` | `PurchaseFrameDifferentialTests.cs` | ✅ |
-| `08CF:16B4` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Presentation/Purchase/PurchaseScene.cs` | `PurchaseFrameDifferentialTests.cs` | ✅ |
+| `08CF:16B4` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseCost.cs`, `src/Traders.Presentation/Purchase/PurchaseScene.cs` | `PurchaseFrameDifferentialTests.cs` | ✅ |
 | `08CF:16F5` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Presentation/Purchase/PurchaseScene.cs` | `PurchaseFrameDifferentialTests.cs` | ✅ |
-| `08CF:172A` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Presentation/Purchase/PurchaseScene.cs` | `PurchaseFrameDifferentialTests.cs` | ✅ |
-| `08CF:178D` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs` | ✅ |
-| `08CF:1859` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Presentation/Purchase/PurchaseScene.cs` | `PurchaseFrameDifferentialTests.cs` | ✅ |
-| `08CF:18B5` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Presentation/Purchase/PurchaseScene.cs` | `PurchaseFrameDifferentialTests.cs` | ✅ |
+| `08CF:172A` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseCost.cs`, `src/Traders.Presentation/Purchase/PurchaseScene.cs` | `PurchaseFrameDifferentialTests.cs` | ✅ |
+| `08CF:178D` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseRules.cs` | `PurchaseRulesDifferentialTests.cs`, `PurchaseCostTests.cs` | ✅ |
+| `08CF:1859` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseCost.cs`, `src/Traders.Presentation/Purchase/PurchaseScene.cs` | `PurchaseFrameDifferentialTests.cs` | ✅ |
+| `08CF:18B5` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseCost.cs`, `src/Traders.Presentation/Purchase/PurchaseScene.cs` | `PurchaseFrameDifferentialTests.cs` | ✅ |
 | `08CF:1935` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Presentation/Purchase/PurchaseScene.cs` | `PurchaseFrameDifferentialTests.cs` | ✅ |
-| `08CF:193E` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Presentation/Purchase/PurchaseScene.cs` | `PurchaseFrameDifferentialTests.cs` | ✅ |
+| `08CF:193E` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Core/Purchase/PurchaseCost.cs`, `src/Traders.Presentation/Purchase/PurchaseScene.cs` | `PurchaseFrameDifferentialTests.cs` | ✅ |
 | `08CF:1981` | [08CF_0004_einkauf.md](docs/routines/08CF_0004_einkauf.md) | `src/Traders.Presentation/Purchase/PurchaseScene.cs` | `PurchaseFrameDifferentialTests.cs` | ✅ |
 | `0A69:000B` | [0A69_000B_hilfen.md](docs/routines/0A69_000B_hilfen.md) | `src/Traders.Vga/Layers/DrawHelpers.cs` | `CommandListCostTests.cs`, `CommandListTests.cs` | ✅ |
 | `0A69:002C` | [0A69_000B_hilfen.md](docs/routines/0A69_000B_hilfen.md) | `src/Traders.Vga/Layers/DrawHelpers.cs` | `CommandListTests.cs` | ✅ |
@@ -442,7 +442,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `0E31:0003` | [0E31_0003_neue_partie.md](docs/routines/0E31_0003_neue_partie.md) | `src/Traders.Core/Rules/NewGame.cs` | `ProgramHumanDifferentialTests.cs`, `NewGameDifferentialTests.cs` | ✅ |
 | `0E31:0149` | [0E31_0003_neue_partie.md](docs/routines/0E31_0003_neue_partie.md) | `src/Traders.Core/Rules/NewGame.cs` | `NewGameDifferentialTests.cs` | ✅ |
 | `0E31:01CD` | [0E31_0003_neue_partie.md](docs/routines/0E31_0003_neue_partie.md) | `src/Traders.Core/Rules/NewGame.cs` | `NewGameDifferentialTests.cs` | ✅ |
-| `0E31:023D` | [0E31_0003_neue_partie.md](docs/routines/0E31_0003_neue_partie.md) | `src/Traders.Core/Rules/NewGame.cs` | `NewGameDifferentialTests.cs` | ✅ |
+| `0E31:023D` | [0E31_0003_neue_partie.md](docs/routines/0E31_0003_neue_partie.md) | `src/Traders.Core/Rules/NewGame.cs` | `NewGameDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
 | `0E31:0361` | [0E31_0003_neue_partie.md](docs/routines/0E31_0003_neue_partie.md) | `src/Traders.Core/Rules/NewGameLand.cs` | `NewGameDifferentialTests.cs`, `CatastropheCostTests.cs` | ✅ |
 | `0E31:0379` | [0E31_0003_neue_partie.md](docs/routines/0E31_0003_neue_partie.md) | `src/Traders.Core/Rules/NewGameLand.cs` | `NewGameDifferentialTests.cs` | ✅ |
 | `0E31:0465` | [0E31_0003_neue_partie.md](docs/routines/0E31_0003_neue_partie.md) | `src/Traders.Core/Rules/NewGameLand.cs` | `NewGameDifferentialTests.cs` | ✅ |
@@ -615,14 +615,14 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `150F:1AD8` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiTargets.cs` | `CombatAiTargetsDifferentialTests.cs` | ✅ |
 | `150F:1B56` | [150F_1B56_kampfstufe.md](docs/routines/150F_1B56_kampfstufe.md) | `src/Traders.Core/Robots/Combat/Helpers/CombatHelpers.cs`, `src/Traders.Core/Robots/Shared/RobotHelpers.cs` | `RobotHelpersDifferentialTests.cs` | ✅ |
 | `150F:1BFE` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiTargets.cs` | `CombatAiTargetsDifferentialTests.cs` | ✅ |
-| `16D6:000E` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs`, `RobotPurchaseGameDifferentialTests.cs` | ✅ |
-| `16D6:0067` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs`, `RobotPhaseFrameDifferentialTests.cs` | ✅ |
-| `16D6:01ED` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
-| `16D6:02F7` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
-| `16D6:037C` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
-| `16D6:0499` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
-| `16D6:057C` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
-| `16D6:05DB` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
+| `16D6:000E` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs`, `RobotPurchaseGameDifferentialTests.cs`, `RobotPurchasePlanCostTests.cs` | ✅ |
+| `16D6:0067` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs`, `RobotPhaseFrameDifferentialTests.cs`, `RobotPurchasePlanCostTests.cs` | ✅ |
+| `16D6:01ED` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs`, `RobotPurchasePlanCostTests.cs` | ✅ |
+| `16D6:02F7` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs`, `RobotPurchasePlanCostTests.cs` | ✅ |
+| `16D6:037C` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs`, `RobotPurchasePlanCostTests.cs` | ✅ |
+| `16D6:0499` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs`, `RobotPurchasePlanCostTests.cs` | ✅ |
+| `16D6:057C` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs`, `RobotPurchasePlanCostTests.cs` | ✅ |
+| `16D6:05DB` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs`, `RobotPurchasePlanCostTests.cs` | ✅ |
 | `16D6:06F6` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs`, `RobotPurchaseGameDifferentialTests.cs`, `LogicCostTests.cs`, `RobotShopCostTests.cs` | ✅ |
 | `16D6:074B` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
 | `16D6:0823` | [16D6_000E_roboterkauf_ki.md](docs/routines/16D6_000E_roboterkauf_ki.md) | `src/Traders.Core/Ai/RobotPurchase.cs` | `RobotPurchaseDifferentialTests.cs` | ✅ |
@@ -631,15 +631,15 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `1777:01F8` | [1777_01F8_wochenschleife.md](docs/routines/1777_01F8_wochenschleife.md) | `src/Traders.Core/Phases/PhaseMachine.cs`, `src/Traders.Core/Phases/WeekLoop.cs` | `ProgramHostTests.cs`, `MultiWeekDifferentialTests.cs`, `MultiWeekRound7DifferentialTests.cs`, `MultiWeekScreenDifferentialTests.cs`, `PhaseMachineDifferentialTests.cs` | ✅ |
 | `1777:02DC` | [1777_02DC_wochenpreise.md](docs/routines/1777_02DC_wochenpreise.md) | `src/Traders.Core/Rules/WeeklyPrices.cs` | `WeeklyRulesDifferentialTests.cs` | ✅ |
 | `1777:04E4` | [1777_04E4_initialisierung.md](docs/routines/1777_04E4_initialisierung.md) | `src/Traders.Core/Phases/ProgramSteps.cs` | `ProgramMachineDifferentialTests.cs` | ✅ |
-| `17CB:0005` | [17CB_0005_wochenereignisse.md](docs/routines/17CB_0005_wochenereignisse.md) | `src/Traders.Core/Events/WeekIncidents.cs` | `HostLoadedWeekFrameDifferentialTests.cs`, `IncidentsBoundaryTests.cs`, `IncidentsDifferentialTests.cs`, `IncidentsMultiWeekTests.cs`, `WeekScreensIncidentsDifferentialTests.cs`, `EventsSceneDifferentialTests.cs` | ✅ |
-| `17CB:001E` | [17CB_0005_wochenereignisse.md](docs/routines/17CB_0005_wochenereignisse.md) | `src/Traders.Core/Events/WeekIncidents.cs` | `IncidentsDifferentialTests.cs` | ✅ |
-| `17CB:02BD` | [17CB_0005_wochenereignisse.md](docs/routines/17CB_0005_wochenereignisse.md) | `src/Traders.Core/Events/WeekIncidents.cs` | `IncidentsDifferentialTests.cs` | ✅ |
-| `17CB:039D` | [17CB_0005_wochenereignisse.md](docs/routines/17CB_0005_wochenereignisse.md) | `src/Traders.Core/Events/WeekIncidents.cs` | `IncidentsDifferentialTests.cs` | ✅ |
-| `17CB:047E` | [17CB_0005_wochenereignisse.md](docs/routines/17CB_0005_wochenereignisse.md) | `src/Traders.Core/Events/WeekIncidents.cs` | `IncidentsBoundaryTests.cs`, `IncidentsDifferentialTests.cs` | ✅ |
-| `17CB:04D7` | [17CB_0005_wochenereignisse.md](docs/routines/17CB_0005_wochenereignisse.md) | `src/Traders.Core/Events/WeekIncidents.cs` | `IncidentsDifferentialTests.cs` | ✅ |
-| `17CB:0736` | [17CB_0005_wochenereignisse.md](docs/routines/17CB_0005_wochenereignisse.md) | `src/Traders.Core/Events/WeekIncidents.cs` | `IncidentsDifferentialTests.cs` | ✅ |
-| `17CB:0986` | [17CB_0005_wochenereignisse.md](docs/routines/17CB_0005_wochenereignisse.md) | `src/Traders.Core/Events/WeekIncidents.cs` | `IncidentsDifferentialTests.cs`, `EventsSceneDifferentialTests.cs` | ✅ |
-| `17CB:09E0` | [17CB_0005_wochenereignisse.md](docs/routines/17CB_0005_wochenereignisse.md) | `src/Traders.Core/Events/WeekIncidents.cs` | `IncidentsDifferentialTests.cs`, `EventsSceneDifferentialTests.cs` | ✅ |
+| `17CB:0005` | [17CB_0005_wochenereignisse.md](docs/routines/17CB_0005_wochenereignisse.md) | `src/Traders.Core/Events/WeekIncidents.cs` | `HostLoadedWeekFrameDifferentialTests.cs`, `IncidentsBoundaryTests.cs`, `IncidentsDifferentialTests.cs`, `IncidentsMultiWeekTests.cs`, `WeekScreensIncidentsDifferentialTests.cs`, `EventsSceneDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs`, `IncidentsCostTests.cs` | ✅ |
+| `17CB:001E` | [17CB_0005_wochenereignisse.md](docs/routines/17CB_0005_wochenereignisse.md) | `src/Traders.Core/Events/WeekIncidents.cs` | `IncidentsDifferentialTests.cs`, `IncidentsCostTests.cs` | ✅ |
+| `17CB:02BD` | [17CB_0005_wochenereignisse.md](docs/routines/17CB_0005_wochenereignisse.md) | `src/Traders.Core/Events/WeekIncidents.cs` | `IncidentsDifferentialTests.cs`, `IncidentsCostTests.cs` | ✅ |
+| `17CB:039D` | [17CB_0005_wochenereignisse.md](docs/routines/17CB_0005_wochenereignisse.md) | `src/Traders.Core/Events/WeekIncidents.cs` | `IncidentsDifferentialTests.cs`, `IncidentsCostTests.cs` | ✅ |
+| `17CB:047E` | [17CB_0005_wochenereignisse.md](docs/routines/17CB_0005_wochenereignisse.md) | `src/Traders.Core/Events/WeekIncidents.cs` | `IncidentsBoundaryTests.cs`, `IncidentsDifferentialTests.cs`, `IncidentsCostTests.cs` | ✅ |
+| `17CB:04D7` | [17CB_0005_wochenereignisse.md](docs/routines/17CB_0005_wochenereignisse.md) | `src/Traders.Core/Events/WeekIncidents.cs` | `IncidentsDifferentialTests.cs`, `IncidentsCostTests.cs` | ✅ |
+| `17CB:0736` | [17CB_0005_wochenereignisse.md](docs/routines/17CB_0005_wochenereignisse.md) | `src/Traders.Core/Events/WeekIncidents.cs` | `IncidentsDifferentialTests.cs`, `IncidentsCostTests.cs` | ✅ |
+| `17CB:0986` | [17CB_0005_wochenereignisse.md](docs/routines/17CB_0005_wochenereignisse.md) | `src/Traders.Core/Events/WeekIncidents.cs` | `IncidentsDifferentialTests.cs`, `EventsSceneDifferentialTests.cs`, `IncidentsCostTests.cs` | ✅ |
+| `17CB:09E0` | [17CB_0005_wochenereignisse.md](docs/routines/17CB_0005_wochenereignisse.md) | `src/Traders.Core/Events/WeekIncidents.cs` | `IncidentsDifferentialTests.cs`, `EventsSceneDifferentialTests.cs`, `IncidentsCostTests.cs` | ✅ |
 | `186C:0002` | [186C_ressourcenlader.md](docs/routines/186C_ressourcenlader.md) | `src/Traders.Core/Disasters/CatastropheStep.cs`, `src/Traders.Core/Ending/EndingStep.cs`, `src/Traders.Core/Extra/ExtraStep.cs`, `src/Traders.Core/FatMike/ContestFieldHost.cs`, `src/Traders.Core/FatMike/ContestStep.cs`, `src/Traders.Core/FatMike/FatMikeStep.cs`, `src/Traders.Core/Field/PlantingStep.cs`, `src/Traders.Core/Harvest/HarvestStep.cs`, `src/Traders.Core/Phases/WeekSteps.cs`, `src/Traders.Core/Purchase/PurchaseStep.cs`, `src/Traders.Core/Robots/Purchase/RobotPurchaseStep.cs`, `src/Traders.Core/Startup/ImageTable.cs`, `src/Traders.Core/Stations/StationsStep.cs`, `src/Traders.Core/Trade/TradeStep.cs` | `ProgramStartDifferentialTests.cs` | ✅ |
 | `186C:01A9` | [186C_ressourcenlader.md](docs/routines/186C_ressourcenlader.md) | – | – | 🔍 |
 | `186C:021E` | [186C_ressourcenlader.md](docs/routines/186C_ressourcenlader.md) | – | – | 🔍 |
@@ -720,40 +720,40 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `192D:1A04` | [192D_0007_menues.md](docs/routines/192D_0007_menues.md) | `src/Traders.Core/Menus/MainMenu.cs` | `MainMenuDifferentialTests.cs`, `MenuFrameDifferentialTests.cs` | ✅ |
 | `192D:1B06` | [192D_00C5_menueszene.md](docs/routines/192D_00C5_menueszene.md) | `src/Traders.Presentation/Menus/MenuScene.cs` | `MenuSceneDifferentialTests.cs` | ✅ |
 | `192D:1B90` | [192D_00C5_menueszene.md](docs/routines/192D_00C5_menueszene.md) | `src/Traders.Core/Menus/MainMenu.cs`, `src/Traders.Presentation/Menus/MenuScene.cs` | `HostCalibrationDifferentialTests.cs`, `MainMenuDifferentialTests.cs`, `MenuSceneDifferentialTests.cs` | ✅ |
-| `1B03:0009` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Pixels.cs` | `HostPlantingFrameDifferentialTests.cs`, `StationsLockstepTests.cs`, `StationsSceneTests.cs` | ✅ |
-| `1B03:0079` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:00D4` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:0101` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs`, `StationsHostSceneTests.cs` | ✅ |
-| `1B03:0153` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:01C3` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:0201` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:02C0` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:0413` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:04D4` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs` | ✅ |
+| `1B03:0009` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Pixels.cs`, `src/Traders.Core/Stations/StationPhase.cs` | `HostPlantingFrameDifferentialTests.cs`, `StationsLockstepTests.cs`, `StationsSceneTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
+| `1B03:0079` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
+| `1B03:00D4` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
+| `1B03:0101` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs`, `StationsHostSceneTests.cs`, `StationsCostTests.cs` | ✅ |
+| `1B03:0153` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
+| `1B03:01C3` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
+| `1B03:0201` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
+| `1B03:02C0` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
+| `1B03:0413` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
+| `1B03:04D4` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
 | `1B03:0548` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:05E7` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:0632` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs` | ✅ |
+| `1B03:05E7` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
+| `1B03:0632` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
 | `1B03:0705` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Pixels.cs` | `StationsLockstepTests.cs` | ✅ |
-| `1B03:0740` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:0763` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:07C4` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:0849` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:08ED` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Pixels.cs` | `StationsLockstepTests.cs` | ✅ |
-| `1B03:0A62` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:0B7A` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs` | ✅ |
+| `1B03:0740` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
+| `1B03:0763` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
+| `1B03:07C4` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
+| `1B03:0849` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
+| `1B03:08ED` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Pixels.cs` | `StationsLockstepTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
+| `1B03:0A62` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
+| `1B03:0B7A` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
 | `1B03:0BE7` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Pixels.cs` | `StationsLockstepTests.cs` | ✅ |
 | `1B03:0C89` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:0CAC` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:0CCF` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs` | ✅ |
+| `1B03:0CAC` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
+| `1B03:0CCF` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
 | `1B03:0D75` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:0DC0` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:0E11` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Yield.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:0EA9` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Yield.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:10EA` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Yield.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:1178` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Pixels.cs` | `StationsLockstepTests.cs` | ✅ |
+| `1B03:0DC0` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
+| `1B03:0E11` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Yield.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
+| `1B03:0EA9` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Yield.cs` | `StationsDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
+| `1B03:10EA` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Yield.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
+| `1B03:1178` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Pixels.cs` | `StationsLockstepTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
 | `1B03:1257` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs` | ✅ |
 | `1B03:128D` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:12D7` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs` | ✅ |
+| `1B03:12D7` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
 | `1B03:131B` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs` | ✅ |
 | `1B03:1345` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs` | ✅ |
 | `1B03:139D` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs` | ✅ |
@@ -761,7 +761,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `1B03:13EE` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs` | ✅ |
 | `1B03:141D` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs` | ✅ |
 | `1B03:1454` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Flight.cs` | `StationsDifferentialTests.cs` | ✅ |
-| `1B03:148B` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.cs` | `StationsDifferentialTests.cs` | ✅ |
+| `1B03:148B` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
 | `1B03:15D7` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs` | ✅ |
 | `1B03:1617` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs` | ✅ |
 | `1C68:000B` | [1C68_000B_roboterphase.md](docs/routines/1C68_000B_roboterphase.md) | `src/Traders.Core/Robots/Combat/BattleStep.cs`, `src/Traders.Core/Robots/Phase/RobotPhaseStep.cs` | `HostRobotPhaseDifferentialTests.cs`, `RobotPhaseConditionDifferentialTests.cs`, `RobotPhaseFrameDifferentialTests.cs` | ✅ |
@@ -805,21 +805,21 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `1C68:177F` | [1C68_000B_roboterphase.md](docs/routines/1C68_000B_roboterphase.md) | `src/Traders.Core/Robots/Purchase/RobotShop.cs` | `RobotShopFrameDifferentialTests.cs` | ✅ |
 | `1C68:17FE` | [1C68_000B_roboterphase.md](docs/routines/1C68_000B_roboterphase.md) | `src/Traders.Core/Robots/Purchase/RobotShop.cs` | `RobotShopFrameDifferentialTests.cs` | ✅ |
 | `1C68:1824` | [1C68_000B_roboterphase.md](docs/routines/1C68_000B_roboterphase.md) | `src/Traders.Core/Robots/Purchase/RobotShop.cs` | `RobotShopFrameDifferentialTests.cs` | ✅ |
-| `1DEF:000C` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs`, `src/Traders.Core/Extra/ExtraStep.cs` | `ProgramHostTests.cs`, `ExtraDifferentialTests.cs`, `ExtraFrameDifferentialTests.cs` | ✅ |
-| `1DEF:00DB` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs` | ✅ |
-| `1DEF:0105` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs`, `ExtraFrameDifferentialTests.cs` | ✅ |
-| `1DEF:0173` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs` | ✅ |
-| `1DEF:01AF` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs` | ✅ |
-| `1DEF:020E` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs` | ✅ |
-| `1DEF:0227` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs` | ✅ |
-| `1DEF:0308` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs` | ✅ |
-| `1DEF:03CD` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs` | ✅ |
-| `1DEF:04A9` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs`, `ExtraFrameDifferentialTests.cs` | ✅ |
-| `1DEF:0651` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs` | ✅ |
+| `1DEF:000C` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs`, `src/Traders.Core/Extra/ExtraStep.cs` | `ProgramHostTests.cs`, `ExtraDifferentialTests.cs`, `ExtraFrameDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
+| `1DEF:00DB` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs`, `ExtraCostTests.cs` | ✅ |
+| `1DEF:0105` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs`, `ExtraFrameDifferentialTests.cs`, `ExtraCostTests.cs` | ✅ |
+| `1DEF:0173` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs`, `ExtraCostTests.cs` | ✅ |
+| `1DEF:01AF` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs`, `ExtraCostTests.cs` | ✅ |
+| `1DEF:020E` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs`, `ExtraCostTests.cs` | ✅ |
+| `1DEF:0227` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs`, `ExtraCostTests.cs` | ✅ |
+| `1DEF:0308` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs`, `ExtraCostTests.cs` | ✅ |
+| `1DEF:03CD` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs`, `ExtraCostTests.cs` | ✅ |
+| `1DEF:04A9` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs`, `ExtraFrameDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
+| `1DEF:0651` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs`, `ExtraCostTests.cs` | ✅ |
 | `1DEF:06F8` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs` | ✅ |
-| `1DEF:0751` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs` | ✅ |
-| `1DEF:07AD` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs` | ✅ |
-| `1E7E:0004` | [1E7E_0004_kampffeld.md](docs/routines/1E7E_0004_kampffeld.md) | `src/Traders.Core/Robots/Field/BattleField.cs` | `BattleFieldDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
+| `1DEF:0751` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs`, `ExtraCostTests.cs` | ✅ |
+| `1DEF:07AD` | [1DEF_000C_zusatzphase.md](docs/routines/1DEF_000C_zusatzphase.md) | `src/Traders.Core/Extra/ExtraPhase.cs` | `ExtraDifferentialTests.cs`, `ExtraCostTests.cs` | ✅ |
+| `1E7E:0004` | [1E7E_0004_kampffeld.md](docs/routines/1E7E_0004_kampffeld.md) | `src/Traders.Core/Robots/Field/BattleField.cs` | `BattleFieldDifferentialTests.cs`, `BattleFieldCostTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
 | `1E7E:0132` | [1E7E_0004_kampffeld.md](docs/routines/1E7E_0004_kampffeld.md) | `src/Traders.Core/Robots/Field/BattleField.cs` | `BattleFieldDifferentialTests.cs` | ✅ |
 | `1E7E:049C` | [1E7E_0004_kampffeld.md](docs/routines/1E7E_0004_kampffeld.md) | `src/Traders.Core/Robots/Field/BattleField.cs` | `BattleFieldDifferentialTests.cs` | ✅ |
 | `1E7E:06A7` | [1E7E_0004_kampffeld.md](docs/routines/1E7E_0004_kampffeld.md) | `src/Traders.Core/Robots/Field/BattleField.cs` | `BattleFieldDifferentialTests.cs` | ✅ |
@@ -901,7 +901,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `21A7:0043` | [218B_21A7_ton.md](docs/routines/218B_21A7_ton.md) | `src/Traders.Core/Sound/SoundControl.cs` | `SoundControlDifferentialTests.cs` | ✅ |
 | `21A7:0054` | [218B_21A7_ton.md](docs/routines/218B_21A7_ton.md) | `src/Traders.Core/Phases/ProgramSound.cs`, `src/Traders.Core/Phases/SoundRequests.cs`, `src/Traders.Core/Sound/SoundControl.cs`, `src/Traders.Core/Sound/SoundCost.cs` | `HostSoundDifferentialTests.cs`, `HostSoundOplDifferentialTests.cs`, `SoundControlDifferentialTests.cs`, `RobotShopCostTests.cs` | ✅ |
 | `21AF:0002` | [218B_21A7_ton.md](docs/routines/218B_21A7_ton.md) | `src/Traders.Core/Sound/SoundControl.cs` | `SoundControlDifferentialTests.cs` | ✅ |
-| `21AF:000D` | [21AF_000D_objekte.md](docs/routines/21AF_000D_objekte.md) | `src/Traders.Core/Field/Planting.cs`, `src/Traders.Vga/Layers/Objects.cs` | `PlantingDifferentialTests.cs`, `ObjectLayerTests.cs` | ✅ |
+| `21AF:000D` | [21AF_000D_objekte.md](docs/routines/21AF_000D_objekte.md) | `src/Traders.Core/Field/Planting.cs`, `src/Traders.Core/Purchase/PurchaseCost.cs`, `src/Traders.Vga/Layers/Objects.cs` | `PlantingDifferentialTests.cs`, `ObjectLayerTests.cs` | ✅ |
 | `21AF:00CA` | [21AF_000D_objekte.md](docs/routines/21AF_000D_objekte.md) | `src/Traders.Core/Field/ObjectRoutineCost.cs`, `src/Traders.Vga/Layers/Objects.cs` | `ObjectLayerTests.cs` | ✅ |
 | `21AF:022B` | [21AF_000D_objekte.md](docs/routines/21AF_000D_objekte.md) | `src/Traders.Core/Field/ObjectRoutineCost.cs`, `src/Traders.Vga/Layers/Objects.cs` | `ObjectLayerTests.cs` | ✅ |
 | `21AF:0412` | [21AF_000D_objekte.md](docs/routines/21AF_000D_objekte.md) | `src/Traders.Core/Field/Planting.cs`, `src/Traders.Core/Pixels/StationsPage.cs`, `src/Traders.Core/Robots/Combat/Moves/CombatMoves.cs`, `src/Traders.Core/Stations/StationPhase.cs`, `src/Traders.Presentation/Robots/Combat/CombatScene.cs`, `src/Traders.Vga/Layers/Objects.cs` | `PlantingDifferentialTests.cs`, `ObjectLayerTests.cs` | ✅ |
@@ -947,7 +947,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `22A3:04DA` | [22A3_02D3_ernte.md](docs/routines/22A3_02D3_ernte.md) | `src/Traders.Core/Harvest/Harvest.cs` | `HarvestDifferentialTests.cs` | ✅ |
 | `22A3:04F7` | [22A3_02D3_ernte.md](docs/routines/22A3_02D3_ernte.md) | `src/Traders.Core/Harvest/Harvest.cs` | `HarvestDifferentialTests.cs`, `HarvestCostTests.cs` | ✅ |
 | `22A3:062E` | [22A3_02D3_ernte.md](docs/routines/22A3_02D3_ernte.md) | `src/Traders.Core/Harvest/Harvest.cs` | `HarvestDifferentialTests.cs`, `HarvestCostTests.cs` | ✅ |
-| `22A3:0750` | [22A3_0003_produktion.md](docs/routines/22A3_0003_produktion.md) | `src/Traders.Core/Rules/Production.cs` | `WealthProductionDifferentialTests.cs` | ✅ |
+| `22A3:0750` | [22A3_0003_produktion.md](docs/routines/22A3_0003_produktion.md) | `src/Traders.Core/Events/WeekIncidents.cs`, `src/Traders.Core/Rules/Production.cs` | `WealthProductionDifferentialTests.cs` | ✅ |
 | `22A3:07C2` | [22A3_02D3_ernte.md](docs/routines/22A3_02D3_ernte.md) | `src/Traders.Core/Harvest/Harvest.cs` | `HarvestDifferentialTests.cs` | ✅ |
 | `22A3:0806` | [22A3_02D3_ernte.md](docs/routines/22A3_02D3_ernte.md) | `src/Traders.Core/Harvest/Harvest.cs` | `HarvestDifferentialTests.cs` | ✅ |
 | `22A3:082F` | [22A3_02D3_ernte.md](docs/routines/22A3_02D3_ernte.md) | `src/Traders.Core/Harvest/Harvest.cs` | `HarvestDifferentialTests.cs` | ✅ |

@@ -79,5 +79,6 @@ public sealed class ExtraStep(IExtraHost host, Func<int, ImageFileLengths> files
         public IEnumerable<FieldWait> PauseCheck(Dgroup d) => host.PauseCheck(d);
         public IEnumerable<FieldWait> WaitLoop(Dgroup d, OriginalRandom random, short mode) => host.WaitLoop(d, random, mode);
         public byte[] FarString(ushort offset, ushort segment) => host.FarString(offset, segment);
+        public LogicCost? Cost => host.Cost;
     }
 }

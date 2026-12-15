@@ -114,4 +114,7 @@ public interface IPurchaseOutput : IFieldOutput
 
     /// <summary>Memory behind the far text pointers DS:37D0 + 4k.</summary>
     Events.ITextMemory Texts { get; }
+
+    /// <summary>Receiver of the purchase's computing time (#429, spur rechenzeit-phasen part 2); null charges nothing.</summary>
+    Phases.LogicCost? Cost => null;
 }

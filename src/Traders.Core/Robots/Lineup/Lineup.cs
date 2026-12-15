@@ -75,12 +75,21 @@ public static class Lineup
 
     /// <summary>0535:078A – empty list, the panel of every player (07CA at DS:0868/0870[p]), 21FD:060D.</summary>
     // [ORIGINAL] 0535:078A
+    // [ORIGINAL] 0535:078A instruction count: 5 to the loop, 2 per player test, per player 14 with the call of 07CA (134), 1 with
+    // the call of 21FD:060D (its own 5 and 3 in BothPages), 2 for the return
     public static IEnumerable<FieldWait> StrengthPanels(Dgroup d, ILineupOutput o)
     {
+        o.Cost?.Charge(5 + 4 * (2 + 14 + PanelCost) + 2 + 1);
         Emit(o, FieldEventKind.ClearList);
         ForPlayers(d, p => Panel(d, o, PanelX(d, p), PanelY(d, p)));
-        return BothPages(d, o);
+        foreach (var w in BothPages(d, o)) yield return w;
+        o.Cost?.Charge(2);
     }
+
+    /// <summary>Instructions of 0535:07CA from its entry to its return (#429).</summary>
+    // [ORIGINAL] 0535:07CA instruction count: 6 to the first rectangle; 12, 18, 18, 14, 14, 14, 14 and 20 with the calls of
+    // 0A96:04D7, 0481, 0030 and 01AA; 4 for the return
+    public const long PanelCost = 6 + 12 + 18 + 18 + 14 + 14 + 14 + 14 + 20 + 4;
 
     /// <summary>
     /// 0535:07CA(x, y) – panel of the player DS:37AA: rectangles (x + 4, y, 34h, 4Ch, 0Bh), (x + 5, y + 1, 32h, 5Bh, colour),
@@ -107,20 +116,39 @@ public static class Lineup
     /// mark 0EDE:1F3F when Robot377C[p] = 0, the values 0EDE:1EA8(0) and 1EA8(1); then 21FD:060D.
     /// </summary>
     // [ORIGINAL] 0535:08ED
+    // [ORIGINAL] 0535:08ED instruction count: 6 to the loop, 2 per player test; per player 7, 2 per marker test (eight), 7 per
+    // marker, 5 for the mark test (+ 1 with the call of 0EDE:1F3F), 4 with each call of 1EA8, 1; 1 with the call of 21FD:060D
+    // (its own 5 and 3 in BothPages), 3 for the return
     public static IEnumerable<FieldWait> PanelValues(Dgroup d, ILineupOutput o)
     {
+        o.Cost?.Charge(6 + 2 + 1);
         Emit(o, FieldEventKind.ClearList);
         ForPlayers(d, p =>
         {
+            o.Cost?.Charge(2 + 7 + (MarkerSlots + 1) * 2 + MarkerSlots * 7 + 5 + 4 + 4 + 1);
             d.Set(Word4(Blink, p), (short)1);
             for (int si = 0; si < MarkerSlots; si++)
                 d.Set(At(MarkerX, Int16Math.S(p * MarkerSlots) + si), (byte)0xFF);
-            if (d.U8(Byte4(L.Robot377C, p)) == 0) PanelMark(d, o);
+            if (d.U8(Byte4(L.Robot377C, p)) == 0)
+            {
+                o.Cost?.Charge(1 + PanelMarkCost);
+                PanelMark(d, o);
+            }
+            o.Cost?.Charge(PanelValueCost(0) + PanelValueCost(1));
             PanelValue(d, o, 0);
             PanelValue(d, o, 1);
         });
-        return BothPages(d, o);
+        foreach (var w in BothPages(d, o)) yield return w;
+        o.Cost?.Charge(3);
     }
+
+    /// <summary>Instructions of 0EDE:1EA8(<paramref name="which"/>) from its entry to its return (#429).</summary>
+    // [ORIGINAL] 0EDE:1EA8 instruction count: 4, 29 with the call of 0A96:057A, then 2 + 2 (which = 0) or 1 + 2
+    public static long PanelValueCost(byte which) => 4 + 29 + (which == 0 ? 2 + 2 : 1 + 2);
+
+    /// <summary>Instructions of 0EDE:1F3F from its entry to its return (#429).</summary>
+    // [ORIGINAL] 0EDE:1F3F instruction count: 23 with the call of 0A96:04D7, 3
+    public const long PanelMarkCost = 23 + 3;
 
     /// <summary>
     /// 0EDE:1EA8(which) – a value of the panel of DS:37AA: which = 0 → Robot376C[p] (3 digits, colour 8) at (x + 0Ch, y + 5Ah),
@@ -153,25 +181,28 @@ public static class Lineup
     /// (2, 0).
     /// </summary>
     // [ORIGINAL] 0535:000A
-    // [ORIGINAL] 0535:000A instruction count: 23 with the three sound calls (each + 21A7:0054), 14 with the calls of 0BFD, 00B4,
-    // 0C88, 21FD:026C, 0B8D, 21FD:0329, 0A96:001B and 012B; 2 + 2 per player test, per player 3 + 21AF:0472 + 063A; 23 with the
-    // three sound calls at the end. Not counted: the bodies of 21FD:026C, 21FD:02C9, 21AF:022B, 21AF:00CA and 21AF:0412.
+    // [ORIGINAL] 0535:000A instruction count: 23 with the three sound calls (each + 21A7:0054), 2 with the calls of 0BFD and 00B4,
+    // 10 with the calls of 0C88, 21FD:026C (its body Battle.BasePaletteCost), 0B8D and 21FD:0329, 2 with the calls of 0A96:001B
+    // and 012B; 2 + 2 per player test, per player 3 + 21AF:0472 + 063A; 23 with the three sound calls at the end. The bodies of
+    // 21FD:02C9 in 0B8D are the output's.
     public static IEnumerable<FieldWait> Run(Dgroup d, ILineupHost host)
     {
         var c = host.Cost;
-        c?.Charge(23 + 3 * SoundCost.Effect(d) + 14);
+        c?.Charge(23 + 3 * SoundCost.Effect(d) + 2);
         Emit(host, FieldEventKind.Sound, 0, 0x38);
         Emit(host, FieldEventKind.Sound, 1, 0x39);
         Emit(host, FieldEventKind.Sound, 2, 0x3A);
         PointerObjects(d, host);
         foreach (var w in Players(d, host)) yield return w;
+        c?.Charge(10);
         ShowPointers(d, host);
-        c?.Charge(PointerSetUpCost);
+        c?.Charge(Combat.Battle.BasePaletteCost);
         d.Set(Placing, (byte)4);
         Emit(host, FieldEventKind.BasePalette, Palette);
         WeatherColours(d, host);
         Emit(host, FieldEventKind.FadeIn);
         foreach (var w in Planting.Fade(d, 3)) yield return w;
+        c?.Charge(2);
         Emit(host, FieldEventKind.ClearList);
         foreach (var w in Loop(d, host)) yield return w;
         c?.Charge(2 + 2);
@@ -186,21 +217,6 @@ public static class Lineup
         Emit(host, FieldEventKind.Sound, 1, 0);
         Emit(host, FieldEventKind.Sound, 2, 0);
     }
-
-    /// <summary>
-    /// Instructions of the object routines 21AF:022B (four calls) and 21AF:00CA (24 calls) of <see cref="PointerObjects"/> (#429).
-    /// </summary>
-    // [APPROX] Not counted routine by routine (card dispatch, C library multiplications): the work of the lineup's set-up wait
-    // that the port lacked, measured in the RefEmu (VGA, scenario roboterkauf, weeks 1 to 3: the same 3 651 each time).
-    public const long ObjectSetUpCost = 3_651;
-
-    /// <summary>
-    /// Instructions of 21AF:0412 (four calls in <see cref="ShowPointers"/>), 21FD:026C and the start of the fade-in that the
-    /// output does not count (#429).
-    /// </summary>
-    // [APPROX] Measured like ObjectSetUpCost: 5 567 instructions of the wait between the last player's set-up and the first
-    // stage of the fade-in, the same in weeks 1 to 3.
-    public const long PointerSetUpCost = 5_567;
 
     /// <summary>Instructions of 21AF:0472 (#429).</summary>
     // [ORIGINAL] 21AF:0472 instruction count: 5 + 3, 2 per test (nine), per object 5 + 21AF:045E
@@ -221,11 +237,16 @@ public static class Lineup
     // [ORIGINAL] 0535:0BFD instruction count: 5 + 2 + 3, per player 2 + 27 + 1, 2 per frame test (seven), 24 per frame
     public static void PointerObjects(Dgroup d, ILineupOutput o)
     {
-        o.Cost?.Charge(5 + 2 + 3 + 4 * (2 + 27 + 1 + 7 * 2 + 6 * 24) + ObjectSetUpCost);
+        o.Cost?.Charge(5 + 2 + 3 + 4 * (2 + 27 + 1 + 7 * 2 + 6 * 24));
         ForPlayers(d, p =>
         {
             d.Set(At(Planting.ObjectLayer, Object(p)), (short)0x0A);
             short x = Int16Math.S(p << 5);
+            if (o.Cost is { } c)
+            {
+                c.Charge(ObjectRoutineCost.Buffers(d, x, 0xD0, x, 0xDA));
+                for (short f = 0; f <= 5; f++) c.Charge(ObjectRoutineCost.Image(d, Add(Int16Math.S(f << 4), 0xE0), Int16Math.S(p * 10)));
+            }
             Emit(o, FieldEventKind.ObjectBuffers, p, x, 0xD0, x, 0xDA);
             for (short f = 0; f <= 5; f++)
                 Emit(o, FieldEventKind.ObjectImage, p, f, Add(Int16Math.S(f << 4), 0xE0), Int16Math.S(p * 10),
@@ -238,15 +259,22 @@ public static class Lineup
     /// (DS:0844/0848[p]); a computer (IsComputer = 1) is planned by 12C8:003B.
     /// </summary>
     // [ORIGINAL] 0535:00B4
-    public static IEnumerable<FieldWait> Players(Dgroup d, ILineupOutput o) => ForPlayers(d, p => Player(d, o));
+    // [ORIGINAL] 0535:00B4 instruction count: 4 to the loop, 2 per player test, 2 for the return; per player 6 with the calls of
+    // 0A96:001B, 031E and 21FD:060D before its flip, 31 after it (+ 1 with the call of 12C8:003B for a computer) and 1 (inc)
+    public static IEnumerable<FieldWait> Players(Dgroup d, ILineupOutput o)
+    {
+        o.Cost?.Charge(4);
+        foreach (var w in ForPlayers(d, p => Player(d, o))) yield return w;
+        o.Cost?.Charge(2 + 2);
+    }
 
-    // [ORIGINAL] 0535:00B4 instruction count: 4 + 2 + 2, per player 2 + 37 (+ 1 for a computer) + 1
     private static IEnumerable<FieldWait> Player(Dgroup d, ILineupOutput o)
     {
-        o.Cost?.Charge(2 + 37 + 1 + (d.S8(L.ActivePlayer) == 0 ? 4 + 2 + 2 : 0) + (d.U8(Byte4(L.IsComputer, P(d))) == 1 ? 1 : 0));
+        o.Cost?.Charge(2 + 6);
         Emit(o, FieldEventKind.ClearList);
         ShowOption(d, o, 0);
         foreach (var w in BothPages(d, o)) yield return w;
+        o.Cost?.Charge(31 + (d.U8(Byte4(L.IsComputer, P(d))) == 1 ? 1 : 0) + 1);
         short p = P(d);
         d.Set(Byte4(L.RobotPhaseMode, p), ModePlacing);
         d.Set(Word4(A.PointerX, p), (short)d.U8(Byte4(A.StartX, p)));
@@ -259,7 +287,7 @@ public static class Lineup
     // [ORIGINAL] 0535:0C88 instruction count: 4 + 2 + 2, per player 2 + 10 + 0CB3
     public static void ShowPointers(Dgroup d, ILineupOutput o)
     {
-        o.Cost?.Charge(4 + 2 + 2 + 4 * (2 + 10 + PlacePointerCost));
+        o.Cost?.Charge(4 + 2 + 2 + 4 * (2 + 10 + PlacePointerCost + Combat.Moves.CombatMoves.ShowObjectCost));
         ForPlayers(d, p =>
         {
             PlacePointer(d);

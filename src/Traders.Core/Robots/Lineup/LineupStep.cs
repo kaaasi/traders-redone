@@ -20,9 +20,9 @@ public sealed class LineupStep : IWeekStepHandler
     private LineupStep(Func<Dgroup, IEnumerable<FieldWait>> routine) => _routine = routine;
 
     /// <summary>12C8:000B – the block marks of the lineup AI, without a frame.</summary>
-    public static LineupStep ResetMarks() => new(d =>
+    public static LineupStep ResetMarks(Phases.LogicCost? cost = null) => new(d =>
     {
-        Ai.RobotLineupAi.ResetMarks(d);
+        Ai.RobotLineupAi.ResetMarks(d, cost);
         return [];
     });
 

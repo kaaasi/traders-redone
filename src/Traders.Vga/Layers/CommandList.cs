@@ -311,6 +311,10 @@ public sealed partial class GraphicsLayers
         return cost + 7L * w + 89L * pad + (w - 1 > pad ? 5 : 0);
     }
 
+    /// <summary>The count of 2295:0001 for a number written by the core (the week incidents' amounts).</summary>
+    public static long FormatNumberCost(uint number, short w) =>
+        FormatNumberCost(number, w, number.ToString(CultureInfo.InvariantCulture).Length);
+
     // ------------------------------------------------------------------ execution (handlers of DS:01F4)
 
     private void Execute(ushort segment, ushort offset)

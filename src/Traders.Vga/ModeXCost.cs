@@ -7,11 +7,10 @@ namespace Traders.Vga;
 /// docs/routines/0D73_00D3_rechenzeit.md: a retrace wait ends 1 + ⌊instructions/42 857⌋ frames after the one before at
 /// 3 000 000 instructions per second). Routines without such a count add nothing, so the sum never exceeds the original's.
 /// </summary>
-// [APPROX] The drawing routines charge their count (driver 23CD, command list 0A96, helpers 0A69, numbers 2295, pages 0B67,
-// flip and fades 21FD, each with a differential test of the count), so does the game logic of the robot shop (core LogicCost:
-// 1C68, 16D6:06F6, 0E9E:000E, 21A7:0054; scene: the 1C68 panels); the game logic of the other phases charges nothing yet and
-// the timer interrupts are a model of the host, so the port can still be faster where a step lies at a frame boundary (#429,
-// docs/routines/0D73_00D3_rechenzeit.md).
+// [APPROX] The drawing routines (driver 23CD, command list 0A96, helpers 0A69, numbers 2295, pages 0B67, flip and fades 21FD)
+// and the game logic of every week call charge the original's counts (#429, each with a differential test). Left: in the week
+// report the wait loop 21FD:0004 moves up to 13 instructions between neighbouring waits (7 per week, sum and frames equal), the
+// loads count nothing (load pauses, A064) and the timer interrupts are the host's model in its own phase (A066).
 public sealed partial class ModeXDriver
 {
     /// <summary>Instructions of the original counted so far (only grows).</summary>

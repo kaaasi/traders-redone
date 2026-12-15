@@ -674,3 +674,56 @@ dort 5 Bilder kürzer ist), Einkauf `08CF:0004` (Aufruf 29, 806 Warten, bis 23 0
 58 000), Wochenereignisse (Aufruf 9, bis 5 700). Ihre Bewegungen liegen in beiden Läufen bei Drift ≤ 1 (Tabellen oben). Ob A063
 damit Klasse E wird (Maßstab erfüllt, der Port nur schneller) oder eine Folgespur diese vier Aufrufe zählt, entscheidet der
 Nutzer (PR #439).
+
+**Nachtrag gegen `main`** (Review #440 P3-1; Spur `rechenzeit-phasen`): Gegen `main` vor PR #439 (`2edff19`) war dieser Stand im
+Handel schlechter (größte Drift 1 → 2, eine Bewegung von 113 Abständen ab RefEmu-Bild 164958), in der Roboterphase 4 644 → 4 622
+gleiche Abstände (Drift > 1: 7 → 5 Bewegungen) und im Anbau 2 082 → 2 080; besser Fat Mike 1 776 → 1 778, Roboterkampf
+2 437 → 2 439. Alles im Maß. Die Ursache der Handels-Drift belegt §7.12.
+
+### 7.12 Spur `rechenzeit-phasen`, Endstand der Zählung (PR #441, Fortsetzung 1)
+
+Gezählt sind seit §7.11 die Spiellogik der Aufrufe 11 (`1B03`), 29 (`08CF`), 24 (`1DEF`), 9 (`17CB`) (Teile 1–4) und in Teil 5
+das Kampffeld `1E7E:0004` mit `150F:012E`, `12C8:000B`, den Stärketafeln `0535:078A/08ED`, der Aufbau der Aufstellung (A074,
+A075) und der Ladenaufbau mit dem Kaufplan `16D6:000E` (A070, A071 entfallen), dazu der Rest von Aufruf 8 (`0609:0FA9`). Befund
+[0D73_00D3_rechenzeit.md](../routines/0D73_00D3_rechenzeit.md). Lauf wie §7 (`vergleich.py ablaeufe … --folgen 3`, Release),
+Code-Stand `6cf4362` gegen `main` `0885132` (= §7.11, beide Läufe frisch, RefEmu-CSV byteweise gleich).
+
+`h2-h6-partie` (Zeilen ohne Änderung gegen `main` weggelassen):
+
+| Ablauf | Bildwechsel RefEmu / Port | gepaart (gleiches Bild) | Abstände gleich (`main`) | Bewegungen (Abstände, gleich) | größte Drift (`main`) | Bewegungen mit Drift > 1 | Pausen ≠ (größte) |
+|---|---|---|---|---|---|---|---|
+| Stationen, Rakete, Piraten | 274 / 261 | 260 (260) | 248 (248) von 258 | 9 (213, 207) | 1 (1) | 0 | 4 (+0) |
+| Einkauf | 50 / 42 | 42 (42) | 40 (39) von 41 | 2 (16, 16) | 0 (0) | 0 | 1 (+1) |
+| Endprüfung, Endbilder, Rang | 1740 / 1496 | 1496 (1496) | 1423 (1430) von 1495 | 14 (1250, 1221) | **1 (5)** | 0 (1) | 43 (+140) |
+
+`roboter` (2500 s, Wochen 0–12; ohne Änderung weggelassen: Wochenbilanz, Katastrophen, Wochenereignisse, Ernte, Roboterkampf,
+Wettbewerb):
+
+| Ablauf | Bildwechsel RefEmu / Port | gepaart (gleiches Bild) | Abstände gleich (`main`) | Bewegungen (Abstände, gleich) | größte Drift (`main`) | Bewegungen mit Drift > 1 | Pausen ≠ (größte) |
+|---|---|---|---|---|---|---|---|
+| Anbau (Feld) | 2269 / 2209 | 2209 (2209) | 2083 (2080) von 2198 | 44 (2080, 2003) | 1 (1) | 0 | 38 (+1) |
+| Stationen, Rakete, Piraten | 2110 / 1990 | 1982 (1982) | 1832 (1831) von 1971 | 72 (1640, 1531) | 1 (1) | 0 | 30 (+1) |
+| Roboterphase (Kauf, Feld) | 5142 / 4915 | 4915 (4915) | 4607 (4622) von 4905 | 38 (4839, 4551) | **2 (5)** | 4 (5): 2 (293), 2 (60), 2 (60) | 10 (+1) |
+| Handel | 10353 / 9626 | 8407 (5691) | 8293 (8294) von 8397 | 179 (6865, 6818) | **1 (2)** | 0 (1) | 57 (+114) |
+| Zusatzphase | 242 / 235 | 235 (235) | 228 (229) von 234 | 6 (196, 193) | 1 (1) | 0 | 3 (+1) |
+| Fat Mike | 1924 / 1838 | 1837 (1837) | 1777 (1778) von 1827 | 50 (1587, 1549) | 1 (1) | 0 | 12 (+136) |
+| Einkauf | 1333 / 1241 | 1241 (1241) | 1219 (1216) von 1231 | 34 (949, 949) | 0 (0) | 0 | 12 (+1) |
+
+**Handels-Drift 2 (P3-1):** Sie ist mit diesem Stand weg (größte Drift 1), ohne dass sich am Handel etwas geändert hat: die
+Arbeit jedes Wartens im Handel ist auf beiden Ständen gleich (`Trade_counts_…`), geändert hat sich nur die Arbeit in Aufruf 18
+(Laden, Kampffeld, Aufstellung) vor der Folge. Das belegt die Deutung von §7.11: die Lage der Zeitgeber-Interrupts gegen die
+Bildgrenzen (A066) verschiebt einzelne Schritte an der Bildgrenze, nicht die Handelslogik.
+
+**Über ±2 bleibt nichts mehr:** die Roboterphase liegt jetzt in beiden Läufen bei Drift ≤ 2 (vorher 5, A066), die Endbilder bei 1
+(vorher 5; Spanne des Originals über die Phase `End_screens_count_…`).
+
+**Arbeit je Warten in der ganzen Partie** (Probe `AuditAll`, temporär, nicht eingecheckt: jedes Warten aller Wochenaufrufe der
+Szenarien `roboterkauf`, `wochen`, `h2-h6-partie` RefEmu ohne Interrupts gegen Port): außer den Ladepausen hat jedes Warten die
+Arbeit des Originals, bis auf 7 Warten je Woche in der Wochenbilanz (Warteschleife `21FD:0004` Modus 2, höchstens 13 Befehle
+zwischen Nachbarn verschoben, Summe und Bilder gleich; A090, K – Nachfolger von A063, V). Menü und Spielstart sind nicht Teil der
+Probe.
+
+**Spielablauf** (Probe P-2, temporär, nicht eingecheckt: `DosboxProbe.Port` mit Rechenzeit gegen `--ohne-rechenzeit`, Menütasten
+an den Menüdurchläufen des RefEmu-Laufs): je Wochenwechsel `DS:10D2` und SHA-256 des DGROUP gleich (`roboterkauf` Woche 4
+`4F25D4E2`/`508D7696`, `wochen` Woche 4 `AE7F254D`/`CF37BD91`), Tonbefehle ohne Tick im gemeinsamen Teil gleich (5 136/5 146
+bzw. 2 288/2 314; die Läufe enden zu verschiedenen Zeiten).

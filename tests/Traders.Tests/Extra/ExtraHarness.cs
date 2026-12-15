@@ -95,16 +95,45 @@ internal sealed class ExtraHarness
 
     private bool _muted;
 
-    public ExtraHarness(OriginalProgram? program = null)
+    /// <summary>
+    /// Routines that run in the original in the cost mode (#429): their counts are charged by the core (0609:1912, 1ED9, 1256,
+    /// 1A03, 21FD:026C, 02C9, 060D, 0245).
+    /// </summary>
+    private static readonly (ushort Seg, ushort Off)[] RunInCostMode =
+    [
+        (0x0609, 0x1912), (0x0609, 0x1A03), (0x0609, 0x1ED9), (0x0609, 0x1256), (0x21FD, 0x026C), (0x21FD, 0x02C9),
+        (0x21FD, 0x060D), (0x21FD, 0x0245),
+    ];
+
+    /// <summary>The output routines replaced in the cost mode besides <see cref="Stubs"/> (called by the routines that run).</summary>
+    private static readonly (ushort Seg, ushort Off)[] CostOutput = [(0x0A96, 0x0267), (0x0A96, 0x0311), (0x0A96, 0x03FB)];
+
+    /// <summary>Far returns of replaced routines in the current call (cost mode), the muted ones inside 0609:13C5 included.</summary>
+    public long StubHits { get; set; }
+
+    /// <param name="program">The program to use (a booted game), or null for <see cref="OriginalProgram.LoadOnly"/>.</param>
+    /// <param name="cost">
+    /// The cost mode (#429): interrupts masked and only the output, flips, delays, fades, sound, controls, the wait loop and the
+    /// load replaced; the routines whose counts the core charges run (<see cref="RunInCostMode"/>).
+    /// </param>
+    public ExtraHarness(OriginalProgram? program = null, bool cost = false)
     {
         Program = program ?? OriginalProgram.LoadOnly(TestGameData.DosDir);
         Initial = Program.DataSegment();
         var m = Program.Machine;
+        if (cost) m.Out8(0x21, 0xFF);
+        foreach (var (seg, off) in cost ? CostOutput : [])
+        {
+            m.AddCodeHook(Program.Segment(seg), off, _ => StubHits++);
+            m.Mem.Write8(Program.Segment(seg), off, 0xCB);
+        }
         foreach (var (seg, off, args, name) in Stubs)
         {
+            if (cost && RunInCostMode.Contains((seg, off))) continue;
             ushort s = Program.Segment(seg);
             m.AddCodeHook(s, off, _ =>
             {
+                StubHits++;
                 if (_muted) return;
                 if (name == nameof(ExtraEventKind.TypeCharacter))
                 {
@@ -120,7 +149,7 @@ internal sealed class ExtraHarness
             });
             m.Mem.Write8(s, off, 0xCB); // retf: the caller removes the arguments
         }
-        m.Mem.Write8(Program.Segment(0x0A96), 0x0267, 0xCB); // drawing inside 13C5, not recorded
+        if (!cost) m.Mem.Write8(Program.Segment(0x0A96), 0x0267, 0xCB); // drawing inside 13C5, not recorded
         foreach (var (seg, off, args, name) in Traced)
             m.AddCodeHook(Program.Segment(seg), off, _ =>
             {
@@ -248,8 +277,17 @@ internal sealed class ExtraRecorder(ExtraHarness h) : IExtraHost
     public List<string> Calls { get; } = [];
     public int ControlReads { get; private set; }
 
-    public void Emit(FieldEvent e) =>
+    /// <summary>The computing time the port charges (cost tests), null otherwise.</summary>
+    public Traders.Core.Phases.LogicCost? Cost { get; init; }
+
+    /// <summary>Sound effects requested (their bodies 21A7:0054 are replaced in the original).</summary>
+    public int Sounds { get; private set; }
+
+    public void Emit(FieldEvent e)
+    {
+        if (e.Kind == FieldEventKind.Sound) Sounds++;
         Calls.Add((e.Kind == FieldEventKind.DrawBorder ? e with { Args = e.Args[..4] } : e).ToString());
+    }
 
     public void Emit(ExtraEvent e) => Calls.Add(e.Kind switch
     {

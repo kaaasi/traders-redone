@@ -149,7 +149,7 @@ public sealed class WeekScreens
         Stations = new DeferredStep(c => new StationsStep(
             new StationsInputs(inputs.Pictures(Pages(c).State.S16(StationsLayout.Picture)), inputs.Masks, inputs.Font(),
                 new TextFile(Texts(), c.State.U16(MenuLayout.TextBuffer), c.State.U16(MenuLayout.TextBuffer + 2))),
-            devices, outputs.Stations, inputs.Files));
+            devices, outputs.Stations, inputs.Files, inputs.Cost));
         Harvest = new DeferredStep(c => new HarvestStep(new HarvestHost(outputs.HarvestField, outputs.Harvest,
             (offset, segment) => FarString(c.State, Texts(), offset, segment), devices, inputs.Cost), inputs.Files));
         var trade = outputs.Trade ?? (_ => { });
@@ -166,7 +166,8 @@ public sealed class WeekScreens
         var purchase = outputs.Purchase ?? (_ => { });
         var purchaseField = outputs.PurchaseField ?? (_ => { });
         Purchase = new DeferredStep(c => new PurchaseStep(
-            new PurchaseHost(purchase, purchaseField, new TextBufferMemory(c.State, inputs.TextBuffer), devices), inputs.Files));
+            new PurchaseHost(purchase, purchaseField, new TextBufferMemory(c.State, inputs.TextBuffer), devices, inputs.Cost),
+            inputs.Files));
         Contest = new DeferredStep(c => new ContestStep(new FatMikeHost(fatMikeField, fatMike, Far(c), devices,
             new ContestFieldHost(contestField, Far(c), devices, c.State, inputs.Files, inputs.Cost), inputs.Cost), inputs.Files));
         if (inputs.Fonts is { } fonts)

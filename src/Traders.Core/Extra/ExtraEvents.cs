@@ -51,6 +51,9 @@ public interface IExtraHost
 
     /// <summary>Zero-terminated string at a far address, without the terminator (texts of the notice, DS:3B5C).</summary>
     byte[] FarString(ushort offset, ushort segment);
+
+    /// <summary>Receiver of the phase's computing time (#429, spur rechenzeit-phasen part 3); null charges nothing.</summary>
+    Phases.LogicCost? Cost => null;
 }
 
 /// <summary>

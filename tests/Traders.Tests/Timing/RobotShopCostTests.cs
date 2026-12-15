@@ -10,8 +10,8 @@ namespace Traders.Tests.Timing;
 /// as <see cref="RobotShopFrameDifferentialTests"/> (<see cref="RobotShopFrameHarness"/>), and for every retrace wait the work
 /// before it – the original's instructions from the end of the previous wait to the entry of this one without hardware
 /// interrupts, the port's as charged by the core (<see cref="Traders.Core.Phases.LogicCost"/>), the scene and the layers – is
-/// equal. Exceptions: the first wait (the picture load, a load pause: the port may be shorter) and the set-up between fade-out
-/// and fade-in (purchase plan 16D6:000E and 1C68:0B75 itself as an [APPROX] amount: the same number of frames).
+/// equal. Exception: the first wait (the picture load, a load pause: the port may be shorter). The set-up between fade-out and
+/// fade-in (purchase plan 16D6:000E, 1C68:0B75, 17FE, palette) is counted since spur rechenzeit-phasen part 5.
 /// </summary>
 public class RobotShopCostTests(ITestOutputHelper output)
 {
@@ -27,9 +27,7 @@ public class RobotShopCostTests(ITestOutputHelper output)
         for (int i = 0; i < w.Count; i++)
         {
             var (a, b) = w[i];
-            bool ok = i == 0 ? b <= a
-                : i == SetUpWait ? Traders.App.Timing.ComputingTime.Frames(a) == Traders.App.Timing.ComputingTime.Frames(b)
-                : a == b;
+            bool ok = i == 0 ? b <= a : a == b;
             if (!ok) wrong.Add($"{i}: {a}/{b}");
         }
         output.WriteLine($"set-up wait: original {w[SetUpWait].Original}, port {w[SetUpWait].Port}");

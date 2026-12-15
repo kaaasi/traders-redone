@@ -17,21 +17,11 @@ public sealed class BattleFieldStep(Action<IReadOnlyList<FieldCommand>> output, 
     {
         var commands = new List<FieldCommand>();
         long before = context.Random.Calls;
-        BattleField.Build(context.State, context.Random, commands);
+        BattleField.Build(context.State, context.Random, commands, cost);
         Draws = context.Random.Calls - before;
-        cost?.Charge(BuildCost(Draws));
         output(commands);
         return StepOutcome.Finished();
     }
-
-    /// <summary>Instructions of 1E7E:0004 itself without the drawing (#429), see <see cref="Begin"/>.</summary>
-    // [APPROX] Not counted routine by routine: a fixed part for the 26 × 26 cells and the plans plus a part per random number
-    // (21FD:01BA with the long multiplication and division of the C library), fitted to the three battle fields of the RefEmu
-    // in the scenario roboterkauf (958 to 1 309 draws, residuals −113 to +340 of 0,68–0,84 million instructions; finding
-    // 0D73_00D3_rechenzeit.md); the field build has no retrace wait, it is one computing pause before the battle.
-    public static long BuildCost(long draws) => BuildBase + BuildPerDraw * draws;
-
-    public const long BuildBase = 251_200, BuildPerDraw = 450;
 
     public StepOutcome Tick(StepContext context) => throw new InvalidOperationException("1E7E:0004 ends in its first frame.");
 }

@@ -221,9 +221,6 @@ public sealed class RobotPhaseStep : IHaltingWeekStepHandler
         {
             RobotPhasePart.Purchase => 3,
             RobotPhasePart.FadeOut => 1 + 1,
-            // the call of 0535:000A: the original's work in the lineup's first wait equals the port's without it (it lies in the
-            // counts of lane aufstellung; charged here, Lineup_counts_the_work_of_the_original finds 1 more there)
-            RobotPhasePart.PanelValues => 0,
             _ => 1,
         });
         return Start(_part + 1, context);
@@ -240,8 +237,8 @@ public sealed class RobotPhaseStep : IHaltingWeekStepHandler
         RobotPhasePart.Purchase => _purchase,
         RobotPhasePart.FadeOut => new FadeOutStep(_outputs.Shared),
         RobotPhasePart.Field => Field = new BattleFieldStep(_outputs.Field, _cost),
-        RobotPhasePart.Preparation => new RobotBattlePreparationStep(),
-        RobotPhasePart.LineupMarks => LineupStep.ResetMarks(),
+        RobotPhasePart.Preparation => new RobotBattlePreparationStep(_cost),
+        RobotPhasePart.LineupMarks => LineupStep.ResetMarks(_cost),
         RobotPhasePart.StrengthPanels => LineupStep.StrengthPanels(_lineupHost),
         RobotPhasePart.PanelValues => LineupStep.PanelValues(_lineupHost),
         RobotPhasePart.Lineup => LineupStep.Lineup(_lineupHost),

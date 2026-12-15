@@ -21,12 +21,14 @@ public sealed class ExtraHost(Action<FieldEvent> field, Action<ExtraEvent> extra
 {
     private readonly IControlDevices _devices = devices ?? KeyboardOnlyDevices.Instance;
 
+    public Phases.LogicCost? Cost => cost;
+
     public void Emit(FieldEvent e) => field(e);
 
     public void Emit(ExtraEvent e) => extra(e);
 
     // 0E9E:037A – ControlReader.ReadActions
-    public void ReadControls(Dgroup d) => ControlReader.ReadActions(d, _devices);
+    public void ReadControls(Dgroup d) => ControlReader.ReadActions(d, _devices, cost);
 
     // 21FD:0245 – Planting.Pause
     public IEnumerable<FieldWait> PauseCheck(Dgroup d) => Planting.Pause(d);
