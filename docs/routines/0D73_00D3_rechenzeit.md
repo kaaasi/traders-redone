@@ -364,7 +364,10 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   1 391 853 / 1 621 135 / 1 340 937 Befehle und das Warten der Werte, vorher 655 zu wenig). Gegenprobe (lokal): `07AA` 1 Befehl
   mehr → alle 28 Fälle rot, Zeitachse rot (Woche 1 Kampffeld 1 391 853 / 1 391 991); `08ED` je Spieler 1 mehr → Warten der Werte
   102 751 / 102 755.
-- **Noch nicht gezählt** (A063, Klasse V, Stand PR #439 Fortsetzung 3, Messung `roboterkauf` Wochen 0–3, Arbeit je Warten ohne
+- **Stand nach Spur `rechenzeit-phasen`** (PR #441, Teil 7): jedes Warten aller Wochenaufrufe in `roboterkauf`, `wochen` und
+  `h2-h6-partie` hat außer den Ladepausen die Arbeit des Originals, bis auf 7 Warten je Woche in der Wochenbilanz (unten); A063
+  (V) ist durch A090 (K) ersetzt. Bewegungen: [DOSBOX-VERGLEICH.md](../analyse/DOSBOX-VERGLEICH.md) §7.12 (größte Drift 2).
+- **Früher noch nicht gezählt** (A063, Klasse V, Stand PR #439 Fortsetzung 3, Messung `roboterkauf` Wochen 0–3, Arbeit je Warten ohne
   Interrupts; Aufrufe 9, 11, 24 und 29 seit PR #441 gezählt, oben): in der Wochenbilanz (Aufruf 3) liegen
   7 Warten je Woche um höchstens 10 Befehle verschoben (Summe gleich, `Report_wait_…`). Die [APPROX]-Mittel von Ladenaufbau,
   Kampffeld, Kampfvorbereitung und Stärketafeln sind seit Teil 5 gezählt (oben). Der Port ist nie langsamer; die
