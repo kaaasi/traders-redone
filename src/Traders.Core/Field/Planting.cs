@@ -202,7 +202,10 @@ public static class Planting
             foreach (var w in PassFrames(d, random, host)) yield return w;
         Emit(host, FieldEventKind.LastFrame);
         foreach (var w in Flip(d)) yield return w;
-        Settle(d);
+        // [ORIGINAL] 0609:03E0, 00D6 and 0004 instruction count after the last frame 21FD:0665: 2 + 2 for the returns of 03E0 and
+        // 00D6, 1 with the call of 0FA9, 2 for the return of 0004; then the week loop's call of the next routine (1777:023B)
+        host.Cost?.Charge(2 + 2 + 1 + 2 + 1);
+        Settle(d, host.Cost);
     }
 
     // Retrace waits per stage of the fades 21FD:037D (0185(4)) and 21FD:0329 (0185(3)), without the one in 2295:00C5.
@@ -976,11 +979,20 @@ public static class Planting
 
     /// <summary>0609:0FA9: every field marked for sale becomes free and empty (−1, −2) and pays the land price DS:3746.</summary>
     // [ORIGINAL] 0609:0FA9
-    public static void Settle(Dgroup d)
+    // [ORIGINAL] 0609:0FA9 instruction count: 4 to the loop, 2 per player test, per player 5 and 1 (inc), 1 for no sale, else 18
+    // with the call of 10D2 and 11 for the price; 2 for the return
+    public static void Settle(Dgroup d, LogicCost? c = null)
     {
+        c?.Charge(4 + 5 * 2 + 2);
         ForPlayers(d, p =>
         {
-            if (d.S8(At(SoldX + p)) == -1) return;
+            c?.Charge(5 + 1);
+            if (d.S8(At(SoldX + p)) == -1)
+            {
+                c?.Charge(1);
+                return;
+            }
+            c?.Charge(18 + FieldGrid.SetCost(d, d.S8(At(SoldX + p)), d.S8(At(SoldY + p)), -1, -2) + 11);
             FieldGrid.Set(d, d.S8(At(SoldX + p)), d.S8(At(SoldY + p)), -1, -2);
             int cash = At(DgroupLayout.Cash + 4 * P(d));
             d.Set(cash, d.S32(cash) + d.S16(DgroupLayout.LandPrice));

@@ -669,13 +669,15 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// ranking 0825:06CB, the takeover 04D7, the money incident 001E with 02BD/039D and 047E, the harvest loss 0736 with
     /// 22A3:0750, the window 0986 (0609:1ED9, 1256, 21FD:026C, 05DB), the text 09E0 with the typewriter 0A69:0288, the emblems
     /// 0609:1879, the sounds and the wait loop 21FD:0004(0); the scene charges the fades, delays, flips and the number text
-    /// 2295:0001: every wait that loads nothing has exactly the original's work and frames (the first wait holds the tail of call
-    /// 8 and is not compared).
+    /// 2295:0001: every wait that loads nothing has exactly the original's work and frames, the first wait included: it holds the
+    /// tail of call 8 after its last frame (the returns of 0609:03E0, 00D6 and 0004, the settlement 0609:0FA9, the week loop's
+    /// call; counted since spur rechenzeit-phasen part 5, before 52 instructions short).
     /// Counter-check (local): before part 4 the window's wait was short and every typed character, sound and emblem too.
     /// </summary>
     // [DIFFERENTIAL] 17CB:0005 – instruction count per frame in the whole game (week 2)
+    // [DIFFERENTIAL] 0609:0FA9 – instruction count per frame in the whole game (week 2, the first wait of call 9)
     [GameDataFact]
-    public void Incidents_count_the_work_of_the_original() => AssertWork("roboterkauf", 9, 4, 900, 1);
+    public void Incidents_count_the_work_of_the_original() => AssertWork("roboterkauf", 9, 4, 900, 1, first: 0);
 
     /// <summary>
     /// The trade 0B9F:0002 (call 23) of the scenario roboterkauf in weeks 0 to 3 (#429 A063, rechenzeit-folge part 5): the core
@@ -784,7 +786,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     [GameDataFact]
     public void Contest_counts_the_work_of_the_original() => AssertWork("roboterkauf", 30, 4, 1000, 1);
 
-    private void AssertWork(string scenario, int call, int weeks, int minWaits, int? minWeeks = null)
+    private void AssertWork(string scenario, int call, int weeks, int minWaits, int? minWeeks = null, int first = 1)
     {
         var (original, port) = (Run(scenario).Original, Run(scenario).Port);
         int seen = 0;
@@ -799,7 +801,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             var differ = new List<string>();
             int compared = 0, phase = 0;
             long fa = 0, fb = 0;
-            for (int i = 1; i < a.Count; i++)
+            for (int i = first; i < a.Count; i++)
             {
                 if (a[i].Load) continue;
                 compared++;

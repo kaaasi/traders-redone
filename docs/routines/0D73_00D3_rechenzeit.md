@@ -343,7 +343,9 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   und die Warteschleife `21FD:0004(0)`. Die Szene (`IncidentScene`) zählt jetzt `21FD:0185` (`WaitRetracesSteps`), `037D`
   und `2295:0001` (`GraphicsLayers.FormatNumberCost`). Prüfung: `IncidentsCostTests` (alle Szenarien der Differenztests: jedes
   Bild mit der Befehlszahl des Originals; `047E` an den Klassengrenzen), `Incidents_count_the_work_of_the_original`.
-  Ergebnis (Szenario `roboterkauf`, Woche 2, 916 Warten): jedes Warten ab dem zweiten mit Arbeit und Bildzahl des Originals;
+  Ergebnis (Szenario `roboterkauf`, Woche 2, 916 Warten): jedes Warten mit Arbeit und Bildzahl des Originals (das erste seit
+  Teil 5: es trägt den Rest von Aufruf 8 nach dessen letztem Bild – Rücksprünge von `0609:03E0`, `00D6`, `0004`, die Abrechnung
+  `0609:0FA9` mit `10D2` und den Aufruf der Wochenschleife; vorher 52 Befehle zu wenig);
   vorher 518 Warten zu kurz (bis 5 700 Befehle). Gegenprobe (lokal): nach jedem Ton und am Ende von `0736` ohne Ausfall
   je 1 Befehl mehr → `IncidentsCostTests` rot (26 von 30 Szenarien), Zeitachse rot (Warten 72: 112/113).
 - **Kampffeld und Aufstellung ganz gezählt** (Spur `rechenzeit-phasen` Teil 5, PR #441): `BattleField.Build(d, random, commands,
