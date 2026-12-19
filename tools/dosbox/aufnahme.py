@@ -11,7 +11,7 @@ Folge: wie steuern.py, zusätzlich gilt eine Zeile mit Vorsatz `DOSBOX:` nur fü
 MITSCHNITT wird dort übergangen (der Port hat keine eigenen Mitschnitte).
 
 Ausgabe je Lauf in <ausgabe>: <name>.mkv (verlustfrei, Zeitstempel in µs Wanduhr ab Epoche, nur geänderte Bilder bei ddagrab),
-<name>.wav (+ .wav.json mit Epoche des ersten Samples), <name>-protokoll.tsv (Tasten mit ms und Epoche), <name>-ffmpeg.log.
+<name>-loopback.wav (+ .json mit Epoche des ersten Samples; DOSBox-eigene Mitschnitte heißen <name>.wav usw.), <name>-protokoll.tsv (Tasten mit ms und Epoche), <name>-ffmpeg.log.
 Das Fenster wird an die Ecke ECKE gelegt; der Port läuft am besten mit --scale 2 (640×400 wie DOSBox normal2x).
 """
 from __future__ import annotations
@@ -66,7 +66,7 @@ class Mitschnitt:
         a.ausgabe.mkdir(parents=True, exist_ok=True)
         self.stop = a.ausgabe / f"{a.name}.stop"
         self.stop.unlink(missing_ok=True)
-        self.wav = a.ausgabe / f"{a.name}.wav"
+        self.wav = a.ausgabe / f"{a.name}-loopback.wav"
         self.video = a.ausgabe / f"{a.name}.mkv"
         hoch = subprocess.HIGH_PRIORITY_CLASS
         self.ton = subprocess.Popen([str(a.loopback), str(self.wav), str(self.stop)], creationflags=hoch)

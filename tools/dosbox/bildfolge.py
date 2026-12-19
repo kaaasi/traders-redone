@@ -5,7 +5,7 @@
 
 Jedes Bild wird auf 320×200 verkleinert (nächster Bildpunkt; 640×400-Fenster = Skalierung 2) und auf 6 Bit je Farbkanal
 zurückgeführt (VGA-DAC: Port und DOSBox rechnen 6→8 Bit verschieden hoch, >>2 gibt bei beiden den DAC-Wert). Gleiche Bilder
-haben so in Port und DOSBox denselben Hash. Nur Standardbibliothek; das Dekodieren macht ffmpeg.
+haben so in Port und DOSBox denselben Hash (gebildet ohne 4 Bildpunkte Rand: abgerundete Fensterecken). Nur Standardbibliothek; das Dekodieren macht ffmpeg.
 
 CSV-Spalten: n (Bildnummer im Video), t (s; .mkv: Epoche, .avi: n/70,086), hash (12 Hex), neu (1 = anders als das vorige
 Bild), mittel (mittlere Helligkeit 0–63), p0…p3 (6-Bit-RGB der Prüfpunkte 5,5 / 100,100 / 300,100 / 160,100 als rrggbb).
@@ -21,6 +21,7 @@ from pathlib import Path
 
 B, H = 320, 200
 DOSBOX_HZ = 70.086
+RAND = 4
 VIER = bytes(i >> 2 for i in range(256))
 PUNKTE = [(5, 5), (100, 100), (300, 100), (160, 100)]
 
@@ -56,7 +57,9 @@ def main() -> int:
             if len(roh) < groesse:
                 break
             bild = roh.translate(VIER)
-            h = hashlib.blake2b(bild, digest_size=6).hexdigest()
+            # Hash ohne 4 Bildpunkte Rand: Windows 11 rundet die Fensterecken und übermalt dort das Spielbild
+            innen = b"".join(bild[(y * B + RAND) * 3:(y * B + B - RAND) * 3] for y in range(RAND, H - RAND))
+            h = hashlib.blake2b(innen, digest_size=6).hexdigest()
             t = n / DOSBOX_HZ if avi else (ts[n] if n < len(ts) else float("nan"))
             mittel = sum(bild[::97]) / len(bild[::97])
             p = [bild[(y * B + x) * 3:(y * B + x) * 3 + 3].hex() for x, y in PUNKTE]
