@@ -25,7 +25,13 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// got from its own runs before; the lists are read-only.
     /// </summary>
     private sealed record Runs(IReadOnlyList<Wait> Original, IReadOnlyList<PhaseStart> Starts, IReadOnlyList<Wait> Port,
-        int Clicks, int ClicksWithPoints, IReadOnlyList<(double T, string What)> Events);
+        int Clicks, int ClicksWithPoints, IReadOnlyList<(double T, string What)> Events, IReadOnlyList<Change> OriginalChanges,
+        IReadOnlyList<Change> PortChanges, IReadOnlyList<(long Entry, long Exit)> Reveals);
+
+    /// <summary>A picture change of a run (<see cref="DosboxProbe.Output.Changes"/>): display frame and hash of the picture shown.</summary>
+    private sealed record Change(long Frame, string Label, string Hash);
+
+    private static List<Change> Changes(DosboxProbe.Output o) => [.. o.Changes.Select(c => new Change(c.Frame, c.Label, c.Hash))];
 
     /// <summary>The scenario of <see cref="Robot_phase_takes_frames_within_the_span_of_the_original_over_the_timer_phase"/>, the only one whose shared run keeps machine snapshots.</summary>
     private const string SpanScenario = "roboterwochen";
@@ -40,10 +46,11 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     private static Runs Run(string scenario) => Shared.GetOrAdd(scenario, s => new Lazy<Runs>(() =>
     {
         var starts = s is SpanScenario or EndScenario ? new List<PhaseStart>() : null;
-        var (original, run) = Original(s, starts);
-        var port = Port(s, run);
+        var reveals = new List<(long, long)>();
+        var (original, run) = Original(s, starts, reveals);
+        var port = Port(s, run, out var portRun);
         return new Runs(original.AsReadOnly(), (starts ?? []).AsReadOnly(), port.AsReadOnly(), Clicks, ClicksWithPoints,
-            run.Events.AsReadOnly());
+            run.Events.AsReadOnly(), Changes(run).AsReadOnly(), Changes(portRun).AsReadOnly(), reveals.AsReadOnly());
     })).Value;
 
     /// <summary>The RefEmu of the last <see cref="Original"/> run (diagnostics).</summary>
@@ -71,7 +78,8 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     private static readonly System.Reflection.FieldInfo NextTimerIrq = typeof(Traders.RefEmu.Machine.PcMachine).GetField("_nextTimerIrq",
         System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
 
-    private static (List<Wait> Waits, DosboxProbe.Output Run) Original(string scenario, List<PhaseStart>? starts = null)
+    private static (List<Wait> Waits, DosboxProbe.Output Run) Original(string scenario, List<PhaseStart>? starts = null,
+        List<(long Entry, long Exit)>? reveals = null)
     {
         var waits = new List<Wait>();
         var run = DosboxProbe.RefEmu(TestGameData.DosDir, Path.GetTempPath(), scenario, (p, o) =>
@@ -104,6 +112,13 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
                 var field = typeof(Traders.RefEmu.Machine.PcMachine).GetField("_nextTimerIrq",
                     System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
                 m.AddCodeHook(p.Segment(0x0535), 0x000A, mm => field.SetValue(mm, mm.Now + long.Parse(refPhase)));
+            }
+            if (reveals is not null && scenario == EndScenario)
+            {
+                // the reveals of the evening 20B3:069A (entry to its retf 07B9): the display frames they run in (#445)
+                long entry = -1;
+                m.AddCodeHook(p.Segment(0x20B3), 0x069A, mm => entry = mm.FrameNumber);
+                m.AddCodeHook(p.Segment(0x20B3), 0x07B9, mm => reveals.Add((entry, mm.FrameNumber)));
             }
             if (starts is not null && scenario == EndScenario)
             {
@@ -142,12 +157,14 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         return (waits, run);
     }
 
-    private static List<Wait> Port(string scenario, DosboxProbe.Output original)
+    private static List<Wait> Port(string scenario, DosboxProbe.Output original) => Port(scenario, original, out _);
+
+    private static List<Wait> Port(string scenario, DosboxProbe.Output original, out DosboxProbe.Output run)
     {
         var waits = new List<Wait>();
         Clicks = ClicksWithPoints = 0;
         var gates = original.PassesAtKey.Where(k => DosboxProbe.Scenario(scenario)[k.Key] is DosboxProbe.Key).ToDictionary();
-        DosboxProbe.Port(TestGameData.DosDir, Path.GetTempPath(), scenario, original.Clock, gates, (host, _) =>
+        run = DosboxProbe.Port(TestGameData.DosDir, Path.GetTempPath(), scenario, original.Clock, gates, (host, _) =>
         {
             var time = host.Time ?? throw new InvalidOperationException("computing time off");
             // review P3-3 (#432): a key click's effect would take the point of a core effect still waiting in the queue
@@ -604,6 +621,56 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         Assert.True(stretches >= 3, $"{stretches} stretches between load pauses");
         Assert.True(outside.Count == 0, $"outside the original's span ±{PhaseSpanTolerance}: " + string.Join("; ", outside));
     }
+
+    /// <summary>
+    /// The reveals of the evening 20B3:069A (#445): the original draws each cell of a rank row directly on the page shown and
+    /// waits for no retrace in between, so the row appears cell by cell over the frames its work takes (about one second).
+    /// In the game of the scenario h2-h6-partie the pictures the port shows during each reveal are those of the RefEmu, change
+    /// by change (same picture hash), and every change comes on the same display frame relative to the first change of the
+    /// reveal (at most <see cref="RevealDrift"/> frames apart: the timer interrupts of the port have their own phase, A066).
+    /// Counter-check: before the fix (#445) the port showed each row in one picture change.
+    /// </summary>
+    // [DIFFERENTIAL] 20B3:069A – the pictures shown frame by frame during the reveals (drawn on the page shown, no retrace wait)
+    [GameDataFact]
+    public void End_screens_reveal_the_rank_rows_picture_by_picture_as_the_original()
+    {
+        var r = Run(EndScenario);
+        var port = r.PortChanges;
+        int from = port.ToList().FindIndex(c => c.Label.EndsWith("c19", StringComparison.Ordinal));
+        Assert.True(from >= 0, "no picture change of call 19 in the port");
+        var problems = new List<string>();
+        int revealsWithChanges = 0;
+        foreach (var (entry, exit) in r.Reveals)
+        {
+            // the pictures of the frames from the reveal's first to the one after its end (the last cell shows then)
+            var a = r.OriginalChanges.Where(c => c.Frame > entry && c.Frame <= exit + 1).ToList();
+            if (a.Count == 0) continue;
+            revealsWithChanges++;
+            int at = Enumerable.Range(from, port.Count - from).FirstOrDefault(i => port[i].Hash == a[0].Hash, -1);
+            if (at < 0)
+            {
+                problems.Add($"reveal at frame {entry}: first picture ({a.Count} changes in the original) not in the port");
+                continue;
+            }
+            int n = Math.Min(a.Count, port.Count - at), equal = 0;
+            long drift = 0;
+            for (int i = 0; i < n; i++)
+            {
+                if (port[at + i].Hash == a[i].Hash) equal++;
+                drift = Math.Max(drift, Math.Abs(a[i].Frame - a[0].Frame - (port[at + i].Frame - port[at].Frame)));
+            }
+            output.WriteLine($"reveal frames {entry}–{exit}: original {a.Count} changes over {a[^1].Frame - a[0].Frame} frames; " +
+                             $"port {equal} of {n} equal, {port[at + n - 1].Frame - port[at].Frame} frames, drift {drift}");
+            if (equal != a.Count || drift > RevealDrift)
+                problems.Add($"reveal at frame {entry}: {equal} of {a.Count} pictures equal, drift {drift}");
+            from = at + n;
+        }
+        Assert.True(revealsWithChanges >= 4, $"{revealsWithChanges} reveals with picture changes of {r.Reveals.Count}");
+        Assert.True(problems.Count == 0, string.Join("; ", problems));
+    }
+
+    /// <summary>Frames a picture change of a reveal may lie apart from the original's (A066: own timer phase; user ±2 frames).</summary>
+    private const long RevealDrift = 2;
 
     /// <summary>
     /// The stations phase 1B03:0009 (call 11) of the scenario roboterkauf in weeks 0 to 3 (#429 A063, spur rechenzeit-phasen
