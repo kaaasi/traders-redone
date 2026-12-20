@@ -1,0 +1,39 @@
+# Windows-Abschlussprüfung v0.9 (#429), Zusatz für den Roboterkampf: wie windows-abschluss.txt, aber Wochen 0–6.
+# Port und DOSBox mit derselben Folge, Aufnahme mit aufnahme.py (Bild + Systemton).
+# Stellen: Vorspann (Start bis Hauptmenü), Woche 0 mit Roboterkauf und Fat Mike, Wochen 1–2 (Roboterkampf), F10, Endbild.
+# Zeilen mit DOSBOX:/PORT: gelten nur dort (aufnahme.py). Stufe 4 (F6, F1): ROBOT BATTLE an, Piraten HIGH.
+DOSBOX: BIS 3000          # DOSBox steht im PAUSE des Autoexec
+DOSBOX: MITSCHNITT VIDEO  # ZMBV, ein Bild je Rücklauf (Bezug für die von DOSBox gerechneten Bilder)
+DOSBOX: MITSCHNITT WAV    # DOSBox-eigene Tonausgabe (Bezug für den Loopback-Mitschnitt)
+DOSBOX: BIS 5000
+START                     # DOSBox: Leertaste, TRADERS.BAT startet; Port: nur Zeitnullpunkt
+DOSBOX: BIS 20000
+DOSBOX: TASTE 1 100 300   # Code-Abfrage „INSERT COIN!“ (im Port ausgelassen, R4 F1 = B)
+DOSBOX: TASTE 1 100 300
+DOSBOX: TASTE 1 100 300
+DOSBOX: TASTE 1 100 300
+BIS 30000
+TASTE F6 100 2000         # DIFFICULTY
+TASTE F1 100 2000         # Stufe 4: ROBOT BATTLE an
+TASTE ENTER 100 2000      # zurück ins Hauptmenü
+TASTE ENTER 100 300       # neue Partie, vier Computerspieler; Woche 0 läuft ohne Eingabe (Roboterkauf, Fat Mike)
+WARTE 60000
+WARTEFARBE 5,5=b26130 100,100=000000 300,100=d3a261 20,180=d3a261 max=900000   # Wochenbilanz Woche 1
+WARTE 40000
+WARTEFARBE 5,5=b26130 100,100=000000 300,100=d3a261 20,180=d3a261 max=900000   # Wochenbilanz Woche 2
+WARTE 40000
+WARTEFARBE 5,5=b26130 100,100=000000 300,100=d3a261 20,180=d3a261 max=900000   # Wochenbilanz Woche 3
+WARTE 40000
+WARTEFARBE 5,5=b26130 100,100=000000 300,100=d3a261 20,180=d3a261 max=900000   # Wochenbilanz Woche 4
+WARTE 40000
+WARTEFARBE 5,5=b26130 100,100=000000 300,100=d3a261 20,180=d3a261 max=900000   # Wochenbilanz Woche 5
+WARTE 40000
+WARTEFARBE 5,5=b26130 100,100=000000 300,100=d3a261 20,180=d3a261 max=900000   # Wochenbilanz Woche 6
+DRUECKE F10               # Endprüfung nach der Roboterphase von Woche 6
+WARTEFARBE 5,5=b23000 10,100=f3a200 max=900000   # erstes Endbild
+LOSLASSEN F10             # sonst beendet die Tastenwiederholung das Tastenwarten nach den Endbildern
+WARTE 100000              # Endbilder und Endmusik
+DOSBOX: TASTE ENTER 100 300   # Programmende (Original kehrt nicht ins Menü zurück)
+PORT: TASTE ENTER 100 300     # Port: zurück ins Hauptmenü
+WARTE 3000
+ENDE
