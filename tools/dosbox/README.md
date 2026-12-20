@@ -12,6 +12,11 @@ Restliste A059). Nur Windows, Python nur mit Standardbibliothek. Die Aufnahmen s
 | `folgen/<name>.txt` | Tastenfolge je Aufnahme (Befehle im Kopf von `steuern.py`) |
 | `bildwechsel.py` | Bildwechsel eines ZMBV-Videos (über `ffmpeg`) → `<name>-bildwechsel.csv`, `<name>-abschnitte.csv` |
 | `wav_teilen.py` | WAV verlustfrei in Teile ≤ 50 MB schneiden (Dateigrenze im Referenz-Repo) |
+| `aufnahme.py` | Port oder DOSBox mit derselben Folge fahren und dabei den Bildschirm (`ffmpeg`) und den Systemton (`loopback.exe`) mitschneiden; Zeitstempel = Wanduhr |
+| `loopback.cs` | WASAPI-Loopback des Standard-Ausgabegeräts (gemeinsamer Modus, ohne Adminrechte) → 32-Bit-float-WAV und JSON mit Startzeit |
+| `bildfolge.py` | Bildfolge eines Mitschnitts oder ZMBV-Videos → CSV mit Hash je Bild (320×200, 6-Bit-Farben, ohne 4 px Rand) |
+| `ruckler.py` | Dauer, Phasen, Hänger einer Bewegung; mit ZMBV-Bezug fehlende und verspätete Bilder |
+| `ton_pruefen.py` | Aussetzer, Knacken und Einsätze eines Ton-Mitschnitts in Zeitfenstern |
 
 ## Einrichtung (Stand 08.12.2026, Windows 11, ohne Adminrechte)
 
@@ -94,3 +99,42 @@ Zeiten, wo die Länge einer Woche vom Zufall abhängt.
 - **DRO beginnt mit der ersten Note,** nicht mit dem Tastendruck; die Zeitlage zum WAV ergibt sich aus dem Protokoll.
 - `WARTEFARBE` braucht ein sichtbares, nicht verdecktes DOSBox-Fenster mit `scaler=normal2x` und Skalierung 100 %
   (DPI-bewusst gerechnet, andere Skalierungen ungeprüft).
+
+## Windows-Abschlussprüfung (Port gegen DOSBox in Echtzeit, Stand 19.12.2026)
+
+Eingesetzt für den Nachtrag zu #429. Zusätzliche Werkzeuge auf diesem Rechner (Windows 11 Pro 10.0.26300, ohne Adminrechte):
+
+| Werkzeug | Version | Quelle | SHA-256 |
+|---|---|---|---|
+| ffmpeg | 9.1 full_build | gyan.dev über `winget` (`Gyan.FFmpeg`, war vorhanden) | `ffmpeg.exe` `3ab4a9c404504ebff6662d6a48661db952f88ee7fb7d5949a711cad7a763b2cf` |
+| .NET SDK | 10.0.405 | war vorhanden | – |
+| GitHub CLI | 2.108.0 | war vorhanden | – |
+
+DOSBox, 7-Zip und Python wie oben (gleiche Prüfsummen).
+
+```
+dotnet build tools/dosbox/loopback.cs -c Release -o <arbeitsordner>/loopback-bin        # einmal
+py -3 tools/dosbox/aufnahme.py dosbox --name dosbox-1 --folge tools/dosbox/folgen/windows-abschluss.txt \
+      --original <original/dos> --dosbox <DOSBox.exe> --ausgabe <ordner> --ffmpeg <ffmpeg.exe> --loopback <loopback.exe>
+py -3 tools/dosbox/aufnahme.py port --name port-1 --folge tools/dosbox/folgen/windows-abschluss.txt --paket <entpacktes paket> \
+      --bereich 640,340,640,400 --ausgabe <ordner> --ffmpeg <ffmpeg.exe> --loopback <loopback.exe> -- --scale 2
+py -3 tools/dosbox/bildfolge.py <ordner>/port-1.mkv --ffmpeg <ffmpeg.exe>
+py -3 tools/dosbox/ruckler.py port-1-bildfolge.csv <von> <bis> [--bezug dosbox-1-2-bildfolge.csv <von> <bis>]
+py -3 tools/dosbox/ton_pruefen.py port-1-loopback.wav --start json --fenster fatmike=<epoche>,<epoche>
+```
+
+- **`ddagrab` statt `gdigrab`.** `gdigrab` schaffte bei 640×400 nur etwa 80 Bilder/s und greift ohne Bezug zum Bildschirmtakt
+  ab, Doppel- und Fehlbilder wären so nicht vom Mitschnitt zu trennen. `ddagrab` (Desktop Duplication) liefert jedes vom
+  Bildschirm gezeigte neue Bild (`dup_frames=0`) mit seinem Zeitpunkt. Die Anzeige lief dafür mit 120 Hz; bei 60 Hz ist ein
+  70-Hz-Spielbild nicht immer sichtbar. Wanduhr-Zeitstempel über `setpts` mit RTCTIME, verlustfrei mit `libx264rgb -qp 0`.
+- **`SDL_VIDEODRIVER=windib`** setzt `aufnahme.py` für DOSBox (SDL 1.2 brach sonst mit „DirectInput::CreateDevice: Device not
+  registered“ ab).
+- **`--bereich`** startet den Mitschnitt vor dem Programm, damit der Vorspann ganz drauf ist. Das Fenster wird nicht verschoben;
+  liegt es nicht im Bereich, warnt das Werkzeug.
+- **Bildvergleich:** Windows 11 rundet Fensterecken ab, darum lässt `bildfolge.py` 4 Bildpunkte Rand aus. So stimmen die Hashes
+  von Port, DOSBox-Bildschirm und DOSBox-ZMBV-Video überein; das ZMBV-Video (jedes gerechnete Bild) ist der Bezug für
+  fehlende Bilder.
+- **Paketbau lokal:** `tools/paket-pruefen.sh` in Git Bash braucht `python3`; dort ist nur der Store-Platzhalter, darum ein
+  Skript `python3` im `PATH`, das `py -3` aufruft. `zip` fehlt in Git Bash; das ZIP entstand mit Python `zipfile`.
+- `ruckler.py` gibt Zeichen außerhalb von cp1252 aus: `PYTHONIOENCODING=utf-8` setzen.
+- Ergebnisse: kaaasi/traders-referenz `windows-abschluss/v0.9/`.
