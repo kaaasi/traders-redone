@@ -727,3 +727,45 @@ Probe.
 an den Menüdurchläufen des RefEmu-Laufs): je Wochenwechsel `DS:10D2` und SHA-256 des DGROUP gleich (`roboterkauf` Woche 4
 `4F25D4E2`/`508D7696`, `wochen` Woche 4 `AE7F254D`/`CF37BD91`), Tonbefehle ohne Tick im gemeinsamen Teil gleich (5 136/5 146
 bzw. 2 288/2 314; die Läufe enden zu verschiedenen Zeiten).
+
+### 7.13 Fixlauf `fix/endbild-rang`: Zeichnen auf die angezeigte Seite (#445, PR #448)
+
+**Befund.** Das Original zeichnet an einigen Stellen direkt auf die angezeigte Seite, ohne zwischen den Schritten auf einen
+Rücklauf zu warten: das Aufdecken der Rangzeilen `20B3:069A` (Befund [20B3_008E_ende.md](../routines/20B3_008E_ende.md)), der
+Öffnungswischer der Wochenbilanz `0825:09C9`, die Spalten der Katastrophe `111D:0519` (nach `21FD:0590`) und der Linienteil der
+Wischblende `20B3:0C05`. Dauert diese Arbeit mehrere Bilder, zeigt der Bildschirm in jedem Bild den bis dahin gezeichneten Stand.
+Der Port ließ in diesen Bildern das Bild des vorigen Rücklaufs stehen (`ComputingTime`, eingefroren) und zeigte das Ergebnis
+erst mit dem nächsten Rücklauf in einem Bild.
+
+**Änderung.** `ComputingTime` merkt sich während der Arbeit eines Rücklaufs jeden Schreibzugriff auf die angezeigte Seite
+(`ModeXMemory.Written`) mit der Befehlszahl und rechnet ihn mit den Zeitgeber-Interrupts der Arbeit auf die Zeitachse um. Ein
+Bild ohne Rücklauf zeigt das eingefrorene Bild mit allen Zugriffen bis zum Ende des Rücklaufs, mit dem das Bild beginnt (dort nimmt
+auch der RefEmu sein Bild auf, `PcMachine.FrameNumber`). Zeichnen auf die verdeckte Seite bleibt bis zum Warten unsichtbar.
+
+**Beleg.** `ComputingTimeDifferentialTests.End_screens_reveal_the_rank_rows_picture_by_picture_as_the_original` (Szenario
+`h2-h6-partie`, fünf Aufdeckungen): Zahl der Bilder RefEmu/Port 37/37, 36/36, 36/35, 39/39, 38/37; gemeinsame Bilder höchstens
+1 Bild versetzt; in 79–97 % der Bilder zeigt der Port genau das Bild des RefEmu. Die übrigen Bilder unterscheiden sich um eine
+Zelle an einer Bildgrenze (eigene Interruptphase des Ports, A066). Vor der Änderung: je Zeile ein Bildwechsel (Test rot).
+
+`h2-h6-partie` (Werkzeug und Spalten wie oben, Head `98b5a25`; ohne Änderung gegen §7.12 weggelassen):
+
+| Ablauf | Bildwechsel RefEmu / Port (vorher) | gepaart (gleiches Bild) | Abstände gleich | Bewegungen (Abstände, gleich) | größte Drift | Bewegungen mit Drift > 1 | Pausen ≠ (größte) |
+|---|---|---|---|---|---|---|---|
+| Wochenbilanz | 79 / 78 (39) | 78 (37) | 68 von 76 | 4 (62, 58) | 1 | 0 | 4 (+1) |
+| Endprüfung, Endbilder, Rang | **1740 / 1724 (1496)** | 1717 (1648) | 1631 von 1716 | 18 (1463, 1420) | 1 | 0 | 42 (+140) |
+
+`roboter` (2500 s, Wochen 0–12; ohne Änderung gegen §7.12 weggelassen):
+
+| Ablauf | Bildwechsel RefEmu / Port (vorher) | gepaart (gleiches Bild) | Abstände gleich | Bewegungen (Abstände, gleich) | größte Drift | Bewegungen mit Drift > 1 | Pausen ≠ (größte) |
+|---|---|---|---|---|---|---|---|
+| Wochenbilanz | 447 / 447 (228) | 446 (216) | 383 von 435 | 22 (358, 327) | 1 | 0 | 21 (+1) |
+| Katastrophen | 576 / 569 (543) | 565 (559) | 545 von 563 | 29 (459, 452) | 1 | 0 | 11 (+137) |
+| Roboterkampf | 2606 / 2508 | 2508 (2508) | 2439 von 2508 | 85 (1277, 1255) | 0 | 0 | 47 (+1) |
+| Fat Mike | 1924 / 1848 (1838) | 1847 (1847) | 1787 von 1837 | 50 (1597, 1559) | 1 | 0 | 12 (+136) |
+| Einkauf | 1333 / 1250 (1241) | 1247 (1247) | 1225 von 1237 | 34 (955, 955) | 0 | 0 | 12 (+1) |
+
+In keinem Ablauf ist die Drift größer geworden (Roboterphase unverändert 2, A066). In der Wochenbilanz zeigt der Port den
+Wischer jetzt Bild für Bild (Bildwechsel wie der RefEmu); die Bilder sind wegen der Zellen an den Bildgrenzen nur zur Hälfte
+gleich. Weitere Stellen mit Zeichnen auf die angezeigte Seite ohne Rücklaufwarten (`0B67:01D4`, `21FD:0590` im Disassembly):
+der Übergang des Handels `0B9F:080C` wartet je Zeile `0185(1)` (schon Bild für Bild), `1B03:15D7` setzt nur die Seiten zurück;
+beide brauchen nichts. Neue Issues: keine.
