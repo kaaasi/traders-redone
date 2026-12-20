@@ -878,7 +878,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `20B3:04DE` | [20B3_008E_ende.md](docs/routines/20B3_008E_ende.md) | `src/Traders.Core/Ending/EndScreens.cs` | `EndScreensDifferentialTests.cs` | ✅ |
 | `20B3:0525` | [20B3_008E_ende.md](docs/routines/20B3_008E_ende.md) | `src/Traders.Core/Ending/EndScreens.cs` | `EndScreensDifferentialTests.cs` | ✅ |
 | `20B3:05B4` | [20B3_008E_ende.md](docs/routines/20B3_008E_ende.md) | `src/Traders.Core/Ending/EndScreens.cs` | `EndScreensDifferentialTests.cs` | ✅ |
-| `20B3:069A` | [20B3_008E_ende.md](docs/routines/20B3_008E_ende.md) | `src/Traders.Core/Ending/EndScreens.cs` | `EndScreensDifferentialTests.cs`, `EveningRulePageTests.cs`, `ComputingTimeDifferentialTests.cs`, `EndScreensCostTests.cs` | ✅ |
+| `20B3:069A` | [20B3_008E_ende.md](docs/routines/20B3_008E_ende.md) | `src/Traders.App/Timing/ComputingTime.cs`, `src/Traders.Core/Ending/EndScreens.cs` | `EndScreensDifferentialTests.cs`, `EveningRulePageTests.cs`, `ComputingTimeDifferentialTests.cs`, `EndScreensCostTests.cs` | ✅ |
 | `20B3:07BA` | [20B3_008E_ende.md](docs/routines/20B3_008E_ende.md) | `src/Traders.Core/Ending/EndScreens.cs` | `EndScreensDifferentialTests.cs` | ✅ |
 | `20B3:0863` | [20B3_008E_ende.md](docs/routines/20B3_008E_ende.md) | `src/Traders.Core/Ending/EndScreens.cs` | `EndScreensDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs`, `EndScreensCostTests.cs` | ✅ |
 | `20B3:0986` | [20B3_008E_ende.md](docs/routines/20B3_008E_ende.md) | `src/Traders.Core/Ending/EndScreens.cs` | `EndScreensDifferentialTests.cs` | ✅ |
