@@ -49,12 +49,19 @@ public sealed class ModeXMemory
         return _latch[ReadMap & 3];
     }
 
+    /// <summary>
+    /// Called after every CPU write inside the window with its offset (null: nothing); the host's computing time watches the
+    /// page shown with it (#445: the original draws on the page shown while it computes).
+    /// </summary>
+    public Action<int>? Written { get; set; }
+
     /// <summary>CPU write (write mode 0, bit mask FFh): value goes to every plane enabled in the map mask.</summary>
     public void Write(int offset, byte value)
     {
         if (!InWindow(offset)) { _outside[offset] = value; return; }
         for (int p = 0; p < 4; p++)
             if ((MapMask & (1 << p)) != 0) Planes[p][offset] = value;
+        Written?.Invoke(offset);
     }
 
     /// <summary>
@@ -66,6 +73,7 @@ public sealed class ModeXMemory
         if (!InWindow(offset)) { _outside[offset] = value; return; }
         for (int p = 0; p < 4; p++)
             if ((MapMask & (1 << p)) != 0) Planes[p][offset] = _latch[p];
+        Written?.Invoke(offset);
     }
 
     /// <summary>RAM byte outside the A000h window at a window offset (0 where nothing was written).</summary>
