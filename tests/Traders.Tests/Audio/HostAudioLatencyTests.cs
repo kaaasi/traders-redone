@@ -18,7 +18,8 @@ public class HostAudioLatencyTests
     [InlineData(1.0 / 120, 512, 0, 1024)]
     [InlineData(1.0 / 30, 512, 0, 2048)]
     [InlineData(1.0 / 60, 512, 2, 2560)]   // two dry runs
-    [InlineData(0.25, 512, 0, 3072)]       // a stall counts as the longest update (50 ms)
+    [InlineData(0.05, 512, 0, 3072)]       // HostAudio.LongestUpdate
+    [InlineData(0.3, 512, 0, 11776)]       // sized for HostAudio.MaxUpdate (0.25 s) at most; stalls: HostAudio.Update
     [InlineData(1.0 / 60, 256, 0, 1280)]   // three periods at most, two in reserve
     [InlineData(1.0 / 120, 256, 0, 1024)]
     [InlineData(1.0 / 60, 441, 0, 1323)]   // WASAPI's 10 ms period
@@ -26,9 +27,9 @@ public class HostAudioLatencyTests
         Assert.Equal(fill, HostAudio.FillFor(TimeSpan.FromSeconds(update), Rate, chunk, extra));
 
     /// <summary>A host loop: updates of the given lengths, the device on the same wall clock, a key on and off every 20 ticks.</summary>
-    private sealed class Loop
+    internal sealed class Loop
     {
-        public readonly SimulatedSdlDevice Device = new(Rate);
+        public readonly SimulatedSdlDevice Device;
         public readonly HostAudio Audio;
         private readonly HostClock _clock = new();
         private long _written;
@@ -36,8 +37,9 @@ public class HostAudioLatencyTests
         public readonly List<(long Tick, long Target)> KeyOns = [];
         public int MinBefore = int.MaxValue, MaxBefore;
 
-        public Loop(bool hostTime = true)
+        public Loop(bool hostTime = true, int chunk = Chunk)
         {
+            Device = new SimulatedSdlDevice(Rate, chunk);
             Audio = new HostAudio(Device);
             HostTime = hostTime;
         }
