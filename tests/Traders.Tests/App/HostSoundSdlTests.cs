@@ -42,7 +42,7 @@ public sealed class HostSoundSdlTests : IDisposable
 
     /// <summary>
     /// The device gets exactly the submitted samples in order (S16 little-endian, mono, 44.1 kHz, no conversion), drains its
-    /// queue in real time and reports the buffers still pending. Counter-check: a byte order, channel count or rate other than
+    /// queue in real time and reports the samples still queued and its own buffer size. Counter-check: a byte order, channel count or rate other than
     /// the device's, or a dropped or repeated buffer, breaks the comparison.
     /// </summary>
     [Fact]
@@ -55,16 +55,17 @@ public sealed class HostSoundSdlTests : IDisposable
             Assert.Equal(Rate, output.Frequency); // SDL_AudioSpec.freq as opened: a wrong rate would raise the pitch unnoticed
             Assert.Equal(1, output.Channels);
             Assert.Equal(0x8010, output.Format); // AUDIO_S16LSB
-            Assert.Equal(0, output.PendingBuffers);
-            var buffer = new short[HostAudio.BufferSamples];
+            Assert.Equal(0, output.QueuedSamples);
+            Assert.InRange(output.DeviceSamples, 1, 8192);
+            var buffer = new short[Rate / 60];
             for (int b = 0; b < 12; b++)
             {
                 for (int i = 0; i < buffer.Length; i++) buffer[i] = (short)((b * buffer.Length + i) * 37 % 60_000 - 30_000 | 1);
                 output.Submit(buffer);
                 sent.AddRange(buffer);
             }
-            Assert.InRange(output.PendingBuffers, 1, 12);
-            WaitUntil(() => output.PendingBuffers == 0);
+            Assert.InRange(output.QueuedSamples, 1, 12 * buffer.Length);
+            WaitUntil(() => output.QueuedSamples == 0);
             Thread.Sleep(100); // the device's own buffer
         }
 
@@ -93,12 +94,15 @@ public sealed class HostSoundSdlTests : IDisposable
             ];
             foreach (var (reg, value) in toneOn) audio.Write(0, reg, value);
             var sw = System.Diagnostics.Stopwatch.StartNew();
+            var last = TimeSpan.Zero;
             while (sw.ElapsedMilliseconds < 600)
             {
-                audio.Update();
+                var now = sw.Elapsed;
+                audio.Update((long)(now.TotalSeconds * Traders.Audio.Opl.OplClock.TimerTick.Hz), now - last);
+                last = now;
                 Thread.Sleep(8);
             }
-            Assert.True(audio.Submitted >= 30, $"{audio.Submitted} buffers in 0.6 s");
+            Assert.True(audio.Submitted >= 30, $"{audio.Submitted} submissions in 0.6 s");
         }
 
         short[] played = Played();
@@ -114,7 +118,7 @@ public sealed class HostSoundSdlTests : IDisposable
         using var audio = HostAudio.Create(log: log, driver: "no-such-driver");
         Assert.True(audio.IsSilent);
         audio.Write(0, 0xb0, 0x20);
-        audio.Update();
+        audio.Update(0, TimeSpan.FromMilliseconds(16));
         Assert.Contains("kein Tongerät", log.ToString());
     }
 }

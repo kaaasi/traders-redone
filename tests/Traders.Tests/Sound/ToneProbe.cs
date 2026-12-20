@@ -86,40 +86,53 @@ public static class ToneProbe
         return new Run("refemu", samples, events, writes, OplClock.Pit);
     }
 
-    /// <summary>A device that plays its queue in real time from the start; underruns are played as silence.</summary>
+    /// <summary>
+    /// A device that plays its queue in real time from the start: it takes <see cref="DeviceSamples"/> samples from the queue at a
+    /// time and plays them during the next as many samples (as SDL's audio thread; the latency after the take – device and
+    /// system – is left out); a take from a short queue is filled with silence (underrun). <see cref="Speed"/> is the device's
+    /// clock against the host's (1: equal).
+    /// </summary>
     public sealed class SimulatedDevice(int sampleRate) : IPcmOutput
     {
         private long _submitted;
+        private readonly Queue<short> _queue = new();
+        private short[] _current = [];
 
         public int SampleRate => sampleRate;
 
-        /// <summary>Everything the device played, silence of underruns included.</summary>
+        /// <summary>Everything the device played, silence of underruns included (device samples since the start).</summary>
         public List<short> Played { get; } = [];
 
         public long UnderrunSamples { get; private set; }
 
         public int Underruns { get; private set; }
 
-        public int BufferSamples { get; set; } = sampleRate / 60;
+        public int DeviceSamples { get; set; } = 512;
 
-        private readonly Queue<short> _queue = new();
+        public double Speed { get; set; } = 1;
 
-        public int PendingBuffers => (_queue.Count + BufferSamples - 1) / BufferSamples;
+        public int QueuedSamples => _queue.Count;
 
-        /// <summary>Plays up to sample position <paramref name="position"/> (seconds · rate since the start).</summary>
+        /// <summary>Plays up to host sample position <paramref name="position"/> (seconds · rate since the start).</summary>
         public void PlayTo(long position)
         {
-            bool dry = false;
-            while (Played.Count < position)
+            long until = (long)(position * Speed);
+            while (Played.Count < until)
             {
-                if (_queue.Count > 0) { Played.Add(_queue.Dequeue()); dry = false; }
-                else
+                int k = Played.Count % DeviceSamples;
+                if (k == 0)
                 {
-                    if (!dry && _submitted > 0) Underruns++;
-                    dry = true;
-                    Played.Add(0);
-                    if (_submitted > 0) UnderrunSamples++;
+                    if (_current.Length != DeviceSamples) _current = new short[DeviceSamples];
+                    int n = 0;
+                    while (n < DeviceSamples && _queue.Count > 0) _current[n++] = _queue.Dequeue();
+                    if (n < DeviceSamples && _submitted > 0)
+                    {
+                        Underruns++;
+                        UnderrunSamples += DeviceSamples - n;
+                    }
+                    Array.Clear(_current, n, DeviceSamples - n);
                 }
+                Played.Add(_current[k]);
             }
         }
 
@@ -180,10 +193,10 @@ public static class ToneProbe
             }
             if (menu < 0 && host.Menu.Menu is { RandomCalls.Count: > 0 }) { menu = now; events.Add(new(now, "main menu (first random call)")); }
             device.PlayTo((long)(now * SampleRate));
-            audio.Update();
+            audio.Update(tick, TimeSpan.FromSeconds(dt));
         }
         var s = audio.Scheduler!;
-        events.Add(new(now, $"host: anchorings {s.Anchorings}, corrections {s.Corrections}, underruns {device.Underruns} " +
+        events.Add(new(now, $"host: anchorings {s.Anchorings}, corrections {s.Corrections}, jumps {s.Jumps}, underruns {device.Underruns} " +
                            $"({device.UnderrunSamples} samples), longest update {longest * 1000:F1} ms"));
         var port = OplRenderer.Render(writes, OplClock.TimerTick, SampleRate, origin: 0, tailSeconds: 0);
         return (new Run("port", port, events, writes, OplClock.TimerTick),

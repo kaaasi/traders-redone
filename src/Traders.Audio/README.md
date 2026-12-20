@@ -18,8 +18,10 @@ Deterministisch: gleiche Schreibfolge an gleichen Samplepositionen → bitgleich
 RefEmu, WAV mit `OPL_WAV_OUT=<verzeichnis>` – nie ins Repo).
 
 **Host** (`src/Traders.App/Audio/`): `HostAudio` (Ausgabe `SdlPcmOutput`: SDL2-Audiogerät per P/Invoke, `SDL_QueueAudio`,
-S16 little-endian mono, 44,1 kHz, drei Puffer à 1/60 s vorgehalten, ohne Tongerät stumm weiter; seit #379 kein OpenAL) mit `OplScheduler` (Schreibungen mit Host-Tick → Samplestelle, Neuverankerung bei
-Rückstand). Einbindung in `HostGame` durch Spur 0: je Update `Update()`, Schreibungen mit `Write(HostClock.Ticks, reg, wert)`.
+S16 little-endian mono, 44,1 kHz, Warteschlange auf ein Füllziel nach dem längsten Update geregelt (#447, `docs/analyse/TON-LATENZ.md`),
+ohne Tongerät stumm weiter; seit #379 kein OpenAL) mit `OplScheduler` (Schreibungen mit Host-Tick → Samplestelle, Neuverankerung bei
+Rückstand, je Update auf festen Vorlauf zur Abspielstelle gesteuert). Einbindung in `HostGame`: je Update `Update(tick, intervall)`,
+Schreibungen mit `Write(tick, reg, wert)`.
 
 **Hörprobe:** `traders-tools opl-wav <opl-trace.txt[.gz]> <out.wav> [rate]` rendert eine `OplTrace`-Textdatei
 (z. B. `opl.txt.gz` aus `GameRunTests` mit `REFEMU_GAME_OUT`, oder `opl-menu.txt` aus `OplTraceTests` mit `OPL_WAV_OUT`).

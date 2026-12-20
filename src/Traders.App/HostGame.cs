@@ -134,7 +134,8 @@ public sealed class HostGame : Game
                 : $"Traders Redone {HostArguments.ShortVersionText}"
                   + (_program.Deviation is { } deviation ? $" – {deviation}" : "");
         if (_options.MaxFrames is long max && _clock.Frames >= max) Exit();
-        _audio?.Update();
+        // the tick of the newest writes steers the sound's delay (fix ton-latenz, #447); the real interval sets the fill target
+        _audio?.Update(_program?.TicksSound == true ? _program.SoundTick : _tick, gameTime.ElapsedGameTime);
         if (_audio is not null) _soundLog?.Update(gameTime.ElapsedGameTime, _audio);
         base.Update(gameTime);
     }

@@ -10,6 +10,13 @@ namespace Traders.App.Audio;
 /// would land too far ahead while earlier writes are still waiting (device slower than the host clock) the offset is pulled
 /// back in small steps. Targets never
 /// go backwards, so the order of writes is kept. Single-threaded.
+/// <para>
+/// With <see cref="Steer"/> (the host, once per update; fix ton-latenz, #447) the offset follows the device: a write of the
+/// current tick goes to the play position (render position minus queued samples) plus a lead. Small deviations are taken out
+/// at <see cref="SlewPermille"/> of the samples played, so the spacing of the writes changes by at most that; a write
+/// that would sound more than <see cref="JumpSamples"/> too late (the device ran dry: stall, start) moves at once together with
+/// the writes still waiting, so the sound skips what the stall swallowed instead of staying late.
+/// </para>
 /// </summary>
 public sealed class OplScheduler
 {
@@ -51,6 +58,64 @@ public sealed class OplScheduler
     /// <summary>Number of small offset corrections that pulled writes closer after the device played slower than the host clock.</summary>
     public int Corrections { get; private set; }
 
+    /// <summary>Largest correction of the offset per sample played, in thousandths (1 %: a tempo change of the writes far below
+    /// what is heard).</summary>
+    public const int SlewPermille = 10;
+
+    /// <summary>Lateness beyond which the offset jumps instead of gliding (50 ms).</summary>
+    public int JumpSamples => SampleRate / 20;
+
+    /// <summary>Number of jumps of the offset by <see cref="Steer"/> (sound too late after a dry device).</summary>
+    public int Jumps { get; private set; }
+
+    /// <summary>Lateness of the offset found by the last <see cref="Steer"/> before its correction (samples, negative: early).</summary>
+    public long LastError { get; private set; }
+
+    /// <summary>
+    /// Steers the offset (see class remarks): <paramref name="tick"/> is the newest tick, <paramref name="queued"/> the samples
+    /// rendered and not yet taken by the device, <paramref name="elapsedSamples"/> the samples played since the last call and
+    /// <paramref name="lead"/> the wanted distance of a write of <paramref name="tick"/> from the play position.
+    /// </summary>
+    public void Steer(long tick, int queued, long elapsedSamples, int lead)
+    {
+        long now = Rendered;
+        long desired = now - queued + lead - _clock.SampleAt(tick, SampleRate);
+        if (!_steered)
+        {
+            _steered = true;
+            if (!_anchored || _pending.Count == 0)
+            {
+                _offset = desired;
+                _anchored = true;
+                LastError = 0;
+                return;
+            }
+        }
+        long error = _offset - desired;
+        LastError = error;
+        if (error > JumpSamples)
+        {
+            // too late by more than a slow correction would take out in seconds: move the offset and the waiting writes
+            _offset = desired;
+            Jumps++;
+            int n = _pending.Count;
+            long last = long.MinValue;
+            for (int i = 0; i < n; i++)
+            {
+                var w = _pending.Dequeue();
+                long t = Math.Max(Math.Max(now, w.Sample - error), last);
+                last = t;
+                _pending.Enqueue((t, w.Register, w.Value));
+            }
+            _lastTarget = n > 0 ? last : Math.Max(now, _lastTarget - error);
+            return;
+        }
+        long step = Math.Max(1, elapsedSamples * SlewPermille / 1000);
+        _offset -= Math.Clamp(error, -step, step);
+    }
+
+    private bool _steered;
+
     /// <summary>Queues a register write for tick <paramref name="tick"/>.</summary>
     public void Enqueue(OplWrite write)
     {
@@ -60,7 +125,9 @@ public sealed class OplScheduler
         long limit = now + 4L * LatencySamples + SampleRate / 10;
         // too far ahead: re-anchoring loses nothing when no earlier write waits beyond "now + latency" or the previous write
         // is a second or more back (nothing to squeeze); otherwise correct gradually below
-        bool aheadHard = target > limit && (_lastTarget <= now + LatencySamples || baseSample - _lastBase >= SampleRate);
+        // (with Steer the offset follows the device each update: no forward correction here, a late write is re-anchored)
+        bool ahead = !_steered && target > limit;
+        bool aheadHard = ahead && (_lastTarget <= now + LatencySamples || baseSample - _lastBase >= SampleRate);
         if (!_anchored || target < now || aheadHard)
         {
             // first write, stall or a clean jump ahead: start over at "now + latency"
@@ -69,7 +136,7 @@ public sealed class OplScheduler
             Anchorings++;
             target = baseSample + _offset;
         }
-        else if (target > limit)
+        else if (ahead)
         {
             // the device plays slower than the host clock: pull the offset back in small steps (a quarter of the tick
             // distance to the previous write at most), so writes keep their distinct sample positions and their order

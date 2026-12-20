@@ -11,13 +11,18 @@ public class OplHostAudioTests
     private sealed class FakeOutput : IPcmOutput
     {
         public List<short[]> Buffers { get; } = [];
-        public int Played { get; set; }
+        /// <summary>Samples the device has taken.</summary>
+        public long Taken { get; set; }
+        public long Total => Buffers.Sum(b => (long)b.Length);
         public int SampleRate => Rate;
-        public int PendingBuffers => Buffers.Count - Played;
+        public int QueuedSamples => (int)(Total - Taken);
+        public int DeviceSamples => 512;
         public void Submit(ReadOnlySpan<short> samples) => Buffers.Add(samples.ToArray());
         public void Dispose() { }
         public short[] All() => Buffers.SelectMany(b => b).ToArray();
     }
+
+    private static readonly TimeSpan Frame60 = TimeSpan.FromTicks(TimeSpan.TicksPerSecond / 60);
 
     private static readonly (byte Reg, byte Value)[] ToneOn =
     [
@@ -36,8 +41,8 @@ public class OplHostAudioTests
     {
         using var audio = HostAudio.Create(log: TextWriter.Null);
         audio.Write(0, 0xb0, 0x20);
-        audio.Update();
-        audio.Update();
+        audio.Update(0, Frame60);
+        audio.Update(1, Frame60);
         if (audio.IsSilent) Assert.Null(audio.Scheduler);
     }
 
@@ -47,29 +52,37 @@ public class OplHostAudioTests
         using var audio = new HostAudio(null);
         Assert.True(audio.IsSilent);
         for (int i = 0; i < 100; i++) audio.Write(i, 0xb0, 0x20);
-        audio.Update();
+        audio.Update(100, Frame60);
     }
 
+    /// <summary>
+    /// The queue is topped up to the fill target (fix ton-latenz, #447): the longest update of the window plus one device buffer
+    /// and the margin, so a 60 Hz host keeps about 1 500 samples (34 ms) instead of three buffers of 1/60 s plus a latency of
+    /// another three. Counter-check: a fixed target of three buffers gives 2 205.
+    /// </summary>
     [Fact]
-    public void Update_keeps_three_buffers_queued_without_gaps()
+    public void Update_fills_the_queue_to_the_fill_target_of_the_update_rate()
     {
         var output = new FakeOutput();
         using var audio = new HostAudio(output);
-        audio.Update();
-        Assert.Equal(HostAudio.QueuedBuffers, output.Buffers.Count);
-        Assert.All(output.Buffers, b => Assert.Equal(Rate / 60, b.Length));
-        output.Played += 2;
-        audio.Update();
-        Assert.Equal(HostAudio.QueuedBuffers + 2, output.Buffers.Count);
-        audio.Update();
-        Assert.Equal(HostAudio.QueuedBuffers + 2, output.Buffers.Count);
-        Assert.Equal(output.Buffers.Count * (long)(Rate / 60), audio.Scheduler!.Rendered);
+        audio.Update(0, Frame60);
+        Assert.Equal(audio.FillTarget, output.QueuedSamples);
+        int frame = Rate / 60;
+        for (int i = 1; i <= 10; i++)
+        {
+            output.Taken += frame;
+            audio.Update(i, Frame60);
+        }
+        Assert.Equal((int)(Frame60.Ticks * Rate / TimeSpan.TicksPerSecond) + 512 + HostAudio.MarginSamples, audio.FillTarget);
+        Assert.Equal(audio.FillTarget, output.QueuedSamples);
+        Assert.Equal(output.Total, audio.Scheduler!.Rendered);
+        Assert.Equal(0, audio.Starved);
     }
 
     [Fact]
-    public void Write_sounds_after_the_latency_and_follows_the_tick_spacing()
+    public void Write_sounds_after_the_lead_and_follows_the_tick_spacing()
     {
-        // host loop: 60 updates per second, the device plays one buffer per update, writes are made when their tick comes
+        // host loop: 60 updates per second, the device takes what the host time played, writes are made when their tick comes
         var output = new FakeOutput();
         using var audio = new HostAudio(output);
         var clock = new Traders.App.Timing.HostClock();
@@ -77,31 +90,30 @@ public class OplHostAudioTests
         script.Add((10 + 73, 0xb0, 0x12));      // key off about one second later
         script.Add((10 + 2 * 73, 0xb0, 0x32));  // key on again
         int next = 0;
-        long renderedAtFirstWrite = -1;
         for (int i = 0; i < 240; i++)
         {
-            clock.Advance(TimeSpan.FromTicks(TimeSpan.TicksPerSecond / 60));
+            clock.Advance(Frame60);
             while (next < script.Count && script[next].Tick <= clock.Ticks)
             {
-                if (renderedAtFirstWrite < 0) renderedAtFirstWrite = audio.Scheduler!.Rendered;
                 audio.Write(script[next].Tick, script[next].Reg, script[next].Value);
                 next++;
             }
-            audio.Update();
-            output.Played = Math.Max(output.Played, output.Buffers.Count - HostAudio.QueuedBuffers + 1);
+            output.Taken = Math.Min(output.Total, (long)Math.Round(clock.Clocks * (double)Rate / Traders.App.Timing.HostClock.PitHz));
+            audio.Update(clock.Ticks, Frame60);
         }
         var pcm = output.All();
 
-        int latency = audio.Scheduler!.LatencySamples;
         int on = FirstLoud(pcm);
-        // one latency after the render position at the time of the write (plus resampler delay, rise of the sine and one chip
-        // sample for each of the nine writes before the key on, OplStream)
-        Assert.InRange(on - renderedAtFirstWrite, latency, latency + 20);
+        // the key on leaves the queue one lead after its tick (± one tick: the host steers with whole ticks; plus the rise of
+        // the sine and one chip sample for each of the nine writes before the key on, OplStream)
+        long tickSample = (long)Math.Ceiling(10 * 16384.0 * Rate / 1_193_182);
+        Assert.InRange(on - tickSample, audio.Lead - 610, audio.Lead + 610 + 20);
         // second key on 146 ticks (146 · 16384 / 1 193 182 s) after the first
         int expected = on + (int)Math.Round(146 * 16384.0 * Rate / 1_193_182);
         int again = FirstLoud(pcm, on + Rate * 3 / 2);
-        Assert.InRange(again, expected - Rate / 60 - 3, expected + Rate / 60 + 3); // writes arrive per host update
-        Assert.Equal(1, audio.Scheduler.Anchorings);
+        int spacing = expected - on;
+        Assert.InRange(again, expected - spacing / 100, expected + spacing / 100); // steering glides at 1 % at most
+        Assert.Equal(0, audio.Scheduler!.Jumps);
     }
 
     [Fact]
@@ -203,18 +215,22 @@ public class OplHostAudioTests
         using var audio = new HostAudio(output);
         var text = new StringWriter();
         var log = new SoundLog(text, TimeSpan.FromSeconds(1));
-        audio.Update();
-        output.Played = output.Buffers.Count; // the device played everything: dry at the next update
-        audio.Update();
+        audio.Update(0, Frame60);
+        output.Taken = output.Total; // the device played everything: dry at the next update
+        audio.Update(1, Frame60);
         Assert.Equal(1, audio.Starved);
+        Assert.Equal(HostAudio.BoostStep, audio.Boost);
         log.Update(TimeSpan.FromMilliseconds(400), audio);
         log.Update(TimeSpan.FromMilliseconds(100), audio);
         Assert.Equal("", text.ToString());
         Assert.Equal(TimeSpan.FromMilliseconds(400), log.Longest);
         log.Update(TimeSpan.FromMilliseconds(500), audio);
-        Assert.StartsWith("Ton-Log 1 s: Leerlauf 1, Neuverankerungen 0, Korrekturen 0, wartend 0, längstes Update 500.0 ms",
+        Assert.StartsWith("Ton-Log 1 s: Leerlauf 1, Neuverankerungen 0, Korrekturen 0, Sprünge 0, wartend 0, "
+                          + $"Füllziel {audio.FillTarget} (kleinster Füllstand 0), Vorlauf {audio.Lead}, Abweichung ",
             text.ToString());
+        Assert.Contains("längstes Update 500.0 ms", text.ToString());
         Assert.Equal(TimeSpan.Zero, log.Longest);
+        Assert.Equal(-1, audio.LowestQueued);
     }
 
     /// <summary>

@@ -3,7 +3,8 @@ namespace Traders.App.Audio;
 /// <summary>
 /// Real-time log probe of the host's sound path (lane ton, R12P-6), on when the environment variable TRADERS_TON_LOG is set:
 /// every ten seconds of host time one line with the device's dry runs (<see cref="HostAudio.Starved"/>), the scheduler's
-/// re-anchorings and corrections, the writes waiting and the longest host update interval since the last line. Diagnosis
+/// re-anchorings, corrections and jumps, the writes waiting, the queue's fill target with its lowest fill since the last line,
+/// the lead (tick to device, samples), the last steering error and the longest host update interval since the last line. Diagnosis
 /// only; no effect on the sound.
 /// </summary>
 public sealed class SoundLog(TextWriter output, TimeSpan period)
@@ -31,7 +32,10 @@ public sealed class SoundLog(TextWriter output, TimeSpan period)
         output.WriteLine(audio.IsSilent
             ? string.Create(c, $"Ton-Log {_elapsed.TotalSeconds:F0} s: kein Tongerät")
             : string.Create(c, $"Ton-Log {_elapsed.TotalSeconds:F0} s: Leerlauf {audio.Starved}, Neuverankerungen {s!.Anchorings}, ")
-              + string.Create(c, $"Korrekturen {s.Corrections}, wartend {s.Pending}, längstes Update {_longest.TotalMilliseconds:F1} ms"));
+              + string.Create(c, $"Korrekturen {s.Corrections}, Sprünge {s.Jumps}, wartend {s.Pending}, ")
+              + string.Create(c, $"Füllziel {audio.FillTarget} (kleinster Füllstand {audio.LowestQueued}), Vorlauf {audio.Lead}, ")
+              + string.Create(c, $"Abweichung {s.LastError} Samples, längstes Update {_longest.TotalMilliseconds:F1} ms"));
+        audio.ResetLowest();
         _sinceLine = TimeSpan.Zero;
         _longest = TimeSpan.Zero;
     }

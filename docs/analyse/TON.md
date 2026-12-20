@@ -186,7 +186,7 @@ Nutzers im v0.9-Test.
 (`0x8010`), mono, Rate wie bisher (44,1 kHz), Gerätepuffer 512 Samples, ohne erlaubte Abweichung (SDL wandelt bei Bedarf selbst –
 gleiches Format auf allen Plattformen); `SDL_QueueAudio` je Puffer, `SDL_GetQueuedAudioSize` für die wartenden Puffer. SDL2 wird
 dort gesucht, wo MonoGame es ausliefert (deps.json, Programmordner, `runtimes/<rid>/native`, System). `HostAudio`, `OplScheduler`
-und die Pufferung (3 × 1/60 s) sind unverändert. `MonoGame.Library.OpenAL` steht in `Traders.App.csproj` mit
+und die Pufferung (3 × 1/60 s) sind unverändert (seit #447 Füllstandsregelung, `TON-LATENZ.md`). `MonoGame.Library.OpenAL` steht in `Traders.App.csproj` mit
 `ExcludeAssets="all"` (gleiche Version wie MonoGames Abhängigkeit); `tools/paket-pruefen.sh` meldet OpenAL im Paket rot (Dateiname,
 Kennung `ALSOFT_DRIVERS` im ungepackten Bündel, Dateiname `libopenal.so`/`openal32.dll`/`soft_oal.dll` im Bündel-Manifest). Die
 ausgelieferte Einzeldatei ist komprimiert (`EnableCompressionInSingleFile`): Die eingebetteten Bibliotheken sind dann gepackt, die

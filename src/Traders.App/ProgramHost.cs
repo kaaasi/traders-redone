@@ -381,10 +381,9 @@ public sealed class ProgramHost
             {
                 // the sound ticks with the model's timer interrupts (their lengths are the effect machine's counts, #429)
                 var timer = new TimerTicks();
-                long tick = 0;
                 Time.TimerTick = () =>
                 {
-                    sound.Tick(++tick, timer.Tick());
+                    sound.Tick(++SoundTick, timer.Tick());
                     return sound.LastInterrupt;
                 };
                 // the effects from their point in the work on (the shop charges 21A7:0054 where the original queues them)
@@ -405,6 +404,9 @@ public sealed class ProgramHost
     /// then must not tick it (<see cref="HostSound.Tick"/>).
     /// </summary>
     public bool TicksSound => Time?.TimerTick is not null;
+
+    /// <summary>The newest timer tick of the sound while <see cref="TicksSound"/> (the stamp of its newest OPL writes).</summary>
+    public long SoundTick { get; private set; }
 
     /// <summary>Video memory of the picture on the screen (the frozen picture while the original computes).</summary>
     public ModeXMemory ShownVram => Time?.Vram ?? Driver.Vram;
