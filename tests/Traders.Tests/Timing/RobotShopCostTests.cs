@@ -150,14 +150,15 @@ public class RobotShopCallProbe(ITestOutputHelper output)
         try { H.Run(new H.Script(H.Cycle1, 0, [], [])); }
         finally { H.Probe = null; H.PortEventCost = null; }
         foreach (var (k, h) in port) output.WriteLine($"port {k}: " + string.Join(" ", h.OrderBy(x => x.Key).Select(x => $"{x.Key}x{x.Value}")));
-        var path = Environment.GetEnvironmentVariable("PROBE_CALLS_OUT") ?? "/tmp/calls.txt";
+        output.WriteLine($"{tr!.Calls.Count} calls");
+        // the call list only on request (#446: no fixed path; /tmp does not exist on Windows)
+        if (Environment.GetEnvironmentVariable("PROBE_CALLS_OUT") is not { Length: > 0 } path) return;
         using var w = File.CreateText(path);
         int wi = 0;
-        foreach (var x in tr!.Calls)
+        foreach (var x in tr.Calls)
         {
             while (wi < waits.Count && waits[wi] < x.Instruction) w.WriteLine($"WAIT {wi++} {waits[wi - 1]}");
             w.WriteLine($"{new string(' ', 2 * x.Depth)}{x.TargetSeg:X4}:{x.TargetOff:X4} {x.ReturnInstruction - x.Instruction} from {x.ReturnSeg:X4}:{x.ReturnOff:X4} [{string.Join(' ', x.Args.Select(a => a.ToString("X4")))}]");
         }
-        output.WriteLine($"{tr.Calls.Count} calls");
     }
 }

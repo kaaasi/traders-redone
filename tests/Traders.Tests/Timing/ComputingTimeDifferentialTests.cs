@@ -625,10 +625,16 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// <summary>
     /// The reveals of the evening 20B3:069A (#445): the original draws each cell of a rank row directly on the page shown and
     /// waits for no retrace in between, so the row appears cell by cell over the frames its work takes (about one second).
-    /// In the game of the scenario h2-h6-partie the pictures the port shows during each reveal are those of the RefEmu, change
-    /// by change (same picture hash), and every change comes on the same display frame relative to the first change of the
-    /// reveal (at most <see cref="RevealDrift"/> frames apart: the timer interrupts of the port have their own phase, A066).
-    /// Counter-check: before the fix (#445) the port showed each row in one picture change.
+    /// In the game of the scenario h2-h6-partie the port shows the reveals frame by frame as the RefEmu: the pictures of each
+    /// reveal (picture hashes) are paired by content; every picture both show comes on the same display frame relative to the
+    /// others (at most <see cref="RevealDrift"/> frames apart), the last one (the whole row) included; the number of pictures is
+    /// the same ±<see cref="RevealDrift"/>, at least <see cref="RevealSharedPictures"/> of them are the RefEmu's, and in at least
+    /// <see cref="RevealEqualFrames"/> of the frames of a reveal the port shows exactly the RefEmu's picture. Where it does not,
+    /// a cell lies on the other side of a frame's start: the timer interrupts of the port have their own phase (A066), and an
+    /// interrupt of the end tune is up to 22 000 instructions long (A073), the work of three cells.
+    /// Counter-check: before the fix (#445) the port showed each row in one picture change (no intermediate picture); with the
+    /// cells shown from one frame later (the frame of the retrace itself frozen) 24 of 37 pictures of the first row were the
+    /// RefEmu's one frame later.
     /// </summary>
     // [DIFFERENTIAL] 20B3:069A – the pictures shown frame by frame during the reveals (drawn on the page shown, no retrace wait)
     [GameDataFact]
@@ -638,39 +644,67 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         var port = r.PortChanges;
         int from = port.ToList().FindIndex(c => c.Label.EndsWith("c19", StringComparison.Ordinal));
         Assert.True(from >= 0, "no picture change of call 19 in the port");
+        var original = r.OriginalChanges;
+        // the picture shown in a frame: the last change up to it
+        static string Shown(IReadOnlyList<Change> changes, long frame)
+        {
+            int lo = 0, hi = changes.Count - 1, best = -1;
+            while (lo <= hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (changes[mid].Frame <= frame) { best = mid; lo = mid + 1; }
+                else hi = mid - 1;
+            }
+            return best < 0 ? "" : changes[best].Hash;
+        }
         var problems = new List<string>();
         int revealsWithChanges = 0;
         foreach (var (entry, exit) in r.Reveals)
         {
             // the pictures of the frames from the reveal's first to the one after its end (the last cell shows then)
-            var a = r.OriginalChanges.Where(c => c.Frame > entry && c.Frame <= exit + 1).ToList();
+            var a = original.Where(c => c.Frame > entry && c.Frame <= exit + 1).ToList();
             if (a.Count == 0) continue;
             revealsWithChanges++;
-            int at = Enumerable.Range(from, port.Count - from).FirstOrDefault(i => port[i].Hash == a[0].Hash, -1);
-            if (at < 0)
+            // the port's changes up to its first showing of the whole row
+            int fin = Enumerable.Range(from, port.Count - from).FirstOrDefault(i => port[i].Hash == a[^1].Hash, -1);
+            if (fin < 0)
             {
-                problems.Add($"reveal at frame {entry}: first picture ({a.Count} changes in the original) not in the port");
+                problems.Add($"reveal at frame {entry}: the whole row is not shown in the port");
                 continue;
             }
-            int n = Math.Min(a.Count, port.Count - at), equal = 0;
-            long drift = 0;
-            for (int i = 0; i < n; i++)
-            {
-                if (port[at + i].Hash == a[i].Hash) equal++;
-                drift = Math.Max(drift, Math.Abs(a[i].Frame - a[0].Frame - (port[at + i].Frame - port[at].Frame)));
-            }
-            output.WriteLine($"reveal frames {entry}–{exit}: original {a.Count} changes over {a[^1].Frame - a[0].Frame} frames; " +
-                             $"port {equal} of {n} equal, {port[at + n - 1].Frame - port[at].Frame} frames, drift {drift}");
-            if (equal != a.Count || drift > RevealDrift)
-                problems.Add($"reveal at frame {entry}: {equal} of {a.Count} pictures equal, drift {drift}");
-            from = at + n;
+            var frameOf = new Dictionary<string, long>();
+            for (int i = fin; i >= from && port[fin].Frame - port[i].Frame <= 2 * (exit - entry + 2); i--) frameOf.TryAdd(port[i].Hash, port[i].Frame);
+            var offsets = a.Where(c => frameOf.ContainsKey(c.Hash)).Select(c => frameOf[c.Hash] - c.Frame).ToList();
+            long anchor = offsets.GroupBy(o => o).OrderByDescending(g => g.Count()).First().Key;
+            long drift = offsets.Max(o => Math.Abs(o - anchor));
+            int frames = 0, equal = 0;
+            for (long f = entry + 1; f <= exit + 1; f++, frames++)
+                if (Shown(original, f) == Shown(port, f + anchor)) equal++;
+            int portChanges = port.Count(c => c.Frame > entry + anchor && c.Frame <= exit + 1 + anchor);
+            output.WriteLine($"reveal frames {entry}–{exit}: original {a.Count} pictures, port {portChanges}; {offsets.Count} shared, " +
+                             $"drift {drift}; {equal} of {frames} frames with the same picture");
+            if (drift > RevealDrift || Math.Abs(frameOf[a[^1].Hash] - a[^1].Frame - anchor) > RevealDrift)
+                problems.Add($"reveal at frame {entry}: drift {drift}");
+            if (equal < RevealEqualFrames * frames)
+                problems.Add($"reveal at frame {entry}: {equal} of {frames} frames with the RefEmu's picture");
+            if (offsets.Count < RevealSharedPictures * a.Count || Math.Abs(portChanges - a.Count) > RevealDrift)
+                problems.Add($"reveal at frame {entry}: {portChanges} pictures in the port, {a.Count} in the original, {offsets.Count} shared");
+            from = fin;
         }
         Assert.True(revealsWithChanges >= 4, $"{revealsWithChanges} reveals with picture changes of {r.Reveals.Count}");
         Assert.True(problems.Count == 0, string.Join("; ", problems));
     }
 
-    /// <summary>Frames a picture change of a reveal may lie apart from the original's (A066: own timer phase; user ±2 frames).</summary>
+    /// <summary>Frames a picture of a reveal may lie apart from the original's (A066: own timer phase; user ±2 frames).</summary>
     private const long RevealDrift = 2;
+
+    /// <summary>
+    /// Share of the frames of a reveal in which the port shows exactly the RefEmu's picture (measured 79–97 % in the five reveals).
+    /// </summary>
+    private const double RevealEqualFrames = 0.75;
+
+    /// <summary>Share of the RefEmu's pictures of a reveal the port shows too (measured 72–94 %).</summary>
+    private const double RevealSharedPictures = 0.7;
 
     /// <summary>
     /// The stations phase 1B03:0009 (call 11) of the scenario roboterkauf in weeks 0 to 3 (#429 A063, spur rechenzeit-phasen
