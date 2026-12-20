@@ -67,4 +67,39 @@ public class ComputingTimeTests
         frames = Run((long)(Frame - Timer / 2) + 4000, 0, 0, 0);
         Assert.Equal(1, frames[0]);
     }
+
+    // [ORIGINAL] 20B3:069A – drawing on the page shown without a retrace wait (#445): the screen shows what is drawn so far in
+    // every frame of the work, the hidden page not before the wait. Counter-check (local): the frame of the retrace itself
+    // without the writes (ShowDrawnSoFar only in NextFrame) → the first write a frame late, red.
+    [Fact]
+    public void Writes_to_the_page_shown_appear_in_the_frames_the_work_takes()
+    {
+        var driver = new ModeXDriver();
+        var time = new ComputingTime(driver, new byte[768]) { TimerInterrupts = false };
+        var vram = driver.Vram;
+        vram.MapMask = 0x0F;
+        while (!time.NextFrame()) { }
+        time.Retrace(() => { });
+        while (!time.NextFrame()) { }
+        // 2.5 frames of work: a byte of the page shown (offset 0) after half a frame, another (offset 1) after one and a half,
+        // a byte of the hidden page (offset 4000h) at the end
+        time.Retrace(() =>
+        {
+            driver.Charge((long)(Frame / 2));
+            vram.Write(0, 7);
+            driver.Charge((long)Frame);
+            vram.Write(1, 8);
+            driver.Charge((long)Frame);
+            vram.Write(0x4000, 9);
+        });
+        Assert.False(time.Showing);
+        Assert.Equal(7, time.Vram.Planes[0][0]);
+        Assert.Equal(0, time.Vram.Planes[0][1]);
+        Assert.False(time.NextFrame());
+        Assert.Equal(8, time.Vram.Planes[2][1]);
+        Assert.Equal(0, time.Vram.Planes[0][0x4000]);
+        Assert.False(time.NextFrame());
+        Assert.True(time.Showing);
+        Assert.Equal(9, time.Vram.Planes[0][0x4000]);
+    }
 }

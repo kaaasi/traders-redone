@@ -9,7 +9,8 @@ namespace Traders.App.Timing;
 /// two whole games in the RefEmu at 3 000 000 instructions per second). The port counts the work as the instructions its
 /// mirrored routines charge (<see cref="ModeXDriver.Instructions"/>); a retrace whose work exceeds a frame is followed by as
 /// many display frames without a retrace, in which the picture of the retrace before stays on the screen (the original
-/// draws the next picture on the hidden page and shows it with the wait).
+/// draws the next picture on the hidden page and shows it with the wait); what the work draws on the page shown appears in
+/// those frames as far as it has come by each frame's start (#445, the reveal 20B3:069A).
 /// </summary>
 // [APPROX] Load pauses are shorter than in the original: loading a picture or file (186C:0002, 186C:0AB1, PowerPacker) charges
 // nothing, so a wait after a load comes as soon as the counted drawing allows (user decision on #426, 10.12.2026: load pauses
@@ -65,11 +66,13 @@ public sealed class ComputingTime
     {
         double end = _exitDelay + work, tick = _nextTimer;
         long interrupts = 0;
+        _interrupts.Clear();
         while (tick < end)
         {
             // the sound commands of the work done before this interrupt first (the original queues an effect at its point)
             RunSound?.Invoke(workStart + (long)(tick - interrupts - _exitDelay));
             long n = NextInterrupt();
+            _interrupts.Add((tick - interrupts - _exitDelay, n));
             interrupts += n;
             end += n;
             tick += TimerInstructions;
@@ -85,6 +88,34 @@ public sealed class ComputingTime
     public Action<long>? RunSound { get; set; }
 
     private double _pendingTimer;
+
+    /// <summary>The timer interrupts of the last retrace's work: the work done before each and its length.</summary>
+    private readonly List<(double WorkBefore, long Length)> _interrupts = [];
+
+    /// <summary>
+    /// Writes to the page shown during the last retrace's work (#445): the driver count after the write, the plane offset and
+    /// the four plane bytes after it; then their time from the start of the retrace (instructions of the reference).
+    /// </summary>
+    private readonly List<(long Instructions, int Offset, uint Planes)> _shownWrites = [];
+
+    private readonly List<double> _shownTimes = [];
+
+    /// <summary>Next write of <see cref="_shownWrites"/> not yet on the screen.</summary>
+    private int _shownNext;
+
+    /// <summary>Display frame of the last retrace processed.</summary>
+    private long _retraceFrame;
+
+    /// <summary>Bytes of a page on the screen (320 × 200 in Mode X).</summary>
+    private const int PageBytes = ModeXMemory.BytesPerRow * 200;
+
+    private void WatchShown(int offset)
+    {
+        if ((uint)((offset - _frozenStart) & 0xFFFF) >= PageBytes) return;
+        var planes = _driver.Vram.Planes;
+        _shownWrites.Add((_driver.Instructions, offset,
+            (uint)(planes[0][offset] | planes[1][offset] << 8 | planes[2][offset] << 16 | planes[3][offset] << 24)));
+    }
 
     /// <summary>
     /// Moves the timer phase on by <paramref name="frames"/> frames (the next retrace starts then) and returns the frames the
@@ -180,7 +211,44 @@ public sealed class ComputingTime
         VideoFrame++;
         if (VideoFrame >= NextRetrace) return true;
         WaitedFrames++;
+        ShowDrawnSoFar();
         return false;
+    }
+
+    /// <summary>
+    /// A display frame without a retrace shows the picture of the retrace before with what the original has drawn on the page
+    /// shown up to the frame's start (#445): the j-th frame after the retrace begins at the end of the j-th retrace after the
+    /// one the work started in.
+    /// </summary>
+    // [ORIGINAL] 20B3:069A – the reveal draws each cell on the page shown (0B67:01D4) without a retrace wait: the screen shows
+    // the cells drawn so far in every frame of its work (RefEmu: the picture is taken at the end of the vertical retrace,
+    // PcMachine.FrameNumber; DOSBox clips of #445)
+    private void ShowDrawnSoFar()
+    {
+        double until = (VideoFrame - _retraceFrame + 1) * FrameInstructions + RetraceInstructions;
+        var planes = _frozenVram.Planes;
+        for (; _shownNext < _shownWrites.Count && _shownTimes[_shownNext] <= until; _shownNext++)
+        {
+            var (_, offset, value) = _shownWrites[_shownNext];
+            for (int p = 0; p < 4; p++) planes[p][offset] = (byte)(value >> 8 * p);
+        }
+    }
+
+    /// <summary>Times of the writes to the page shown from the start of the retrace, with the interrupts before them.</summary>
+    private void TimeShownWrites(long workStart, long end, double exitDelay)
+    {
+        _shownTimes.Clear();
+        _shownNext = 0;
+        int irq = 0;
+        long interrupts = 0;
+        for (int i = 0; i < _shownWrites.Count; i++)
+        {
+            long done = _shownWrites[i].Instructions - workStart;
+            // writes after a wait within the retrace (a routine that waited inside it) belong to the picture of the wait's end
+            if (_shownWrites[i].Instructions > end) { _shownWrites.RemoveRange(i, _shownWrites.Count - i); break; }
+            for (; irq < _interrupts.Count && _interrupts[irq].WorkBefore < done; irq++) interrupts += _interrupts[irq].Length;
+            _shownTimes.Add(exitDelay + done + interrupts);
+        }
     }
 
     /// <summary>Runs one retrace of the program (<paramref name="retrace"/>) and works out how long its wait takes.</summary>
@@ -192,7 +260,16 @@ public sealed class ComputingTime
         _frozenStart = _driver.DisplayStart;
         long before = _driver.Instructions;
         _driver.ClearWaitMark();
-        retrace();
+        _shownWrites.Clear();
+        _driver.Vram.Written = WatchShown;
+        try
+        {
+            retrace();
+        }
+        finally
+        {
+            _driver.Vram.Written = null;
+        }
         // a routine that waited for the retrace inside this frame (the scene yields after it): the work after its wait counts
         // to the next retrace
         long end = _driver.InstructionsBeforeWait;
@@ -200,13 +277,23 @@ public sealed class ComputingTime
         long workStart = before - _carry;
         _work = end - before + _carry;
         _carry = _driver.Instructions - end;
+        double exitDelay = _exitDelay;
+        _interrupts.Clear();
         long withInterrupts = TimerInterrupts ? WithInterrupts(_work, workStart) : _work;
         RunSound?.Invoke(long.MaxValue);
         LastInterruptWork = withInterrupts - _work;
         long frames = Frames(withInterrupts);
         if (TimerInterrupts) frames = AdvanceTimer(frames);
         Waited?.Invoke(frames);
+        _retraceFrame = VideoFrame;
         _liveFrom = VideoFrame + frames - 1;
         NextRetrace = VideoFrame + frames;
+        // the frame of the retrace itself is the first without the new picture when the work takes longer
+        if (frames > 1)
+        {
+            TimeShownWrites(workStart, end, exitDelay);
+            ShowDrawnSoFar();
+        }
+        else _shownWrites.Clear();
     }
 }
