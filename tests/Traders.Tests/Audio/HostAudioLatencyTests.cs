@@ -7,7 +7,7 @@ namespace Traders.Tests.Audio;
 /// Fill control and lead of the host's sound output (fix ton-latenz, #447): the queue is topped up just enough for the
 /// longest host update, a write sounds a fixed time after its tick (fill plus one device period), stalls and dry runs of the
 /// device do not stay in the lead, and slow hosts do not run the device dry. Device: <see cref="SimulatedSdlDevice"/>
-/// (SDL_QueueAudio, 512-sample periods at 44.1 kHz).
+/// (SDL_QueueAudio, 256-sample periods at 44.1 kHz, as <see cref="SdlPcmOutput.RequestedDeviceSamples"/>).
 /// </summary>
 public class HostAudioLatencyTests
 {
@@ -139,7 +139,7 @@ public class HostAudioLatencyTests
         while (loop.Wall < 60) loop.Step(0.030 + random.NextDouble() * 0.015);
         Assert.Equal(early, loop.Device.Underruns);
         Assert.InRange(early, 0, 2);
-        Assert.InRange(loop.Audio.Fill, 2560, 3072); // (⌊1985/512⌋ + 2) · 512 for 45 ms, at most + one extra period
+        Assert.InRange(loop.Audio.Fill, 2560, 3072); // (⌊1985/256⌋ + 1 + 2) · 256 for 45 ms, at most + two extra periods
         var delays = loop.Delays(5);
         Assert.InRange(delays.Max() - delays.Min(), 0, 30);
         Assert.InRange(delays.Max(), 50, 110);
