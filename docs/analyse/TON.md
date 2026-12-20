@@ -205,3 +205,81 @@ Das SDL-Gerät selbst gibt die Samples bitgleich weiter (Test oben), der Host-Pf
 11 ms statt 11,6 ms) und spielt gemessen mit 46,08 kHz statt 44,1 kHz (bei 441 Samples 43,66 kHz); das Gerät läuft dem Host-Takt
 davon, jede Verspätung verankert neu. Die Aufnahme taugt deshalb nicht als Abnahme (Hüllkurve 0,31, Raster 0,65). Echte Geräte
 laufen auf ihrem Quarz (Abweichung im ppm-Bereich); die Echtzeitprobe mit Tongerät bleibt beim Nutzer (v0.9-Test).
+
+## 8. Versatz Bild → Effekt (Fixlauf `fix/ton-latenz`, #447)
+
+Stand 20.12.2026. Befund der Windows-Abschlussprüfung v0.9 (Daten `kaaasi/traders-referenz` `windows-abschluss/v0.9/`): Effekte
+im Port 60–120 ms später zum Bild als in DOSBox 0.74-3.
+
+**Kette im Port** (Bild → hörbarer Effekt): (1) Modell: Effektmaschine tickt mit den Zeitgeberticks, Key-on-Tick relativ zum
+Bildwechsel (mit Rechenzeit tickt der Kern mit den Interrupts des Originals, `HostSound.Defer`/`RunDeferred`; die Ticks einer
+Retrace-Arbeit können der Host-Uhr bis ≈ 65 ms voraus- oder ≈ 25 ms nachlaufen). (2) Host-Update: alle Ticks und Bilder seit dem
+letzten Update, dann `HostAudio.Update`. (3) `OplScheduler`: Tick → Sample. (4) SDL-Warteschlange (`SDL_QueueAudio`). (5) SDLs
+Audiothread nimmt je Periode `DeviceSamples` aus der Warteschlange in den Gerätepuffer. (6) Betriebssystem (WASAPI) und Anzeige.
+(1)–(5) misst die Probe, (6) nur die Aufnahme beim Nutzer.
+
+**Probe** `tests/Traders.Tests/Audio/SoundLatencyProbe.cs` (lokal, nicht in der CI): Port wie `HostGame` mit der Folge
+`windows-abschluss.txt` (F6, F1, ENTER, ENTER bei 30–36 s; Woche 0 mit Roboterladen und Fat Mike), Updates 1/60 s, Ton über
+`HostAudio` in ein simuliertes SDL-Gerät (`SimulatedSdlDevice`: Warteschlange, Periode, Unterlauf) auf derselben Wanduhr. Je
+Key-on der Effektmaschine: Tick, Bildwechsel davor (Modell und Wanduhr), Zielsample, Füllstand, Hörzeitpunkt; je Bildwechsel das
+Bild im Hash von `tools/dosbox/bildfolge.py` (blake2b, 6 Bit, ohne 4 px Rand), damit dieselben Bilder wie in den Aufnahmen
+gefunden werden (`20d9b6336fee` Roboterladen W0, `2754c78be798` Beginn Fat Mike W0).
+
+```bash
+TON_LATENZ_OUT=<ordner> TR_REQUIRE_GAMEDATA=1 dotnet test tests/Traders.Tests -c Release --filter SoundLatencyProbeRuns  # ≈ 15 s
+```
+
+Varianten: mit Rechenzeit (`port`), ohne (`port-ohne`), mit Stockungen (`port-stau`: erstes Update 0,25 s wie das erste Bild von
+MonoGame nach dem Fensteraufbau, dann alle 20 s ein Update von 76 ms).
+
+| Lauf (200 s) | Tick → hörbar vorher | nachher | Füllstand vor/nach Update vorher | nachher | Unterläufe |
+|---|---:|---:|---|---|---|
+| `port` | 84,8 ms (konstant) | 46,2 ms | 512–1693 / 1471–2205 | 512–768 / 1280 | 0 / 0 |
+| `port-ohne` | 71,1 ms | 41,4 ms | wie oben | wie oben | 0 / 0 |
+| `port-stau` | 89–343 ms, Median 144 (ab 60 s: 178) | 41–99 ms, Median 45 (ab 60 s: 46) | 0–1693 / 1471–2205 | 0–768 / 1280 | 36 / 82 Perioden in den Stockungen |
+
+Bild → hörbar an den Bezugsbildern (Probe, ohne Anzeige und Betriebssystem): `20d9b` vorher +0 / +16 ms (mit/ohne Rechenzeit),
+nachher −38 / −14 ms; `2754c` vorher +172 / +164 ms, nachher +134 / +134 ms.
+
+**Ursache (belegt in der Probe):** (a) Fester Vorlauf: jede Schreibung 3 × 735 Samples nach dem *gerenderten* Ende einer
+Warteschlange von 2–3 Puffern zu 735 Samples, dazu der Gerätepuffer von 512 – 71–85 ms Tick → hörbar. (b) Der Vorlauf wurde
+gegen die gerenderte Position gemessen und erst ab 4 × Latenz + 0,1 s (≈ 300 ms) zurückgeholt: Jede Stockung des Hosts und jeder
+Leerlauf des Geräts unter 0,3 s blieb **dauerhaft** im Vorlauf (`port-stau`: bis 343 ms, Median 178 ms nach 60 s). Das erste
+Update nach dem Fensteraufbau ist eine solche Stockung. Die Echtzeit-Differenz (unten) passt dazu; ob dort (b) wirkte, zeigt erst
+die Nachmessung.
+
+**Vergleich mit den Aufnahmen** (Bildschirm `clips/*.mkv` + Loopback `*.flac`, Einsätze nach `ton_pruefen.py`, 5-ms-Blöcke; DOSBox
+zusätzlich sein ZMBV-Video mit eigenem Ton = emulierte Gleichzeitigkeit):
+
+| | DOSBox ZMBV (Modell) | DOSBox Bildschirm | Port Bildschirm | Port Modell (Probe) |
+|---|---:|---:|---:|---:|
+| `20d9b` → nächster Effekt | −93 / −94 ms | −20 / −10 ms | +113 (`port-1`), +120 / +107 (`port-ohne-1/-2`) | −85 / −55 ms |
+| `2754c` → erster Effekt | +97 ms | +175 ms | +295 (`port-1`), +260 (`port-ohne-1`) | +87 / +93 ms |
+
+- **DOSBox-Kette** (Bildschirm − ZMBV): 73–84 ms (`prebuffer=25`, Blockgröße 1024, WASAPI, Anzeige).
+- **Port-Kette vorher** (Bildschirm − Modell): 162–208 ms. Davon in der Probe 71–85 ms (Host bis Gerätepuffer); Rest 90–125 ms =
+  Betriebssystem und Anzeige (bei DOSBox in dessen 73–84 ms enthalten) und vermutlich Stockungen nach (b).
+- Das Modell des Ports liegt mit Rechenzeit innerhalb ±10 ms zu DOSBox (ohne Rechenzeit `20d9b` 38 ms später); kein Anteil am Befund.
+
+**Fix:** `HostAudio` füllt die Warteschlange je Update nur bis `Fill` = (⌊u/p⌋ + 1 + ⌈8 ms/p⌉ + Extra) · p (u: längstes Update der
+letzten 4 s, höchstens 50 ms; p: Periode des Geräts, `SDL_AudioSpec.samples` wie geöffnet, angefordert jetzt 256 statt 512). Während
+eines Updates nimmt SDL höchstens ⌊u/p⌋ + 1 Perioden, die Reserve deckt 8 ms längere Updates (Jitter von Takt und vsync, kurze
+GC-Pause); nach einem Leerlauf bei normaler Updatelänge eine Periode mehr (`Extra`, höchstens 4, je 30 s ohne Leerlauf eine
+weniger), Stockungen > 50 ms vergrößern nichts. `OplScheduler` setzt jede Schreibung auf „gespieltes Sample + Vorlauf + (Tick −
+Host-Zeit)“: gespielt = gerendert − Warteschlange (`SDL_GetQueuedAudioSize`), Host-Zeit von `HostGame` (`SetHostTime`), Vorlauf =
+`Fill` + eine Periode (deckt die Periodenauflösung der Warteschlange), Band zwei Perioden: darüber schrittweise zurück (wie bisher
+um ein Viertel des Tickabstands), darunter Neuverankerung. 60 Hz, 44,1 kHz, Periode 256: `Fill` 1280 (29 ms), Vorlauf 1536,
+Tick → hörbar 41–51 ms. Tonfolge, Zufall und Bildzeitachse unberührt (nur `src/Traders.App/Audio/`, `HostGame` reicht Updatelänge
+und Host-Zeit durch).
+
+**Tests** (`HostAudioLatencyTests`, ohne Originaldaten): Füllstand je Updatelänge und Periode; 60 Hz ±2 ms 60 s: kein Unterlauf,
+Füllstand im Band, Tick → hörbar konstant, keine Korrektur; Stockungen (0,25 s am Start, alle 20 s 60 ms): nach 1 s wieder im
+Band, kein `Extra`; langsamer Host (Updates 30–45 ms): Unterlauf höchstens im ersten Fenster, danach keiner; Leerlauf → `Extra`
+und Rücknahme nach 30 s; Ticks der Host-Uhr voraus (Rechenzeit) ohne Neuverankerung, Gegenprobe ohne Host-Zeit mit.
+
+**Erwartung Echtzeit (nicht belegt):** Die Probe spart 30–39 ms fest. Kam der Rest von 90–125 ms vor allem aus Stockungen (b),
+fällt er weg bis auf den Anteil von Betriebssystem und Anzeige, und die Port-Kette läge bei etwa 70–100 ms, in der Größe der
+DOSBox-Kette (73–84 ms). Ist er ganz Betriebssystem/Anzeige (SDL2-WASAPI, Umrechnung 44,1 → 48 kHz, OpenGL-vsync), bleiben
+123–178 ms, und es braucht einen weiteren Schritt (z. B. SDL-Rückruf statt Warteschlange). Entscheiden kann nur die Nachmessung
+unter Windows (Kurzaufruf in der Übergabe von PR #449). `TRADERS_TON_LOG=1` schreibt jetzt zusätzlich Füllstand vor dem Update,
+Vorlauf und `Extra`; damit zeigt die Nachmessung auch, ob Leerlauf oder Stockungen auftreten.
