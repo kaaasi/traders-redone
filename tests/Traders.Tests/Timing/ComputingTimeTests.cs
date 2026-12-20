@@ -71,11 +71,11 @@ public class ComputingTimeTests
 
     // [ORIGINAL] 20B3:069A – drawing on the page shown without a retrace wait (#445): the screen shows what is drawn so far in
     // every frame of the work, the hidden page not before the wait. The j-th frame after the retrace shows what is drawn up to
-    // j frames and one retrace after its start (the RefEmu takes its picture at the end of a retrace; #454 P3-1), the last
-    // frame of the work too; the colour registers written in the work likewise.
+    // j frames and one retrace after its start (the RefEmu takes its picture at the end of a retrace; #454 P3-1); the colour
+    // registers written in the work likewise. The last frame shows the work's whole picture (ComputingTime.Retrace, [APPROX]).
     // Counter-checks (local): the window of PR #448 ((j + 1) frames and one retrace) → the byte after half a frame already in
-    // the frame of the retrace, red; the whole picture in the last frame (as before #454) → the byte at 2.3 frames there, red;
-    // ShowDrawnSoFar only in NextFrame → the colour register written at the start not in the frame of the retrace, red.
+    // the frame of the retrace, red; ShowDrawnSoFar only in NextFrame → the colour register written at the start not in the
+    // frame of the retrace, red.
     [Fact]
     public void Writes_to_the_page_shown_appear_in_the_frames_the_work_takes()
     {
@@ -108,37 +108,9 @@ public class ComputingTimeTests
         Assert.Equal(7, time.Vram.Planes[0][0]);
         Assert.Equal(0, time.Vram.Planes[0][1]);
         Assert.False(time.NextFrame());
-        Assert.False(time.Showing);
-        Assert.Equal(8, time.Vram.Planes[2][1]);
-        Assert.Equal(0, time.Vram.Planes[1][2]);
-        Assert.Equal(0, time.Vram.Planes[0][0x4000]);
-        Assert.True(time.NextFrame());
-        time.Retrace(() => { });
         Assert.True(time.Showing);
+        Assert.Equal(8, time.Vram.Planes[2][1]);
         Assert.Equal(6, time.Vram.Planes[1][2]);
         Assert.Equal(9, time.Vram.Planes[0][0x4000]);
-    }
-
-    /// <summary>A work that shows another page (a flip) shows its whole picture in its last frame, as before #454.</summary>
-    [Fact]
-    public void A_work_that_shows_another_page_shows_its_picture_in_its_last_frame()
-    {
-        var driver = new ModeXDriver();
-        var time = new ComputingTime(driver, new VgaDac()) { TimerInterrupts = false };
-        var vram = driver.Vram;
-        vram.MapMask = 0x0F;
-        while (!time.NextFrame()) { }
-        time.Retrace(() => { });
-        while (!time.NextFrame()) { }
-        time.Retrace(() =>
-        {
-            vram.Write(0x4000, 9);
-            driver.Charge((long)(Frame * 1.5));
-            driver.SetDisplayStart(0x4000, 0xA000);
-        });
-        Assert.False(time.Showing);
-        Assert.False(time.NextFrame());
-        Assert.True(time.Showing);
-        Assert.Equal(0x4000, time.DisplayStart);
     }
 }

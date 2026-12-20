@@ -310,14 +310,15 @@ public sealed class ComputingTime
         _liveFrom = VideoFrame + frames - 1;
         NextRetrace = VideoFrame + frames;
         // the frame of the retrace itself is the first without the new picture when the work takes longer
+        // [APPROX] The last frame of the work shows the work's whole picture, as the original's next picture after the wait's
+        // end does; what the original draws on the page shown after that frame's retrace ((frames − 1) frames and one retrace
+        // after the work's start) it shows one frame later, the port in that frame (#454: the trade's page copies 0A96:0C3F
+        // late in their work, Fat Mike's copy before its flip). Taking that frame frozen too fits those copies, but around them
+        // the port's waits differ from the original's by a frame at places (A066, the shop), which the whole picture there
+        // balanced (DOSBOX-VERGLEICH.md §7.13: trade, robot phase, week events one to six intervals worse).
         if (frames > 1)
         {
             TimeShownWrites(workStart, end, exitDelay);
-            // [ORIGINAL] 0D73:00D3 – the last frame of the work is taken one frame and one retrace after the work's start
-            // too, before the wait ends: what the work draws on the page shown after that (a page copy 0A96:0C3F late in
-            // the trade's work, #454) shows only with the next retrace. The whole picture of the work (another page shown,
-            // drawing on the hidden page) still comes in the last frame when the work changed the page shown.
-            if (_driver.DisplayStart == _frozenStart) _liveFrom = NextRetrace;
             ShowDrawnSoFar();
         }
         else _shownWrites.Clear();
