@@ -18,7 +18,11 @@ public class HostAudioLongUpdateTests
     /// SdlPcmOutput.PendingBuffers), device periods of 512 samples as it opened the device. Gives the device's dry runs over
     /// <paramref name="seconds"/> of updates of the given lengths.
     /// </summary>
-    internal static int BaseUnderruns(Func<long, double> update, double seconds, int chunk = 512)
+    internal static int BaseUnderruns(Func<long, double> update, double seconds, int chunk = 512) =>
+        BaseDevice(update, seconds, chunk).Underruns;
+
+    /// <summary>The device of <see cref="BaseUnderruns"/> after the run (dry runs and the length of the gaps).</summary>
+    internal static SimulatedSdlDevice BaseDevice(Func<long, double> update, double seconds, int chunk = 512, double deviceSpeed = 1)
     {
         const int buffer = Rate / 60, queuedBuffers = 3;
         var device = new SimulatedSdlDevice(Rate, chunk);
@@ -27,11 +31,11 @@ public class HostAudioLongUpdateTests
         for (long n = 0; wall < seconds; n++)
         {
             wall += update(n);
-            device.Advance(wall);
+            device.Advance(wall * deviceSpeed);
             int pending = (device.QueuedSamples + buffer - 1) / buffer;
             for (; pending < queuedBuffers; pending++) device.Submit(samples);
         }
-        return device.Underruns;
+        return device;
     }
 
     private static HostAudioLatencyTests.Loop Run(Func<long, double> update, double seconds, int chunk = 256)
@@ -54,7 +58,7 @@ public class HostAudioLongUpdateTests
 
     /// <summary>
     /// Fixed update lengths for 30 s: at most as many dry runs as before #447, none after the first second (the window has
-    /// taken the length as the host's rhythm after three updates), the fill covers the update (<see cref="HostAudio.FillFor"/>),
+    /// taken the length as the host's rhythm after two updates, #458; three before), the fill covers the update (<see cref="HostAudio.FillFor"/>),
     /// and every key-on is heard the same time after its tick. Before the fix 55 ms gave 2439 dry runs and 70 ms 3021 (review §2:
     /// every update was a stall, the fill stayed 1280).
     /// </summary>
@@ -81,8 +85,8 @@ public class HostAudioLongUpdateTests
 
     /// <summary>
     /// A slow PC with uneven updates (50–80 ms, about 15 frames per second) for 60 s: no dry run after the first second, at most
-    /// as many as before #447 (which ran dry over a third of the time). The two longest updates of the window count as stalls,
-    /// the third longest sizes the fill; its reserve (8 ms) covers the rest.
+    /// as many as before #447 (which ran dry over a third of the time). The longest update of the stall window (10 s) counts as
+    /// a stall, the second longest sizes the fill (#458; before: the third longest of 4 s); its reserve (8 ms) covers the rest.
     /// </summary>
     [Fact]
     public void Uneven_slow_updates_do_not_run_the_device_dry()
@@ -113,17 +117,18 @@ public class HostAudioLongUpdateTests
     }
 
     /// <summary>
-    /// Rare stalls stay stalls: at 60 Hz, two updates of 60 ms within the window (4 s) leave the fill at 1280 samples (29 ms,
-    /// the normal latency of #447); a third one within the window makes the long updates the host's rhythm (fill for 60 ms),
-    /// and four seconds without one take it back.
+    /// Rare stalls stay stalls: at 60 Hz, one update of 60 ms within the stall window (10 s) leaves the fill at 1280 samples
+    /// (29 ms, the normal latency of #447), also when the next comes 11 s later; a second one within the window makes the long
+    /// updates recur (fill for 60 ms, fix ton-fenster, #458 F1), and ten seconds without one take it back. Before #458 two per
+    /// 4 s stayed stalls (#454 F1).
     /// </summary>
     [Fact]
-    public void Two_stalls_in_the_window_are_stalls_three_are_the_rhythm()
+    public void One_stall_in_the_stall_window_is_a_stall_two_recur()
     {
         var loop = new HostAudioLatencyTests.Loop();
         for (int i = 0; i < 120; i++) loop.Step(1.0 / 60);
         loop.Step(0.060);
-        for (int i = 0; i < 60; i++) loop.Step(1.0 / 60);
+        for (int i = 0; i < 60 * 11; i++) loop.Step(1.0 / 60);
         loop.Step(0.060);
         for (int i = 0; i < 60; i++) loop.Step(1.0 / 60);
         Assert.Equal(1280, loop.Audio.Fill);
@@ -132,7 +137,7 @@ public class HostAudioLongUpdateTests
         Assert.Equal(60, loop.Audio.Longest.TotalMilliseconds, 0.01);
         Assert.Equal(HostAudio.FillFor(loop.Audio.Longest, Rate, 256, loop.Audio.Extra), loop.Audio.Fill);
         Assert.True(loop.Audio.Fill > 2560);
-        for (int i = 0; i < 60 * 5; i++) loop.Step(1.0 / 60);
+        for (int i = 0; i < 60 * 11; i++) loop.Step(1.0 / 60);
         Assert.Equal(1000.0 / 60, loop.Audio.Longest.TotalMilliseconds, 0.01);
         Assert.Equal(HostAudio.FillFor(loop.Audio.Longest, Rate, 256, loop.Audio.Extra), loop.Audio.Fill);
     }
@@ -140,7 +145,7 @@ public class HostAudioLongUpdateTests
     /// <summary>
     /// Rare spikes at 60 Hz (one update of 40 ms every 5 s, 120 s): the fill takes them as the longest update while they are in
     /// the window, at most three dry runs (review §2: 3 in 120 s); a slow phase of 70 ms updates and the return to 60 Hz: the
-    /// fill follows within the window in both directions.
+    /// fill follows it at once and returns when no long update is left in the stall window (10 s, #458).
     /// </summary>
     [Fact]
     public void Spikes_and_a_slow_phase_are_followed_both_ways()
@@ -151,13 +156,15 @@ public class HostAudioLongUpdateTests
         for (int i = 0; i < 15 * 10; i++) loop.Step(0.070);
         Assert.Equal(70, loop.Audio.Longest.TotalMilliseconds, 0.01);
         Assert.InRange(loop.Device.Underruns - before, 0, 3);
-        for (int i = 0; i < 60 * 5; i++) loop.Step(1.0 / 60);
+        for (int i = 0; i < 60 * 9; i++) loop.Step(1.0 / 60);
+        Assert.Equal(70, loop.Audio.Longest.TotalMilliseconds, 0.01);
+        for (int i = 0; i < 60 * 2; i++) loop.Step(1.0 / 60);
         Assert.Equal(1000.0 / 60, loop.Audio.Longest.TotalMilliseconds, 0.01);
     }
 
     /// <summary>
-    /// On a slow rhythm (70 ms) two stalls of 200 ms in the window stay stalls: the fill stays sized for 70 ms (it does not
-    /// follow the longest update), the stalls add no extra period. A dry run within the rhythm – the device ran 30 ms ahead of
+    /// On a slow rhythm (70 ms) a stall of 200 ms per stall window (10 s) stays a stall: the fill stays sized for 70 ms (it does
+    /// not follow the longest update), the stalls add no extra period. A dry run within the rhythm – the device ran 30 ms ahead of
     /// the host clock – adds a device period as at 60 Hz (<see cref="HostAudio.Extra"/>).
     /// </summary>
     [Fact]
@@ -165,7 +172,7 @@ public class HostAudioLongUpdateTests
     {
         var loop = Run(_ => 0.070, 3);
         loop.Step(0.200);
-        for (int i = 0; i < 10; i++) loop.Step(0.070);
+        for (int i = 0; i < 150; i++) loop.Step(0.070);
         loop.Step(0.200);
         for (int i = 0; i < 10; i++) loop.Step(0.070);
         Assert.Equal(70, loop.Audio.Longest.TotalMilliseconds, 0.01);
