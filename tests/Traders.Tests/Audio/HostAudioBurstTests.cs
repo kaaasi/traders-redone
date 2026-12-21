@@ -156,13 +156,13 @@ public class HostAudioBurstTests
         Assert.InRange(burst, 2 * Chunk, 0.020 * Rate + Chunk);
         Assert.True(fill > calm, $"fill {fill}, before the burst {calm}");
         double from = loop.Wall;
-        while (loop.Wall < from + HostAudio.BurstHold.TotalSeconds - 0.5)
+        while (loop.Wall < from + 29.5)
         {
             loop.Step(1.0 / 60);
             Assert.Equal(burst, loop.Audio.Burst);
             Assert.Equal(fill, loop.Audio.Fill);
         }
-        while (loop.Wall < from + (HostAudio.BurstHold + HostAudio.StallWindow).TotalSeconds + 0.5) loop.Step(1.0 / 60);
+        while (loop.Wall < from + 40.5) loop.Step(1.0 / 60);
         Assert.Equal(Chunk, loop.Audio.Burst);
         Assert.Equal(calm, loop.Audio.Fill);
     }

@@ -158,7 +158,8 @@ public class HostAudioLatencyTests
 
     /// <summary>
     /// A dry run at an update within the rhythm's reserve (24.5 ms at 60 Hz just when the device takes five periods during it)
-    /// adds a device period to the fill; 30 s without one take it back.
+    /// adds a device period to the fill; 30 s without one take it back. Then it is forgotten: the extra periods of single long
+    /// updates (36 ms) that become the rhythm do not add to its reserve again (<see cref="HostAudio.Extra"/>, #471).
     /// </summary>
     [Fact]
     public void A_dry_run_adds_a_period_and_it_is_taken_back()
@@ -181,6 +182,10 @@ public class HostAudioLatencyTests
         for (int i = 0; i < 60 * 26; i++) loop.Step(1.0 / 60);
         Assert.Equal(0, loop.Audio.Extra);
         Assert.Equal(1280, loop.Audio.Fill);
+        for (int i = 0; i < 20; i++) loop.Step(0.036);
+        Assert.Equal(36, loop.Audio.Rhythm.TotalMilliseconds, 0.01);
+        Assert.True(loop.Audio.Extra > 0);
+        Assert.Equal(HostAudio.FillFor(TimeSpan.FromMilliseconds(36), Rate, Chunk, 0), loop.Audio.Fill);
     }
 
     /// <summary>

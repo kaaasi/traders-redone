@@ -148,7 +148,7 @@ public class HostAudioLongUpdateTests
     /// fill follows it at once and returns when no long update is left in the stall window (10 s, #458). The first update of the
     /// slow phase is a stall: the device runs dry no longer than when the phase starts from calm play at 60 Hz without spikes
     /// (until fix ton-extra, #471, the reserve and the extra buffers on top of a spike happened to hold back most of it, at most
-    /// 3 dry periods, for a key-on heard up to 93 ms after its tick; a fill that covers 70 ms cannot stay below DOSBox's 84 ms).
+    /// 3 dry periods, for a key-on heard up to 87 ms after its tick; a fill that covers 70 ms cannot stay below DOSBox's 84 ms).
     /// </summary>
     [Fact]
     public void Spikes_and_a_slow_phase_are_followed_both_ways()
