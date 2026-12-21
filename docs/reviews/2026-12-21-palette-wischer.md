@@ -33,8 +33,7 @@
   +1 (3/2, 2/3); `9aefd1a` hatte im selben Bereich 22 statt 6 einzelne ±1-Bilder, die Pausen `37546`/`38010` teilten dort die
   Bewegung → andere Paarung, keine Verschlechterung.
 
-**Hinweis (kein Befund):** Wischer `w0c3`: Zwischenbilder 2233–2243 haben im Port dieselbe Zeilenzahl, aber andere Hashes als im
-RefEmu (z. B. `29CF…`/`36B3…`); `Report_wipe_…` vergleicht nur gemeinsame Bilder relativ zum ersten. `9aefd1a` zeigte keines davon.
+**Hinweis (kein Befund):** Wischer `w0c3` Zwischenbilder 2233–2243: gleiche Zeilenzahl, andere Hashes als RefEmu (`29CF…`/`36B3…`).
 
 **Geprüft ohne Befund (Besonders prüfen):**
 1. Bildzuordnung: Erwartungswerte der neuen Tests aus dem RefEmu (`PcMachine.FrameNumber` am Hook `0D73:00F7` nach `2295:00C5`,
