@@ -86,7 +86,7 @@ TEIL_MUSTER_2=(
   Traders.Tests.Disasters.
 )
 # Part 3: AI and phase tests, the battle field's cost test (spur rechenzeit-phasen part 5) and the host sound latency tests
-# (fix ton-latenz, #447; the probe is skipped without TON_LATENZ_OUT). Everything else (the remainder,
+# (fix ton-latenz, #447, and fix ton-stockung, #454; the probe is skipped without TON_LATENZ_OUT). Everything else (the remainder,
 # part 4) is the rest.
 TEIL_MUSTER_3=(
   Traders.Tests.Ai.
@@ -94,6 +94,7 @@ TEIL_MUSTER_3=(
   Traders.Tests.Timing.BattleFieldCostTests
   Traders.Tests.Timing.RobotPurchasePlanCostTests
   Traders.Tests.Audio.HostAudioLatencyTests
+  Traders.Tests.Audio.HostAudioLongUpdateTests
   Traders.Tests.Audio.SoundLatencyProbeRuns
 )
 teil_filter() {   # teil_filter <n> -> filter expression for dotnet test

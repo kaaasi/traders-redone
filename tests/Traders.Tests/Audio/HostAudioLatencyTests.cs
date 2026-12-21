@@ -7,7 +7,7 @@ namespace Traders.Tests.Audio;
 /// Fill control and lead of the host's sound output (fix ton-latenz, #447): the queue is topped up just enough for the
 /// longest host update, a write sounds a fixed time after its tick (fill plus one device period), stalls and dry runs of the
 /// device do not stay in the lead, and slow hosts do not run the device dry. Device: <see cref="SimulatedSdlDevice"/>
-/// (SDL_QueueAudio, 512-sample periods at 44.1 kHz).
+/// (SDL_QueueAudio, 256-sample periods at 44.1 kHz, as <see cref="SdlPcmOutput.RequestedDeviceSamples"/>).
 /// </summary>
 public class HostAudioLatencyTests
 {
@@ -18,7 +18,8 @@ public class HostAudioLatencyTests
     [InlineData(1.0 / 120, 512, 0, 1024)]
     [InlineData(1.0 / 30, 512, 0, 2048)]
     [InlineData(1.0 / 60, 512, 2, 2560)]   // two dry runs
-    [InlineData(0.25, 512, 0, 3072)]       // a stall counts as the longest update (50 ms)
+    [InlineData(0.05, 512, 0, 3072)]       // HostAudio.LongestUpdate
+    [InlineData(0.3, 512, 0, 11776)]       // sized for HostAudio.MaxUpdate (0.25 s) at most; stalls: HostAudio.Update
     [InlineData(1.0 / 60, 256, 0, 1280)]   // three periods at most, two in reserve
     [InlineData(1.0 / 120, 256, 0, 1024)]
     [InlineData(1.0 / 60, 441, 0, 1323)]   // WASAPI's 10 ms period
@@ -26,9 +27,9 @@ public class HostAudioLatencyTests
         Assert.Equal(fill, HostAudio.FillFor(TimeSpan.FromSeconds(update), Rate, chunk, extra));
 
     /// <summary>A host loop: updates of the given lengths, the device on the same wall clock, a key on and off every 20 ticks.</summary>
-    private sealed class Loop
+    internal sealed class Loop
     {
-        public readonly SimulatedSdlDevice Device = new(Rate);
+        public readonly SimulatedSdlDevice Device;
         public readonly HostAudio Audio;
         private readonly HostClock _clock = new();
         private long _written;
@@ -36,8 +37,9 @@ public class HostAudioLatencyTests
         public readonly List<(long Tick, long Target)> KeyOns = [];
         public int MinBefore = int.MaxValue, MaxBefore;
 
-        public Loop(bool hostTime = true)
+        public Loop(bool hostTime = true, int chunk = Chunk)
         {
+            Device = new SimulatedSdlDevice(Rate, chunk);
             Audio = new HostAudio(Device);
             HostTime = hostTime;
         }
@@ -139,7 +141,7 @@ public class HostAudioLatencyTests
         while (loop.Wall < 60) loop.Step(0.030 + random.NextDouble() * 0.015);
         Assert.Equal(early, loop.Device.Underruns);
         Assert.InRange(early, 0, 2);
-        Assert.InRange(loop.Audio.Fill, 2560, 3072); // (⌊1985/512⌋ + 2) · 512 for 45 ms, at most + one extra period
+        Assert.InRange(loop.Audio.Fill, 2560, 3072); // (⌊1985/256⌋ + 1 + 2) · 256 for 45 ms, at most + two extra periods
         var delays = loop.Delays(5);
         Assert.InRange(delays.Max() - delays.Min(), 0, 30);
         Assert.InRange(delays.Max(), 50, 110);
