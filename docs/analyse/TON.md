@@ -380,8 +380,8 @@ Leerlauf, weil das Gerät 30 ms vorauslief, gilt jetzt als Schub (`Burst` ≥ 75
 bzw. Leerlauf, Zeit in s Host-Zeit:
 
 ```
-Ton-Log 1.615 s: Neuverankerung <Grund> ×<n>, Verschiebung <Samples>, Füllstand vor Update <q>, nach vorigem <q>, Update <ms> ms, Vorlauf <Fill> Samples (+<Extra> Gerätepuffer), Schub <Burst> Samples
-Ton-Log 56.390 s: Leerlauf <Grund>, Füllstand vor Update 0, nach vorigem <q>, Update <ms> ms, Vorlauf <Fill> Samples (+<Extra> Gerätepuffer), Schub <Burst> Samples
+Ton-Log 1.615 s: Neuverankerung <Grund> ×<n>, Verschiebung <Samples>, Füllstand vor Update <q>, nach vorigem <q>, Update <ms> ms, Vorlauf <Fill> Samples (+<Extra> Gerätepuffer)
+Ton-Log 56.390 s: Leerlauf <Grund>, Füllstand vor Update 0, nach vorigem <q>, Update <ms> ms, Vorlauf <Fill> Samples (+<Extra> Gerätepuffer)
 ```
 
 Gründe der Neuverankerung (`OplScheduler.AnchorReason`): „erste Schreibung“, „Stockung (Ziel in der gerenderten Vergangenheit)“,
@@ -398,7 +398,7 @@ Ursache (Code und Simulation): Die Updatelänge des Fensters läuft von Update-B
 aber nach der Arbeit des Updates. Dauert diese einmal 30 ms (Szenenwechsel), hat das Gerät inzwischen weitergespielt, die Länge dazu
 kommt erst mit dem nächsten Update: `HostAudio` sah 30 ms auf einmal genommen und hielt sie als `Burst` über `StallWindow` und
 `BurstHold` (40 s), doppelt im Vorlauf (`Fill` und `Burst`). **Fix:** `HostGame` gibt `HostAudio` und Ton-Log die Zeit seit dem letzten
-Auffüllen (`TopUpTimer`); `HostAudio` selbst ist unverändert. Das Ton-Log nennt in jeder Zeile zusätzlich `Burst` („Schub“).
+Auffüllen (`TopUpTimer`); `HostAudio` selbst ist unverändert.
 
 Simulation (Schub-Gerät, Wecken bis 1 ms später, 120 Hz, Arbeit 1 ms, ab 50 s einmal bzw. alle 10 s länger; 110 s; Vorlauf =
 `Fill` + `Burst`, vor der Störung 1747 Samples):
@@ -412,8 +412,18 @@ Simulation (Schub-Gerät, Wecken bis 1 ms später, 120 Hz, Arbeit 1 ms, ab 50 s 
 | 30 ms alle 10 s | – | – | 1570 | 467 | 0 / 1 |
 | 36 ms alle 10 s | – | – | 1937 | 467 | 2 / 6 |
 
-Preis: Der falsche Schub war nebenbei eine Reserve; bei wiederkehrend langer Arbeit gibt es einzelne Unterläufe mehr, bis `Extra`
-nachzieht. Tests `HostAudioWorkTests`. In Echtzeit unter Windows nicht nachgemessen.
+**Preis:** Der falsche Schub war nebenbei eine Reserve. Schreibungen wie im Spiel, Arbeit alle 10 s ab 15 s, 5 × 90 s je Zeile, Wecken bis
+1 ms später (Tick → hörbar höchstens / Mittel; Unterläufe, Lücke zusammen):
+
+| Arbeit im Update | vorher | jetzt |
+|---|---|---|
+| 20 ms | 95 / 83 ms; 3, 17 ms | 93 / 67 ms; 4, 23 ms |
+| 30 ms | 123 / 103 ms; 8, 46 ms | 103 / 77 ms; 12, 70 ms |
+| 36 ms | 142 / 124 ms; 16, 93 ms | 112 / 83 ms; 26, 151 ms |
+| 45 ms | 155 / 143 ms; 31, 180 ms | 88 / 53 ms; **151, 877 ms** |
+
+Bei 45 ms liegt der Abstand der Füllungen über `LongestUpdate` (50 ms) und zählt als seltene Stockung, die `Fill` nicht deckt. Im Ton-Log
+der Nachmessung waren die längsten Updates im Spiel 36–40 ms. Tests `HostAudioWorkTests`. In Echtzeit unter Windows nicht nachgemessen.
 
 **Effekt beim Laden vor dem Bild (#465 Punkt 3).** Gemessen nach `20d9b6336fee` −79 / −13 / −33 ms (DOSBox −20 / −10). Der Effekt
 liegt schon im Modell vor dem Bild: Probe −85 ms (Rechenzeit), DOSBox-ZMBV −93 / −94 ms – Originalverhalten, kein früher Zeitbezug
