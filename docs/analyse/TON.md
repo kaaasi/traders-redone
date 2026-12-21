@@ -283,3 +283,27 @@ DOSBox-Kette (73–84 ms). Ist er ganz Betriebssystem/Anzeige (SDL2-WASAPI, Umre
 123–178 ms, und es braucht einen weiteren Schritt (z. B. SDL-Rückruf statt Warteschlange). Entscheiden kann nur die Nachmessung
 unter Windows (Kurzaufruf in der Übergabe von PR #449). `TRADERS_TON_LOG=1` schreibt jetzt zusätzlich Füllstand vor dem Update,
 Vorlauf und `Extra`; damit zeigt die Nachmessung auch, ob Leerlauf oder Stockungen auftreten.
+
+**Lange Updates (Fixlauf `fix/ton-stockung`, #454 F1).** Bis #449 galt jedes Update > 50 ms als Stockung; aktualisiert ein
+langsamer Rechner (NUC6CAY, Celeron J3455) dauerhaft unter 20 Bildern/s, blieb `Fill` bei 1280 und das Gerät lief öfter leer als
+vor #447. Jetzt zählen Updates > 50 ms mit ins 4-s-Fenster: Bis zu zwei davon sind Stockungen (`StallsPerWindow`, vergrößern
+nichts, Normalfall wie #449), ab drei sind sie der Takt des Hosts – `Longest` ist dann das längste von ihnen ohne die zwei
+längsten (höchstens 0,25 s = `HostGame.MaxStep`), `Fill` folgt nach `FillFor`. Ein Leerlauf innerhalb des Takts erhöht `Extra`
+wie bei 60 Hz, ein Update über dem Takt ist eine Stockung. Sinkt die Updatelänge wieder, fällt der Takt nach 4 s aus dem Fenster.
+Simulation (`HostAudioLongUpdateTests`, `SimulatedSdlDevice`, 30 s feste Updatelänge; vorher = `9db919f`, Modell `BaseUnderruns`,
+das die Werte des Reviews 2026-12-20 exakt ergibt):
+
+| Update | vorher (3 × 735, Periode 512): Unterläufe | #449 (Periode 256) | jetzt, Periode 256: Unterläufe / `Fill` / Tick → hörbar | jetzt, Periode 512 |
+|---|---:|---:|---|---:|
+| 16,7 ms | 0 | 0 | 0 / 1280 / 42 ms | 0 |
+| 40 ms | 252 | 0 | 0 / 2304 / 65 ms | 0 |
+| 45 ms | 292 | 0 | 0 / 2560 / 73 ms | 0 |
+| 55 ms | 545 | 2439 | 9 (nur in der ersten Sekunde) / 3072 / 75–84 ms | 4 |
+| 70 ms | 868 | 3021 | 14 (ebenso) / 3840 / 101 ms | 6 |
+| 100 ms | 1379 | 3655 | 24 (ebenso) / 5120 / 128 ms | 11 |
+| 50–80 ms ungleich, 60 s | 1538 | 5686 | 8 (ebenso) / 4096 / 108 ms | – |
+
+Seltene Spitzen (60 Hz, alle 5 s 40 ms, 120 s): 2 Unterläufe, wie #449. Ein Wechsel auf Periode 512 bei langen Updates ist nicht
+nötig: `Fill` folgt der Periode, die längere Periode spart nur die Leerläufe der ersten Updates und kostet 10–26 ms Latenz.
+Probe `SoundLatencyProbeRuns` (`port`, `port-ohne`, `port-stau`): alle Ausgabedateien bitgleich zu `c75b583` (Bilder, Key-ons,
+Latenzen) – die Probe ruft `Update()` mit 1/60 s, die Stockungen erreichen `HostAudio` dort nicht; der Normalfall ist unverändert.
