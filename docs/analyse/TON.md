@@ -380,8 +380,8 @@ Leerlauf, weil das Gerät 30 ms vorauslief, gilt jetzt als Schub (`Burst` ≥ 75
 bzw. Leerlauf, Zeit in s Host-Zeit:
 
 ```
-Ton-Log 1.615 s: Neuverankerung <Grund> ×<n>, Verschiebung <Samples>, Füllstand vor Update <q>, nach vorigem <q>, Update <ms> ms, Vorlauf <Fill> Samples (+<Extra> Gerätepuffer)
-Ton-Log 56.390 s: Leerlauf <Grund>, Füllstand vor Update 0, nach vorigem <q>, Update <ms> ms, Vorlauf <Fill> Samples (+<Extra> Gerätepuffer)
+Ton-Log 1.615 s: Neuverankerung <Grund> ×<n>, Verschiebung <Samples>, Füllstand vor Update <q>, nach vorigem <q>, Update <ms> ms, Vorlauf <Fill> Samples (+<Extra> Gerätepuffer), Schub <Burst> Samples
+Ton-Log 56.390 s: Leerlauf <Grund>, Füllstand vor Update 0, nach vorigem <q>, Update <ms> ms, Vorlauf <Fill> Samples (+<Extra> Gerätepuffer), Schub <Burst> Samples
 ```
 
 Gründe der Neuverankerung (`OplScheduler.AnchorReason`): „erste Schreibung“, „Stockung (Ziel in der gerenderten Vergangenheit)“,
@@ -389,6 +389,31 @@ Gründe der Neuverankerung (`OplScheduler.AnchorReason`): „erste Schreibung“
 Versatz. Gründe des Leerlaufs (`HostAudio.StarveReason`): „Stockung (Update länger als bemessen)“, „Unterlauf bei bemessener
 Updatelänge“ (→ `Extra` + 1), „Schub (Gerät nahm mehr als bemessen)“ (→ `Burst`). `tools/dosbox/aufnahme.py port` schreibt die
 Ausgabe des Ports jetzt selbst nach `<ausgabe>/<name>-port.txt` (unter Windows erbte die WinExe sonst keine Ausgabe).
+
+**Arbeit im Update ist kein Schub (Fixlauf `fix/ton-schub-stockung`, #465).** Zweite Windows-Nachmessung vom 21.12. auf `cb67486`
+(Daten `kaaasi/traders-referenz` `windows-abschluss/v0.9/nachmessung-2/`): Neuverankerungen 11 / 16 / 14 je Lauf, Leerläufe nur beim
+Start, `Extra` 0, aber Laden nach `20d9b6336fee` −27 / +26 / −3 ms (DOSBox −20 / −10). Beim Laden stand `Fill` in Lauf 2 bei 3072 statt
+1792 Samples; 9 s später fiel der Vorlauf mit einer Neuverankerung um 71 ms. Zurückgerechnet lag `Burst` dort bei ≈ 1790–2450.
+Ursache (Code und Simulation): Die Updatelänge des Fensters läuft von Update-Beginn zu Update-Beginn, `HostAudio` las die Warteschlange
+aber nach der Arbeit des Updates. Dauert diese einmal 30 ms (Szenenwechsel), hat das Gerät inzwischen weitergespielt, die Länge dazu
+kommt erst mit dem nächsten Update: `HostAudio` sah 30 ms auf einmal genommen und hielt sie als `Burst` über `StallWindow` und
+`BurstHold` (40 s), doppelt im Vorlauf (`Fill` und `Burst`). **Fix:** `HostGame` gibt `HostAudio` und Ton-Log die Zeit seit dem letzten
+Auffüllen (`TopUpTimer`); `HostAudio` selbst ist unverändert. Das Ton-Log nennt in jeder Zeile zusätzlich `Burst` („Schub“).
+
+Simulation (Schub-Gerät, Wecken bis 1 ms später, 120 Hz, Arbeit 1 ms, ab 50 s einmal bzw. alle 10 s länger; 110 s; Vorlauf =
+`Fill` + `Burst`, vor der Störung 1747 Samples):
+
+| Arbeit | Vorlauf 25 s danach vorher | jetzt | `Burst` max. vorher | jetzt | Unterläufe vorher / jetzt |
+|---|---:|---:|---:|---:|---|
+| 20 ms einmal | 2771 (63 ms) | 1747 (40 ms) | 979 | 467 | 0 / 0 |
+| 30 ms einmal | 3283 (74 ms) | 2003 (45 ms) | 1235 | 467 | 0 / 0 |
+| 36 ms einmal | 3283 (74 ms) | 2003 (45 ms) | 1235 | 467 | 2 / 2 |
+| 20 ms alle 10 s | – | – | 1202 | 467 | 0 / 1 |
+| 30 ms alle 10 s | – | – | 1570 | 467 | 0 / 1 |
+| 36 ms alle 10 s | – | – | 1937 | 467 | 2 / 6 |
+
+Preis: Der falsche Schub war nebenbei eine Reserve; bei wiederkehrend langer Arbeit gibt es einzelne Unterläufe mehr, bis `Extra`
+nachzieht. Tests `HostAudioWorkTests`. In Echtzeit unter Windows nicht nachgemessen.
 
 **Effekt beim Laden vor dem Bild (#465 Punkt 3).** Gemessen nach `20d9b6336fee` −79 / −13 / −33 ms (DOSBox −20 / −10). Der Effekt
 liegt schon im Modell vor dem Bild: Probe −85 ms (Rechenzeit), DOSBox-ZMBV −93 / −94 ms – Originalverhalten, kein früher Zeitbezug

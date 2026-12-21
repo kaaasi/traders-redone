@@ -7,7 +7,8 @@ namespace Traders.App.Audio;
 /// ton-latenz, #447) the queue fill before the updates since the last line, the fill after them and the extra device buffers.
 /// Between those lines (fix ton-wasapi, #465) one line per update with a re-anchoring of the scheduler or a dry run of the
 /// device, with its reason (<see cref="OplScheduler.AnchorReason"/>, <see cref="HostAudio.StarveReason"/>), the shift, the
-/// queue fill before the update and after the previous one, the update length and the fill (docs/analyse/TON.md §8).
+/// queue fill before the update and after the previous one, the update length and the fill (docs/analyse/TON.md §8). Every line ends
+/// with <see cref="HostAudio.Burst"/>: a write's lead is the fill and the burst (fix ton-schub-stockung, #465).
 /// Diagnosis only; no effect on the sound.
 /// </summary>
 public sealed class SoundLog(TextWriter output, TimeSpan period)
@@ -61,7 +62,7 @@ public sealed class SoundLog(TextWriter output, TimeSpan period)
             ? string.Create(c, $"Ton-Log {_elapsed.TotalSeconds:F0} s: kein Tongerät")
             : string.Create(c, $"Ton-Log {_elapsed.TotalSeconds:F0} s: Leerlauf {audio.Starved}, Neuverankerungen {s!.Anchorings}, ")
               + string.Create(c, $"Korrekturen {s.Corrections}, wartend {s.Pending}, längstes Update {_longest.TotalMilliseconds:F1} ms, ")
-              + string.Create(c, $"Füllstand vor Update {_minQueued}–{_maxQueued}, Vorlauf {audio.Fill} Samples (+{audio.Extra} Gerätepuffer)"));
+              + string.Create(c, $"Füllstand vor Update {_minQueued}–{_maxQueued}, Vorlauf {audio.Fill} Samples (+{audio.Extra} Gerätepuffer), Schub {audio.Burst} Samples"));
         _sinceLine = TimeSpan.Zero;
         _longest = TimeSpan.Zero;
         _minQueued = int.MaxValue;
@@ -72,7 +73,7 @@ public sealed class SoundLog(TextWriter output, TimeSpan period)
     private void Events(TimeSpan elapsed, HostAudio audio, OplScheduler s, IFormatProvider c)
     {
         string state = string.Create(c,
-            $"Füllstand vor Update {audio.QueuedBefore}, nach vorigem {audio.QueuedAfterPrevious}, Update {elapsed.TotalMilliseconds:F1} ms, Vorlauf {audio.Fill} Samples (+{audio.Extra} Gerätepuffer)");
+            $"Füllstand vor Update {audio.QueuedBefore}, nach vorigem {audio.QueuedAfterPrevious}, Update {elapsed.TotalMilliseconds:F1} ms, Vorlauf {audio.Fill} Samples (+{audio.Extra} Gerätepuffer), Schub {audio.Burst} Samples");
         foreach (var reason in Enum.GetValues<OplScheduler.AnchorReason>())
         {
             int n = s.AnchoringsFor(reason), d = n - _anchorings[(int)reason];

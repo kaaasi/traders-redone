@@ -219,8 +219,9 @@ public class OplHostAudioTests
         Assert.Equal(1, audio.Starved);
         log.Update(TimeSpan.FromMilliseconds(400), audio);
         // the dry run of this update with its reason (#465): the device took 1536 samples in an update of 1/60 s (735), a burst
+        // (802: 1536 − 735 rounded up, the update length is cut to whole 100-ns ticks)
         Assert.Equal("Ton-Log 0.400 s: Leerlauf Schub (Gerät nahm mehr als bemessen), Füllstand vor Update 0, nach vorigem 1536, "
-                     + "Update 400.0 ms, Vorlauf 2048 Samples (+0 Gerätepuffer)" + Environment.NewLine, text.ToString());
+                     + "Update 400.0 ms, Vorlauf 2048 Samples (+0 Gerätepuffer), Schub 802 Samples" + Environment.NewLine, text.ToString());
         text.GetStringBuilder().Clear();
         log.Update(TimeSpan.FromMilliseconds(100), audio);
         Assert.Equal("", text.ToString());
