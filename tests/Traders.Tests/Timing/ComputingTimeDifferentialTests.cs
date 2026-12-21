@@ -796,6 +796,55 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         Assert.True(problems.Count == 0, string.Join("; ", problems));
     }
 
+    /// <summary>
+    /// The opening wipe of the week report 0825:09C9 (#461 P3-2): after the last retrace wait of 21FD:0590 (0B67:028F) the
+    /// original draws its 320 column pairs on the page shown, each executed at once (0A96:06A8), the first about a hundred
+    /// instructions after the wait's end (RefEmu, h2-h6-partie week 0: 98), so the picture taken at the end of that retrace
+    /// already shows the first nine pairs. In the game of the scenario h2-h6-partie every picture of the wipe's first
+    /// <see cref="WipeFrames"/> frames the port shows too comes on the same frame after the wipe's first picture as in the
+    /// RefEmu, the first picture itself included (weeks 0 and 1; at least two shared pictures, one of them at least ten frames
+    /// in). Before the fix the core charged the own instructions of all passes up to the first palette step 21FD:03EB (192
+    /// passes, 7 802 instructions) before the scene drew the first pair: the port's first picture came a frame late with 93
+    /// rows instead of 18, and the wipe's first picture was missing (week 0: picture 446A… 12 frames after the first in the
+    /// RefEmu, 11 in the port) – red.
+    /// </summary>
+    // [DIFFERENTIAL] 0825:09C9 – the frames of the opening wipe's pictures from its first column pair on
+    [GameDataFact]
+    public void Report_wipe_shows_its_pictures_on_the_frames_of_the_original()
+    {
+        var r = Run(EndScenario);
+        var problems = new List<string>();
+        int weeks = 0;
+        foreach (string label in new[] { "w0c3", "w1c3" })
+        {
+            var a = r.OriginalChanges.Where(c => c.Label == label).ToList();
+            var b = r.PortChanges.Where(c => c.Label == label).ToList();
+            if (a.Count == 0 || b.Count == 0)
+            {
+                problems.Add($"{label}: {a.Count} pictures in the RefEmu, {b.Count} in the port");
+                continue;
+            }
+            weeks++;
+            var shared = new List<string>();
+            long furthest = -1;
+            foreach (var c in a.Where(c => c.Frame - a[0].Frame < WipeFrames))
+            {
+                if (b.FirstOrDefault(d => d.Hash == c.Hash) is not { } d) continue;
+                long da = c.Frame - a[0].Frame, db = d.Frame - b[0].Frame;
+                shared.Add($"{c.Hash[..4]} {da}/{db}");
+                if (da != db) problems.Add($"{label}: picture {c.Hash} {da} frames after the wipe's first in the RefEmu, {db} in the port");
+                furthest = Math.Max(furthest, da);
+            }
+            output.WriteLine($"{label}: RefEmu first {a[0].Frame} ({a[0].Hash}), port first {b[0].Frame} ({b[0].Hash}); shared (RefEmu/port frames after the first): {string.Join(", ", shared)}");
+            if (shared.Count < 2 || furthest < 10) problems.Add($"{label}: {shared.Count} shared pictures, the furthest {furthest} frames in");
+        }
+        Assert.True(weeks == 2, $"{weeks} week reports with a wipe");
+        Assert.True(problems.Count == 0, string.Join("; ", problems));
+    }
+
+    /// <summary>Frames of the opening wipe compared from its first picture on (its column pairs up to the first palette step: 12).</summary>
+    private const long WipeFrames = 16;
+
     /// <summary>Frames a picture of a reveal may lie apart from the original's (A066: own timer phase; user ±2 frames).</summary>
     private const long RevealDrift = 2;
 
