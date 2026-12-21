@@ -35,6 +35,7 @@ public sealed class SoundLog(TextWriter output, TimeSpan period)
         HostAudio.StarveReason.Stall => "Stockung (Update länger als bemessen)",
         HostAudio.StarveReason.Irregular => "Unterlauf bei bemessener Updatelänge",
         HostAudio.StarveReason.Burst => "Schub (Gerät nahm mehr als bemessen)",
+        HostAudio.StarveReason.Single => "einzelnes langes Update (über dem Takt des Hosts)",
         _ => reason.ToString(),
     };
 

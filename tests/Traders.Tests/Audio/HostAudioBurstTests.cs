@@ -91,6 +91,83 @@ public class HostAudioBurstTests
     }
 
     /// <summary>
+    /// Calm play over eight devices (seeds of the wake-ups and the update jitter): the scheduler anchors at most once besides the
+    /// first write on each, nine times in all; <c>9aefd1a</c> anchors 3–6 times on each, 36 times in all (#471 F1: with one
+    /// device alone the difference is only 2 against 3).
+    /// </summary>
+    [Fact]
+    public void Calm_play_does_not_follow_the_bursts_on_any_device()
+    {
+        int all = 0;
+        for (int seed = 465; seed < 473; seed++)
+        {
+            var loop = CalmRun(new SimulatedSdlDevice(Rate, Chunk, Period, 0.003, seed), 1.0 / 60, seed, ahead: 2);
+            Assert.InRange(loop.Audio.Scheduler!.Anchorings, 1, 2);
+            all += loop.Audio.Scheduler.Anchorings;
+        }
+        Assert.InRange(all, 8, 12);
+    }
+
+    /// <summary>
+    /// The band above the lead (<see cref="HostAudio.SlackFor"/>: a period and a burst): with updates of 10 ms ± 0.5 ms, the WASAPI
+    /// period, the device has by turns just taken a burst or not yet. A write that was placed before a burst is still within the
+    /// band after it: no write is pulled back. With the band of two periods (before #465) five of the eight runs re-anchor
+    /// "above the band" (#471 F1).
+    /// </summary>
+    [Fact]
+    public void Band_above_the_lead_holds_a_burst()
+    {
+        Assert.Equal(2 * Chunk, HostAudio.SlackFor(Chunk, Chunk));
+        Assert.Equal(Chunk + 700, HostAudio.SlackFor(Chunk, 700));
+        for (int seed = 465; seed < 473; seed++)
+        {
+            var s = CalmRun(Wasapi(jitter: 0), 0.010, seed, ahead: 0).Audio.Scheduler!;
+            Assert.Equal(0, s.AnchoringsFor(OplScheduler.AnchorReason.AheadIdle));
+            Assert.Equal(0, s.AnchoringsFor(OplScheduler.AnchorReason.AheadPause));
+            Assert.Equal(0, s.Corrections);
+        }
+    }
+
+    private static HostAudioLatencyTests.Loop CalmRun(SimulatedSdlDevice device, double update, int seed, int ahead)
+    {
+        var loop = new HostAudioLatencyTests.Loop(device: device, writes: GameWrites);
+        var random = new Random(seed);
+        for (long n = 0; loop.Wall < 120; n++)
+            loop.Step(update + (random.NextDouble() - 0.5) * 0.001, ahead: n % 40 < 2 ? ahead : 0);
+        return loop;
+    }
+
+    /// <summary>
+    /// A burst is held for <see cref="HostAudio.BurstHold"/> (#471 F1): the device takes 20 ms of samples ahead of the host clock
+    /// once; the fill and the lead sized for it stay as they are when that update has left the <see cref="HostAudio.StallWindow"/>
+    /// (10 s), up to 30 s, and then return to those of the even device. Without the hold they fall after 10 s, and larger bursts
+    /// that come now and then would swing the fill.
+    /// </summary>
+    [Fact]
+    public void A_burst_is_held_for_thirty_seconds()
+    {
+        var loop = new HostAudioLatencyTests.Loop();
+        for (int i = 0; i < 120; i++) loop.Step(1.0 / 60);
+        Assert.Equal(Chunk, loop.Audio.Burst);
+        int calm = loop.Audio.Fill;
+        loop.Wall += 0.020;
+        loop.Step(1.0 / 60);
+        int burst = loop.Audio.Burst, fill = loop.Audio.Fill;
+        Assert.InRange(burst, 2 * Chunk, 0.020 * Rate + Chunk);
+        Assert.True(fill > calm, $"fill {fill}, before the burst {calm}");
+        double from = loop.Wall;
+        while (loop.Wall < from + HostAudio.BurstHold.TotalSeconds - 0.5)
+        {
+            loop.Step(1.0 / 60);
+            Assert.Equal(burst, loop.Audio.Burst);
+            Assert.Equal(fill, loop.Audio.Fill);
+        }
+        while (loop.Wall < from + (HostAudio.BurstHold + HostAudio.StallWindow).TotalSeconds + 0.5) loop.Step(1.0 / 60);
+        Assert.Equal(Chunk, loop.Audio.Burst);
+        Assert.Equal(calm, loop.Audio.Fill);
+    }
+
+    /// <summary>
     /// The menus at 120 Hz (updates of 8–9 ms) with now and then an update of 15 ms (measured: dry runs at updates of 9–15 ms): the
     /// device runs dry at most while the bursts are not known yet (first second), never later, such a dry run is no reason for
     /// an extra device buffer, and the scheduler anchors at most twice besides the first write.

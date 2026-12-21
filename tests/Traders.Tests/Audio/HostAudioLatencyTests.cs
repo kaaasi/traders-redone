@@ -156,20 +156,51 @@ public class HostAudioLatencyTests
         Assert.InRange(delays.Max(), 50, 110);
     }
 
-    /// <summary>A dry run at a normal update length adds a device period to the fill; 30 s without one take it back.</summary>
+    /// <summary>
+    /// A dry run at an update within the rhythm's reserve (24.5 ms at 60 Hz just when the device takes five periods during it)
+    /// adds a device period to the fill; 30 s without one take it back.
+    /// </summary>
     [Fact]
     public void A_dry_run_adds_a_period_and_it_is_taken_back()
     {
+        // the device's phase against the updates moves with their number: take the first at which the update empties the queue
+        Loop loop;
+        int n = 120;
+        do
+        {
+            loop = new Loop();
+            for (int i = 0; i < n; i++) loop.Step(1.0 / 60);
+            loop.Step(0.0245);
+        }
+        while (loop.Audio.Starved == 0 && ++n < 200);
+        Assert.Equal(HostAudio.StarveReason.Irregular, loop.Audio.LastStarveReason);
+        Assert.Equal(1, loop.Audio.Extra);
+        Assert.Equal(HostAudio.FillFor(TimeSpan.FromMilliseconds(24.5), Rate, Chunk, 1), loop.Audio.Fill);
+        for (int i = 0; i < 60 * 5; i++) loop.Step(1.0 / 60);
+        Assert.Equal(1280 + Chunk, loop.Audio.Fill);
+        for (int i = 0; i < 60 * 26; i++) loop.Step(1.0 / 60);
+        Assert.Equal(0, loop.Audio.Extra);
+        Assert.Equal(1280, loop.Audio.Fill);
+    }
+
+    /// <summary>
+    /// A dry run at a single long update (two of 40 ms at 60 Hz) adds a period too, but the fill is the one that covers such an
+    /// update (fix ton-extra, #471 F2; before: reserve and extra period on top of 40 ms, 2560 samples).
+    /// </summary>
+    [Fact]
+    public void A_dry_run_at_a_single_long_update_covers_that_update_only()
+    {
         var loop = new Loop();
         for (int i = 0; i < 120; i++) loop.Step(1.0 / 60);
-        // the device ran on: a busy host made two updates of 40 ms in one, and the queue was empty
         loop.Step(0.040);
         loop.Step(0.040);
+        Assert.Equal(HostAudio.StarveReason.Single, loop.Audio.LastStarveReason);
         Assert.Equal(1, loop.Audio.Extra);
-        // longest update 40 ms (1764 samples): (6 + 1 + 2 + 1) periods of 256
-        Assert.Equal(HostAudio.FillFor(TimeSpan.FromMilliseconds(40), Rate, Chunk, 1), loop.Audio.Fill);
+        // 40 ms (1764 samples): (6 + 1 + 1) periods of 256
+        Assert.Equal(2048, loop.Audio.Fill);
         for (int i = 0; i < 60 * 31; i++) loop.Step(1.0 / 60);
         Assert.Equal(0, loop.Audio.Extra);
+        Assert.Equal(1280, loop.Audio.Fill);
     }
 
     /// <summary>
