@@ -20,8 +20,8 @@ public interface IPcmOutput : IDisposable
 /// Sound output of the host: OPL2 synthesis fed by <see cref="Write"/> (writes stamped with host timer ticks) and pumped
 /// into the sound device by <see cref="Update"/>, once per host update. Each update tops the device queue up to
 /// <see cref="Fill"/> samples, just enough that the device does not run dry before the next update (fix ton-latenz, #447):
-/// the fill follows the longest host update of the last seconds (<see cref="FillFor"/>) and grows by a device buffer after
-/// a dry run. The scheduler places a write one fill and one device period after the sample the device is playing, shifted
+/// the fill follows the longest host update of the last seconds (<see cref="FillFor"/>; a slow host's rhythm above
+/// <see cref="LongestUpdate"/> too, #454 F1) and grows by a device buffer after a dry run. The scheduler places a write one fill and one device period after the sample the device is playing, shifted
 /// by its tick's distance from the host time (<see cref="SetHostTime"/>), and holds that lead in a band of
 /// <see cref="SlackChunks"/> device periods (<see cref="OplScheduler"/>): a write sounds a fixed time after its tick, the
 /// queue is never overtaken, and stalls or dry runs of the device do not add up. Before #447 the writes went a fixed
@@ -37,11 +37,28 @@ public sealed class HostAudio : IDisposable
     public static readonly TimeSpan DefaultUpdate = TimeSpan.FromTicks(TimeSpan.TicksPerSecond / 60);
 
     /// <summary>
-    /// Longest update the fill is sized for; a longer one is a stall (window moved, another program, the first frame) that
-    /// empties the queue whatever its fill – it is not followed by a longer delay for minutes.
+    /// Longest update the fill is sized for as long as longer ones are rare; a longer one is a stall (window moved, another
+    /// program, the first frame) that empties the queue whatever its fill – it is not followed by a longer delay for minutes.
+    /// More than <see cref="StallsPerWindow"/> longer updates within the <see cref="Window"/> are the host's rhythm, not stalls
+    /// (a slow PC below 20 frames per second, fix ton-stockung, #454 F1): then the fill follows them up to
+    /// <see cref="MaxUpdate"/>.
     /// </summary>
     // [APPROX] Host choice (#447): three frames of a 60 Hz display; HostGame takes over up to 0.25 s (MaxStep).
     public static readonly TimeSpan LongestUpdate = TimeSpan.FromMilliseconds(50);
+
+    /// <summary>
+    /// Updates longer than <see cref="LongestUpdate"/> within the <see cref="Window"/> that still count as stalls: the fill is
+    /// sized for the longest update of the window apart from this many longest ones.
+    /// </summary>
+    // [APPROX] Host choice (#454 F1): the first frame after the window opens (0.25 s) and a stall every few seconds stay stalls
+    // (latency of #447 at 60 Hz); three within 4 s make the fill follow – from the third update of a host that is slow all
+    // the time, so it runs dry only in its first updates. Uneven slow updates: the third longest of the window sizes the fill,
+    // the reserve covers a few ms more, two longer ones per 4 s may run the device dry.
+    public const int StallsPerWindow = 2;
+
+    /// <summary>Longest update the fill is ever sized for (HostGame's <c>MaxStep</c>: it never takes over a longer one).</summary>
+    // [APPROX] Host choice (#454 F1): a host whose rhythm is longer runs the device dry anyway.
+    public static readonly TimeSpan MaxUpdate = TimeSpan.FromSeconds(0.25);
 
     /// <summary>Host time over which the longest update is taken.</summary>
     public static readonly TimeSpan Window = TimeSpan.FromSeconds(4);
@@ -55,6 +72,7 @@ public sealed class HostAudio : IDisposable
     private readonly OplScheduler? _scheduler;
     private short[] _buffer = [];
     private readonly Queue<TimeSpan> _updates = new();
+    private readonly List<TimeSpan> _long = [];
     private TimeSpan _windowTotal, _sinceStarved;
 
     public HostAudio(IPcmOutput? output)
@@ -99,11 +117,12 @@ public sealed class HostAudio : IDisposable
     /// Queue fill after an update for host updates up to <paramref name="longest"/>: SDL takes <paramref name="chunk"/> samples
     /// per device period, so during an update of u samples it takes at most ⌊u / chunk⌋ + 1 periods; whole periods for
     /// <see cref="Reserve"/> cover a longer update, <paramref name="extra"/> more follow dry runs. 60 Hz at 44.1 kHz: 256-sample
-    /// periods (2 + 1 + 2) · 256 = 1280 samples (29 ms); 512-sample periods (1 + 1 + 1) · 512 = 1536 (34.8 ms).
+    /// periods (2 + 1 + 2) · 256 = 1280 samples (29 ms); 512-sample periods (1 + 1 + 1) · 512 = 1536 (34.8 ms). Sized for
+    /// <see cref="MaxUpdate"/> at most.
     /// </summary>
     public static int FillFor(TimeSpan longest, int rate, int chunk, int extra)
     {
-        long u = (long)Math.Ceiling(Math.Min(longest.TotalSeconds, LongestUpdate.TotalSeconds) * rate);
+        long u = (long)Math.Ceiling(Math.Min(longest.TotalSeconds, MaxUpdate.TotalSeconds) * rate);
         long reserve = Math.Max(1, (long)Math.Ceiling(Reserve.TotalSeconds * rate / chunk));
         return (int)((u / chunk + 1 + reserve + extra) * chunk);
     }
@@ -131,7 +150,11 @@ public sealed class HostAudio : IDisposable
     /// <summary>Extra device buffers in <see cref="Fill"/> after dry runs.</summary>
     public int Extra { get; private set; }
 
-    /// <summary>Longest update of the last <see cref="Window"/> up to <see cref="LongestUpdate"/>.</summary>
+    /// <summary>
+    /// Update length the fill is sized for: the longest update of the last <see cref="Window"/> up to
+    /// <see cref="LongestUpdate"/>; with more than <see cref="StallsPerWindow"/> longer ones in the window the longest of those
+    /// apart from the <see cref="StallsPerWindow"/> longest (the host's slow rhythm, #454 F1).
+    /// </summary>
     public TimeSpan Longest { get; private set; } = DefaultUpdate;
 
     /// <summary>Samples queued at the start of the last update (before topping up).</summary>
@@ -170,16 +193,25 @@ public sealed class HostAudio : IDisposable
     {
         if (_output is null || _scheduler is null) return;
         int rate = _output.SampleRate;
-        bool stall = elapsed > LongestUpdate;
-        if (!stall)
+        // longer than the queue was filled for: a stall (also the first updates of a slow rhythm, before it is taken as one)
+        bool stall = elapsed > (Longest > LongestUpdate ? Longest : LongestUpdate);
+        _updates.Enqueue(elapsed);
+        _windowTotal += elapsed;
+        while (_windowTotal > Window && _updates.Count > 1) _windowTotal -= _updates.Dequeue();
+        // the longest regular update and the updates beyond LongestUpdate in the window
+        var longest = TimeSpan.Zero;
+        _long.Clear();
+        foreach (var u in _updates)
+            if (u > LongestUpdate) _long.Add(u);
+            else if (u > longest) longest = u;
+        if (_long.Count > StallsPerWindow)
         {
-            _updates.Enqueue(elapsed);
-            _windowTotal += elapsed;
-            while (_windowTotal > Window && _updates.Count > 1) _windowTotal -= _updates.Dequeue();
-            var longest = TimeSpan.Zero;
-            foreach (var u in _updates) if (u > longest) longest = u;
-            Longest = longest;
+            // more long updates than stalls: they are the host's rhythm – size the fill for the longest apart from the stalls
+            _long.Sort();
+            longest = _long[_long.Count - 1 - StallsPerWindow];
         }
+        // a window of stalls only keeps the length of before
+        if (longest > TimeSpan.Zero) Longest = longest;
         int queued = _output.QueuedSamples;
         QueuedBefore = queued;
         if (Submitted > 0 && queued == 0)
