@@ -29,6 +29,12 @@ public sealed class SimulatedSdlDevice(int sampleRate, int chunk = SdlPcmOutput.
     /// <summary>Wall times of the <see cref="Underruns"/>.</summary>
     public List<double> UnderrunTimes { get; } = [];
 
+    /// <summary>Silence padded in the <see cref="Underruns"/>, in samples (the length of the gaps).</summary>
+    public long GapSamples { get; private set; }
+
+    /// <summary>Length of the gaps in seconds.</summary>
+    public double GapSeconds => (double)GapSamples / sampleRate;
+
     /// <summary>Samples still in SDL's queue.</summary>
     public int QueuedSamples => (int)(_submitted - _pulled);
 
@@ -55,6 +61,7 @@ public sealed class SimulatedSdlDevice(int sampleRate, int chunk = SdlPcmOutput.
             {
                 Underruns++;
                 UnderrunTimes.Add(t);
+                GapSamples += chunk - take;
             }
             if (take > 0) _pulls.Add((_pulled, take, t));
             _pulled += take;

@@ -307,3 +307,35 @@ Seltene Spitzen (60 Hz, alle 5 s 40 ms, 120 s): 2 Unterläufe, wie #449. Ein Wec
 nötig: `Fill` folgt der Periode, die längere Periode spart nur die Leerläufe der ersten Updates und kostet 10–26 ms Latenz.
 Probe `SoundLatencyProbeRuns` (`port`, `port-ohne`, `port-stau`): alle Ausgabedateien bitgleich zu `c75b583` (Bilder, Key-ons,
 Latenzen) – die Probe ruft `Update()` mit 1/60 s, die Stockungen erreichen `HostAudio` dort nicht; der Normalfall ist unverändert.
+
+**Wiederkehrende Stockungen (Fixlauf `fix/ton-fenster`, #458; Review `2026-12-20-ton-stockung.md` F1–F3).** Mit zwei erlaubten
+Stockungen je 4 s ließen 50–150-ms-Stockungen alle 1,4–4,5 s bei 60 Hz das Gerät 1,1- bis 2,9-mal so lange leer laufen wie vor
+#447 (F1); bei 1,4–1,7 s lagen abwechselnd zwei und drei im Fenster, `Fill` pendelte zwischen 29 und 75 ms (F2). Jetzt zählen
+Updates > 50 ms über ein eigenes Fenster von 10 s (`StallWindow`): eines davon ist eine Stockung (`StallsPerWindow` = 1), ab dem
+zweiten wiederholen sie sich – `Longest` ist das zweitlängste von ihnen, falls länger als das längste reguläre Update der letzten
+4 s (`Window`, unverändert). Dieser Wert bleibt, solange noch ein langes Update im 10-s-Fenster liegt (Hysterese: Stockungen bis
+10 s Abstand halten `Fill`, ohne zu pendeln), und fällt erst 10 s nach dem letzten weg. Ein Fenster nur aus Stockungen (Pause
+> 4 s in einem Update) behält `Longest` (F3). Preis: Wer zweimal in 10 s hängt, spielt danach bis zu 10 s mit dem Vorlauf der
+Stockung (60 ms: `Fill` 3328, Tick → hörbar 86–91 ms statt 41 ms; vor #447 58–80 ms); nach einer langsamen Phase (Laden) bleibt
+der größere Vorlauf 10 s statt 4 s. Ein langsamer Host läuft nur im ersten Update leer statt in den ersten zwei.
+
+Simulation (`HostAudioStallPatternTests`, 60 Hz + eine Spitze je Intervall, 120 s; Lücke = vom Gerät mit Stille aufgefüllte
+Zeit; `90f6bf1` mit derselben Messung, vorher = Modell `9db919f`, Periode 512):
+
+| Spitze / Intervall | jetzt: Unterläufe (Lücke) | `90f6bf1` | vorher |
+|---|---|---|---|
+| 60 ms / 1,2 s | 10 (58 ms) | 16 (93 ms) | 121 (1,10 s) |
+| 60 ms / 1,5 s | 10 (58 ms) | 417 (2,42 s) | 108 (1,08 s) |
+| 60 ms / 2 s | 10 (58 ms) | 295 (1,71 s) | 59 (0,59 s) |
+| 55 ms / 3 s | 9 (52 ms) | 176 (1,02 s) | 41 (0,40 s) |
+| 100 ms / 2 s | 24 (139 ms) | 710 (4,12 s) | 280 (3,09 s) |
+| 150 ms / 1,4 s bzw. 4,5 s | 42 (244 ms) | 1625 (9,43 s) bzw. 542 (3,15 s) | 773 (8,90 s) bzw. 258 (2,96 s) |
+| 40 ms / 5 s (seltene Spitze) | 2 (12 ms) | 2 (12 ms) | 8 (29 ms) |
+
+F2, 60 ms / 1,5 s: 1 `Fill`-Wechsel (`90f6bf1` 151), 4 Neuverankerungen (230; `c75b583` 131), 8 Korrekturen (1773; 490), Tick →
+hörbar ab 5 s 91 ms fest (41–93; `c75b583` 41–81). Weitere Muster (30 s; jetzt / `90f6bf1` / vorher, Lücke): Wechsel 60 Hz ↔
+70 ms alle 10 s 81 / 122 / 2859 ms; Laden alle 10 s (0,25 s + 1,7 s à 100 ms) 337 / 865 / 3104 ms; 20/70 ms abwechselnd 76 / 110 /
+9347 ms; 70 ± 10 ms 35 / 87 / 8565 ms; Takt 300 ms 1,28 / 1,54 / 24,7 s; Takt 70 ms, Gerät 1 % schneller 41 / 81 / 8856 ms; Pause
+10 s 9,97 / 9,97 / 9,95 s (vorher hielt die Warteschlange bis 3 × 735 Samples und eine 512er-Periode, jetzt 1280). Feste
+Updatelängen (30 s, Periode 256 / 512): 55 ms 4 / 2 Unterläufe, 70 ms 7 / 3, 100 ms 12 / 6, 50–80 ms ungleich 4 – alle in der
+ersten Sekunde. Probe `SoundLatencyProbeRuns`: alle neun Ausgabedateien bitgleich zu `90f6bf1` (`cmp`). Echtzeit nicht gemessen.
