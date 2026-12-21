@@ -441,3 +441,29 @@ Unterläufe und Lücken in allen 19 Mustern gleich, anders nur 40 ms / 5 s (`Fil
 Korrekturen 134 → 0, höchstens 87 → 61 ms) und 50 ms / 1,4 s (87 → 75 ms). Tests: `HostAudioSingleUpdateTests` (Probe des Reviews,
 Updatelängen des Ton-Logs, `CoverFor`, `Rhythm`), in `HostAudioBurstTests` Band über einen Schub, Haltezeit des Schubs und ruhiges
 Spiel auf acht Geräten (9 Neuverankerungen, `9aefd1a` 36). Echtzeit unter Windows nicht gemessen.
+
+**Offen: Arbeitszeit im Update zählt als Schub (#465).** Nachmessung 2 auf `cb67486`, Daten
+`windows-abschluss/v0.9/nachmessung-2/` (kaaasi/traders-referenz#8). Gemessen: `Extra` immer 0, aber `Fill` bis 3584 und beim Laden in zwei von drei Läufen später als DOSBox
+(+26 / −3 gegen −20 / −10 ms). Aus dem Code: `HostGame` bekommt die Updatelänge am **Anfang** des Updates, `HostAudio` liest die
+Warteschlange **nach** dessen Arbeit. Dauert die Arbeit 36 ms, meldet das Update 8 ms, das Gerät hat aber 44 ms Samples genommen: Das
+sieht wie ein Schub von ≈ 36 ms aus. `Burst` hält ihn mindestens 10 s, je nach Abstand bis über 30 s; erst das nächste Update ist 36 ms
+lang. Länge und Schub gehen beide in `Fill`, `Burst` noch einmal in den Vorlauf. Die Simulation mit Arbeitszeit (`Loop.Step(…, work)`)
+trifft die Messwerte: `Extra` 0, `Fill` 3328–4352, `Burst` 1700–2230. Belegt ist das für Code und Simulation; unter Windows ist es eine
+begründete Vermutung, bis das Ton-Log den Abstand der Füllungen zeigt.
+
+Schübe, Wecken bis 3 ms später, 120 Hz, Arbeit alle 10 s, 5 × 90 s (Tick → hörbar höchstens / Mittel, Unterläufe):
+
+| Arbeit im Update | `e57f694` | mit diesem Fix | Probe: Abstand der Füllungen statt Updatelänge |
+|---|---|---|---|
+| 30 ms | 120 / 108 ms, 5 | 125 / 103 ms, 5 | 83 / 70 ms, 6 |
+| 36 ms | 136 / 117 ms, 7 | 122 / 109 ms, 7 | 106 / 76 ms, 11 |
+| 45 ms | 161 / 138 ms, 21 | 149 / 128 ms, 21 | 112 / 83 ms, 37 |
+
+`fix/ton-extra` hilft hier also kaum. Die Probe (Wanduhr in `HostAudio`, Stockung erst ab 66,7 ms, nicht eingebaut) senkt den Verzug im Mittel um 38–55 ms, läuft
+aber öfter leer: Ein Abstand von 44 ms lässt sich mit ≤ 84 ms nicht ohne Lücke überbrücken. Das ist eine Entscheidung zwischen Verzug
+und Lücke, oder die Warteschlange muss während der Arbeit nachgefüllt werden (eigener Audiothread). Den heutigen Stand hält
+`HostAudioSingleUpdateTests.Work_within_an_update_still_counts_as_a_burst` fest.
+
+**Ton-Log** seit #471: jede Zeile endet mit `, Schub <Burst> Samples, Abstand <ms> ms` (10-s-Zeile: `längster Abstand`), der Wandzeit
+zwischen zwei Füllungen der Warteschlange. Liegt der längste Abstand deutlich über dem längsten Update und steigt `Schub` im selben
+Fenster, ist die Vermutung belegt.

@@ -8,13 +8,20 @@ namespace Traders.App.Audio;
 /// Between those lines (fix ton-wasapi, #465) one line per update with a re-anchoring of the scheduler or a dry run of the
 /// device, with its reason (<see cref="OplScheduler.AnchorReason"/>, <see cref="HostAudio.StarveReason"/>), the shift, the
 /// queue fill before the update and after the previous one, the update length and the fill (docs/analyse/TON.md §8).
+/// Every line ends with the burst the fill and the lead are sized for (<see cref="HostAudio.Burst"/>) and, with
+/// <paramref name="clock"/>, the wall time between two top-ups of the queue (event: this one, else the longest since the last
+/// line): an update's length is taken when it starts, the queue is read after its work, so the two differ by the work (#471).
 /// Diagnosis only; no effect on the sound.
 /// </summary>
-public sealed class SoundLog(TextWriter output, TimeSpan period)
+/// <param name="output">Receives the lines.</param>
+/// <param name="period">Host time between two summary lines.</param>
+/// <param name="clock">Wall clock read right after each top-up, or null.</param>
+public sealed class SoundLog(TextWriter output, TimeSpan period, Func<TimeSpan>? clock = null)
 {
     public const string Variable = "TRADERS_TON_LOG";
 
-    private TimeSpan _elapsed, _sinceLine, _longest;
+    private TimeSpan _elapsed, _sinceLine, _longest, _longestGap;
+    private TimeSpan? _toppedUp;
     private int _minQueued = int.MaxValue, _maxQueued;
     private int _starved;
     private readonly int[] _anchorings = new int[Enum.GetValues<OplScheduler.AnchorReason>().Length];
@@ -41,7 +48,8 @@ public sealed class SoundLog(TextWriter output, TimeSpan period)
 
     /// <summary>The log when <see cref="Variable"/> is set, else null.</summary>
     public static SoundLog? FromEnvironment(TextWriter output) =>
-        string.IsNullOrEmpty(Environment.GetEnvironmentVariable(Variable)) ? null : new SoundLog(output, TimeSpan.FromSeconds(10));
+        string.IsNullOrEmpty(Environment.GetEnvironmentVariable(Variable)) ? null
+            : new SoundLog(output, TimeSpan.FromSeconds(10), () => System.Diagnostics.Stopwatch.GetElapsedTime(0));
 
     /// <summary>Longest update interval since the last line.</summary>
     public TimeSpan Longest => _longest;
@@ -56,24 +64,39 @@ public sealed class SoundLog(TextWriter output, TimeSpan period)
         _maxQueued = Math.Max(_maxQueued, audio.QueuedBefore);
         var s = audio.Scheduler;
         var c = System.Globalization.CultureInfo.InvariantCulture;
-        if (s is not null) Events(elapsed, audio, s, c);
+        var gap = TimeSpan.Zero;
+        if (clock is not null)
+        {
+            var now = clock();
+            if (_toppedUp is { } last) gap = now - last;
+            _toppedUp = now;
+            if (gap > _longestGap) _longestGap = gap;
+        }
+        if (s is not null) Events(elapsed, gap, audio, s, c);
         if (_sinceLine < period) return;
         output.WriteLine(audio.IsSilent
             ? string.Create(c, $"Ton-Log {_elapsed.TotalSeconds:F0} s: kein Tongerät")
             : string.Create(c, $"Ton-Log {_elapsed.TotalSeconds:F0} s: Leerlauf {audio.Starved}, Neuverankerungen {s!.Anchorings}, ")
               + string.Create(c, $"Korrekturen {s.Corrections}, wartend {s.Pending}, längstes Update {_longest.TotalMilliseconds:F1} ms, ")
-              + string.Create(c, $"Füllstand vor Update {_minQueued}–{_maxQueued}, Vorlauf {audio.Fill} Samples (+{audio.Extra} Gerätepuffer)"));
+              + string.Create(c, $"Füllstand vor Update {_minQueued}–{_maxQueued}, Vorlauf {audio.Fill} Samples (+{audio.Extra} Gerätepuffer)")
+              + Tail(audio, "längster Abstand", _longestGap, c));
         _sinceLine = TimeSpan.Zero;
         _longest = TimeSpan.Zero;
+        _longestGap = TimeSpan.Zero;
         _minQueued = int.MaxValue;
         _maxQueued = 0;
     }
 
+    private string Tail(HostAudio audio, string name, TimeSpan gap, IFormatProvider c) =>
+        string.Create(c, $", Schub {audio.Burst} Samples")
+        + (clock is null ? "" : string.Create(c, $", {name} {gap.TotalMilliseconds:F1} ms"));
+
     /// <summary>One line per re-anchoring reason and per dry run of this update.</summary>
-    private void Events(TimeSpan elapsed, HostAudio audio, OplScheduler s, IFormatProvider c)
+    private void Events(TimeSpan elapsed, TimeSpan gap, HostAudio audio, OplScheduler s, IFormatProvider c)
     {
         string state = string.Create(c,
-            $"Füllstand vor Update {audio.QueuedBefore}, nach vorigem {audio.QueuedAfterPrevious}, Update {elapsed.TotalMilliseconds:F1} ms, Vorlauf {audio.Fill} Samples (+{audio.Extra} Gerätepuffer)");
+            $"Füllstand vor Update {audio.QueuedBefore}, nach vorigem {audio.QueuedAfterPrevious}, Update {elapsed.TotalMilliseconds:F1} ms, Vorlauf {audio.Fill} Samples (+{audio.Extra} Gerätepuffer)")
+            + Tail(audio, "Abstand", gap, c);
         foreach (var reason in Enum.GetValues<OplScheduler.AnchorReason>())
         {
             int n = s.AnchoringsFor(reason), d = n - _anchorings[(int)reason];

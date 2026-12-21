@@ -56,9 +56,10 @@ public class HostAudioLatencyTests
 
         /// <summary>
         /// One host update of <paramref name="seconds"/>: the writes of the ticks up to the host's and <paramref name="ahead"/>
-        /// ticks beyond (the computing time runs the original's work of a retrace at once, #429), then the top-up.
+        /// ticks beyond (the computing time runs the original's work of a retrace at once, #429), then the top-up,
+        /// <paramref name="work"/> seconds later (the update's own work; the next update must be at least as long).
         /// </summary>
-        public void Step(double seconds, int ahead = 0)
+        public void Step(double seconds, int ahead = 0, double work = 0)
         {
             Wall += seconds;
             Device.Advance(Wall * DeviceSpeed);
@@ -73,6 +74,7 @@ public class HostAudioLatencyTests
                 Audio.Write(t, 0xb0, (byte)(on ? 0x32 : 0x12));
                 if (on) KeyOns.Add((t, Audio.Scheduler!.LastTarget));
             }
+            if (work > 0) Device.Advance((Wall + work) * DeviceSpeed);
             Audio.Update(TimeSpan.FromSeconds(seconds));
             if (Wall > 1)
             {

@@ -136,4 +136,39 @@ public class HostAudioSingleUpdateTests
         // reserve for the rhythm again; the extra buffers of the single updates before need no more than that
         Assert.Equal(HostAudio.FillFor(loop.Audio.Rhythm, Rate, Chunk, 0, loop.Audio.Burst), loop.Audio.Fill);
     }
+
+    /// <summary>
+    /// Known limit, not the wanted state (Windows measurement on <c>cb67486</c>, #465: fill up to 3584, <see cref="HostAudio.Extra"/>
+    /// 0, loading heard later than in DOSBox): a long update is one with much work. Its length is taken at its start, the queue is
+    /// read after the work, so the device seems to run ahead by the work: 36 ms of work every 20 s count as a burst, and burst
+    /// and length both enter the fill and the lead. With the time between the top-ups instead of the update's length the burst
+    /// stays small, but the device runs dry more often (docs/analyse/TON.md §8); a fix of that turns this test around.
+    /// </summary>
+    [Fact]
+    public void Work_within_an_update_still_counts_as_a_burst()
+    {
+        var loop = NewLoop(true, 465);
+        var random = new Random(465);
+        double next = 15, before = 0;
+        int calm = 0, burst = 0, fill = 0;
+        while (loop.Wall < 60)
+        {
+            double u = Math.Max(1.0 / 120 + (random.NextDouble() - 0.5) * 0.001, before), work = 0.001;
+            if (loop.Wall >= next)
+            {
+                if (calm == 0) calm = burst;
+                work = 0.036;
+                next += 20;
+            }
+            loop.Step(u, work: work);
+            before = work + 0.001;
+            burst = Math.Max(burst, loop.Audio.Burst);
+            fill = Math.Max(fill, loop.Audio.Fill);
+        }
+        Assert.InRange(calm, 0, 3 * Chunk);
+        Assert.InRange(burst, 0.036 * Rate, 0.036 * Rate + 3 * Chunk);
+        Assert.InRange(fill, 3072, 4096);
+        Assert.Equal(0, loop.Audio.Extra);
+        Assert.True(loop.Delays(5).Max() > DosboxChain);
+    }
 }
