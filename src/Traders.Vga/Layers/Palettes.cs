@@ -49,13 +49,23 @@ public sealed partial class GraphicsLayers
     /// <summary>
     /// The part of 2295:00C5 after its retrace wait: on VGA 27C6:042E with cx = 256 from register 0.
     /// [ORIGINAL] 2295:00C5 instruction count 6671 on VGA (cmp, jnz, les, mov, xor, call; 27C6:042E 4 + 26 per register + 3;
-    /// pop bp, retf), else 4.
+    /// pop bp, retf), else 4. Charged register by register: the loop writes the DAC over its whole length, so a picture taken
+    /// in its course shows the registers written so far (computing time, #454: the wipe of the report).
     /// </summary>
     private void WriteAllColorRegisters(ReadOnlySpan<byte> palette)
     {
-        Driver.Charge(IsVga ? 6671 : 4);
-        if (!IsVga) return;
-        for (int i = 0; i < 256; i++) Dac.Write((byte)i, palette[i * 3], palette[i * 3 + 1], palette[i * 3 + 2]);
+        if (!IsVga)
+        {
+            Driver.Charge(4);
+            return;
+        }
+        Driver.Charge(6 + 4);
+        for (int i = 0; i < 256; i++)
+        {
+            Driver.Charge(26);
+            Dac.Write((byte)i, palette[i * 3], palette[i * 3 + 1], palette[i * 3 + 2]);
+        }
+        Driver.Charge(3 + 2);
     }
 
     /// <summary>[ORIGINAL] 21FD:026C: base palette ← loaded palette (768 bytes).</summary>

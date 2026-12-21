@@ -126,9 +126,9 @@ public sealed partial class FieldScene
             if (vga)
             {
                 var after = (byte[])dac.Clone();
-                before.CopyTo(dac, 0);
+                _gfx.Dac.Load(before);
                 yield return 0;
-                after.CopyTo(dac, 0);
+                _gfx.Dac.Load(after);
             }
             _gfx.Driver.Charge(8);
             foreach (int s in RetraceSteps(4, 0)) yield return s;

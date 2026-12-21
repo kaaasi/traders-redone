@@ -129,9 +129,9 @@ public sealed class CombatScene
         _gfx.Blend(rgb12, steps);
         if (!vga) yield break;
         var after = (byte[])dac.Clone();
-        before.CopyTo(dac, 0);
+        _gfx.Dac.Load(before);
         yield return 0;
-        after.CopyTo(dac, 0);
+        _gfx.Dac.Load(after);
     }
 
     /// <summary>One request of a battle helper or of lane zug (<see cref="CombatCommand"/>).</summary>
