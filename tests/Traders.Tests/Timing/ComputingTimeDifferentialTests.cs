@@ -767,9 +767,12 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// work's whole picture there, [APPROX], removed).
     /// Counter-checks (local): with the window of PR #448 (one frame more, (j + 1) frames and one retrace) every compared copy
     /// came one frame early (harvest week 0: 10 frames after the picture before instead of 11, then 2 instead of 1) – red;
-    /// with the last frame showing the whole picture (PR #456) the trade's copies came one frame early – red.
+    /// with the last frame showing the whole picture (PR #456) the trade's copies came one frame early – red; with the start
+    /// address of a flip only from the next retrace on (ComputingTime.ShowPage left out) the purchase's copy of week 0, whose
+    /// work ends with its flip inside a retrace, came one frame late – red.
     /// </summary>
     // [DIFFERENTIAL] 0A96:0C3F – the frame the page copy onto the page shown appears on (drawn during a retrace's work)
+    // [DIFFERENTIAL] 23CD:30E9 – a flip in the course of the retrace that ends the work shows in that retrace's picture
     [GameDataFact]
     public void Page_copies_appear_on_the_frame_of_the_original()
     {
