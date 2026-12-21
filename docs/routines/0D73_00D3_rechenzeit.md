@@ -77,7 +77,9 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
 - `src/Traders.App/Timing/ComputingTime.cs`: Regel oben; nach einem Rücklauf mit `C` Befehlen folgen `⌊…⌋` Bilder ohne
   Rücklauf, in denen das Bild des vorigen Rücklaufs stehen bleibt (das Original zeichnet auf die verdeckte Seite). Was die
   Arbeit auf die **angezeigte** Seite zeichnet (`20B3:069A`, `0825:09C9`, `111D:0519`, `20B3:0C05`), erscheint in diesen Bildern
-  bis zum Ende des Rücklaufs am Bildbeginn (#445; Schreibzugriffe über `ModeXMemory.Written`, Zeitachse mit den Interrupts).
+  bis zum Ende des Rücklaufs am Bildbeginn (#445; Schreibzugriffe über `ModeXMemory.Written`, Zeitachse mit den Interrupts),
+  ebenso Farbregister und Seitenwechsel `23CD:30E9`, auch im letzten Bild der Arbeit und im einzigen einer Arbeit von einem
+  Bild; das ganze Bild der Arbeit zeigt erst das Bild des nächsten Rücklaufs (#461; Messung `DOSBOX-VERGLEICH.md` §7.14).
   `[APPROX]`: die letzte Abfrage der Warteschleife wird nicht gezählt; Tasten werden in Bildern ohne Rücklauf nicht abgefragt.
 - `ProgramHost.UseComputingTime`/`Frame`: `Frame` zählt dann Anzeigebilder; `LastFrame` zählt weiter Rückläufe. Der
   Fensterhost schaltet sie ein (`HostArguments.CreateProgram`, abschaltbar mit `--ohne-rechenzeit`); die
