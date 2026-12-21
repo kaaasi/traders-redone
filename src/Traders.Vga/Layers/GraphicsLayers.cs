@@ -28,11 +28,22 @@ public sealed class VgaDac
 {
     public byte[] Registers { get; } = new byte[768];
 
+    /// <summary>Called after every register written through <see cref="Write"/> or <see cref="Load"/> with its index (observers only).</summary>
+    public Action<int>? Written { get; set; }
+
     public void Write(byte index, byte r, byte g, byte b)
     {
         Registers[index * 3] = (byte)(r & 0x3F);
         Registers[index * 3 + 1] = (byte)(g & 0x3F);
         Registers[index * 3 + 2] = (byte)(b & 0x3F);
+        Written?.Invoke(index);
+    }
+
+    /// <summary>Sets all 256 registers to <paramref name="registers"/> (768 bytes as kept, e.g. a copy of <see cref="Registers"/>).</summary>
+    public void Load(ReadOnlySpan<byte> registers)
+    {
+        registers[..768].CopyTo(Registers);
+        if (Written is { } written) for (int i = 0; i < 256; i++) written(i);
     }
 }
 

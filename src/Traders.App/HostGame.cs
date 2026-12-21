@@ -96,6 +96,7 @@ public sealed class HostGame : Game
     {
         var step = gameTime.ElapsedGameTime < MaxStep ? gameTime.ElapsedGameTime : MaxStep;
         var (ticks, frames) = _clock.Advance(step);
+        _audio?.SetHostTime(_clock.Clocks);
         // with the computing time the program ticks its sound with the reference's timer interrupts (ProgramHost.TicksSound)
         if (_program?.TicksSound != true)
             for (int i = 0; i < ticks; i++)
@@ -134,7 +135,7 @@ public sealed class HostGame : Game
                 : $"Traders Redone {HostArguments.ShortVersionText}"
                   + (_program.Deviation is { } deviation ? $" – {deviation}" : "");
         if (_options.MaxFrames is long max && _clock.Frames >= max) Exit();
-        _audio?.Update();
+        _audio?.Update(gameTime.ElapsedGameTime);
         if (_audio is not null) _soundLog?.Update(gameTime.ElapsedGameTime, _audio);
         base.Update(gameTime);
     }

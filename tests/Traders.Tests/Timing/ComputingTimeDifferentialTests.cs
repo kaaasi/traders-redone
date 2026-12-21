@@ -16,7 +16,8 @@ namespace Traders.Tests.Timing;
 public class ComputingTimeDifferentialTests(ITestOutputHelper output)
 {
     private sealed record Wait(string Label, long Frames, bool Load, long Work = 0, long OwnWork = 0, long Interrupts = 0,
-        long ExitOffset = 0, long PollInterrupts = 0, bool BidPlan = false, long BidPlanWork = 0, double At = 0, long Hidden = 0);
+        long ExitOffset = 0, long PollInterrupts = 0, bool BidPlan = false, long BidPlanWork = 0, double At = 0, long Hidden = 0,
+        long Video = -1);
 
     /// <summary>
     /// The runs of one scenario, shared by all tests of this class (review P2-1, PR #434): the RefEmu run with its waits (and,
@@ -25,7 +26,15 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// got from its own runs before; the lists are read-only.
     /// </summary>
     private sealed record Runs(IReadOnlyList<Wait> Original, IReadOnlyList<PhaseStart> Starts, IReadOnlyList<Wait> Port,
-        int Clicks, int ClicksWithPoints, IReadOnlyList<(double T, string What)> Events);
+        int Clicks, int ClicksWithPoints, IReadOnlyList<(double T, string What)> Events, IReadOnlyList<Change> OriginalChanges,
+        IReadOnlyList<Change> PortChanges, IReadOnlyList<(long Entry, long Exit, long WaitEnd)> Reveals,
+        IReadOnlyList<(string Label, long Frame, long WaitEnd, bool Load, long NextWaitEnd, bool PageShownAfter)> PageCopies,
+        IReadOnlyList<(string Label, long WaitEnd)> PaletteSteps);
+
+    /// <summary>A picture change of a run (<see cref="DosboxProbe.Output.Changes"/>): display frame and hash of the picture shown.</summary>
+    private sealed record Change(long Frame, string Label, string Hash);
+
+    private static List<Change> Changes(DosboxProbe.Output o) => [.. o.Changes.Select(c => new Change(c.Frame, c.Label, c.Hash))];
 
     /// <summary>The scenario of <see cref="Robot_phase_takes_frames_within_the_span_of_the_original_over_the_timer_phase"/>, the only one whose shared run keeps machine snapshots.</summary>
     private const string SpanScenario = "roboterwochen";
@@ -40,10 +49,14 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     private static Runs Run(string scenario) => Shared.GetOrAdd(scenario, s => new Lazy<Runs>(() =>
     {
         var starts = s is SpanScenario or EndScenario ? new List<PhaseStart>() : null;
-        var (original, run) = Original(s, starts);
-        var port = Port(s, run);
+        var reveals = new List<(long, long, long)>();
+        var copies = new List<(string, long, long, bool, long, bool)>();
+        var steps = new List<(string, long)>();
+        var (original, run) = Original(s, starts, reveals, copies, steps);
+        var port = Port(s, run, out var portRun);
         return new Runs(original.AsReadOnly(), (starts ?? []).AsReadOnly(), port.AsReadOnly(), Clicks, ClicksWithPoints,
-            run.Events.AsReadOnly());
+            run.Events.AsReadOnly(), Changes(run).AsReadOnly(), Changes(portRun).AsReadOnly(), reveals.AsReadOnly(),
+            copies.AsReadOnly(), steps.AsReadOnly());
     })).Value;
 
     /// <summary>The RefEmu of the last <see cref="Original"/> run (diagnostics).</summary>
@@ -71,7 +84,9 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     private static readonly System.Reflection.FieldInfo NextTimerIrq = typeof(Traders.RefEmu.Machine.PcMachine).GetField("_nextTimerIrq",
         System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
 
-    private static (List<Wait> Waits, DosboxProbe.Output Run) Original(string scenario, List<PhaseStart>? starts = null)
+    private static (List<Wait> Waits, DosboxProbe.Output Run) Original(string scenario, List<PhaseStart>? starts = null,
+        List<(long Entry, long Exit, long WaitEnd)>? reveals = null, List<(string Label, long Frame, long WaitEnd, bool Load, long NextWaitEnd, bool PageShownAfter)>? copies = null,
+        List<(string Label, long WaitEnd)>? paletteSteps = null)
     {
         var waits = new List<Wait>();
         var run = DosboxProbe.RefEmu(TestGameData.DosDir, Path.GetTempPath(), scenario, (p, o) =>
@@ -104,6 +119,47 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
                 var field = typeof(Traders.RefEmu.Machine.PcMachine).GetField("_nextTimerIrq",
                     System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
                 m.AddCodeHook(p.Segment(0x0535), 0x000A, mm => field.SetValue(mm, mm.Now + long.Parse(refPhase)));
+            }
+            if (reveals is not null && scenario == EndScenario)
+            {
+                // the reveals of the evening 20B3:069A (entry to its retf 07B9): the display frames they run in (#445)
+                long entry = -1, waitEnd = -1;
+                m.AddCodeHook(p.Segment(0x20B3), 0x069A, mm =>
+                {
+                    entry = mm.FrameNumber;
+                    waitEnd = exitFrame;
+                });
+                m.AddCodeHook(p.Segment(0x20B3), 0x07B9, mm => reveals.Add((entry, mm.FrameNumber, waitEnd)));
+            }
+            if (copies is not null && scenario == EndScenario)
+            {
+                // the page copies 0B67:0299 (from 0A96:0C3F): the display frame of the copy, of the last retrace wait's end,
+                // whether the work loaded a picture or file before, the frame of the next wait's end and whether the work shows
+                // another page after the copy (CRTC start at that wait's end; #454 P3-1)
+                int pending = -1, start = 0;
+                m.AddCodeHook(p.Segment(0x0B67), 0x0299, mm =>
+                {
+                    copies.Add((o.Label, mm.FrameNumber, exitFrame, load, -1, false));
+                    pending = copies.Count - 1;
+                    start = mm.Vga.StartAddress;
+                });
+                m.AddCodeHook(p.Segment(0x0D73), 0x00F7, mm =>
+                {
+                    if (pending < 0) return;
+                    copies[pending] = copies[pending] with { Item5 = mm.FrameNumber, Item6 = mm.Vga.StartAddress != start };
+                    pending = -1;
+                });
+            }
+            if (paletteSteps is not null && scenario == EndScenario)
+            {
+                // the palette steps 2295:00C5 (#461): the frame its retrace wait ends in, the DAC written after it
+                bool inStep = false;
+                m.AddCodeHook(p.Segment(0x2295), 0x00C5, _ => inStep = true);
+                m.AddCodeHook(p.Segment(0x0D73), 0x00F7, mm =>
+                {
+                    if (inStep) paletteSteps.Add((o.Label, mm.FrameNumber));
+                    inStep = false;
+                });
             }
             if (starts is not null && scenario == EndScenario)
             {
@@ -142,12 +198,14 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         return (waits, run);
     }
 
-    private static List<Wait> Port(string scenario, DosboxProbe.Output original)
+    private static List<Wait> Port(string scenario, DosboxProbe.Output original) => Port(scenario, original, out _);
+
+    private static List<Wait> Port(string scenario, DosboxProbe.Output original, out DosboxProbe.Output run)
     {
         var waits = new List<Wait>();
         Clicks = ClicksWithPoints = 0;
         var gates = original.PassesAtKey.Where(k => DosboxProbe.Scenario(scenario)[k.Key] is DosboxProbe.Key).ToDictionary();
-        DosboxProbe.Port(TestGameData.DosDir, Path.GetTempPath(), scenario, original.Clock, gates, (host, _) =>
+        run = DosboxProbe.Port(TestGameData.DosDir, Path.GetTempPath(), scenario, original.Clock, gates, (host, _) =>
         {
             var time = host.Time ?? throw new InvalidOperationException("computing time off");
             // review P3-3 (#432): a key click's effect would take the point of a core effect still waiting in the queue
@@ -161,7 +219,8 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             time.Waited = frames =>
             {
                 waits.Add(new Wait(host.Machine.WeekMachine is { } wm ? $"w{wm.Week}c{wm.NextStep}" : $"p{host.Machine.NextStep}",
-                    frames, false, time.LastWork, Interrupts: time.LastInterruptWork, Hidden: time.HiddenRetraces - hidden));
+                    frames, false, time.LastWork, Interrupts: time.LastInterruptWork, Hidden: time.HiddenRetraces - hidden,
+                    Video: time.VideoFrame));
                 hidden = time.HiddenRetraces;
                 if (host.Robots?.Field is { } f && f.Draws != LastDraws) FieldDraws.Add(LastDraws = f.Draws);
             };
@@ -604,6 +663,265 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         Assert.True(stretches >= 3, $"{stretches} stretches between load pauses");
         Assert.True(outside.Count == 0, $"outside the original's span ±{PhaseSpanTolerance}: " + string.Join("; ", outside));
     }
+
+    /// <summary>
+    /// The reveals of the evening 20B3:069A (#445): the original draws each cell of a rank row directly on the page shown and
+    /// waits for no retrace in between, so the row appears cell by cell over the frames its work takes (about one second).
+    /// In the game of the scenario h2-h6-partie the port shows the reveals frame by frame as the RefEmu: the pictures of each
+    /// reveal (picture hashes) are paired by content; every picture both show comes on the same display frame relative to the
+    /// others (at most <see cref="RevealDrift"/> frames apart), the last one (the whole row) included; the number of pictures is
+    /// the same ±<see cref="RevealDrift"/>, at least <see cref="RevealSharedPictures"/> of them are the RefEmu's, and in at least
+    /// <see cref="RevealEqualFrames"/> of the frames of a reveal the port shows exactly the RefEmu's picture. Where it does not,
+    /// a cell lies on the other side of a frame's start: the timer interrupts of the port have their own phase (A066), and an
+    /// interrupt of the end tune is up to 22 000 instructions long (A073), the work of three cells.
+    /// Absolute (#454 P3-2): counted from the end of the retrace wait before the entry 069A (the RefEmu) and from the retrace
+    /// whose work holds the reveal (the port), the frame most pictures share is the same and every shared picture lies within
+    /// <see cref="RevealDrift"/> frames of it (measured: the same in all five reveals, at most 1 apart).
+    /// Counter-checks (local): before the fix (#445) the port showed each row in one picture change (no intermediate picture);
+    /// with the window of PR #448 ((j + 1) frames and one retrace, the cells one frame early) most pictures lay 1 frame before the
+    /// RefEmu's in all five reveals – red (the relative comparison alone stayed green, review P3-2). Without ShowDrawnSoFar in
+    /// the frame of the retrace the reveals do not change: that frame shows the work up to the end of its first retrace (4 296
+    /// instructions), the first cell comes after 9 785; that mutation is red in
+    /// ComputingTimeTests.Writes_to_the_page_shown_appear_in_the_frames_the_work_takes (the colour registers of the report's
+    /// wipe, written from the wait's end on, show there).
+    /// </summary>
+    // [DIFFERENTIAL] 20B3:069A – the pictures shown frame by frame during the reveals (drawn on the page shown, no retrace wait)
+    [GameDataFact]
+    public void End_screens_reveal_the_rank_rows_picture_by_picture_as_the_original()
+    {
+        var r = Run(EndScenario);
+        var port = r.PortChanges;
+        int from = port.ToList().FindIndex(c => c.Label.EndsWith("c19", StringComparison.Ordinal));
+        Assert.True(from >= 0, "no picture change of call 19 in the port");
+        var original = r.OriginalChanges;
+        // the picture shown in a frame: the last change up to it
+        static string Shown(IReadOnlyList<Change> changes, long frame)
+        {
+            int lo = 0, hi = changes.Count - 1, best = -1;
+            while (lo <= hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (changes[mid].Frame <= frame) { best = mid; lo = mid + 1; }
+                else hi = mid - 1;
+            }
+            return best < 0 ? "" : changes[best].Hash;
+        }
+        var problems = new List<string>();
+        int revealsWithChanges = 0;
+        foreach (var (entry, exit, waitEnd) in r.Reveals)
+        {
+            // the pictures of the frames from the reveal's first to the one after its end (the last cell shows then)
+            var a = original.Where(c => c.Frame > entry && c.Frame <= exit + 1).ToList();
+            if (a.Count == 0) continue;
+            revealsWithChanges++;
+            // the port's changes up to its first showing of the whole row
+            int fin = Enumerable.Range(from, port.Count - from).FirstOrDefault(i => port[i].Hash == a[^1].Hash, -1);
+            if (fin < 0)
+            {
+                problems.Add($"reveal at frame {entry}: the whole row is not shown in the port");
+                continue;
+            }
+            var frameOf = new Dictionary<string, long>();
+            for (int i = fin; i >= from && port[fin].Frame - port[i].Frame <= 2 * (exit - entry + 2); i--) frameOf.TryAdd(port[i].Hash, port[i].Frame);
+            var offsets = a.Where(c => frameOf.ContainsKey(c.Hash)).Select(c => frameOf[c.Hash] - c.Frame).ToList();
+            long anchor = offsets.GroupBy(o => o).OrderByDescending(g => g.Count()).First().Key;
+            long drift = offsets.Max(o => Math.Abs(o - anchor));
+            int frames = 0, equal = 0;
+            for (long f = entry + 1; f <= exit + 1; f++, frames++)
+                if (Shown(original, f) == Shown(port, f + anchor)) equal++;
+            int portChanges = port.Count(c => c.Frame > entry + anchor && c.Frame <= exit + 1 + anchor);
+            // absolute (#454 P3-2): the port's retrace whose work holds the reveal (the last one up to its first shared picture)
+            // against the end of the RefEmu's retrace wait before the entry 069A; the RefEmu's first picture after that wait's
+            // end is the port's frame of the retrace
+            long firstShared = a.Where(c => frameOf.ContainsKey(c.Hash)).Min(c => frameOf[c.Hash]);
+            long retrace = r.Port.Where(w => w.Video >= 0 && w.Video <= firstShared).Max(w => w.Video);
+            long absolute = retrace - (waitEnd + 1);
+            long apart = offsets.Max(o => Math.Abs(o - absolute));
+            output.WriteLine($"reveal frames {entry}–{exit}: original {a.Count} pictures, port {portChanges}; {offsets.Count} shared, " +
+                             $"drift {drift}; {equal} of {frames} frames with the same picture; most at {anchor - absolute} " +
+                             $"frames from the wait's end before the entry, all within {apart}");
+            if (anchor != absolute || apart > RevealDrift)
+                problems.Add($"reveal at frame {entry}: most pictures {anchor - absolute} frames off the wait's end, up to {apart}");
+            if (drift > RevealDrift || Math.Abs(frameOf[a[^1].Hash] - a[^1].Frame - anchor) > RevealDrift)
+                problems.Add($"reveal at frame {entry}: drift {drift}");
+            if (equal < RevealEqualFrames * frames)
+                problems.Add($"reveal at frame {entry}: {equal} of {frames} frames with the RefEmu's picture");
+            if (offsets.Count < RevealSharedPictures * a.Count || Math.Abs(portChanges - a.Count) > RevealDrift)
+                problems.Add($"reveal at frame {entry}: {portChanges} pictures in the port, {a.Count} in the original, {offsets.Count} shared");
+            from = fin;
+        }
+        Assert.True(revealsWithChanges >= 4, $"{revealsWithChanges} reveals with picture changes of {r.Reveals.Count}");
+        Assert.True(problems.Count == 0, string.Join("; ", problems));
+    }
+
+    /// <summary>
+    /// The page copies 0A96:0C3F → 0B67:0299 onto the page shown (#454 P3-1): in the game of the scenario h2-h6-partie every copy
+    /// in a retrace's work that takes the original more than one frame (here the menu, the stations, the harvest in weeks 0 and
+    /// 1, the purchase) appears in the port on the same display frame after the work's start as in the RefEmu: the RefEmu takes
+    /// its picture at the end of a vertical retrace (PcMachine.FrameNumber), so the copy shows from the first picture after it;
+    /// the port's j-th frame after a retrace shows what is drawn up to j frames and one retrace after that retrace's start
+    /// (ComputingTime.ShowDrawnSoFar), the work's last frame included; what the work draws after that frame's retrace, the
+    /// port shows with the next retrace, as the RefEmu shows it in its first picture after the wait's end (#461). So every
+    /// copy is compared, also those the RefEmu shows only after the frame of the wait's end (the trade's three, the stations
+    /// of week 1) or in it before another page (Fat Mike, the end screens), which PR #456 left out (the last frame showed the
+    /// work's whole picture there, [APPROX], removed).
+    /// Counter-checks (local): with the window of PR #448 (one frame more, (j + 1) frames and one retrace) every compared copy
+    /// came one frame early (harvest week 0: 10 frames after the picture before instead of 11, then 2 instead of 1) – red;
+    /// with the last frame showing the whole picture (PR #456) the trade's copies came one frame early – red; with the start
+    /// address of a flip only from the next retrace on (ComputingTime.ShowPage left out) the purchase's copy of week 0, whose
+    /// work ends with its flip inside a retrace, came one frame late – red.
+    /// </summary>
+    // [DIFFERENTIAL] 0A96:0C3F – the frame the page copy onto the page shown appears on (drawn during a retrace's work)
+    // [DIFFERENTIAL] 23CD:30E9 – a flip in the course of the retrace that ends the work shows in that retrace's picture
+    [GameDataFact]
+    public void Page_copies_appear_on_the_frame_of_the_original()
+    {
+        var r = Run(EndScenario);
+        var port = r.PortChanges;
+        var original = r.OriginalChanges;
+        var problems = new List<string>();
+        int from = 0, compared = 0, last = 0;
+        foreach (var (label, frame, waitEnd, load, nextWaitEnd, _) in r.PageCopies)
+        {
+            // only copies in a work longer than a frame without a load before them (load pauses are shorter in the port, A064);
+            // the RefEmu shows the copy in the first picture taken after it
+            if (waitEnd < 0 || frame == waitEnd || load || original.FirstOrDefault(c => c.Frame == frame + 1) is not { } shown) continue;
+            int i = Enumerable.Range(from, port.Count - from).FirstOrDefault(k => port[k].Hash == shown.Hash, -1);
+            if (frame + 1 > nextWaitEnd) last++;
+            if (i < 0)
+            {
+                problems.Add($"{label} copy at frame {frame}: picture {shown.Hash} not shown in the port");
+                continue;
+            }
+            from = i;
+            // the port's retrace whose work holds the copy: the last one starting before the picture
+            long v = r.Port.Where(w => w.Video >= 0 && w.Video < port[i].Frame).Max(w => w.Video);
+            long expected = frame - waitEnd, actual = port[i].Frame - v;
+            output.WriteLine($"{label} copy: original frame {frame + 1} ({expected} after the wait's end {waitEnd} + 1), port {port[i].Frame} ({actual} after its retrace {v})");
+            if (actual != expected) problems.Add($"{label} copy at frame {frame}: port {actual} frames after the work's start, original {expected}");
+            compared++;
+        }
+        output.WriteLine($"{compared} copies compared, {last} of them shown by the RefEmu after the frame of the wait's end");
+        Assert.True(compared >= 10 && last >= 3, $"{compared} page copies compared, {last} after the frame of the wait's end");
+        Assert.True(problems.Count == 0, string.Join("; ", problems));
+    }
+
+    /// <summary>
+    /// The opening wipe of the week report 0825:09C9 (#461 P3-2): after the last retrace wait of 21FD:0590 (0B67:028F) the
+    /// original draws its 320 column pairs on the page shown, each executed at once (0A96:06A8), the first about a hundred
+    /// instructions after the wait's end (RefEmu, h2-h6-partie week 0: 98), so the picture taken at the end of that retrace
+    /// already shows the first nine pairs. In the game of the scenario h2-h6-partie every picture of the wipe's first
+    /// <see cref="WipeFrames"/> frames the port shows too comes on the same frame after the wipe's first picture as in the
+    /// RefEmu, the first picture itself included (weeks 0 and 1; at least two shared pictures, one of them at least ten frames
+    /// in). Before the fix the core charged the own instructions of all passes up to the first palette step 21FD:03EB (192
+    /// passes, 7 802 instructions) before the scene drew the first pair: the port's first picture came a frame late with 93
+    /// rows instead of 18, and the wipe's first picture was missing (week 0: picture 446A… 12 frames after the first in the
+    /// RefEmu, 11 in the port) – red.
+    /// </summary>
+    // [DIFFERENTIAL] 0825:09C9 – the frames of the opening wipe's pictures from its first column pair on
+    [GameDataFact]
+    public void Report_wipe_shows_its_pictures_on_the_frames_of_the_original()
+    {
+        var r = Run(EndScenario);
+        var problems = new List<string>();
+        int weeks = 0;
+        foreach (string label in new[] { "w0c3", "w1c3" })
+        {
+            var a = r.OriginalChanges.Where(c => c.Label == label).ToList();
+            var b = r.PortChanges.Where(c => c.Label == label).ToList();
+            if (a.Count == 0 || b.Count == 0)
+            {
+                problems.Add($"{label}: {a.Count} pictures in the RefEmu, {b.Count} in the port");
+                continue;
+            }
+            weeks++;
+            var shared = new List<string>();
+            long furthest = -1;
+            foreach (var c in a.Where(c => c.Frame - a[0].Frame < WipeFrames))
+            {
+                if (b.FirstOrDefault(d => d.Hash == c.Hash) is not { } d) continue;
+                long da = c.Frame - a[0].Frame, db = d.Frame - b[0].Frame;
+                shared.Add($"{c.Hash[..4]} {da}/{db}");
+                if (da != db) problems.Add($"{label}: picture {c.Hash} {da} frames after the wipe's first in the RefEmu, {db} in the port");
+                furthest = Math.Max(furthest, da);
+            }
+            output.WriteLine($"{label}: RefEmu first {a[0].Frame} ({a[0].Hash}), port first {b[0].Frame} ({b[0].Hash}); shared (RefEmu/port frames after the first): {string.Join(", ", shared)}");
+            if (shared.Count < 2 || furthest < 10) problems.Add($"{label}: {shared.Count} shared pictures, the furthest {furthest} frames in");
+        }
+        Assert.True(weeks == 2, $"{weeks} week reports with a wipe");
+        Assert.True(problems.Count == 0, string.Join("; ", problems));
+    }
+
+    /// <summary>
+    /// The palette steps 2295:00C5 (#461 P3-1): after its retrace wait the routine writes the 256 colour registers for 6 671
+    /// instructions, longer than the retrace (4 296), so the RefEmu's picture taken at the end of that retrace shows the
+    /// palette half written and the next picture the whole. In the game of the scenario h2-h6-partie (fades and blends of the
+    /// planting, stations, harvest, trade, Fat Mike and the purchase, the report's wipe) at least
+    /// <see cref="HalfStepsShown"/> of the RefEmu's half-written pictures (a change in the picture right after the wait's end
+    /// and another in the next) the port shows too, each followed by its next change one frame later, and every one of them on
+    /// the same frame after the RefEmu picture before it that the port shows too (±0).
+    /// Before the fix the port showed none of them: in a work of one frame the frame of the retrace showed the work's whole
+    /// picture, the steps came one frame early and without the half-written palette – red (0 shown).
+    /// </summary>
+    // [DIFFERENTIAL] 2295:00C5 – the half-written palette in the picture after the retrace wait, the whole one in the next
+    [GameDataFact]
+    public void Palette_steps_show_half_written_as_the_original()
+    {
+        var r = Run(EndScenario);
+        var a = r.OriginalChanges;
+        var b = r.PortChanges;
+        var frameOfA = new Dictionary<long, int>();
+        for (int i = 0; i < a.Count; i++) frameOfA[a[i].Frame] = i;
+        int candidates = 0, shown = 0, from = 0;
+        var problems = new List<string>();
+        var missing = new List<string>();
+        foreach (var (label, waitEnd) in r.PaletteSteps)
+        {
+            // a half-written picture: a change right after the wait's end, followed by another change one frame later
+            if (!frameOfA.TryGetValue(waitEnd + 1, out int h) || !frameOfA.TryGetValue(waitEnd + 2, out int f) || h == 0) continue;
+            candidates++;
+            int j = Enumerable.Range(from, b.Count - from).FirstOrDefault(k => b[k].Hash == a[h].Hash && k + 1 < b.Count, -1);
+            if (j < 0)
+            {
+                missing.Add($"{label}@{waitEnd}");
+                continue;
+            }
+            from = j;
+            shown++;
+            if (b[j + 1].Frame - b[j].Frame != a[f].Frame - a[h].Frame)
+                problems.Add($"{label} step at {waitEnd}: next picture {b[j + 1].Frame - b[j].Frame} frames after the half");
+            // the RefEmu picture before it that the port shows too, the last one before the half picture
+            for (int k = h - 1; k >= 0 && a[h].Frame - a[k].Frame <= 60; k--)
+            {
+                int m = Enumerable.Range(0, j).LastOrDefault(x => b[x].Hash == a[k].Hash, -1);
+                if (m < 0) continue;
+                if (a[h].Frame - a[k].Frame != b[j].Frame - b[m].Frame)
+                    problems.Add($"{label} step at {waitEnd}: {a[h].Frame - a[k].Frame} frames after the picture before in the RefEmu, {b[j].Frame - b[m].Frame} in the port");
+                break;
+            }
+        }
+        output.WriteLine($"{r.PaletteSteps.Count} palette steps, {candidates} half-written pictures in the RefEmu, {shown} shown by the port; not shown: {string.Join(" ", missing)}; {string.Join("; ", problems)}");
+        Assert.True(candidates >= 20, $"{candidates} half-written pictures");
+        Assert.True(shown >= HalfStepsShown * candidates, $"{shown} of {candidates} half-written pictures shown by the port");
+        Assert.True(problems.Count == 0, string.Join("; ", problems));
+    }
+
+    /// <summary>Share of the RefEmu's half-written palette pictures the port shows too (A066: a step on another side of a retrace).</summary>
+    private const double HalfStepsShown = 0.9;
+
+    /// <summary>Frames of the opening wipe compared from its first picture on (its column pairs up to the first palette step: 12).</summary>
+    private const long WipeFrames = 16;
+
+    /// <summary>Frames a picture of a reveal may lie apart from the original's (A066: own timer phase; user ±2 frames).</summary>
+    private const long RevealDrift = 2;
+
+    /// <summary>
+    /// Share of the frames of a reveal in which the port shows exactly the RefEmu's picture (measured 79–97 % in the five reveals).
+    /// </summary>
+    private const double RevealEqualFrames = 0.75;
+
+    /// <summary>Share of the RefEmu's pictures of a reveal the port shows too (measured 72–94 %).</summary>
+    private const double RevealSharedPictures = 0.7;
 
     /// <summary>
     /// The stations phase 1B03:0009 (call 11) of the scenario roboterkauf in weeks 0 to 3 (#429 A063, spur rechenzeit-phasen

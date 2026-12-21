@@ -168,6 +168,8 @@ public sealed class ProgramHost
         var pictures = new Pictures(dosDirectory);
         Scene = new MenuScene(Layers, Core, texts, pictures);
         Report = new ReportScene(Layers, Core, texts, pictures);
+        // the opening wipe's column pairs at their point in the core's work (#461)
+        Week.Report.WipePass = Report.WipePass;
         Field = new FieldScene(Layers, Core) { Pictures = pictures };
         Disasters = new DisasterScene(Layers, Core) { Pictures = pictures };
         Incidents = new IncidentScene(Layers, Core, new TextBufferMemory(Core, () => Start.TextBuffer));
@@ -376,7 +378,7 @@ public sealed class ProgramHost
         if (LastFrame >= 0) throw new InvalidOperationException("computing time must be chosen before the first frame");
         if (Time is null)
         {
-            Time = new ComputingTime(Driver, Layers.Dac.Registers);
+            Time = new ComputingTime(Driver, Layers.Dac);
             if (SoundHost is HostSound sound)
             {
                 // the sound ticks with the model's timer interrupts (their lengths are the effect machine's counts, #429)

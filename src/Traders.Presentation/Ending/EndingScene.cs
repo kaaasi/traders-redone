@@ -153,9 +153,9 @@ public sealed class EndingScene
         _gfx.Blend(rgb12, stage);
         if (!Vga) yield break;
         var after = (byte[])dac.Clone();
-        before.CopyTo(dac, 0);
+        _gfx.Dac.Load(before);
         yield return 0;
-        after.CopyTo(dac, 0);
+        _gfx.Dac.Load(after);
     }
 
     /// <summary>

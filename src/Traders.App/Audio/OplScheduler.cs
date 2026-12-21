@@ -5,11 +5,13 @@ namespace Traders.App.Audio;
 /// <summary>
 /// Places OPL2 writes stamped with host timer ticks (<see cref="Timing.HostClock.Ticks"/>, PIT divisor 4000h) onto the
 /// output sample stream. The output is rendered on demand of the sound device, so its position can drift against the host
-/// clock (separate oscillators, stalls). Each write goes to <c>sample(tick) + offset</c>; the offset is (re)anchored to
-/// "now + latency" when a write would land in the past (a stall costs one re-anchoring, never a gap in the output); when it
-/// would land too far ahead while earlier writes are still waiting (device slower than the host clock) the offset is pulled
-/// back in small steps. Targets never
-/// go backwards, so the order of writes is kept. Single-threaded.
+/// clock (separate oscillators, stalls, dry runs of the device). Each write goes to <c>sample(tick) + offset</c>; the offset
+/// is (re)anchored to "playing sample + latency" when a write would land in the past of the rendered stream (a stall costs
+/// one re-anchoring, never a gap in the output); when it would land more than <see cref="SlackSamples"/> beyond that while
+/// earlier writes are still waiting (device slower than the host clock, or the device ran dry and fell behind) the offset is
+/// pulled back in small steps. The playing sample is given with each write (<see cref="Enqueue(OplWrite, long)"/>: rendered
+/// minus still queued, fix ton-latenz #447); without it the rendered position stands in. Targets never go backwards, so the
+/// order of writes is kept. Single-threaded.
 /// </summary>
 public sealed class OplScheduler
 {
@@ -22,7 +24,7 @@ public sealed class OplScheduler
     private long _lastBase;
 
     /// <param name="sampleRate">Output rate in Hz.</param>
-    /// <param name="latencySamples">Distance between the render position and a newly anchored write.</param>
+    /// <param name="latencySamples">Distance between the playing sample and a newly anchored write.</param>
     /// <param name="clock">Unit of the write ticks (default: the game's timer tick).</param>
     public OplScheduler(int sampleRate, int latencySamples, OplClock? clock = null)
     {
@@ -30,11 +32,29 @@ public sealed class OplScheduler
         _stream = new OplStream(sampleRate);
         _clock = clock ?? OplClock.TimerTick;
         LatencySamples = latencySamples;
+        SlackSamples = 3 * latencySamples + sampleRate / 10;
     }
 
     public int SampleRate => _stream.SampleRate;
 
-    public int LatencySamples { get; }
+    /// <summary>Distance between the playing sample and a newly anchored write (the host sets it to its queue fill).</summary>
+    public int LatencySamples
+    {
+        get => _latency;
+        set => _latency = value >= 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    }
+
+    /// <summary>
+    /// Band above <see cref="LatencySamples"/> in which a write may land without a correction: writes of one host update carry
+    /// ticks up to one update old. Default 3 · latency + 0.1 s (the band before fix ton-latenz, measured from the render position).
+    /// </summary>
+    public int SlackSamples
+    {
+        get => _slack;
+        set => _slack = value >= 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    }
+
+    private int _latency, _slack;
 
     /// <summary>Output samples rendered so far.</summary>
     public long Rendered => _stream.SamplesRendered;
@@ -51,31 +71,46 @@ public sealed class OplScheduler
     /// <summary>Number of small offset corrections that pulled writes closer after the device played slower than the host clock.</summary>
     public int Corrections { get; private set; }
 
-    /// <summary>Queues a register write for tick <paramref name="tick"/>.</summary>
-    public void Enqueue(OplWrite write)
+    /// <summary>Queues a register write for tick <paramref name="write"/>.Tick, the rendered position taken as the playing sample.</summary>
+    public void Enqueue(OplWrite write) => Enqueue(write, Rendered);
+
+    /// <summary>
+    /// Queues a register write for tick <paramref name="write"/>.Tick while the device plays sample <paramref name="playing"/>
+    /// (at most <see cref="Rendered"/>) and the host clock stands at sample <paramref name="hostNow"/> of the tick clock's
+    /// sample scale (<see cref="OplClock.SampleAt"/>; null: the write's tick is taken as now). With the host time a write is
+    /// placed by its own tick: a tick that is older than the host time (the ticks of the past update) or ahead of it (the
+    /// computing time runs the original's work of a retrace at once, #429) keeps that distance to "playing + latency".
+    /// </summary>
+    public void Enqueue(OplWrite write, long playing, long? hostNow = null)
     {
         long baseSample = _clock.SampleAt(write.Tick, SampleRate);
         long target = baseSample + _offset;
         long now = Rendered;
-        long limit = now + 4L * LatencySamples + SampleRate / 10;
-        // too far ahead: re-anchoring loses nothing when no earlier write waits beyond "now + latency" or the previous write
+        playing = Math.Min(playing, now);
+        // where the write belongs: one latency after the playing sample, shifted by its tick's distance from the host time
+        long desired = playing + LatencySamples + (hostNow is long host ? baseSample - host : 0);
+        // a fresh anchor never goes into the rendered past
+        long anchor = Math.Max(now, desired);
+        long limit = desired + SlackSamples;
+        // too far ahead: re-anchoring loses nothing when no earlier write waits beyond the new anchor or the previous write
         // is a second or more back (nothing to squeeze); otherwise correct gradually below
-        bool aheadHard = target > limit && (_lastTarget <= now + LatencySamples || baseSample - _lastBase >= SampleRate);
+        bool ahead = target > Math.Max(limit, anchor);
+        bool aheadHard = ahead && (_lastTarget <= anchor || baseSample - _lastBase >= SampleRate);
         if (!_anchored || target < now || aheadHard)
         {
-            // first write, stall or a clean jump ahead: start over at "now + latency"
-            _offset = now + LatencySamples - baseSample;
+            // first write, stall or a clean jump ahead: start over at "playing + latency"
+            _offset = anchor - baseSample;
             _anchored = true;
             Anchorings++;
             target = baseSample + _offset;
         }
-        else if (target > limit)
+        else if (ahead)
         {
-            // the device plays slower than the host clock: pull the offset back in small steps (a quarter of the tick
-            // distance to the previous write at most), so writes keep their distinct sample positions and their order
-            // instead of piling up on the last target while the render position catches up
+            // the device plays slower than the host clock or fell behind it: pull the offset back in small steps (a quarter
+            // of the tick distance to the previous write at most), so writes keep their distinct sample positions and their
+            // order instead of piling up on the last target while the render position catches up
             long step = Math.Max(0, baseSample - _lastBase) / 4;
-            _offset = Math.Max(now + LatencySamples - baseSample, _offset - step);
+            _offset = Math.Max(anchor - baseSample, _offset - step);
             Corrections++;
             target = baseSample + _offset;
         }

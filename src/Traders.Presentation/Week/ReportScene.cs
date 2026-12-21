@@ -166,6 +166,17 @@ public sealed class ReportScene
     private int? _wipe;
 
     /// <summary>
+    /// [ORIGINAL] 0825:09C9 (column loop) – the column pair <paramref name="si"/> of a pass without a palette step, drawn and
+    /// executed at its point in the work (<see cref="Report.WipePass"/>, #461), with any pair before it not yet drawn.
+    /// </summary>
+    public void WipePass(int si)
+    {
+        if (_wipe is not { } next) throw new InvalidOperationException("Column pair outside the opening wipe.");
+        WipeColumns(next, si, null);
+        _wipe = si + 1;
+    }
+
+    /// <summary>
     /// 21FD:03EB(A, B) inside 0825:09C9: the wipe draws on to the column pair si = B·16 + B0h, the palette step runs after its
     /// two lines are added and before they are executed. 03EB waits for the retrace before it writes the DAC, so the DAC and
     /// the execution of the last pair fall into the next frame (<see cref="Present"/>, issue #157: the host was one palette

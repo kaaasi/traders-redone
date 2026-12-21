@@ -46,6 +46,9 @@ public sealed partial class ModeXDriver
     /// <summary>CRTC start address (registers 0C/0D) as last set by 23CD:30E9.</summary>
     public ushort DisplayStart { get; private set; }
 
+    /// <summary>Called after every change of <see cref="DisplayStart"/> by 23CD:30E9 (the host's computing time, #461).</summary>
+    public Action? DisplayStartChanged { get; set; }
+
     /// <summary>Window offset of PageSegment:di; beyond AFFFFh it lies outside video memory (see <see cref="ModeXMemory"/>).</summary>
     private int Page(ushort di) => ModeXMemory.WindowOffset(PageSegment, di);
 
@@ -113,6 +116,7 @@ public sealed partial class ModeXDriver
         // [ORIGINAL] 23CD:30E9 instruction count: 1 (stub 0575) + 24
         Charge(25);
         DisplayStart = (ushort)(((segment - 0xA000) << 4) + offset);
+        DisplayStartChanged?.Invoke();
     }
 
     // ------------------------------------------------------------------ primitives

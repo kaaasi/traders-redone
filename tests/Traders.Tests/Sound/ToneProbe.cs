@@ -100,11 +100,11 @@ public static class ToneProbe
 
         public int Underruns { get; private set; }
 
-        public int BufferSamples { get; set; } = sampleRate / 60;
-
         private readonly Queue<short> _queue = new();
 
-        public int PendingBuffers => (_queue.Count + BufferSamples - 1) / BufferSamples;
+        public int DeviceSamples => 1; // plays sample by sample up to the position given
+
+        public int QueuedSamples => _queue.Count;
 
         /// <summary>Plays up to sample position <paramref name="position"/> (seconds · rate since the start).</summary>
         public void PlayTo(long position)
@@ -180,7 +180,7 @@ public static class ToneProbe
             }
             if (menu < 0 && host.Menu.Menu is { RandomCalls.Count: > 0 }) { menu = now; events.Add(new(now, "main menu (first random call)")); }
             device.PlayTo((long)(now * SampleRate));
-            audio.Update();
+            audio.Update(TimeSpan.FromSeconds(dt));
         }
         var s = audio.Scheduler!;
         events.Add(new(now, $"host: anchorings {s.Anchorings}, corrections {s.Corrections}, underruns {device.Underruns} " +

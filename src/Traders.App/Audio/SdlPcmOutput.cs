@@ -12,12 +12,15 @@ namespace Traders.App.Audio;
 /// </summary>
 public sealed class SdlPcmOutput : IPcmOutput
 {
-    /// <summary>Samples of the device's own buffer (SDL rounds to its needs); about 11.6 ms at 44.1 kHz.</summary>
-    public const ushort DeviceSamples = 512;
+    /// <summary>
+    /// Samples of the device's own buffer asked for (SDL rounds to its needs, <see cref="DeviceSamples"/>); about 5.8 ms at
+    /// 44.1 kHz. 512 before fix ton-latenz (#447): every period of it is in the delay of a write twice (the period SDL takes at
+    /// once from the queue and the one the device plays).
+    /// </summary>
+    public const ushort RequestedDeviceSamples = 256;
 
     private readonly uint _device;
     private byte[] _bytes = [];
-    private int _bufferBytes;
     private bool _disposed;
 
     /// <summary>
@@ -42,7 +45,7 @@ public sealed class SdlPcmOutput : IPcmOutput
             Freq = sampleRate,
             Format = Sdl.AudioS16Lsb,
             Channels = 1,
-            Samples = DeviceSamples,
+            Samples = RequestedDeviceSamples,
         };
         _device = Sdl.SDL_OpenAudioDevice(device, 0, ref desired, out var obtained, 0);
         if (_device == 0)
@@ -56,6 +59,7 @@ public sealed class SdlPcmOutput : IPcmOutput
         Channels = obtained.Channels;
         Format = obtained.Format;
         Driver = Sdl.CurrentDriver();
+        DeviceSamples = obtained.Samples > 0 ? obtained.Samples : RequestedDeviceSamples;
         Sdl.SDL_PauseAudioDevice(_device, 0);
     }
 
@@ -73,28 +77,22 @@ public sealed class SdlPcmOutput : IPcmOutput
     /// <summary>SDL's audio driver in use (e.g. pulseaudio, alsa, wasapi, disk).</summary>
     public string Driver { get; }
 
-    /// <summary>Buffers (of the size last submitted) still queued, a partly played one counted as one.</summary>
-    public int PendingBuffers
-    {
-        get
-        {
-            if (_bufferBytes == 0) return 0;
-            uint queued = Sdl.SDL_GetQueuedAudioSize(_device);
-            return (int)((queued + _bufferBytes - 1) / (uint)_bufferBytes);
-        }
-    }
+    /// <summary>Samples per period of the device as opened (SDL's obtained.samples; SDL's audio thread takes this many at once).</summary>
+    public int DeviceSamples { get; }
+
+    /// <summary>Samples still in SDL's queue (SDL_GetQueuedAudioSize; the device's own buffer not counted).</summary>
+    public int QueuedSamples => (int)(Sdl.SDL_GetQueuedAudioSize(_device) / 2);
 
     public void Submit(ReadOnlySpan<short> samples)
     {
         int n = samples.Length * 2;
         if (n == 0) return;
-        if (_bytes.Length != n) _bytes = new byte[n];
+        if (_bytes.Length < n) _bytes = new byte[n];
         for (int i = 0; i < samples.Length; i++)
         {
             _bytes[2 * i] = (byte)samples[i];
             _bytes[2 * i + 1] = (byte)(samples[i] >> 8);
         }
-        _bufferBytes = n;
         if (Sdl.SDL_QueueAudio(_device, _bytes, (uint)n) != 0) throw new InvalidOperationException($"SDL_QueueAudio: {Sdl.Error()}");
     }
 

@@ -727,3 +727,175 @@ Probe.
 an den Menüdurchläufen des RefEmu-Laufs): je Wochenwechsel `DS:10D2` und SHA-256 des DGROUP gleich (`roboterkauf` Woche 4
 `4F25D4E2`/`508D7696`, `wochen` Woche 4 `AE7F254D`/`CF37BD91`), Tonbefehle ohne Tick im gemeinsamen Teil gleich (5 136/5 146
 bzw. 2 288/2 314; die Läufe enden zu verschiedenen Zeiten).
+
+### 7.13 Fixlauf `fix/endbild-rang`: Zeichnen auf die angezeigte Seite (#445, PR #448)
+
+**Befund.** Das Original zeichnet an einigen Stellen direkt auf die angezeigte Seite, ohne zwischen den Schritten auf einen
+Rücklauf zu warten: das Aufdecken der Rangzeilen `20B3:069A` (Befund [20B3_008E_ende.md](../routines/20B3_008E_ende.md)), der
+Öffnungswischer der Wochenbilanz `0825:09C9`, die Spalten der Katastrophe `111D:0519` (nach `21FD:0590`) und der Linienteil der
+Wischblende `20B3:0C05`. Dauert diese Arbeit mehrere Bilder, zeigt der Bildschirm in jedem Bild den bis dahin gezeichneten Stand.
+Der Port ließ in diesen Bildern das Bild des vorigen Rücklaufs stehen (`ComputingTime`, eingefroren) und zeigte das Ergebnis
+erst mit dem nächsten Rücklauf in einem Bild.
+
+**Änderung.** `ComputingTime` merkt sich während der Arbeit eines Rücklaufs jeden Schreibzugriff auf die angezeigte Seite
+(`ModeXMemory.Written`) mit der Befehlszahl und rechnet ihn mit den Zeitgeber-Interrupts der Arbeit auf die Zeitachse um. Ein
+Bild ohne Rücklauf zeigt das eingefrorene Bild mit allen Zugriffen bis zum Ende des Rücklaufs, mit dem das Bild beginnt (dort nimmt
+auch der RefEmu sein Bild auf, `PcMachine.FrameNumber`). Zeichnen auf die verdeckte Seite bleibt bis zum Warten unsichtbar.
+
+**Beleg.** `ComputingTimeDifferentialTests.End_screens_reveal_the_rank_rows_picture_by_picture_as_the_original` (Szenario
+`h2-h6-partie`, fünf Aufdeckungen): Zahl der Bilder RefEmu/Port 37/37, 36/36, 36/35, 39/39, 38/37; gemeinsame Bilder höchstens
+1 Bild versetzt; in 79–97 % der Bilder zeigt der Port genau das Bild des RefEmu. Die übrigen Bilder unterscheiden sich um eine
+Zelle an einer Bildgrenze (eigene Interruptphase des Ports, A066). Vor der Änderung: je Zeile ein Bildwechsel (Test rot).
+
+`h2-h6-partie` (Werkzeug und Spalten wie oben, Head `98b5a25`; ohne Änderung gegen §7.12 weggelassen):
+
+| Ablauf | Bildwechsel RefEmu / Port (vorher) | gepaart (gleiches Bild) | Abstände gleich | Bewegungen (Abstände, gleich) | größte Drift | Bewegungen mit Drift > 1 | Pausen ≠ (größte) |
+|---|---|---|---|---|---|---|---|
+| Wochenbilanz | 79 / 78 (39) | 78 (37) | 68 von 76 | 4 (62, 58) | 1 | 0 | 4 (+1) |
+| Endprüfung, Endbilder, Rang | **1740 / 1724 (1496)** | 1717 (1648) | 1631 von 1716 | 18 (1463, 1420) | 1 | 0 | 42 (+140) |
+
+`roboter` (2500 s, Wochen 0–12; ohne Änderung gegen §7.12 weggelassen):
+
+| Ablauf | Bildwechsel RefEmu / Port (vorher) | gepaart (gleiches Bild) | Abstände gleich | Bewegungen (Abstände, gleich) | größte Drift | Bewegungen mit Drift > 1 | Pausen ≠ (größte) |
+|---|---|---|---|---|---|---|---|
+| Wochenbilanz | 447 / 447 (228) | 446 (216) | 383 von 435 | 22 (358, 327) | 1 | 0 | 21 (+1) |
+| Katastrophen | 576 / 569 (543) | 565 (559) | 545 von 563 | 29 (459, 452) | 1 | 0 | 11 (+137) |
+| Roboterkampf | 2606 / 2508 | 2508 (2508) | 2439 von 2508 | 85 (1277, 1255) | 0 | 0 | 47 (+1) |
+| Fat Mike | 1924 / 1848 (1838) | 1847 (1847) | 1787 von 1837 | 50 (1597, 1559) | 1 | 0 | 12 (+136) |
+| Einkauf | 1333 / 1250 (1241) | 1247 (1247) | 1225 von 1237 | 34 (955, 955) | 0 | 0 | 12 (+1) |
+
+In keinem Ablauf ist die Drift größer geworden (Roboterphase unverändert 2, A066). In der Wochenbilanz zeigt der Port den
+Wischer jetzt Bild für Bild (Bildwechsel wie der RefEmu); die Bilder sind wegen der Zellen an den Bildgrenzen nur zur Hälfte
+gleich. Weitere Stellen mit Zeichnen auf die angezeigte Seite ohne Rücklaufwarten (`0B67:01D4`, `21FD:0590` im Disassembly):
+der Übergang des Handels `0B9F:080C` wartet je Zeile `0185(1)` (schon Bild für Bild), `1B03:15D7` setzt nur die Seiten zurück;
+beide brauchen nichts. Neue Issues: keine.
+
+**Nachtrag Fixlauf `fix/seitenkopie` (#454 P3-1, P3-2).** Ursache von P3-1 belegt: Der RefEmu nimmt sein Bild am Ende eines
+Rücklaufs auf (`PcMachine.FrameNumber`); das Bild des Rücklaufs im Port entspricht seinem ersten Bild nach dem Warteende, das
+j-te Bild danach zeigt also, was bis j Bilder und einen Rücklauf nach dem Beginn der Arbeit gezeichnet ist. `ShowDrawnSoFar`
+rechnete (j + 1) Bilder und einen Rücklauf – alles auf der angezeigten Seite kam 1 Bild früh. Beleg Ernte Woche 0
+(`h2-h6-partie`): Seitenkopie `0B67:0299` (aus `0A96:0C3F`, auf die angezeigte Seite) im RefEmu 288 282 Befehle nach dem
+Warteende in Bild 7 der Arbeit, Port 288 371; der RefEmu zeigt sie im 8. Bild nach dem Warteende. Das Original kopiert also nicht
+später und nicht auf die verdeckte Seite; die Lage war richtig, das Fenster falsch. Auch die Zellen aller fünf Aufdeckungen
+`20B3:069A` lagen absolut 1 Bild früh (P3-2; der relative Vergleich über `anchor` fing das auf).
+
+Änderung: Fenster j Bilder und ein Rücklauf; Farbregister, die die Arbeit schreibt, erscheinen wie Seitenzugriffe mit ihrer Zeit
+(`VgaDac.Written`/`Load`), `2295:00C5` zählt Register für Register (der Wischer der Wochenbilanz schreibt die Palette gleich nach
+dem Warten, das Bild danach zeigt im RefEmu einen Teil davon). Das letzte Bild der Arbeit zeigt weiter das ganze Bild ([APPROX]):
+Kopien, die der RefEmu erst nach dem Bild des Warteendes zeigt (Handel, Stationen Woche 1), oder dort vor einer anderen Seite
+(Fat Mike, Endbild), kommen im Port 1 Bild früh wie in `360ebd5`. Ein Versuch, auch dieses Bild einzufrieren bzw. den
+Seitenwechsel `23CD:30E9` mit seiner Zeit zu zeigen, traf diese Kopien genau, verschob aber Anbau, Einkauf, Handel und
+Roboterphase (Drift 3), weil dort die Wartefolge des Ports um ein Bild abweicht (A066); verworfen.
+
+Tests: `Page_copies_appear_on_the_frame_of_the_original` (Menü, Stationen, Ernte Woche 0 und 1, Einkauf: Bild nach dem Beginn der
+Arbeit wie im RefEmu; mit dem Fenster von #448 rot: Stationen 5/6, Ernte 6/7 und 7/8, Fat Mike, Endbild 1 Bild früh),
+`End_screens_reveal_…` absolut gegen das Warteende vor `069A` (meiste Bilder genau dort, alle ±2; mit dem Fenster von #448 in allen
+fünf Aufdeckungen −1, rot), Modelltest `Writes_to_the_page_shown_…` (Farbregister im Bild des Rücklaufs; ohne `ShowDrawnSoFar` im
+Rücklauf rot). Die Gegenprobe „`ShowDrawnSoFar()` im Rücklauf entfernt“ ändert die Aufdeckungen nicht mehr: das Bild des Rücklaufs
+zeigt nur die ersten 4 296 Befehle, die erste Zelle kommt nach 9 785.
+
+Port gegen RefEmu je Stand (`vergleich.py ablaeufe`, RefEmu-CSV aller Stände byteweise gleich; Zellen: Bildwechsel Port ·
+gepaart (gleiches Bild) · Abstände gleich · größte Drift; nicht aufgeführte Abläufe in allen drei Ständen gleich):
+
+| `h2-h6-partie` | Wechsel RefEmu | `360ebd5` | `main` `c75b583` | Head |
+|---|---|---|---|---|
+| Wochenbilanz | 79 | 39 · 37 (37) · 27/35 · 0 | 78 · 78 (37) · 68/76 · 1 | 77 · 55 (47) · 51/53 · 0 |
+| Ernte | 170 | 156 · 156 (156) · 145/154 · 1 | 156 · 156 (156) · 141/154 · 1 | 156 · 156 (156) · 145/154 · 1 |
+| Fat Mike | 166 | 158 · 158 (158) · 153/157 · 0 | 159 · 159 (159) · 154/158 · 0 | 158 · 158 (158) · 153/157 · 0 |
+| Einkauf | 50 | 42 · 42 (42) · 40/41 · 0 | 43 · 42 (42) · 40/41 · 0 | 42 · 42 (42) · 40/41 · 0 |
+| Endprüfung, Endbilder, Rang | 1740 | 1496 · 1496 (1496) · 1423/1495 · 1 | 1724 · 1717 (1648) · 1631/1716 · 1 | 1716 · 1704 (1661) · 1619/1703 · 1 |
+
+| `roboter` | Wechsel RefEmu | `360ebd5` | `main` `c75b583` | Head |
+|---|---|---|---|---|
+| Wochenbilanz | 447 | 228 · 216 (216) · 153/205 · 0 | 447 · 446 (216) · 383/435 · 1 | 437 · 313 (270) · 290/302 · 0 |
+| Katastrophen | 576 | 543 · 543 (543) · 523/541 · 1 | 569 · 565 (559) · 545/563 · 1 | 569 · 558 (555) · 529/556 · 1 |
+| Stationen, Rakete, Piraten | 2110 | 1990 · 1982 (1982) · 1832/1971 · 1 | 1990 · 1982 (1982) · 1830/1971 · 1 | 1990 · 1982 (1982) · 1832/1971 · 1 |
+| Ernte | 1644 | 1755 · 1567 (1567) · 1504/1556 · 1 | 1755 · 1567 (1567) · 1484/1556 · 1 | 1755 · 1567 (1567) · 1504/1556 · 1 |
+| Roboterphase (Kauf, Feld) | 5142 | 4915 · 4915 (4915) · 4607/4905 · 2 | 4924 · 4924 (4924) · 4616/4914 · 2 | 4924 · 4924 (4924) · 4598/4914 · 2 |
+| Handel | 10353 | 9626 · 8407 (5691) · 8293/8397 · 1 | 9626 · 8407 (5691) · 8327/8397 · 1 | 9626 · 8407 (5691) · 8293/8397 · 1 |
+| Fat Mike | 1924 | 1838 · 1837 (1837) · 1777/1827 · 1 | 1848 · 1847 (1847) · 1787/1837 · 1 | 1838 · 1837 (1837) · 1777/1827 · 1 |
+| Einkauf | 1333 | 1241 · 1241 (1241) · 1219/1231 · 0 | 1250 · 1247 (1247) · 1225/1237 · 0 | 1241 · 1241 (1241) · 1219/1231 · 0 |
+
+Ernte, Stationen, Einkauf und Menü (Seitenkopie genau) wieder wie `360ebd5`; Einkauf ohne das Zwischenbild (`h2-h6` 43 → 42
+Wechsel). Wochenbilanz: mehr Bilder genau gleich als in `main` (47 statt 37 bzw. 270 statt 216), weniger gepaart, Drift 0. Endbilder
+und Katastrophen besser als `360ebd5`, etwas weniger gleiche Abstände als `main`. Gegenüber `main` zurück auf `360ebd5`: Handel,
+Fat Mike (die „Verbesserungen“ aus #448 kamen von Bildern 1 Bild früh, die eine um ein Bild abweichende Wartefolge davor
+ausglichen). **Schlechter als `360ebd5`:** Roboterphase 9 Abstände (je Woche ein Paar 30/31, 6/5; Drift unverändert 2).
+Spielablauf, Tonfolge (Ereignisse, OPL) des Ports in beiden Abläufen byteweise wie `main`.
+
+*Richtigstellung (Fixlauf `fix/palette-wischer`, #461, Review `2026-12-21-seitenkopie.md` P3-1):* Die 9 Paare sind Bilder der
+Seitenkopie, die `360ebd5` nicht zeigte (Summe je Paar gleich); die Kopie liegt im Aufbau des Kampffelds (`w1c18`, Arbeit ohne
+Ladepause), nicht am Ende des Ladens. Ursache des +1 davor war kein zusätzlicher Rücklauf des Ports (A066), sondern das ganze
+Bild im letzten Bild jeder Arbeit: Es brachte jede Blendstufe und jeden Seitenwechsel 1 Bild früh, die zeitgenau gezeigte Kopie
+lag dagegen richtig. Behoben in §7.14 (`w1c18` dort Bild für Bild wie der RefEmu).
+
+### 7.14 Fixlauf `fix/palette-wischer`: Farbregister, Seitenwechsel und letztes Bild mit Zeit, Wischer (#461, PR #462)
+
+**Befund P3-1 (Palette).** Eine Blendstufe schreibt nach ihrem Rücklaufwarten in `2295:00C5` die 256 Farbregister über 6 671
+Befehle, der Rücklauf dauert 4 296. Der RefEmu nimmt sein Bild am Ende des Rücklaufs auf und zeigt jede Stufe zuerst halb
+geschrieben, im nächsten Bild ganz (`roboter` W1: 192-Zeilen-Bilder 19444, 19449 … 19474). Der Port zeigte in Arbeiten von
+einem Bild (und im letzten Bild jeder längeren Arbeit) das ganze Bild der Arbeit: jede Stufe und jeden Seitenwechsel 1 Bild
+früh, ohne Zwischenbild. Was zeitgenau auf die angezeigte Seite kam (Seitenkopien, Aufdeckungen, Wischer), lag dagegen richtig
+– daher die Paare ±1 um die Kopie im Kampffeld (§7.13, Richtigstellung). Die fünf Szenen, die die Farbregister von `21FD:03EB`
+bis zum nächsten Bild zurückhalten (`Dac.Load`), schrieben sie dort auf einmal am Ende der Arbeit.
+
+**Änderung.** Jedes Bild einer Arbeit, auch das letzte und das einzige einer Arbeit von einem Bild, zeigt das Bild des
+Rücklaufs davor mit den Zugriffen bis zum Ende seines Rücklaufs: angezeigte Seite, Farbregister und Seitenwechsel `23CD:30E9`
+(ein Wechsel im Lauf des Rücklaufs, der die Arbeit beendet, zeigt sich im Bild an dessen Ende; Einkauf Woche 0, Kopie und
+Wechsel im RefEmu-Bild 12178). Das ganze Bild der Arbeit zeigt das Bild des nächsten Rücklaufs. Farbregister nach einem Warten
+im Rücklauf gehören mit ihrer Zeit zur nächsten Arbeit. Das `[APPROX]` „letztes Bild ganz“ (PR #456) entfällt; neu ein kleines
+`[APPROX]` `ComputingTime.ShowPage` (die neue Seite so, wie die Arbeit sie verlässt).
+
+**Befund P3-2 (Wischer).** `0825:09C9` zeichnet das erste Spaltenpaar 98 Befehle nach dem Ende des Wartens von `0B67:028F`
+(RefEmu `h2-h6-partie` W0: Warteende Bild 2231, Bild 2232 mit 9 Paaren, 18 Zeilen). Der Kern rechnete die eigenen Befehle aller
+192 Durchläufe bis zum ersten Palettenschritt (7 802) vor dem ersten Paar der Szene; der Port begann ein Bild später mit 93
+Zeilen. Jetzt ruft `Report.WipePass` die Szene je Durchlauf ohne Palettenschritt an seiner Stelle in der Arbeit.
+
+**Belege.** `Report_wipe_shows_its_pictures_on_the_frames_of_the_original` (W0/W1: erstes Bild gleich, `446A…`/`1F0F…` 12 Bilder
+danach wie im RefEmu; vorher 11, rot). `Palette_steps_show_half_written_as_the_original` (171 von 184 halb geschriebenen
+RefEmu-Bildern im Port, jedes im selben Abstand zum Bild davor; vorher 11, rot; die übrigen 13 unterscheiden sich in einzelnen
+Registern oder Zellen an der Bildgrenze, A066). `Page_copies_…` vergleicht jetzt alle 11 Kopien (vorher 7; mit dem letzten Bild
+ganz die drei Kopien des Handels 1 Bild früh, rot; ohne zeitgenauen Seitenwechsel die Kopie des Einkaufs 1 Bild spät, rot).
+`End_screens_reveal_…` unverändert grün. `roboter` `w1c18`: RefEmu `19437 →7→ 19444 (halb) →1→ 19445 … 19475 →30→ 19505 →6→ 19511`,
+Port `16275 →7→ 16282 (halb) →1→ 16283 … 16313 →30→ 16343 →6→ 16349`: alle Bilder gleich, Versatz 3 162 durchgehend.
+
+Port gegen RefEmu je Stand (`vergleich.py ablaeufe`, RefEmu-CSV aller Stände byteweise gleich; Zellen: Bildwechsel Port ·
+gepaart (gleiches Bild) · Abstände gleich/verglichen · größte Drift (Bewegungen mit Drift > 1); Head = `b42dc31` und Nachfolger):
+
+| `h2-h6-partie` | Wechsel RefEmu | `360ebd5` | `main` `d74c230` | Head |
+|---|---|---|---|---|
+| Wochenbilanz | 79 | 39 · 37 (37) · 27/35 · 0 | 77 · 55 (47) · 51/53 · 0 | 79 · 79 (50) · 77/77 · 0 |
+| Anbau (Feld) | 328 | 322 · 322 (322) · 290/320 · 1 | 322 · 322 (322) · 290/320 · 1 | 328 · 328 (326) · 318/326 · 1 |
+| Stationen, Rakete, Piraten | 274 | 261 · 260 (260) · 248/258 · 1 | 261 · 260 (260) · 248/258 · 1 | 274 · 274 (274) · 270/272 · 0 |
+| Ernte | 170 | 156 · 156 (156) · 145/154 · 1 | 156 · 156 (156) · 145/154 · 1 | 170 · 170 (168) · 167/168 · 1 |
+| Handel | 1058 | 982 · 882 (590) · 874/881 · 0 | 982 · 882 (590) · 874/881 · 0 | 1058 · 1058 (839) · 1054/1057 · 0 |
+| Fat Mike | 166 | 158 · 158 (158) · 153/157 · 0 | 158 · 158 (158) · 153/157 · 0 | 166 · 166 (164) · 165/165 · 0 |
+| Einkauf | 50 | 42 · 42 (42) · 40/41 · 0 | 42 · 42 (42) · 40/41 · 0 | 50 · 50 (50) · 49/49 · 0 |
+| Endprüfung, Endbilder, Rang | 1740 | 1496 · 1496 (1496) · 1423/1495 · 1 | 1716 · 1704 (1661) · 1619/1703 · 1 | 1738 · 1732 (1683) · 1645/1731 · 1 |
+
+| `roboter` | Wechsel RefEmu | `360ebd5` | `main` `d74c230` | Head |
+|---|---|---|---|---|
+| Wochenbilanz | 447 | 228 · 216 (216) · 153/205 · 0 | 437 · 313 (270) · 290/302 · 0 | 448 · 447 (296) · 435/436 · 0 |
+| Katastrophen | 576 | 543 · 543 (543) · 523/541 · 1 | 569 · 558 (555) · 529/556 · 1 | 576 · 576 (561) · 570/574 · 0 |
+| Anbau (Feld) | 2269 | 2209 · 2209 (2209) · 2083/2198 · 1 | 2209 · 2209 (2209) · 2083/2198 · 1 | 2269 · 2269 (2258) · 2214/2258 · 1 |
+| Wochenereignisse | 161 | 147 · 147 (147) · 143/145 · 0 | 147 · 147 (147) · 143/145 · 0 | 161 · 161 (161) · 155/159 · 0 |
+| Stationen, Rakete, Piraten | 2110 | 1990 · 1982 (1982) · 1832/1971 · 1 | 1990 · 1982 (1982) · 1832/1971 · 1 | 2109 · 2109 (2107) · 2063/2098 · 1 |
+| Ernte | 1644 | 1755 · 1567 (1567) · 1504/1556 · 1 | 1755 · 1567 (1567) · 1504/1556 · 1 | 1831 · 1644 (1634) · 1633/1633 · 0 |
+| Roboterphase (Kauf, Feld) | 5142 | 4915 · 4915 (4915) · 4607/4905 · 2 (4) | 4924 · 4924 (4924) · 4598/4914 · 2 (4) | 5143 · 5141 (5104) · 5015/5131 · 2 (5) |
+| Roboterkampf | 2606 | 2508 · 2508 (2508) · 2439/2508 · 0 | 2508 · 2508 (2508) · 2439/2508 · 0 | 2606 · 2606 (2595) · 2601/2606 · 1 |
+| Handel | 10353 | 9626 · 8407 (5691) · 8293/8397 · 1 | 9626 · 8407 (5691) · 8293/8397 · 1 | 10353 · 10353 (8084) · 10312/10343 · 1 |
+| Zusatzphase | 242 | 235 · 235 (235) · 228/234 · 1 | 235 · 235 (235) · 228/234 · 1 | 242 · 242 (240) · 239/241 · 1 |
+| Fat Mike | 1924 | 1838 · 1837 (1837) · 1777/1827 · 1 | 1838 · 1837 (1837) · 1777/1827 · 1 | 1924 · 1924 (1910) · 1909/1914 · 1 |
+| Einkauf | 1333 | 1241 · 1241 (1241) · 1219/1231 · 0 | 1241 · 1241 (1241) · 1219/1231 · 0 | 1333 · 1333 (1333) · 1322/1323 · 0 |
+| Wettbewerb | 623 | 584 · 584 (584) · 527/581 · 1 | 584 · 584 (584) · 527/581 · 1 | 624 · 623 (620) · 588/620 · 1 |
+
+In jedem Ablauf zeigt der Port mehr Bilder des RefEmu und hat mehr gleiche Abstände als `360ebd5` und `main`; Roboterphase
+5 015 statt 4 607 (`360ebd5`) bzw. 4 598 (`main`). Größte Drift nirgends größer als 2 (Maßstab ±2). Anders als vorher:
+Roboterkampf größte Drift 1 statt 0 (2 601 von 2 606 Abständen gleich, vorher 2 439 von 2 508; je ein Paar ±1, A066);
+Roboterphase 5 statt 4 Bewegungen mit Drift 2 – die zusätzliche (211 Abstände ab RefEmu-Bild 37546, Woche 1) war in
+`360ebd5` durch zwei ungleiche Pausen (34/33, 15/14) in kürzere Bewegungen geteilt, die jetzt gleich sind; im Bereich der RefEmu-Bilder
+37500–38300 6 ungleiche Abstände statt 18 (je ±1, A066); die übrigen vier wie `360ebd5`. Wochenereignisse 4 statt 2 ungleiche Abstände (zweimal 7/8, 5/4 an einem
+jetzt gezeigten Zwischenbild, Summe gleich).
+
+Spielablauf, Zufall und Ton: Port-Ereignisse (Status, Wochen, Tonbefehle mit Tick) und OPL-Folge in beiden Abläufen byteweise wie
+`main`; Probe P-2 siehe PR #462.
