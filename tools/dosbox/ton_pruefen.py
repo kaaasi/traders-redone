@@ -4,7 +4,8 @@
   py -3 ton_pruefen.py <wav> --start <epoche_s_von_sample_0> --fenster <name>=<von>,<bis> [...] [--csv <aus>]
 
 Zeiten der Fenster in s Epoche (Wanduhr wie aufnahme.py/bildfolge.py). Für loopback.exe steht die Epoche des ersten
-Samples in <wav>.json (start_epoch); `--start json` liest sie dort. Nur Standardbibliothek.
+Samples in <wav>.json (start_epoch); `--start json` liest sie dort. Nur Standardbibliothek. Das JSON (--json) hält je
+Fenster auch dessen Grenzen (`fenster_epoche` [von, bis]) und die Epoche des ersten Samples (`start_epoche`) fest (#451 F3).
 
 Je Fenster (Blöcke zu 5 ms, Summe beider Kanäle):
 - Pegel: mittlerer RMS in dBFS, Anteil stiller Blöcke (< -60 dBFS).
@@ -108,13 +109,13 @@ def pruefe(samples: list[float], rate: int) -> dict:
             "einsaetze": einsaetze}
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("wav", type=Path)
     ap.add_argument("--start", required=True, help="Epoche (s) des ersten Samples oder 'json' (<wav>.json)")
     ap.add_argument("--fenster", nargs="+", required=True)
     ap.add_argument("--json", type=Path, help="Ergebnis als JSON hierhin")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     start = json.loads(Path(str(a.wav) + ".json").read_text())["start_epoch"] if a.start == "json" else float(a.start)
     rate, _, block = lies(a.wav)
     ergebnis = {}
@@ -123,6 +124,9 @@ def main() -> int:
         von, bis = (float(v) for v in bereich.split(","))
         s0 = round((von - start) * rate)
         e = pruefe(block(s0, round((bis - von) * rate)), rate)
+        # window bounds and sample-0 epoch, so the result can be recomputed from the JSON alone (#451 F3)
+        e["fenster_epoche"] = [von, bis]
+        e["start_epoche"] = start
         ergebnis[name] = e
         print(f"{name}: RMS {e['rms_db']} dBFS, still {e['still_anteil']:.1%}, Aussetzer {len(e['aussetzer'])} "
               f"{e['aussetzer'][:5]}, Knacken {len(e['knacken'])} {e['knacken'][:5]}, Einsätze {len(e['einsaetze'])}")

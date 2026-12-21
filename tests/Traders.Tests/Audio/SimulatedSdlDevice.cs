@@ -8,12 +8,25 @@ namespace Traders.Tests.Audio;
 /// <see cref="Chunk"/>/rate seconds into the device buffer; when fewer are queued it takes what is there and pads the rest with
 /// silence (a gap: <see cref="Underruns"/>). A pulled chunk is heard one device period after its pull (the device plays the chunk
 /// before it first). <see cref="HeardAt"/> gives the wall time at which a sample of the submitted stream is heard.
+/// <para>
+/// With <paramref name="burst"/> &gt; 0 the device pulls in bursts as SDL2 over WASAPI does (fix ton-wasapi, #465): WASAPI wakes
+/// SDL's audio thread once per WASAPI period of <paramref name="burst"/> samples (10 ms = 441 samples at 44.1 kHz); the thread
+/// then takes whole <see cref="Chunk"/>s from the queue until the stream converted for the device holds the period (441 rounded up
+/// to chunks, the rest carried to the next period): mostly two chunks of 256 at once, now and then one, nothing in between. A
+/// sample taken in period k is heard <paramref name="burst"/> samples after the period's start (the device's own buffer).
+/// <paramref name="jitter"/> moves each wake-up late by up to that many seconds (seeded, uniform), as the audio thread is
+/// scheduled by the system.
+/// </para>
 /// </summary>
-public sealed class SimulatedSdlDevice(int sampleRate, int chunk = SdlPcmOutput.RequestedDeviceSamples) : IPcmOutput
+public sealed class SimulatedSdlDevice(int sampleRate, int chunk = SdlPcmOutput.RequestedDeviceSamples, int burst = 0,
+    double jitter = 0, int seed = 465) : IPcmOutput
 {
     private readonly List<(long StreamStart, int Count, double Time)> _pulls = [];
+    private readonly Random _random = new(seed);
     private long _submitted, _pulled;
     private long _callbacks;
+    private long _deviceTaken;
+    private double _nextWake = double.NaN;
 
     public int SampleRate => sampleRate;
 
@@ -48,9 +61,17 @@ public sealed class SimulatedSdlDevice(int sampleRate, int chunk = SdlPcmOutput.
         _submitted += samples.Length;
     }
 
+    /// <summary>Samples per WASAPI period when the device pulls in bursts, else 0.</summary>
+    public int Burst => burst;
+
     /// <summary>Runs SDL's audio thread up to wall time <paramref name="seconds"/>.</summary>
     public void Advance(double seconds)
     {
+        if (burst > 0)
+        {
+            AdvanceBursts(seconds);
+            return;
+        }
         while ((_callbacks + 1) * (double)chunk / sampleRate <= seconds)
         {
             _callbacks++;
@@ -68,6 +89,38 @@ public sealed class SimulatedSdlDevice(int sampleRate, int chunk = SdlPcmOutput.
         }
         Now = seconds;
     }
+
+    private void AdvanceBursts(double seconds)
+    {
+        while (true)
+        {
+            // wake-up of period k: nominally k periods after the start, late by the jitter
+            if (double.IsNaN(_nextWake)) _nextWake = Wake(_callbacks + 1);
+            if (_nextWake > seconds) break;
+            _callbacks++;
+            double t = _nextWake;
+            _nextWake = double.NaN;
+            // the device's stream must hold the samples up to the end of this period: whole chunks from the queue
+            long need = _callbacks * burst;
+            while (_deviceTaken < need)
+            {
+                int take = (int)Math.Min(chunk, _submitted - _pulled);
+                if (take < chunk && _submitted > 0)
+                {
+                    Underruns++;
+                    UnderrunTimes.Add(t);
+                    GapSamples += chunk - take;
+                }
+                // heard when the device plays it: one period after the period's nominal start, at its place in the device stream
+                if (take > 0) _pulls.Add((_pulled, take, (double)(_deviceTaken + burst) / sampleRate - (double)chunk / sampleRate));
+                _pulled += take;
+                _deviceTaken += chunk;
+            }
+        }
+        Now = seconds;
+    }
+
+    private double Wake(long period) => (double)period * burst / sampleRate + jitter * _random.NextDouble();
 
     /// <summary>Wall time at which stream sample <paramref name="sample"/> is heard, or NaN while it has not been pulled.</summary>
     public double HeardAt(long sample)
