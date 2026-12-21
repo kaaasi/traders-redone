@@ -81,6 +81,15 @@ public sealed class Report
         }
     }
 
+    /// <summary>
+    /// Called in the opening wipe 0825:09C9 for every column pair <c>si</c> without a palette step, after the own instructions
+    /// of its pass are charged up to its lines (<see cref="ReportCost.WipeBeforeStep"/>) and before the rest of the pass: the
+    /// host draws and executes the pair there, at its point in the work (#461: the original draws the first pair about a
+    /// hundred instructions after the wait's end, not after the own instructions of all passes up to the first palette step).
+    /// Null: the pairs are drawn with the next event of the wipe.
+    /// </summary>
+    public Action<int>? WipePass { get; set; }
+
     /// <summary>True when the wait loop ended through the abort key (the week loop then returns to the menu, 1777:020E).</summary>
     public bool Aborted => WaitLoop.Aborted;
 
@@ -168,6 +177,7 @@ public sealed class Report
                 Emit(WeekEventKind.PaletteStep, 0, ++stage);
                 for (int i = 0; i < PaletteStepRetraces; i++) yield return MenuWait.Retrace;
             }
+            else WipePass?.Invoke(si);
             c?.Charge(ReportCost.WipeAfterStep(si, vga));
         }
         c?.Charge(ReportCost.WipeEnd);
@@ -256,9 +266,12 @@ public sealed class ReportStep(IControlDevices? devices = null, int arg = 1, Pha
 
     public Report? Report { get; private set; }
 
+    /// <summary>Handed to every report this step starts (<see cref="Traders.Core.Week.Report.WipePass"/>).</summary>
+    public Action<int>? WipePass { get; set; }
+
     public StepOutcome Begin(StepContext context)
     {
-        Report = new Report(context.State, context.Random, devices ?? KeyboardOnlyDevices.Instance, arg) { Cost = cost };
+        Report = new Report(context.State, context.Random, devices ?? KeyboardOnlyDevices.Instance, arg) { Cost = cost, WipePass = WipePass };
         _run = Report.Run().GetEnumerator();
         return Tick(context);
     }

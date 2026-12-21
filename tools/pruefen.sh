@@ -78,6 +78,8 @@ TEIL_MUSTER_2=(
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Battle_passes
   Traders.Tests.Timing.ComputingTimeDifferentialTests.End_screens
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Page_copies
+  Traders.Tests.Timing.ComputingTimeDifferentialTests.Report_wipe
+  Traders.Tests.Timing.ComputingTimeDifferentialTests.Palette_steps
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Trade_counts
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Stations_count
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Purchase_counts

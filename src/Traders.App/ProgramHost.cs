@@ -168,6 +168,8 @@ public sealed class ProgramHost
         var pictures = new Pictures(dosDirectory);
         Scene = new MenuScene(Layers, Core, texts, pictures);
         Report = new ReportScene(Layers, Core, texts, pictures);
+        // the opening wipe's column pairs at their point in the core's work (#461)
+        Week.Report.WipePass = Report.WipePass;
         Field = new FieldScene(Layers, Core) { Pictures = pictures };
         Disasters = new DisasterScene(Layers, Core) { Pictures = pictures };
         Incidents = new IncidentScene(Layers, Core, new TextBufferMemory(Core, () => Start.TextBuffer));
