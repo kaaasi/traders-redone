@@ -1,4 +1,5 @@
 using Traders.Vga;
+using Traders.Vga.Layers;
 
 namespace Traders.App.Timing;
 
@@ -9,8 +10,9 @@ namespace Traders.App.Timing;
 /// two whole games in the RefEmu at 3 000 000 instructions per second). The port counts the work as the instructions its
 /// mirrored routines charge (<see cref="ModeXDriver.Instructions"/>); a retrace whose work exceeds a frame is followed by as
 /// many display frames without a retrace, in which the picture of the retrace before stays on the screen (the original
-/// draws the next picture on the hidden page and shows it with the wait); what the work draws on the page shown appears in
-/// those frames as far as it has come by each frame's start (#445, the reveal 20B3:069A).
+/// draws the next picture on the hidden page and shows it with the wait); what the work draws on the page shown and writes
+/// to the colour registers appears in those frames as far as it has come by the end of each frame's retrace (#445, the
+/// reveal 20B3:069A; #454, the page copies 0A96:0C3F and the report's wipe).
 /// </summary>
 // [APPROX] Load pauses are shorter than in the original: loading a picture or file (186C:0002, 186C:0AB1, PowerPacker) charges
 // nothing, so a wait after a load comes as soon as the counted drawing allows (user decision on #426, 10.12.2026: load pauses
@@ -94,7 +96,8 @@ public sealed class ComputingTime
 
     /// <summary>
     /// Writes to the page shown during the last retrace's work (#445): the driver count after the write, the plane offset and
-    /// the four plane bytes after it; then their time from the start of the retrace (instructions of the reference).
+    /// the four plane bytes after it; then their time from the start of the retrace (instructions of the reference). Writes to
+    /// the colour registers are among them (offset −1 − index, the three components; #454).
     /// </summary>
     private readonly List<(long Instructions, int Offset, uint Planes)> _shownWrites = [];
 
@@ -116,6 +119,11 @@ public sealed class ComputingTime
         _shownWrites.Add((_driver.Instructions, offset,
             (uint)(planes[0][offset] | planes[1][offset] << 8 | planes[2][offset] << 16 | planes[3][offset] << 24)));
     }
+
+    /// <summary>A colour register written during the work: kept with the writes to the page shown, offset −1 − index (#454).</summary>
+    private void WatchDac(int index) =>
+        _shownWrites.Add((_driver.Instructions, -1 - index,
+            (uint)(_liveDac[3 * index] | _liveDac[3 * index + 1] << 8 | _liveDac[3 * index + 2] << 16)));
 
     /// <summary>
     /// Moves the timer phase on by <paramref name="frames"/> frames (the next retrace starts then) and returns the frames the
@@ -163,16 +171,18 @@ public sealed class ComputingTime
     public bool TimerInterrupts { get; set; } = true;
 
     private readonly ModeXDriver _driver;
+    private readonly VgaDac _dac;
     private readonly byte[] _liveDac;
     private readonly ModeXMemory _frozenVram = new();
     private readonly byte[] _frozenDac = new byte[768];
     private ushort _frozenStart;
     private long _work, _carry;
 
-    public ComputingTime(ModeXDriver driver, byte[] liveDac)
+    public ComputingTime(ModeXDriver driver, VgaDac dac)
     {
         _driver = driver;
-        _liveDac = liveDac;
+        _dac = dac;
+        _liveDac = dac.Registers;
     }
 
     /// <summary>Last display frame processed (−1 before the first).</summary>
@@ -216,21 +226,30 @@ public sealed class ComputingTime
     }
 
     /// <summary>
-    /// A display frame without a retrace shows the picture of the retrace before with what the original has drawn on the page
-    /// shown up to the frame's start (#445): the j-th frame after the retrace begins at the end of the j-th retrace after the
-    /// one the work started in.
+    /// A display frame of the work shows the picture of the retrace before with what the original has drawn on the page shown
+    /// and written to the colour registers up to the end of the frame's retrace (#445, #454): the frame of the retrace itself
+    /// up to the end of that retrace, the j-th frame after it up to the end of the j-th retrace after it (j frames and one
+    /// retrace after the work's start).
     /// </summary>
     // [ORIGINAL] 20B3:069A – the reveal draws each cell on the page shown (0B67:01D4) without a retrace wait: the screen shows
     // the cells drawn so far in every frame of its work (RefEmu: the picture is taken at the end of the vertical retrace,
-    // PcMachine.FrameNumber; DOSBox clips of #445)
+    // PcMachine.FrameNumber; DOSBox clips of #445). The port's frame of the retrace is the RefEmu's first picture after the
+    // wait's end (#454: a page copy 0A96:0C3F 288 282 instructions after the wait's end in the harvest of week 0, RefEmu and
+    // port alike, shows in the RefEmu's 8th picture after the wait's end, the port's 7th frame after the retrace; with
+    // (j + 1) frames and one retrace, PR #448, it came one frame early, and so did every cell of the reveals)
     private void ShowDrawnSoFar()
     {
-        double until = (VideoFrame - _retraceFrame + 1) * FrameInstructions + RetraceInstructions;
+        double until = (VideoFrame - _retraceFrame) * FrameInstructions + RetraceInstructions;
         var planes = _frozenVram.Planes;
         for (; _shownNext < _shownWrites.Count && _shownTimes[_shownNext] <= until; _shownNext++)
         {
             var (_, offset, value) = _shownWrites[_shownNext];
-            for (int p = 0; p < 4; p++) planes[p][offset] = (byte)(value >> 8 * p);
+            if (offset < 0)
+            {
+                int c = 3 * (-1 - offset);
+                for (int k = 0; k < 3; k++) _frozenDac[c + k] = (byte)(value >> 8 * k);
+            }
+            else for (int p = 0; p < 4; p++) planes[p][offset] = (byte)(value >> 8 * p);
         }
     }
 
@@ -262,6 +281,7 @@ public sealed class ComputingTime
         _driver.ClearWaitMark();
         _shownWrites.Clear();
         _driver.Vram.Written = WatchShown;
+        _dac.Written = WatchDac;
         try
         {
             retrace();
@@ -269,6 +289,7 @@ public sealed class ComputingTime
         finally
         {
             _driver.Vram.Written = null;
+            _dac.Written = null;
         }
         // a routine that waited for the retrace inside this frame (the scene yields after it): the work after its wait counts
         // to the next retrace
@@ -289,6 +310,12 @@ public sealed class ComputingTime
         _liveFrom = VideoFrame + frames - 1;
         NextRetrace = VideoFrame + frames;
         // the frame of the retrace itself is the first without the new picture when the work takes longer
+        // [APPROX] The last frame of the work shows the work's whole picture, as the original's next picture after the wait's
+        // end does; what the original draws on the page shown after that frame's retrace ((frames − 1) frames and one retrace
+        // after the work's start) it shows one frame later, the port in that frame (#454: the trade's page copies 0A96:0C3F
+        // late in their work, Fat Mike's copy before its flip). Taking that frame frozen too fits those copies, but around them
+        // the port's waits differ from the original's by a frame at places (A066, the shop), which the whole picture there
+        // balanced (DOSBOX-VERGLEICH.md §7.13: trade, robot phase, week events one to six intervals worse).
         if (frames > 1)
         {
             TimeShownWrites(workStart, end, exitDelay);

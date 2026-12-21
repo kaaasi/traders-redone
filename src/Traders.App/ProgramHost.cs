@@ -376,7 +376,7 @@ public sealed class ProgramHost
         if (LastFrame >= 0) throw new InvalidOperationException("computing time must be chosen before the first frame");
         if (Time is null)
         {
-            Time = new ComputingTime(Driver, Layers.Dac.Registers);
+            Time = new ComputingTime(Driver, Layers.Dac);
             if (SoundHost is HostSound sound)
             {
                 // the sound ticks with the model's timer interrupts (their lengths are the effect machine's counts, #429)

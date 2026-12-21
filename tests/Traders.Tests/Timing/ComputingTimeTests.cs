@@ -1,5 +1,6 @@
 using Traders.App.Timing;
 using Traders.Vga;
+using Traders.Vga.Layers;
 
 namespace Traders.Tests.Timing;
 
@@ -19,7 +20,7 @@ public class ComputingTimeTests
     private static List<long> Run(long firstInterrupt, params long[] work)
     {
         var driver = new ModeXDriver();
-        var time = new ComputingTime(driver, new byte[768]);
+        var time = new ComputingTime(driver, new VgaDac());
         int ticks = 0;
         // the first interrupt of the model comes half a timer period after the first retrace starts (in the wait after
         // retrace 0, whose work is 0); it is long, every later one short
@@ -69,37 +70,47 @@ public class ComputingTimeTests
     }
 
     // [ORIGINAL] 20B3:069A – drawing on the page shown without a retrace wait (#445): the screen shows what is drawn so far in
-    // every frame of the work, the hidden page not before the wait. Counter-check (local): the frame of the retrace itself
-    // without the writes (ShowDrawnSoFar only in NextFrame) → the first write a frame late, red.
+    // every frame of the work, the hidden page not before the wait. The j-th frame after the retrace shows what is drawn up to
+    // j frames and one retrace after its start (the RefEmu takes its picture at the end of a retrace; #454 P3-1); the colour
+    // registers written in the work likewise. The last frame shows the work's whole picture (ComputingTime.Retrace, [APPROX]).
+    // Counter-checks (local): the window of PR #448 ((j + 1) frames and one retrace) → the byte after half a frame already in
+    // the frame of the retrace, red; ShowDrawnSoFar only in NextFrame → the colour register written at the start not in the
+    // frame of the retrace, red.
     [Fact]
     public void Writes_to_the_page_shown_appear_in_the_frames_the_work_takes()
     {
         var driver = new ModeXDriver();
-        var time = new ComputingTime(driver, new byte[768]) { TimerInterrupts = false };
+        var dac = new VgaDac();
+        var time = new ComputingTime(driver, dac) { TimerInterrupts = false };
         var vram = driver.Vram;
         vram.MapMask = 0x0F;
         while (!time.NextFrame()) { }
         time.Retrace(() => { });
         while (!time.NextFrame()) { }
-        // 2.5 frames of work: a byte of the page shown (offset 0) after half a frame, another (offset 1) after one and a half,
-        // a byte of the hidden page (offset 4000h) at the end
+        // 2.5 frames of work: a colour register at the start, a byte of the page shown (offset 0) after half a frame, another
+        // (offset 1) after one and a half, a third (offset 2) after 2.3 frames, a byte of the hidden page (offset 4000h) at the end
         time.Retrace(() =>
         {
+            dac.Write(5, 1, 2, 3);
             driver.Charge((long)(Frame / 2));
             vram.Write(0, 7);
             driver.Charge((long)Frame);
             vram.Write(1, 8);
-            driver.Charge((long)Frame);
+            driver.Charge((long)(Frame * 0.8));
+            vram.Write(2, 6);
+            driver.Charge((long)(Frame * 0.2));
             vram.Write(0x4000, 9);
         });
         Assert.False(time.Showing);
+        Assert.Equal(3, time.Dac[3 * 5 + 2]);
+        Assert.Equal(0, time.Vram.Planes[0][0]);
+        Assert.False(time.NextFrame());
         Assert.Equal(7, time.Vram.Planes[0][0]);
         Assert.Equal(0, time.Vram.Planes[0][1]);
         Assert.False(time.NextFrame());
-        Assert.Equal(8, time.Vram.Planes[2][1]);
-        Assert.Equal(0, time.Vram.Planes[0][0x4000]);
-        Assert.False(time.NextFrame());
         Assert.True(time.Showing);
+        Assert.Equal(8, time.Vram.Planes[2][1]);
+        Assert.Equal(6, time.Vram.Planes[1][2]);
         Assert.Equal(9, time.Vram.Planes[0][0x4000]);
     }
 }

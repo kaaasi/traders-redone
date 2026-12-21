@@ -769,3 +769,57 @@ Wischer jetzt Bild für Bild (Bildwechsel wie der RefEmu); die Bilder sind wegen
 gleich. Weitere Stellen mit Zeichnen auf die angezeigte Seite ohne Rücklaufwarten (`0B67:01D4`, `21FD:0590` im Disassembly):
 der Übergang des Handels `0B9F:080C` wartet je Zeile `0185(1)` (schon Bild für Bild), `1B03:15D7` setzt nur die Seiten zurück;
 beide brauchen nichts. Neue Issues: keine.
+
+**Nachtrag Fixlauf `fix/seitenkopie` (#454 P3-1, P3-2).** Ursache von P3-1 belegt: Der RefEmu nimmt sein Bild am Ende eines
+Rücklaufs auf (`PcMachine.FrameNumber`); das Bild des Rücklaufs im Port entspricht seinem ersten Bild nach dem Warteende, das
+j-te Bild danach zeigt also, was bis j Bilder und einen Rücklauf nach dem Beginn der Arbeit gezeichnet ist. `ShowDrawnSoFar`
+rechnete (j + 1) Bilder und einen Rücklauf – alles auf der angezeigten Seite kam 1 Bild früh. Beleg Ernte Woche 0
+(`h2-h6-partie`): Seitenkopie `0B67:0299` (aus `0A96:0C3F`, auf die angezeigte Seite) im RefEmu 288 282 Befehle nach dem
+Warteende in Bild 7 der Arbeit, Port 288 371; der RefEmu zeigt sie im 8. Bild nach dem Warteende. Das Original kopiert also nicht
+später und nicht auf die verdeckte Seite; die Lage war richtig, das Fenster falsch. Auch die Zellen aller fünf Aufdeckungen
+`20B3:069A` lagen absolut 1 Bild früh (P3-2; der relative Vergleich über `anchor` fing das auf).
+
+Änderung: Fenster j Bilder und ein Rücklauf; Farbregister, die die Arbeit schreibt, erscheinen wie Seitenzugriffe mit ihrer Zeit
+(`VgaDac.Written`/`Load`), `2295:00C5` zählt Register für Register (der Wischer der Wochenbilanz schreibt die Palette gleich nach
+dem Warten, das Bild danach zeigt im RefEmu einen Teil davon). Das letzte Bild der Arbeit zeigt weiter das ganze Bild ([APPROX]):
+Kopien, die der RefEmu erst nach dem Bild des Warteendes zeigt (Handel, Stationen Woche 1), oder dort vor einer anderen Seite
+(Fat Mike, Endbild), kommen im Port 1 Bild früh wie in `360ebd5`. Ein Versuch, auch dieses Bild einzufrieren bzw. den
+Seitenwechsel `23CD:30E9` mit seiner Zeit zu zeigen, traf diese Kopien genau, verschob aber Anbau, Einkauf, Handel und
+Roboterphase (Drift 3), weil dort die Wartefolge des Ports um ein Bild abweicht (A066); verworfen.
+
+Tests: `Page_copies_appear_on_the_frame_of_the_original` (Menü, Stationen, Ernte Woche 0 und 1, Einkauf: Bild nach dem Beginn der
+Arbeit wie im RefEmu; mit dem Fenster von #448 rot: Stationen 5/6, Ernte 6/7 und 7/8, Fat Mike, Endbild 1 Bild früh),
+`End_screens_reveal_…` absolut gegen das Warteende vor `069A` (meiste Bilder genau dort, alle ±2; mit dem Fenster von #448 in allen
+fünf Aufdeckungen −1, rot), Modelltest `Writes_to_the_page_shown_…` (Farbregister im Bild des Rücklaufs; ohne `ShowDrawnSoFar` im
+Rücklauf rot). Die Gegenprobe „`ShowDrawnSoFar()` im Rücklauf entfernt“ ändert die Aufdeckungen nicht mehr: das Bild des Rücklaufs
+zeigt nur die ersten 4 296 Befehle, die erste Zelle kommt nach 9 785.
+
+Port gegen RefEmu je Stand (`vergleich.py ablaeufe`, RefEmu-CSV aller Stände byteweise gleich; Zellen: Bildwechsel Port ·
+gepaart (gleiches Bild) · Abstände gleich · größte Drift; nicht aufgeführte Abläufe in allen drei Ständen gleich):
+
+| `h2-h6-partie` | Wechsel RefEmu | `360ebd5` | `main` `c75b583` | Head |
+|---|---|---|---|---|
+| Wochenbilanz | 79 | 39 · 37 (37) · 27/35 · 0 | 78 · 78 (37) · 68/76 · 1 | 77 · 55 (47) · 51/53 · 0 |
+| Ernte | 170 | 156 · 156 (156) · 145/154 · 1 | 156 · 156 (156) · 141/154 · 1 | 156 · 156 (156) · 145/154 · 1 |
+| Fat Mike | 166 | 158 · 158 (158) · 153/157 · 0 | 159 · 159 (159) · 154/158 · 0 | 158 · 158 (158) · 153/157 · 0 |
+| Einkauf | 50 | 42 · 42 (42) · 40/41 · 0 | 43 · 42 (42) · 40/41 · 0 | 42 · 42 (42) · 40/41 · 0 |
+| Endprüfung, Endbilder, Rang | 1740 | 1496 · 1496 (1496) · 1423/1495 · 1 | 1724 · 1717 (1648) · 1631/1716 · 1 | 1716 · 1704 (1661) · 1619/1703 · 1 |
+
+| `roboter` | Wechsel RefEmu | `360ebd5` | `main` `c75b583` | Head |
+|---|---|---|---|---|
+| Wochenbilanz | 447 | 228 · 216 (216) · 153/205 · 0 | 447 · 446 (216) · 383/435 · 1 | 437 · 313 (270) · 290/302 · 0 |
+| Katastrophen | 576 | 543 · 543 (543) · 523/541 · 1 | 569 · 565 (559) · 545/563 · 1 | 569 · 558 (555) · 529/556 · 1 |
+| Stationen, Rakete, Piraten | 2110 | 1990 · 1982 (1982) · 1832/1971 · 1 | 1990 · 1982 (1982) · 1830/1971 · 1 | 1990 · 1982 (1982) · 1832/1971 · 1 |
+| Ernte | 1644 | 1755 · 1567 (1567) · 1504/1556 · 1 | 1755 · 1567 (1567) · 1484/1556 · 1 | 1755 · 1567 (1567) · 1504/1556 · 1 |
+| Roboterphase (Kauf, Feld) | 5142 | 4915 · 4915 (4915) · 4607/4905 · 2 | 4924 · 4924 (4924) · 4616/4914 · 2 | 4924 · 4924 (4924) · 4598/4914 · 2 |
+| Handel | 10353 | 9626 · 8407 (5691) · 8293/8397 · 1 | 9626 · 8407 (5691) · 8327/8397 · 1 | 9626 · 8407 (5691) · 8293/8397 · 1 |
+| Fat Mike | 1924 | 1838 · 1837 (1837) · 1777/1827 · 1 | 1848 · 1847 (1847) · 1787/1837 · 1 | 1838 · 1837 (1837) · 1777/1827 · 1 |
+| Einkauf | 1333 | 1241 · 1241 (1241) · 1219/1231 · 0 | 1250 · 1247 (1247) · 1225/1237 · 0 | 1241 · 1241 (1241) · 1219/1231 · 0 |
+
+Ernte, Stationen, Einkauf und Menü (Seitenkopie genau) wieder wie `360ebd5`; Einkauf ohne das Zwischenbild (`h2-h6` 43 → 42
+Wechsel). Wochenbilanz: mehr Bilder genau gleich als in `main` (47 statt 37 bzw. 270 statt 216), weniger gepaart, Drift 0. Endbilder
+und Katastrophen besser als `360ebd5`, etwas weniger gleiche Abstände als `main`. Gegenüber `main` zurück auf `360ebd5`: Handel,
+Fat Mike (die „Verbesserungen“ aus #448 kamen von Bildern 1 Bild früh, die eine um ein Bild abweichende Wartefolge davor
+ausglichen). **Schlechter als `360ebd5`:** Roboterphase 9 Abstände (je Woche ein Paar 30/31, 6/5 an der Seitenkopie am Ende des
+Ladens, w1c18: die Kopie liegt im Port im selben Bild nach Beginn der Arbeit wie im RefEmu; davor wartet der Port einen Rücklauf mehr,
+belegt für Woche 1; Drift unverändert 2). Spielablauf, Tonfolge (Ereignisse, OPL) des Ports in beiden Abläufen byteweise wie `main`.
