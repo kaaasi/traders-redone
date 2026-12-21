@@ -21,9 +21,10 @@ public interface IPcmOutput : IDisposable
 /// into the sound device by <see cref="Update"/>, once per host update. Each update tops the device queue up to
 /// <see cref="Fill"/> samples, just enough that the device does not run dry before the next update (fix ton-latenz, #447):
 /// the fill follows the longest host update of the last seconds (<see cref="FillFor"/>; a slow host's rhythm above
-/// <see cref="LongestUpdate"/> too, #454 F1) and grows by a device buffer after a dry run. The scheduler places a write one fill and one device period after the sample the device is playing, shifted
+/// <see cref="LongestUpdate"/> too, #454 F1) and the device's bursts (<see cref="Burst"/>, #465), and grows by a device buffer
+/// after a dry run that no burst explains. The scheduler places a write one fill and one burst (at least a device period) after the sample the device is playing, shifted
 /// by its tick's distance from the host time (<see cref="SetHostTime"/>), and holds that lead in a band of
-/// <see cref="SlackChunks"/> device periods (<see cref="OplScheduler"/>): a write sounds a fixed time after its tick, the
+/// <see cref="SlackFor"/> (<see cref="OplScheduler"/>): a write sounds a fixed time after its tick, the
 /// queue is never overtaken, and stalls or dry runs of the device do not add up. Before #447 the writes went a fixed
 /// 3 × 1/60 s after the rendered end of a queue of up to three such buffers, and every stall or dry run below 0.3 s stayed
 /// in that lead. Without a sound device (<see cref="Create"/> fails to open one) the host runs on silently: writes are
@@ -90,8 +91,9 @@ public sealed class HostAudio : IDisposable
         int rate = output?.SampleRate ?? DefaultSampleRate;
         DeviceSamples = output is { DeviceSamples: > 0 } ? output.DeviceSamples : SdlPcmOutput.RequestedDeviceSamples;
         Fill = FillFor(DefaultUpdate, rate, DeviceSamples, 0);
+        Burst = DeviceSamples;
         if (output is not null)
-            _scheduler = new OplScheduler(rate, latencySamples: Fill + DeviceSamples) { SlackSamples = SlackChunks * DeviceSamples };
+            _scheduler = new OplScheduler(rate, latencySamples: Fill + Burst) { SlackSamples = SlackFor(DeviceSamples, Burst) };
     }
 
     /// <summary>
@@ -129,12 +131,22 @@ public sealed class HostAudio : IDisposable
     /// periods (2 + 1 + 2) · 256 = 1280 samples (29 ms); 512-sample periods (1 + 1 + 1) · 512 = 1536 (34.8 ms). Sized for
     /// <see cref="MaxUpdate"/> at most.
     /// </summary>
-    public static int FillFor(TimeSpan longest, int rate, int chunk, int extra)
+    /// <remarks>
+    /// A device that pulls in bursts (SDL2 over WASAPI: two periods at once every 10 ms, fix ton-wasapi #465) takes up to
+    /// <paramref name="burst"/> samples more than an update's length (<see cref="Burst"/>); with <paramref name="burst"/> at most
+    /// one period (0: one period) the fill is the one above.
+    /// </remarks>
+    public static int FillFor(TimeSpan longest, int rate, int chunk, int extra, int burst = 0)
     {
         long u = (long)Math.Ceiling(Math.Min(longest.TotalSeconds, MaxUpdate.TotalSeconds) * rate);
         long reserve = Math.Max(1, (long)Math.Ceiling(Reserve.TotalSeconds * rate / chunk));
-        return (int)((u / chunk + 1 + reserve + extra) * chunk);
+        // periods the device takes during an update of u samples: ⌊(u + burst − chunk) / chunk⌋ + 1 (⌊u / chunk⌋ + 1 for one period)
+        long over = Math.Max(burst, chunk) - chunk;
+        return (int)(((u + over) / chunk + 1 + reserve + extra) * chunk);
     }
+
+    /// <summary>Band above the scheduler's lead for device periods of <paramref name="chunk"/> and bursts of <paramref name="burst"/>.</summary>
+    public static int SlackFor(int chunk, int burst) => (SlackChunks - 1) * chunk + Math.Max(burst, chunk);
 
     /// <summary>
     /// Band above the scheduler's lead, in device periods, in which a write lands without a correction: the playing sample is
@@ -143,6 +155,40 @@ public sealed class HostAudio : IDisposable
     /// it ran dry and fell behind).
     /// </summary>
     public const int SlackChunks = 2;
+
+    /// <summary>
+    /// How far the device ran ahead of the host clock at most (at least one device period, at most <see cref="MaxBurst"/>): the
+    /// largest rise of its position (samples taken from the queue) against the host time within <see cref="RiseWindow"/>, over the
+    /// updates of the last <see cref="StallWindow"/>; a larger one counts at once, one a device period or more smaller after
+    /// <see cref="BurstHold"/>.
+    /// SDL takes whole periods, so the playing sample (rendered minus queued) runs ahead of the host clock by up to one period;
+    /// SDL2 over WASAPI takes two periods at once every 10 ms and nothing in between (Windows measurement #447, fix ton-wasapi
+    /// #465), so it runs ahead by up to a burst and the WASAPI period. The fill covers it (<see cref="FillFor"/>), the scheduler
+    /// places writes one fill and one burst after the playing sample (one period before #465) and lets them vary by a burst and a
+    /// period (<see cref="SlackFor"/>; two periods before) – the lead does not follow the device's bursts by re-anchoring. With
+    /// one period it is the output of #447–#459 unchanged.
+    /// </summary>
+    public int Burst { get; private set; }
+
+    /// <summary>Largest burst <see cref="Burst"/> takes into account.</summary>
+    // [APPROX] Host choice (#465): a device that takes more than 0.1 s at once beyond the update runs dry anyway.
+    public static readonly TimeSpan MaxBurst = TimeSpan.FromSeconds(0.1);
+
+    private readonly List<double> _excess = [];
+    private readonly List<(TimeSpan At, double Deviation)> _rises = [];
+    private double _deviation;
+    private TimeSpan _sinceRise, _sinceBurst;
+
+    /// <summary>Host time a <see cref="Burst"/> is held while the device takes a period or more less (as <see cref="ExtraHold"/>).</summary>
+    // [APPROX] Host choice (#465): the largest bursts of the simulated WASAPI device (wake-ups up to 3 ms late) recur within it.
+    public static readonly TimeSpan BurstHold = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Host time over which the rise of the device's position against the host clock is taken for <see cref="Burst"/>: a burst and
+    /// the quiet time before it (WASAPI: 10 ms), short enough that a device clock 1 % fast adds only a few samples.
+    /// </summary>
+    // [APPROX] Host choice (#465): five WASAPI periods.
+    public static readonly TimeSpan RiseWindow = TimeSpan.FromMilliseconds(50);
 
     /// <summary>True when no sound device is open.</summary>
     public bool IsSilent => _output is null;
@@ -192,6 +238,27 @@ public sealed class HostAudio : IDisposable
     /// <summary>Updates that found the device queue empty after the first buffer (the device ran dry: a gap in the sound).</summary>
     public int Starved { get; private set; }
 
+    /// <summary>Why the device ran dry (sound log, fix ton-wasapi #465).</summary>
+    public enum StarveReason
+    {
+        /// <summary>The update was longer than the fill was sized for (<see cref="Longest"/>, at least <see cref="LongestUpdate"/>).</summary>
+        Stall,
+
+        /// <summary>An update within the sized length: the updates came less regularly than measured (one more device buffer).</summary>
+        Irregular,
+
+        /// <summary>The device took more beyond the update's length than <see cref="Burst"/> (bursts; no extra buffer, #465).</summary>
+        Burst,
+    }
+
+    /// <summary>Reason of the most recent dry run (<see cref="Starved"/>).</summary>
+    public StarveReason LastStarveReason { get; private set; }
+
+    /// <summary>Samples the queue held after the previous update (the fill the device ran down in the last update).</summary>
+    public int QueuedAfterPrevious { get; private set; }
+
+    private int _queuedAfter;
+
     /// <summary>Submissions to the device so far.</summary>
     public long Submitted { get; private set; }
 
@@ -205,15 +272,35 @@ public sealed class HostAudio : IDisposable
         int rate = _output.SampleRate;
         // longer than the queue was filled for: a stall (also the first updates of a slow rhythm, before it is taken as one)
         bool stall = elapsed > (Longest > LongestUpdate ? Longest : LongestUpdate);
+        int queued = _output.QueuedSamples;
+        // samples the device took during this update beyond its length (a lower bound when it ran dry)
+        double excess = double.NegativeInfinity;
+        if (Submitted > 0)
+        {
+            // the device's position against the host clock (samples taken from the queue minus host time; a lower bound when it
+            // ran dry) and how far it rose within the last RiseWindow: a burst taken ahead of the clock
+            double low = _deviation;
+            _deviation += _queuedAfter - queued - elapsed.TotalSeconds * rate;
+            _sinceRise += elapsed;
+            foreach (var (at, d) in _rises)
+                if (_sinceRise - at <= RiseWindow && d < low) low = d;
+            excess = _deviation - low;
+            _rises.RemoveAll(r => _sinceRise - r.At > RiseWindow);
+            _rises.Add((_sinceRise, _deviation));
+        }
+        int burstBefore = Burst;
         _updates.Add(elapsed);
+        _excess.Add(excess);
         _windowTotal += elapsed;
         int drop = 0;
         while (_windowTotal > StallWindow && _updates.Count - drop > 1) _windowTotal -= _updates[drop++];
         _updates.RemoveRange(0, drop);
+        _excess.RemoveRange(0, drop);
         // the longest regular update of the last Window (newest first, as long as they fit into it; the newest always) and the
         // updates beyond LongestUpdate of the StallWindow
         var longest = TimeSpan.Zero;
         var recent = TimeSpan.Zero;
+        double burst = DeviceSamples;
         _long.Clear();
         for (int i = _updates.Count - 1; i >= 0; i--)
         {
@@ -221,6 +308,22 @@ public sealed class HostAudio : IDisposable
             recent += u;
             if (u > LongestUpdate) _long.Add(u);
             else if (u > longest && (recent <= Window || i == _updates.Count - 1)) longest = u;
+            if (_excess[i] > burst) burst = _excess[i];
+        }
+        int windowBurst = (int)Math.Ceiling(Math.Min(burst, MaxBurst.TotalSeconds * rate) - 1e-6); // rounding of the host times
+        // a larger burst counts at once; a smaller one only when the bursts of the last StallWindow stayed a device period or
+        // more below the held one for BurstHold (the largest bursts come now and then: the fill and the lead do not swing with
+        // them)
+        _sinceBurst += elapsed;
+        if (windowBurst > Burst - DeviceSamples)
+        {
+            Burst = Math.Max(Burst, windowBurst);
+            _sinceBurst = TimeSpan.Zero;
+        }
+        else if (_sinceBurst >= BurstHold)
+        {
+            Burst = windowBurst;
+            _sinceBurst = TimeSpan.Zero;
         }
         if (_long.Count > StallsPerWindow)
         {
@@ -235,13 +338,17 @@ public sealed class HostAudio : IDisposable
         if (_recurring > longest) longest = _recurring;
         // a window of stalls only keeps the length of before
         if (longest > TimeSpan.Zero) Longest = longest;
-        int queued = _output.QueuedSamples;
         QueuedBefore = queued;
+        QueuedAfterPrevious = _queuedAfter;
         if (Submitted > 0 && queued == 0)
         {
             Starved++;
+            // the device took more beyond the update's length than the fill was sized for: a burst (the fill follows it through
+            // Burst), not a reason for an extra device buffer
+            bool burstRun = !stall && excess > burstBefore;
+            LastStarveReason = stall ? StarveReason.Stall : burstRun ? StarveReason.Burst : StarveReason.Irregular;
             // a dry run without a stall: the updates come less regularly than measured – one device buffer more
-            if (!stall && Extra < MaxExtra) Extra++;
+            if (!stall && !burstRun && Extra < MaxExtra) Extra++;
             _sinceStarved = TimeSpan.Zero;
         }
         else
@@ -253,10 +360,11 @@ public sealed class HostAudio : IDisposable
                 _sinceStarved = TimeSpan.Zero;
             }
         }
-        Fill = FillFor(Longest, rate, DeviceSamples, Extra);
-        _scheduler.LatencySamples = Fill + DeviceSamples;
-        _scheduler.SlackSamples = SlackChunks * DeviceSamples;
+        Fill = FillFor(Longest, rate, DeviceSamples, Extra, Burst);
+        _scheduler.LatencySamples = Fill + Burst;
+        _scheduler.SlackSamples = SlackFor(DeviceSamples, Burst);
         int need = Fill - queued;
+        _queuedAfter = Math.Max(queued, Fill);
         if (need <= 0) return;
         if (_buffer.Length < need) _buffer = new short[need];
         var span = _buffer.AsSpan(0, need);

@@ -165,10 +165,12 @@ public class HostAudioLongUpdateTests
     /// <summary>
     /// On a slow rhythm (70 ms) a stall of 200 ms per stall window (10 s) stays a stall: the fill stays sized for 70 ms (it does
     /// not follow the longest update), the stalls add no extra period. A dry run within the rhythm – the device ran 30 ms ahead of
-    /// the host clock – adds a device period as at 60 Hz (<see cref="HostAudio.Extra"/>).
+    /// the host clock – is a burst for the host (the device took more than the update's length, fix ton-wasapi #465): the fill
+    /// follows the burst taken (<see cref="HostAudio.Burst"/>, at least the 753 samples the queue held beyond the update) instead
+    /// of adding a device period (<see cref="HostAudio.Extra"/>, until #465).
     /// </summary>
     [Fact]
-    public void Stalls_on_a_slow_rhythm_stay_stalls_and_dry_runs_within_it_add_a_period()
+    public void Stalls_on_a_slow_rhythm_stay_stalls_and_dry_runs_within_it_follow_the_burst()
     {
         var loop = Run(_ => 0.070, 3);
         loop.Step(0.200);
@@ -182,7 +184,10 @@ public class HostAudioLongUpdateTests
         loop.Wall += 0.030;
         loop.Step(0.070);
         Assert.Equal(before + 1, loop.Audio.Starved);
-        Assert.Equal(1, loop.Audio.Extra);
-        Assert.Equal(HostAudio.FillFor(loop.Audio.Longest, Rate, 256, 1), loop.Audio.Fill);
+        Assert.Equal(HostAudio.StarveReason.Burst, loop.Audio.LastStarveReason);
+        Assert.Equal(0, loop.Audio.Extra);
+        Assert.InRange(loop.Audio.Burst, 3840 - 3087, 3840 - 3087 + 1);
+        Assert.Equal(HostAudio.FillFor(loop.Audio.Longest, Rate, 256, 0, loop.Audio.Burst), loop.Audio.Fill);
+        Assert.True(loop.Audio.Fill > HostAudio.FillFor(loop.Audio.Longest, Rate, 256, 1));
     }
 }
