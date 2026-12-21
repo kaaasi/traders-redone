@@ -37,6 +37,9 @@ public class HostAudioLatencyTests
         public readonly List<(long Tick, long Target)> KeyOns = [];
         public int MinBefore = int.MaxValue, MaxBefore;
 
+        /// <summary>Device clock against the host clock (1.01: the device plays 1 % faster).</summary>
+        public double DeviceSpeed = 1;
+
         public Loop(bool hostTime = true, int chunk = Chunk)
         {
             Device = new SimulatedSdlDevice(Rate, chunk);
@@ -53,7 +56,7 @@ public class HostAudioLatencyTests
         public void Step(double seconds, int ahead = 0)
         {
             Wall += seconds;
-            Device.Advance(Wall);
+            Device.Advance(Wall * DeviceSpeed);
             _clock.Advance(TimeSpan.FromSeconds(seconds));
             if (HostTime) Audio.SetHostTime(_clock.Clocks);
             while (_written < _clock.Ticks + ahead)
@@ -75,7 +78,7 @@ public class HostAudioLatencyTests
         /// <summary>Wall time from each key-on's tick to the moment its sample is heard, in ms, for ticks from <paramref name="from"/> s on.</summary>
         public List<double> Delays(double from)
         {
-            Device.Advance(Wall + 0.2);
+            Device.Advance((Wall + 0.2) * DeviceSpeed);
             return KeyOns.Where(k => k.Tick / HostClock.TimerHz >= from)
                 .Select(k => (Device.HeardAt(k.Target) - k.Tick / HostClock.TimerHz) * 1000).Where(d => !double.IsNaN(d)).ToList();
         }

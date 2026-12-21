@@ -39,28 +39,37 @@ public sealed class HostAudio : IDisposable
     /// <summary>
     /// Longest update the fill is sized for as long as longer ones are rare; a longer one is a stall (window moved, another
     /// program, the first frame) that empties the queue whatever its fill – it is not followed by a longer delay for minutes.
-    /// More than <see cref="StallsPerWindow"/> longer updates within the <see cref="Window"/> are the host's rhythm, not stalls
-    /// (a slow PC below 20 frames per second, fix ton-stockung, #454 F1): then the fill follows them up to
-    /// <see cref="MaxUpdate"/>.
+    /// More than <see cref="StallsPerWindow"/> longer updates within the <see cref="StallWindow"/> recur: they are the host's
+    /// rhythm (a slow PC below 20 frames per second, fix ton-stockung, #454 F1) or stalls that come back every few seconds (fix
+    /// ton-fenster, #458 F1); then the fill follows them up to <see cref="MaxUpdate"/>.
     /// </summary>
     // [APPROX] Host choice (#447): three frames of a 60 Hz display; HostGame takes over up to 0.25 s (MaxStep).
     public static readonly TimeSpan LongestUpdate = TimeSpan.FromMilliseconds(50);
 
     /// <summary>
-    /// Updates longer than <see cref="LongestUpdate"/> within the <see cref="Window"/> that still count as stalls: the fill is
-    /// sized for the longest update of the window apart from this many longest ones.
+    /// Updates longer than <see cref="LongestUpdate"/> within the <see cref="StallWindow"/> that still count as stalls: the
+    /// fill is sized for the longest update of that window apart from this many longest ones.
     /// </summary>
-    // [APPROX] Host choice (#454 F1): the first frame after the window opens (0.25 s) and a stall every few seconds stay stalls
-    // (latency of #447 at 60 Hz); three within 4 s make the fill follow – from the third update of a host that is slow all
-    // the time, so it runs dry only in its first updates. Uneven slow updates: the third longest of the window sizes the fill,
-    // the reserve covers a few ms more, two longer ones per 4 s may run the device dry.
-    public const int StallsPerWindow = 2;
+    // [APPROX] Host choice (#458 F1): one stall in 10 s – the first frame after the window opens (0.25 s), a long frame now and
+    // then (probe: one every 20 s) – stays a stall (latency of #447 at 60 Hz). A second one within 10 s makes the fill cover
+    // the shorter of the two: stalls of 50–150 ms every 1.4–4.5 s ran the device dry 1.1 to 2.9 times as long as before #447
+    // when up to two per 4 s stayed stalls (#455 review F1); with a fill for 50 ms that output lost only what the stall took
+    // beyond it. A host that is slow all the time runs dry in its first update only.
+    public const int StallsPerWindow = 1;
+
+    /// <summary>
+    /// Host time over which updates longer than <see cref="LongestUpdate"/> are counted (<see cref="StallsPerWindow"/>). Once
+    /// they recur, the fill keeps covering them while one of them is within this time (<see cref="Update(TimeSpan)"/>).
+    /// </summary>
+    // [APPROX] Host choice (#458 F1, F2): the review's proposal (two in 10 s); longer than the 4.5 s of the slowest pattern of
+    // F1, so such stalls are always two in the window, and the hold covers stalls up to 10 s apart without swinging (F2).
+    public static readonly TimeSpan StallWindow = TimeSpan.FromSeconds(10);
 
     /// <summary>Longest update the fill is ever sized for (HostGame's <c>MaxStep</c>: it never takes over a longer one).</summary>
     // [APPROX] Host choice (#454 F1): a host whose rhythm is longer runs the device dry anyway.
     public static readonly TimeSpan MaxUpdate = TimeSpan.FromSeconds(0.25);
 
-    /// <summary>Host time over which the longest update is taken.</summary>
+    /// <summary>Host time over which the longest update up to <see cref="LongestUpdate"/> is taken.</summary>
     public static readonly TimeSpan Window = TimeSpan.FromSeconds(4);
 
     /// <summary>Extra device buffers after dry runs at most; one is dropped again after <see cref="ExtraHold"/> without one.</summary>
@@ -71,9 +80,9 @@ public sealed class HostAudio : IDisposable
     private readonly IPcmOutput? _output;
     private readonly OplScheduler? _scheduler;
     private short[] _buffer = [];
-    private readonly Queue<TimeSpan> _updates = new();
+    private readonly List<TimeSpan> _updates = [];
     private readonly List<TimeSpan> _long = [];
-    private TimeSpan _windowTotal, _sinceStarved;
+    private TimeSpan _windowTotal, _sinceStarved, _recurring;
 
     public HostAudio(IPcmOutput? output)
     {
@@ -152,8 +161,9 @@ public sealed class HostAudio : IDisposable
 
     /// <summary>
     /// Update length the fill is sized for: the longest update of the last <see cref="Window"/> up to
-    /// <see cref="LongestUpdate"/>; with more than <see cref="StallsPerWindow"/> longer ones in the window the longest of those
-    /// apart from the <see cref="StallsPerWindow"/> longest (the host's slow rhythm, #454 F1).
+    /// <see cref="LongestUpdate"/>; with more than <see cref="StallsPerWindow"/> longer ones in the last
+    /// <see cref="StallWindow"/> the longest of those apart from the <see cref="StallsPerWindow"/> longest, if longer (the host's
+    /// slow rhythm, #454 F1, or recurring stalls, #458 F1), held while one longer update is in that window (#458 F2).
     /// </summary>
     public TimeSpan Longest { get; private set; } = DefaultUpdate;
 
@@ -195,21 +205,34 @@ public sealed class HostAudio : IDisposable
         int rate = _output.SampleRate;
         // longer than the queue was filled for: a stall (also the first updates of a slow rhythm, before it is taken as one)
         bool stall = elapsed > (Longest > LongestUpdate ? Longest : LongestUpdate);
-        _updates.Enqueue(elapsed);
+        _updates.Add(elapsed);
         _windowTotal += elapsed;
-        while (_windowTotal > Window && _updates.Count > 1) _windowTotal -= _updates.Dequeue();
-        // the longest regular update and the updates beyond LongestUpdate in the window
+        int drop = 0;
+        while (_windowTotal > StallWindow && _updates.Count - drop > 1) _windowTotal -= _updates[drop++];
+        _updates.RemoveRange(0, drop);
+        // the longest regular update of the last Window (newest first, as long as they fit into it; the newest always) and the
+        // updates beyond LongestUpdate of the StallWindow
         var longest = TimeSpan.Zero;
+        var recent = TimeSpan.Zero;
         _long.Clear();
-        foreach (var u in _updates)
+        for (int i = _updates.Count - 1; i >= 0; i--)
+        {
+            var u = _updates[i];
+            recent += u;
             if (u > LongestUpdate) _long.Add(u);
-            else if (u > longest) longest = u;
+            else if (u > longest && (recent <= Window || i == _updates.Count - 1)) longest = u;
+        }
         if (_long.Count > StallsPerWindow)
         {
-            // more long updates than stalls: they are the host's rhythm – size the fill for the longest apart from the stalls
+            // more long updates than stalls: they recur (the host's rhythm, or stalls every few seconds) – size the fill for the
+            // longest apart from the stalls
             _long.Sort();
-            longest = _long[_long.Count - 1 - StallsPerWindow];
+            _recurring = _long[_long.Count - 1 - StallsPerWindow];
         }
+        // no long update left in the StallWindow: they no longer recur; while one is left, the recurring length is held (a
+        // stall every few seconds leaves one in the window until the next comes: the fill does not swing with them, #458 F2)
+        else if (_long.Count == 0) _recurring = TimeSpan.Zero;
+        if (_recurring > longest) longest = _recurring;
         // a window of stalls only keeps the length of before
         if (longest > TimeSpan.Zero) Longest = longest;
         int queued = _output.QueuedSamples;
