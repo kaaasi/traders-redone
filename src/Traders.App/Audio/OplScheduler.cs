@@ -15,6 +15,24 @@ namespace Traders.App.Audio;
 /// </summary>
 public sealed class OplScheduler
 {
+    /// <summary>Why the offset was set anew (<see cref="Anchorings"/>; sound log, fix ton-wasapi #465).</summary>
+    public enum AnchorReason
+    {
+        /// <summary>The first write.</summary>
+        First,
+
+        /// <summary>The write would land in the rendered past: the device or the host stalled.</summary>
+        Past,
+
+        /// <summary>Above the band, and no earlier write waits beyond the new anchor.</summary>
+        AheadIdle,
+
+        /// <summary>Above the band, and the previous write is a second or more back.</summary>
+        AheadPause,
+    }
+
+    private readonly int[] _byReason = new int[4];
+
     private readonly OplStream _stream;
     private readonly Queue<(long Sample, byte Register, byte Value)> _pending = new();
     private readonly OplClock _clock;
@@ -62,6 +80,18 @@ public sealed class OplScheduler
     /// <summary>Number of times the tick-to-sample offset was set (first write, stall or jump ahead).</summary>
     public int Anchorings { get; private set; }
 
+    /// <summary>Re-anchorings for <paramref name="reason"/> so far.</summary>
+    public int AnchoringsFor(AnchorReason reason) => _byReason[(int)reason];
+
+    /// <summary>Reason of the most recent anchoring.</summary>
+    public AnchorReason LastAnchorReason { get; private set; }
+
+    /// <summary>
+    /// Shift of the most recent anchoring in samples: the new target of the write minus the target it would have had with the
+    /// old offset (negative: pulled closer; 0 for the first write).
+    /// </summary>
+    public long LastAnchorShift { get; private set; }
+
     /// <summary>Writes waiting for their sample position.</summary>
     public int Pending => _pending.Count;
 
@@ -99,6 +129,13 @@ public sealed class OplScheduler
         if (!_anchored || target < now || aheadHard)
         {
             // first write, stall or a clean jump ahead: start over at "playing + latency"
+            var reason = !_anchored ? AnchorReason.First
+                : target < now ? AnchorReason.Past
+                : _lastTarget <= anchor ? AnchorReason.AheadIdle
+                : AnchorReason.AheadPause;
+            LastAnchorShift = _anchored ? anchor - target : 0;
+            LastAnchorReason = reason;
+            _byReason[(int)reason]++;
             _offset = anchor - baseSample;
             _anchored = true;
             Anchorings++;
