@@ -80,6 +80,11 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   bis zum Ende des Rücklaufs am Bildbeginn (#445; Schreibzugriffe über `ModeXMemory.Written`, Zeitachse mit den Interrupts),
   ebenso Farbregister und Seitenwechsel `23CD:30E9`, auch im letzten Bild der Arbeit und im einzigen einer Arbeit von einem
   Bild; das ganze Bild der Arbeit zeigt erst das Bild des nächsten Rücklaufs (#461; Messung `DOSBOX-VERGLEICH.md` §7.14).
+  Fixlauf `kampfbild` (#468): Die Bilder der Roboterkämpfe (Wochen 1–9 von `roboterwochen`) liegen auf den Bildern des Originals
+  oder, wo ein Zeitgeber-Interrupt des Originals einen Seitenwechsel knapp vor dem Ende des Rücklaufs über dieses Ende schiebt,
+  in der Spanne des Originals über die Phase (A066; `Robot_battle_pictures_…`); jeder Pixel des Wischers `0825:09C9` kommt an der
+  Stelle des Originals in der Arbeit, 21–26 Befehle nach ihm (`Report_wipe_draws_every_pixel_…`, Diagnose
+  `ComputingTime.ShownWritten`).
   `[APPROX]`: die letzte Abfrage der Warteschleife wird nicht gezählt; Tasten werden in Bildern ohne Rücklauf nicht abgefragt.
 - `ProgramHost.UseComputingTime`/`Frame`: `Frame` zählt dann Anzeigebilder; `LastFrame` zählt weiter Rückläufe. Der
   Fensterhost schaltet sie ein (`HostArguments.CreateProgram`, abschaltbar mit `--ohne-rechenzeit`); die
