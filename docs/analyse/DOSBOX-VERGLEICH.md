@@ -899,3 +899,31 @@ jetzt gezeigten Zwischenbild, Summe gleich).
 
 Spielablauf, Zufall und Ton: Port-Ereignisse (Status, Wochen, Tonbefehle mit Tick) und OPL-Folge in beiden Abläufen byteweise wie
 `main`; Probe P-2 siehe PR #462.
+
+**Nachtrag Fixlauf `fix/kampfbild` (#468, PR #469).** Code-Verhalten unverändert (nur die Diagnose `ComputingTime.ShownWritten`):
+`vergleich.py ablaeufe` des Heads byteweise gleich `d14e84e` (Port-Bildwechsel, Ereignisse, OPL beider Abläufe), alle Zellen
+beider Tabellen oben gleich (Head-Spalte = `d14e84e`, `360ebd5` frisch nachgerechnet, ebenfalls gleich).
+
+- **Roboterkampf, Bild `C1068…` (`roboter` W7, Review P3-1 zu #462).** Kein zu kurz gezählter Ablauf: Der Durchlauf der
+  Kampfschleife (`0EDE:0058` … `00B3`, Seitenwechsel `21FD:051F` → `0B67:0238`) hat im Port und im RefEmu 4 265 eigene Befehle,
+  der Wechsel liegt nach 4 254 (Port 4 262); der Rücklauf dauert 4 294. Im RefEmu-Lauf fällt ein Zeitgeber-Interrupt (195
+  Befehle) davor und schiebt den Wechsel über das Ende des Rücklaufs (Bild 2 nach dem vorigen); im Port liegt der Interrupt in
+  seiner eigenen Phase anderswo (Bild 1 danach). Wiederholung des Originals ab der Momentaufnahme vor Bild 123445 mit 16 Phasen
+  des nächsten Interrupts: in 15 von 16 Phasen kommt `C1068…` 1 Bild nach dem vorigen, wie im Port (A066, E). Ebenso der Einstieg in
+  die Kämpfe der Wochen 2, 3 und 8 (`38671`, `53073`, `145503`): Original 5–6 Bilder über die Phase, Port 6.
+- **Wischer `w0c3`/`w1c3`, Zwischenbilder.** Der Inhalt weicht nur in der Linie ab, die zum Bildende gerade gezeichnet wird
+  (5–24 Pixel einer Diagonale, Woche 0); Spalten, Reihenfolge, Farben und Seite sind die des Originals: jeder der 88 200 Pixel
+  des Wischers je Woche kommt im Port an derselben Stelle und in derselben Reihenfolge, 21–26 eigene Befehle nach dem Original
+  (der Port zählt einen Pixel vor dem Schreiben). Wo die Arbeit am Bildende steht, hängt an den Interrupts davor: an ihrer Phase
+  (A066) und ihrer Länge – der Port beginnt den Wischer rund 2 s früher (keine Ladepause für das Bilanzbild, A064), während
+  Effekt 1 der Eingabetaste noch läuft; ein Interrupt dauert darum 189 statt 168 Befehle (Effekt-Tick 174 statt 153), über die
+  zwölf Bilder des ersten Abschnitts 21 je Interrupt. Das Original selbst zeigt mit anderer Phase andere Zwischenbilder (je
+  Bild zwei oder drei Varianten über 64 Phasen); die Hashbildung (6-Bit-RGB des ganzen Bilds) ist in beiden Läufen gleich.
+- **Tests:** `Robot_battle_pictures_lie_within_the_span_of_the_original_over_the_timer_phase` (Szenario `roboterwochen` = `roboter`,
+  Wochen 1–9: Arbeit jedes Kampfwartens gleich, jedes Bild im Bild des Originals, abweichende Abstände nur in den vier Fenstern
+  und dort in der Spanne über 16 Phasen; Gegenproben lokal rot: Rücklauf im Modell 300 Befehle länger, 1 Befehl mehr je
+  Schleifentest des Kampfs). `Report_wipe_draws_every_pixel_at_the_instruction_of_the_original` (Gegenprobe lokal rot: 1 Befehl
+  mehr je Pixel einer flachen Linie).
+- **Probe P-2** (temporärer Patch der Probe, nicht eingecheckt: `--ohne-rechenzeit` per Umgebung, je Wochenwechsel `DS:10D2` und
+  SHA-256 des DGROUP): Head mit und ohne Rechenzeit gleich – `h2-h6-partie` W0–2 (W2 `rng E850D3A7`), `roboter` W0–11 (W11
+  `rng 20DE886A`); Tonbefehle 1 244 = 1 244 bzw. 14 317/14 412 (ohne Rechenzeit läuft der Port weiter), gemeinsamer Teil gleich.

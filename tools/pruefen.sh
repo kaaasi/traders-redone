@@ -59,6 +59,7 @@ TEILE_ANZAHL=4
 # the other, so it is split by method over parts 1 and 2) and the host whole-game runs.
 TEIL_MUSTER_1=(
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Robot_phase
+  Traders.Tests.Timing.ComputingTimeDifferentialTests.Robot_battle_pictures
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Catastrophes_count
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Harvest_counts
   Traders.Tests.Timing.ComputingTimeDifferentialTests.Planting_counts

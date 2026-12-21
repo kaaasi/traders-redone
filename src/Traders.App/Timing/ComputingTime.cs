@@ -169,6 +169,12 @@ public sealed class ComputingTime
         return frames;
     }
 
+    /// <summary>
+    /// Called for every write to the page shown in the work of a retrace, in order, with the counted instructions of the work
+    /// before it (interrupts not counted) and its offset from the start of the page shown (diagnostics, #468).
+    /// </summary>
+    public Action<long, int>? ShownWritten { get; set; }
+
     /// <summary>Retraces hidden from the poll loop by an interrupt so far (diagnostics).</summary>
     public long HiddenRetraces { get; private set; }
 
@@ -303,6 +309,7 @@ public sealed class ComputingTime
             }
             for (; irq < _interrupts.Count && _interrupts[irq].WorkBefore < done; irq++) interrupts += _interrupts[irq].Length;
             _shownTimes.Add(exitDelay + done + interrupts);
+            if (_shownWrites[i].Offset >= 0) ShownWritten?.Invoke(done, (_shownWrites[i].Offset - _frozenStart) & 0xFFFF);
         }
     }
 
