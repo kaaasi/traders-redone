@@ -339,3 +339,63 @@ hörbar ab 5 s 91 ms fest (41–93; `c75b583` 41–81). Weitere Muster (30 s; je
 10 s 9,97 / 9,97 / 9,95 s (vorher hielt die Warteschlange bis 3 × 735 Samples und eine 512er-Periode, jetzt 1280). Feste
 Updatelängen (30 s, Periode 256 / 512): 55 ms 4 / 2 Unterläufe, 70 ms 7 / 3, 100 ms 12 / 6, 50–80 ms ungleich 4 – alle in der
 ersten Sekunde. Probe `SoundLatencyProbeRuns`: alle neun Ausgabedateien bitgleich zu `90f6bf1` (`cmp`). Echtzeit nicht gemessen.
+
+**WASAPI: Abruf in Schüben (Fixlauf `fix/ton-wasapi`, #465).** Die Windows-Nachmessung vom 21.12. (#447, Daten
+`kaaasi/traders-referenz` `windows-abschluss/v0.9/nachmessung/`, auf `c75b583`) zeigte 194 Neuverankerungen in 530 s (Probe: 4 in
+200 s), 3 Leerläufe ohne Stockung (Updates 9–15 ms), `Extra` bis +4 und beim Laden einen Vorlauf von 2048–2560 statt 1280 Samples.
+Ursache: SDL2 über WASAPI meldet 256 Samples je Periode, holt aber je WASAPI-Periode (10 ms = 441 Samples) ganze Perioden auf
+einmal – meist zwei, ab und zu eine, dazwischen nichts. Das gespielte Sample (gerendert − Warteschlange) läuft der Host-Uhr damit um
+bis zu einen Schub und eine WASAPI-Periode (≈ 700 Samples) voraus, nicht nur um eine Periode. Das Band von zwei Perioden war
+schmaler: Verankerte eine Schreibung kurz vor einem Schub, lag die nächste nach dem Schub in der gerenderten Vergangenheit
+(Neuverankerung „Stockung“), umgekehrt über dem Band mit nichts wartend (Neuverankerung „über dem Band“) – der Vorlauf pendelte
+mit den Schüben. Die Füllung für ⌊u/p⌋ + 1 Perioden deckte einen Schub bei 120 Hz (Menüs, `Fill` 1024) nicht; jeder solche Leerlauf
+hob `Extra`.
+
+**Simulation:** `SimulatedSdlDevice(rate, 256, burst: 441, jitter)` weckt den Audiothread alle 10 ms (bis `jitter` s später) und
+nimmt ganze 256er-Perioden, bis der Gerätestrom die Periode hält (441 aufgerundet, Rest in die nächste Periode); zwischen zwei
+Updates von 16,6 ms 1–4 Perioden, mit Updates von 8,3 ms dazwischen auch keine (wie gemessen). Port wie `HostGame` mit der Folge
+`windows-abschluss.txt` (`SoundLatencyProbe`, 200 s, mit Rechenzeit, Updates 1/60 s ± 0,5 ms):
+
+| Gerät | `9aefd1a`: Neuverankerungen / Füllstand vor Update / `Fill` / Tick → hörbar | jetzt |
+|---|---|---|
+| gleichmäßig (256) | 5 / 512–768 / 1280 / 44,9–47,6 ms | gleich (bitgleich) |
+| Schübe, Wecken pünktlich | 31 / 256–1024 / 1280 / 35,5–49,8 ms | 4 / 512–1280 / 1280–1536 / 54,3–55,6 ms |
+| Schübe, Wecken bis 1 ms später | 44 / 256–1024 / 1280 / 34,2–49,8 ms | 8 / 512–1536 / 1280–1792 / 45,9–66,2 ms |
+| Schübe, Wecken bis 3 ms später | 66 / 256–1024 / 1280 / 33,6–49,2 ms | 2 / 512–1536 / 1280–1792 / 64,4 ms |
+
+**Fix:** `HostAudio.Burst` = wie weit das Gerät der Host-Uhr höchstens vorauslief: größter Anstieg seiner Position (aus der
+Warteschlange genommene Samples − Host-Zeit) innerhalb von 50 ms (`RiseWindow`) über die Updates der letzten 10 s, mindestens eine
+Periode, höchstens 0,1 s; ein größerer Wert gilt sofort, ein um eine Periode kleinerer erst nach 30 s (`BurstHold`). `Fill` =
+(⌊(u + Burst − p)/p⌋ + 1 + Reserve + `Extra`) · p, Vorlauf der Schreibungen `Fill` + `Burst` (bisher + p), Band p + `Burst`
+(bisher 2p). Ein Leerlauf, bei dem das Gerät mehr als `Burst` über die Updatelänge hinaus nahm, ist ein Schub: `Burst` folgt, `Extra`
+nicht. Mit gleichmäßigem Gerät ist `Burst` = p und alles wie `9aefd1a`: Probe `SoundLatencyProbeRuns` alle neun Ausgabedateien
+bitgleich (`cmp`), `HostAudioStallPatternTests` alle Muster mit identischen Werten (Unterläufe, Lücken, `Fill`-Wechsel,
+Neuverankerungen, Korrekturen, Verzug). Preis bei Schüben: Vorlauf + ≈ 9–17 ms (Tick → hörbar 54–66 statt 34–50 ms; DOSBox-Kette
+73–84 ms). Tests `HostAudioBurstTests` (Gerätemodell; ruhiges Spiel 60 Hz: kein Leerlauf, höchstens eine Neuverankerung nach der
+ersten, `Extra` 0, Tick → hörbar ≤ 73 ms; 120 Hz mit 15-ms-Updates: kein Leerlauf; Szenenwechsel mit Laden: `Extra` 0; Port mit
+Originaldaten auf dem Schub-Gerät: kein Leerlauf, ≤ 6 Neuverankerungen, ≤ 73 ms). Geändert: `HostAudioLongUpdateTests` – ein
+Leerlauf, weil das Gerät 30 ms vorauslief, gilt jetzt als Schub (`Burst` ≥ 753, `Fill` größer) statt `Extra` + 1.
+
+**Ton-Log je Ereignis** (`TRADERS_TON_LOG=1`, `SoundLog`): zusätzlich zur Zeile je 10 s eine Zeile je Update mit Neuverankerung
+bzw. Leerlauf, Zeit in s Host-Zeit:
+
+```
+Ton-Log 1.615 s: Neuverankerung <Grund> ×<n>, Verschiebung <Samples>, Füllstand vor Update <q>, nach vorigem <q>, Update <ms> ms, Vorlauf <Fill> Samples (+<Extra> Gerätepuffer)
+Ton-Log 56.390 s: Leerlauf <Grund>, Füllstand vor Update 0, nach vorigem <q>, Update <ms> ms, Vorlauf <Fill> Samples (+<Extra> Gerätepuffer)
+```
+
+Gründe der Neuverankerung (`OplScheduler.AnchorReason`): „erste Schreibung“, „Stockung (Ziel in der gerenderten Vergangenheit)“,
+„über dem Band, nichts wartend“, „über dem Band, vorige Schreibung ≥ 1 s zurück“; Verschiebung = neues Ziel − Ziel mit dem alten
+Versatz. Gründe des Leerlaufs (`HostAudio.StarveReason`): „Stockung (Update länger als bemessen)“, „Unterlauf bei bemessener
+Updatelänge“ (→ `Extra` + 1), „Schub (Gerät nahm mehr als bemessen)“ (→ `Burst`). `tools/dosbox/aufnahme.py port` schreibt die
+Ausgabe des Ports jetzt selbst nach `<ausgabe>/<name>-port.txt` (unter Windows erbte die WinExe sonst keine Ausgabe).
+
+**Effekt beim Laden vor dem Bild (#465 Punkt 3).** Gemessen nach `20d9b6336fee` −79 / −13 / −33 ms (DOSBox −20 / −10). Der Effekt
+liegt schon im Modell vor dem Bild: Probe −85 ms (Rechenzeit), DOSBox-ZMBV −93 / −94 ms – Originalverhalten, kein früher Zeitbezug
+des Ports. Was danach kommt, ist die Kette: DOSBox 73–84 ms, Port Lauf 2/3 52–73 ms; der kürzere Port-Vorlauf (Ziel #447 „≤ DOSBox“)
+lässt den Effekt bis ≈ 60 ms früher hören. Lauf 1 (−79, Fat Mike +75): andere Partie (Fat Mike 30 s später), für sie ist der
+Modellversatz nicht gemessen; der Abstand des Ladeeffekts zum ersten Effekt der Ladeszene ist dort 30 ms kürzer (7,275 s gegen
+7,305 s in Lauf 2/3; Bild zum ersten Effekt 7,354 gegen 7,318/7,338 s) – der Vorlauf hat sich innerhalb des Laufs verschoben, wie
+es das Pendeln mit den Schüben (bis ≈ 16 ms) und das Abbauen von `Extra` (je 5,8 ms) auf `c75b583` tun. Einordnung: Streuung der
+Kette, kein Fehler im Zeitbezug; mit #465 wird der Vorlauf bei Schüben fest und ≈ 9–17 ms länger (näher an DOSBox). Prüfen kann es
+nur eine Nachmessung mit dem Ton-Log je Ereignis.

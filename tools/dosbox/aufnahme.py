@@ -11,7 +11,9 @@ Folge: wie steuern.py, zusätzlich gilt eine Zeile mit Vorsatz `DOSBOX:` nur fü
 MITSCHNITT wird dort übergangen (der Port hat keine eigenen Mitschnitte).
 
 Ausgabe je Lauf in <ausgabe>: <name>.mkv (verlustfrei, Zeitstempel in µs Wanduhr ab Epoche, nur geänderte Bilder bei ddagrab),
-<name>-loopback.wav (+ .json mit Epoche des ersten Samples; DOSBox-eigene Mitschnitte heißen <name>.wav usw.), <name>-protokoll.tsv (Tasten mit ms und Epoche), <name>-ffmpeg.log.
+<name>-loopback.wav (+ .json mit Epoche des ersten Samples; DOSBox-eigene Mitschnitte heißen <name>.wav usw.), <name>-protokoll.tsv (Tasten mit ms und Epoche), <name>-ffmpeg.log,
+beim Port zusätzlich <name>-port.txt (stdout und stderr von Traders.exe, z. B. die Zeilen von TRADERS_TON_LOG; unter Windows
+erbt die WinExe ohne eigene Umleitung keine Ausgabe, #465).
 Das Fenster wird an die Ecke ECKE gelegt; der Port läuft am besten mit --scale 2 (640×400 wie DOSBox normal2x).
 """
 from __future__ import annotations
@@ -44,6 +46,14 @@ def client_rect(hwnd):
     p = wintypes.POINT(0, 0)
     user32.ClientToScreen(hwnd, ctypes.byref(p))
     return p.x, p.y, r.right, r.bottom
+
+
+def port_ausgabe(ausgabe: Path, name: str):
+    """File for stdout/stderr of the port. Without its own redirection Traders.exe (WinExe) inherits no output under
+    Windows and the sound log (TRADERS_TON_LOG) is lost (measurement #447, #465)."""
+    ausgabe.mkdir(parents=True, exist_ok=True)
+    # binary: the port writes its own bytes (console code page, e.g. cp1252 under Windows); Python never writes here
+    return open(ausgabe / f"{name}-port.txt", "wb")
 
 
 def folge_fuer(folge: Path, ziel: str) -> Path:
@@ -186,7 +196,8 @@ def port(a, rest: list[str]) -> None:
             mit = Mitschnitt(a, *a.bereich)
         t0 = time.perf_counter()
         start_epoch = time.time()
-        prozess = subprocess.Popen([str(exe), *rest], cwd=a.paket)
+        port_log = port_ausgabe(a.ausgabe, a.name)
+        prozess = subprocess.Popen([str(exe), *rest], cwd=a.paket, stdout=port_log, stderr=subprocess.STDOUT)
         hwnd = None
         while hwnd is None and time.perf_counter() - t0 < 60:
             time.sleep(0.02)
@@ -220,6 +231,7 @@ def port(a, rest: list[str]) -> None:
             except subprocess.TimeoutExpired:
                 lauf.log("WARNUNG", "Port reagiert nicht, wird beendet")
                 prozess.kill()
+            port_log.close()
     folge.unlink()
 
 

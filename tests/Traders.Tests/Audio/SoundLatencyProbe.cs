@@ -51,16 +51,21 @@ public static class SoundLatencyProbe
     /// <param name="seconds">Wall time of the run.</param>
     /// <param name="update">Host update length in seconds (vsync: 1/60).</param>
     /// <param name="jitter">Extra length of an update, uniform in [0, jitter] s (seeded).</param>
+    /// <param name="device">Sound device (default: <see cref="SimulatedSdlDevice"/> with 256-sample periods; #465: bursts).</param>
+    /// <param name="soundLog">Receives the lines of <see cref="SoundLog"/> (10 s) when given.</param>
+    /// <param name="updates">Update length in seconds by update number instead of <paramref name="update"/>.</param>
     /// <param name="pictures">Called with wall time and interior of every picture change from <paramref name="picturesFrom"/> s on.</param>
     public static Result Run(bool computingTime, double seconds, double update = 1.0 / 60, double jitter = 0,
         Action<double, byte[]>? pictures = null, double picturesFrom = double.MaxValue, int seed = 447,
-        Func<long, double>? stall = null, bool hostTime = true)
+        Func<long, double>? stall = null, bool hostTime = true, SimulatedSdlDevice? device = null, TextWriter? soundLog = null,
+        Func<long, double>? updates = null)
     {
         var args = HostArguments.Parse(computingTime ? [] : [HostArguments.WithoutComputingTime]);
         var host = args.CreateProgram(TestGameData.DosDir, new RecordedClock([0x1234]));
         var sound = (HostSound)host.SoundHost;
-        var device = new SimulatedSdlDevice(Rate);
+        device ??= new SimulatedSdlDevice(Rate);
         using var audio = new HostAudio(device);
+        var log = soundLog is null ? null : new SoundLog(soundLog, TimeSpan.FromSeconds(10));
         var shifts = new List<string>();
         double wall = 0;
         sound.Written += w =>
@@ -90,11 +95,11 @@ public static class SoundLatencyProbe
         var random = new Random(seed);
         byte[]? previous = null;
         int minQ = int.MaxValue, maxQ = 0, minA = int.MaxValue, maxA = 0;
-        long updates = 0;
+        long count = 0;
         long ModelFrame() => host.Time?.VideoFrame ?? host.LastFrame;
         while (wall < seconds && host.Machine.Status != ProgramStatus.Ended)
         {
-            double step = update + jitter * random.NextDouble() + (stall?.Invoke(updates) ?? 0);
+            double step = (updates?.Invoke(count) ?? update) + jitter * random.NextDouble() + (stall?.Invoke(count) ?? 0);
             wall += step;
             device.Advance(wall);
             var (ticks, frames) = clock.Advance(TimeSpan.FromSeconds(step));
@@ -107,8 +112,9 @@ public static class SoundLatencyProbe
             if (frames > 0) host.Frame(HostGame.TargetFrame(clock), held);
             int before = device.QueuedSamples;
             audio.Update(TimeSpan.FromSeconds(step));
-            updates++;
-            if (updates > 10)
+            log?.Update(TimeSpan.FromSeconds(step), audio);
+            count++;
+            if (count > 10)
             {
                 minQ = Math.Min(minQ, before);
                 maxQ = Math.Max(maxQ, before);
@@ -136,7 +142,7 @@ public static class SoundLatencyProbe
         device.Advance(wall + 0.2); // the queued rest is pulled (the gaps after the end do not count)
         for (int i = 0; i < keyOns.Count; i++) keyOns[i] = keyOns[i] with { Heard = device.HeardAt(keyOns[i].Target) };
         var s = audio.Scheduler!;
-        return new Result(shifts, keyOns, changes, underruns, s.Anchorings, s.Corrections, minQ, maxQ, minA, maxA, updates);
+        return new Result(shifts, keyOns, changes, underruns, s.Anchorings, s.Corrections, minQ, maxQ, minA, maxA, count);
     }
 
     public static string Report(Result r)

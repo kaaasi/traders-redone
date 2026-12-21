@@ -40,14 +40,19 @@ public class HostAudioLatencyTests
         /// <summary>Device clock against the host clock (1.01: the device plays 1 % faster).</summary>
         public double DeviceSpeed = 1;
 
-        public Loop(bool hostTime = true, int chunk = Chunk)
+        /// <param name="device">The device (default: <see cref="SimulatedSdlDevice"/> with <paramref name="chunk"/>-sample periods).</param>
+        /// <param name="writes">Ticks that write (default: every tick; the game writes far less often, #465).</param>
+        public Loop(bool hostTime = true, int chunk = Chunk, SimulatedSdlDevice? device = null, Func<long, bool>? writes = null)
         {
-            Device = new SimulatedSdlDevice(Rate, chunk);
+            Device = device ?? new SimulatedSdlDevice(Rate, chunk);
+            _writes = writes;
             Audio = new HostAudio(Device);
             HostTime = hostTime;
         }
 
         public bool HostTime { get; }
+
+        private readonly Func<long, bool>? _writes;
 
         /// <summary>
         /// One host update of <paramref name="seconds"/>: the writes of the ticks up to the host's and <paramref name="ahead"/>
@@ -62,6 +67,7 @@ public class HostAudioLatencyTests
             while (_written < _clock.Ticks + ahead)
             {
                 long t = ++_written;
+                if (_writes is not null && !_writes(t)) continue;
                 bool on = t % 20 == 0;
                 Audio.Write(t, 0xa0, 0x44);
                 Audio.Write(t, 0xb0, (byte)(on ? 0x32 : 0x12));
