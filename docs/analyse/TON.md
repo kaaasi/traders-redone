@@ -343,6 +343,8 @@ ersten Sekunde. Probe `SoundLatencyProbeRuns`: alle neun Ausgabedateien bitgleic
 **WASAPI: Abruf in Schüben (Fixlauf `fix/ton-wasapi`, #465).** Die Windows-Nachmessung vom 21.12. (#447, Daten
 `kaaasi/traders-referenz` `windows-abschluss/v0.9/nachmessung/`, auf `c75b583`) zeigte 194 Neuverankerungen in 530 s (Probe: 4 in
 200 s), 3 Leerläufe ohne Stockung (Updates 9–15 ms), `Extra` bis +4 und beim Laden einen Vorlauf von 2048–2560 statt 1280 Samples.
+Nur ein Teil von `Extra` kam aus Schüben: +1 → +3 (40 s) und +3 → +4 (70 s) fielen in Fenster mit einem einzelnen Update von 30,1
+bzw. 35,7 ms (Fixlauf `fix/ton-extra`, unten); +1 bei 240 s kam bei höchstens 14,8 ms, also aus einem Schub.
 Ursache: SDL2 über WASAPI meldet 256 Samples je Periode, holt aber je WASAPI-Periode (10 ms = 441 Samples) ganze Perioden auf
 einmal – meist zwei, ab und zu eine, dazwischen nichts. Das gespielte Sample (gerendert − Warteschlange) läuft der Host-Uhr damit um
 bis zu einen Schub und eine WASAPI-Periode (≈ 700 Samples) voraus, nicht nur um eine Periode. Das Band von zwei Perioden war
@@ -387,7 +389,8 @@ Ton-Log 56.390 s: Leerlauf <Grund>, Füllstand vor Update 0, nach vorigem <q>, U
 Gründe der Neuverankerung (`OplScheduler.AnchorReason`): „erste Schreibung“, „Stockung (Ziel in der gerenderten Vergangenheit)“,
 „über dem Band, nichts wartend“, „über dem Band, vorige Schreibung ≥ 1 s zurück“; Verschiebung = neues Ziel − Ziel mit dem alten
 Versatz. Gründe des Leerlaufs (`HostAudio.StarveReason`): „Stockung (Update länger als bemessen)“, „Unterlauf bei bemessener
-Updatelänge“ (→ `Extra` + 1), „Schub (Gerät nahm mehr als bemessen)“ (→ `Burst`). `tools/dosbox/aufnahme.py port` schreibt die
+Updatelänge“ (→ `Extra` + 1), „Schub (Gerät nahm mehr als bemessen)“ (→ `Burst`), seit #471 „einzelnes langes Update (über dem Takt des Hosts)“ (→ `Extra` + 1,
+`Fill` höchstens bis zum Bedarf dieses Updates). `tools/dosbox/aufnahme.py port` schreibt die
 Ausgabe des Ports jetzt selbst nach `<ausgabe>/<name>-port.txt` (unter Windows erbte die WinExe sonst keine Ausgabe).
 
 **Arbeit im Update ist kein Schub (Fixlauf `fix/ton-schub-stockung`, #465).** Zweite Windows-Nachmessung vom 21.12. auf `cb67486`
@@ -434,3 +437,68 @@ Modellversatz nicht gemessen; der Abstand des Ladeeffekts zum ersten Effekt der 
 es das Pendeln mit den Schüben (bis ≈ 16 ms) und das Abbauen von `Extra` (je 5,8 ms) auf `c75b583` tun. Einordnung: Streuung der
 Kette, kein Fehler im Zeitbezug; mit #465 wird der Vorlauf bei Schüben fest und ≈ 9–17 ms länger (näher an DOSBox). Prüfen kann es
 nur eine Nachmessung mit dem Ton-Log je Ereignis.
+
+**Einzelne lange Updates (Fixlauf `fix/ton-extra`, #471; Review `2026-12-22-ton-wasapi.md` F1, F2).** In den 120-Hz-Menüs dauert ab
+und zu ein Update 30–36 ms, unter `LongestUpdate` und damit keine Stockung. Es wirkte doppelt: 4 s lang als längstes Update der
+Bemessung, mit Reserve und allen `Extra`-Perioden obendrauf, und nach einem Leerlauf 30 s je Periode über `Extra`. Tick → hörbar kam
+so auf bis zu 98 ms, später als die DOSBox-Kette (73–84 ms).
+
+**Fix:** `HostAudio.Rhythm` ist der Takt des Hosts: das längste Update der letzten 4 s, das höchstens 8 ms (`Reserve`) länger ist als
+alle bis auf 3 % (`SingleShare`) der Updates des Fensters. Reserve und `Extra` gelten nur noch für ihn. Ein längeres einzelnes Update
+wird nur selbst gedeckt (`CoverFor`: seine Perioden + 1 statt + Reserve + `Extra`; die eine entfällt, wenn der Vorlauf `Fill` + `Burst`
+dadurch unter 68 ms bleibt, `MostSingleLead` = 84 ms − 16 ms vom Vorlauf bis zum Hören am simulierten WASAPI-Gerät). `Extra` nach
+Leerläufen nur in solchen Updates hebt `Fill` höchstens bis zu deren Bedarf. Ohne einzelne lange Updates ist `Rhythm` = `Longest`
+und alles wie vorher. Alle drei Werte sind Host-Wahl (`[APPROX]`).
+
+Simulation (120 Hz bzw. 60 Hz ± 0,5 ms, ein langes Update alle 1/3/5/10/15 s, je 6 × 60 s, Schreibungen wie im Spiel; Tick → hörbar
+höchstens über alle Abstände, `e57f694` → jetzt):
+
+| langes Update | gleichmäßig | gleichmäßig, Länge ± 3 ms | Schübe, Wecken bis 3 ms später | Schübe, Länge ± 3 ms |
+|---|---|---|---|---|
+| 20 ms | 58 → 44 ms | 58 → 46 ms | 76 → 69 ms | 76 → 68 ms |
+| 30 ms | 82 → 58 ms | 82 → 59 ms | 86 → 75 ms | 92 → 76 ms |
+| 33 ms | 81 → 58 ms | 91 → 64 ms | 97 → 80 ms | 99 → 80 ms |
+| 36 ms | 93 → 64 ms | 93 → 65 ms | 98 → 81 ms | 105 → 82 ms |
+| 40 ms | 93 → 66 ms | 99 → 70 ms | 115 → 89 ms | 116 → 92 ms |
+| 49 ms | 109 → 79 ms | 110 → 79 ms | 126 → 98 ms | 128 → 101 ms |
+
+Die Unterläufe sind in jedem dieser Muster genau so viele wie auf `e57f694`. **Grenze:** Mit Schüben bleiben einzelne Updates ab ≈ 40 ms
+über 84 ms. Wer 45 ms ohne Lücke überbrücken will, braucht schon 10 Perioden (58 ms) Füllung, dazu `Burst` und Gerät ≈ 30 ms; die Wahl
+ist dort Lücke oder Verzug, und der Fix lässt keine Lücke dazukommen. Gleiches gilt für einen dauernd langsamen Host (20–45 ms
+ungleich, Schübe: 93 → 88 ms).
+
+**Preis:** Der frühere Überhang fing auch Unvorhergesehenes ab. Beginnt eine Phase mit 70-ms-Updates kurz nach einzelnen
+40-ms-Updates, läuft das Gerät beim Übergang 8 statt höchstens 3 Perioden (je 5,8 ms) leer, weniger als beim Übergang aus ruhigem
+Spiel (14, unverändert). Eine Füllung für 70 ms ist mit ≤ 84 ms Tick → hörbar nicht vereinbar.
+
+Normalfall unverändert: `SoundLatencyProbeRuns` alle neun Dateien bitgleich zu `e57f694` (`cmp`); `HostAudioStallPatternTests`
+Unterläufe und Lücken in allen 19 Mustern gleich, anders nur 40 ms / 5 s (`Fill`-Wechsel 50 → 11, Neuverankerungen 48 → 4,
+Korrekturen 134 → 0, höchstens 87 → 61 ms) und 50 ms / 1,4 s (87 → 75 ms). Tests: `HostAudioSingleUpdateTests` (Probe des Reviews,
+Updatelängen des Ton-Logs, `CoverFor`, `Rhythm`), in `HostAudioBurstTests` Band über einen Schub, Haltezeit des Schubs und ruhiges
+Spiel auf acht Geräten (9 Neuverankerungen, `9aefd1a` 36). Echtzeit unter Windows nicht gemessen.
+
+**Offen: Arbeitszeit im Update zählt als Schub (#465).** Nachmessung 2 auf `cb67486`, Daten
+`windows-abschluss/v0.9/nachmessung-2/` (kaaasi/traders-referenz#8). Gemessen: `Extra` immer 0, aber `Fill` bis 3584 und beim Laden in zwei von drei Läufen später als DOSBox
+(+26 / −3 gegen −20 / −10 ms). Aus dem Code: `HostGame` bekommt die Updatelänge am **Anfang** des Updates, `HostAudio` liest die
+Warteschlange **nach** dessen Arbeit. Dauert die Arbeit 36 ms, meldet das Update 8 ms, das Gerät hat aber 44 ms Samples genommen: Das
+sieht wie ein Schub von ≈ 36 ms aus. `Burst` hält ihn mindestens 10 s, je nach Abstand bis über 30 s; erst das nächste Update ist 36 ms
+lang. Länge und Schub gehen beide in `Fill`, `Burst` noch einmal in den Vorlauf. Die Simulation mit Arbeitszeit (`Loop.Step(…, work)`)
+trifft die Messwerte: `Extra` 0, `Fill` 3328–4352, `Burst` 1700–2230. Belegt ist das für Code und Simulation; unter Windows ist es eine
+begründete Vermutung, bis das Ton-Log den Abstand der Füllungen zeigt.
+
+Schübe, Wecken bis 3 ms später, 120 Hz, Arbeit alle 10 s, 5 × 90 s (Tick → hörbar höchstens / Mittel, Unterläufe):
+
+| Arbeit im Update | `e57f694` | mit diesem Fix | Probe: Abstand der Füllungen statt Updatelänge |
+|---|---|---|---|
+| 30 ms | 120 / 108 ms, 5 | 125 / 103 ms, 5 | 83 / 70 ms, 6 |
+| 36 ms | 136 / 117 ms, 7 | 122 / 109 ms, 7 | 106 / 76 ms, 11 |
+| 45 ms | 161 / 138 ms, 21 | 149 / 128 ms, 21 | 112 / 83 ms, 37 |
+
+`fix/ton-extra` hilft hier also kaum. Die Probe (Wanduhr in `HostAudio`, Stockung erst ab 66,7 ms, nicht eingebaut) senkt den Verzug im Mittel um 38–55 ms, läuft
+aber öfter leer: Ein Abstand von 44 ms lässt sich mit ≤ 84 ms nicht ohne Lücke überbrücken. Das ist eine Entscheidung zwischen Verzug
+und Lücke, oder die Warteschlange muss während der Arbeit nachgefüllt werden (eigener Audiothread). Den heutigen Stand hält
+`HostAudioSingleUpdateTests.Work_within_an_update_still_counts_as_a_burst` fest.
+
+**Ton-Log** seit #471: jede Zeile endet mit `, Schub <Burst> Samples, Abstand <ms> ms` (10-s-Zeile: `längster Abstand`), der Wandzeit
+zwischen zwei Füllungen der Warteschlange. Liegt der längste Abstand deutlich über dem längsten Update und steigt `Schub` im selben
+Fenster, ist die Vermutung belegt.

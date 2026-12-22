@@ -29,7 +29,10 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         int Clicks, int ClicksWithPoints, IReadOnlyList<(double T, string What)> Events, IReadOnlyList<Change> OriginalChanges,
         IReadOnlyList<Change> PortChanges, IReadOnlyList<(long Entry, long Exit, long WaitEnd)> Reveals,
         IReadOnlyList<(string Label, long Frame, long WaitEnd, bool Load, long NextWaitEnd, bool PageShownAfter)> PageCopies,
-        IReadOnlyList<(string Label, long WaitEnd)> PaletteSteps);
+        IReadOnlyList<(string Label, long WaitEnd)> PaletteSteps,
+        IReadOnlyList<(long Frame, Traders.RefEmu.Machine.MachineSnapshot Snapshot)> BattleWindows,
+        IReadOnlyList<(string Label, int Wait, long Work, int Offset)> OriginalLineWrites,
+        IReadOnlyList<(string Label, int Wait, long Work, int Offset)> PortShownWrites);
 
     /// <summary>A picture change of a run (<see cref="DosboxProbe.Output.Changes"/>): display frame and hash of the picture shown.</summary>
     private sealed record Change(long Frame, string Label, string Hash);
@@ -52,11 +55,14 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         var reveals = new List<(long, long, long)>();
         var copies = new List<(string, long, long, bool, long, bool)>();
         var steps = new List<(string, long)>();
-        var (original, run) = Original(s, starts, reveals, copies, steps);
-        var port = Port(s, run, out var portRun);
+        var windows = s is SpanScenario ? new List<(long, Traders.RefEmu.Machine.MachineSnapshot)>() : null;
+        var lines = s is EndScenario ? new List<(string, int, long, int)>() : null;
+        var (original, run) = Original(s, starts, reveals, copies, steps, windows, lines);
+        var shown = s is EndScenario ? new List<(string, int, long, int)>() : null;
+        var port = Port(s, run, out var portRun, shown);
         return new Runs(original.AsReadOnly(), (starts ?? []).AsReadOnly(), port.AsReadOnly(), Clicks, ClicksWithPoints,
             run.Events.AsReadOnly(), Changes(run).AsReadOnly(), Changes(portRun).AsReadOnly(), reveals.AsReadOnly(),
-            copies.AsReadOnly(), steps.AsReadOnly());
+            copies.AsReadOnly(), steps.AsReadOnly(), (windows ?? []).AsReadOnly(), (lines ?? []).AsReadOnly(), (shown ?? []).AsReadOnly());
     })).Value;
 
     /// <summary>The RefEmu of the last <see cref="Original"/> run (diagnostics).</summary>
@@ -86,7 +92,9 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
 
     private static (List<Wait> Waits, DosboxProbe.Output Run) Original(string scenario, List<PhaseStart>? starts = null,
         List<(long Entry, long Exit, long WaitEnd)>? reveals = null, List<(string Label, long Frame, long WaitEnd, bool Load, long NextWaitEnd, bool PageShownAfter)>? copies = null,
-        List<(string Label, long WaitEnd)>? paletteSteps = null)
+        List<(string Label, long WaitEnd)>? paletteSteps = null,
+        List<(long Frame, Traders.RefEmu.Machine.MachineSnapshot Snapshot)>? battleWindows = null,
+        List<(string Label, int Wait, long Work, int Offset)>? lineWrites = null)
     {
         var waits = new List<Wait>();
         var run = DosboxProbe.RefEmu(TestGameData.DosDir, Path.GetTempPath(), scenario, (p, o) =>
@@ -113,6 +121,31 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
                 entryOwn = mm.Cpu.InstructionCount - mm.InterruptInstructions;
             });
             Machine = m;
+            if (lineWrites is not null)
+            {
+                // the pixels the line routines 23CD:378B write on the page shown in the week reports' calls (#468): the wait
+                // they come before (index in the call), their own instructions after the last wait's end and their offset
+                long ownExit = 0;
+                m.AddCodeHook(p.Segment(0x0D73), 0x00F7, mm => ownExit = mm.Cpu.InstructionCount - mm.InterruptInstructions);
+                foreach (ushort write in new ushort[] { 0x3827, 0x384E, 0x38AA, 0x38E6 })
+                    m.AddCodeHook(p.Segment(0x23CD), write, mm =>
+                    {
+                        if (!o.Label.EndsWith("c3")) return;
+                        int offset = ((mm.Cpu.Ds - 0xA000) * 16 + mm.Cpu.Di - mm.Vga.StartAddress) & 0xFFFF;
+                        if (offset >= 16000) return;
+                        lineWrites.Add((o.Label, waits.Count(x => x.Label == o.Label),
+                            mm.Cpu.InstructionCount - mm.InterruptInstructions - ownExit, offset));
+                    });
+            }
+            if (battleWindows is not null)
+            {
+                // the machine at the first wait end in each window of BattleWindowFrames, to repeat with other timer phases (#468)
+                m.AddCodeHook(p.Segment(0x0D73), 0x00F7, mm =>
+                {
+                    if (battleWindows.Count < BattleWindowFrames.Length && mm.FrameNumber >= BattleWindowFrames[battleWindows.Count])
+                        battleWindows.Add((mm.FrameNumber, Traders.RefEmu.Machine.MachineSnapshot.Capture(mm)));
+                });
+            }
             if (Environment.GetEnvironmentVariable("TR_REF_PHASE") is { Length: > 0 } refPhase)
             {
                 // probe (#429 A066): the timer phase of the original moved at every lineup start 0535:000A
@@ -200,7 +233,8 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
 
     private static List<Wait> Port(string scenario, DosboxProbe.Output original) => Port(scenario, original, out _);
 
-    private static List<Wait> Port(string scenario, DosboxProbe.Output original, out DosboxProbe.Output run)
+    private static List<Wait> Port(string scenario, DosboxProbe.Output original, out DosboxProbe.Output run,
+        List<(string Label, int Wait, long Work, int Offset)>? shownWrites = null)
     {
         var waits = new List<Wait>();
         Clicks = ClicksWithPoints = 0;
@@ -224,6 +258,12 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
                 hidden = time.HiddenRetraces;
                 if (host.Robots?.Field is { } f && f.Draws != LastDraws) FieldDraws.Add(LastDraws = f.Draws);
             };
+            if (shownWrites is not null)
+                time.ShownWritten = (work, offset) =>
+                {
+                    var last = waits[^1];
+                    if (last.Label.EndsWith("c3")) shownWrites.Add((last.Label, waits.Count(x => x.Label == last.Label) - 1, work, offset));
+                };
         });
         return waits;
     }
@@ -853,6 +893,63 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// The pixels of the opening wipe 0825:09C9 on the page shown (#468, hint of the review of PR #462): in every work of the
+    /// wipe (weeks 0 and 1 of h2-h6-partie, RefEmu: 37 056 pixels of the line routine 23CD:378B in the 499 039 own
+    /// instructions up to the first palette step, 6 344–6 400 between the steps), the port writes the same pixels in the same
+    /// order, each at the original's own instruction of the work (interrupts not counted) within <see cref="LineWriteLag"/>. So the column pairs, their colour and
+    /// page are the original's; the pictures between the first and the 446A… twelve frames later differ from the RefEmu's only in
+    /// the pixels of the line in progress at the frame's end (5 to 24 of one diagonal, week 0): where the work stands then
+    /// depends on the timer interrupts before it – their phase (A066) and their length: the port's wipe starts about two
+    /// seconds earlier (no load pause for the report's picture, A064) while effect 1, started with the key, is still playing, so each tick
+    /// of the effect machine takes 189 instead of 168 instructions. The original's own pictures differ in the same way with
+    /// another timer phase (two or three variants per frame over 64 phases, local probe in PR #469).
+    /// </summary>
+    // [DIFFERENTIAL] 23CD:378B – the instruction of every pixel of the report's wipe on the page shown
+    [GameDataFact]
+    public void Report_wipe_draws_every_pixel_at_the_instruction_of_the_original()
+    {
+        var r = Run(EndScenario);
+        int weeks = 0;
+        foreach (string label in new[] { "w0c3", "w1c3" })
+        {
+            var a = r.OriginalLineWrites.Where(x => x.Label == label).ToList();
+            var b = r.PortShownWrites.Where(x => x.Label == label).ToList();
+            // every work of the wipe: the one up to its first palette step and those between the steps
+            var waitsOfWipe = a.Select(x => x.Wait).Distinct().ToList();
+            Assert.True(a.Count > 80_000 && waitsOfWipe.Count >= 8, $"{label}: {a.Count} pixels of the wipe in {waitsOfWipe.Count} works of the original");
+            var wrong = new List<string>();
+            long min = long.MaxValue, max = long.MinValue;
+            foreach (int wait in waitsOfWipe)
+            {
+                var wa = a.Where(x => x.Wait == wait).ToList();
+                var wb = b.Where(x => x.Wait == wait).ToList();
+                Assert.True(wa.Count == wb.Count, $"{label}: {wa.Count} pixels on the page shown in the original's work before wait {wait}, {wb.Count} in the port's");
+                for (int i = 0; i < wa.Count; i++)
+                {
+                    long lag = wb[i].Work - wa[i].Work;
+                    min = Math.Min(min, lag);
+                    max = Math.Max(max, lag);
+                    if (wa[i].Offset != wb[i].Offset || lag < 0 || lag > LineWriteLag)
+                        wrong.Add($"wait {wait} pixel {i}: offset {wa[i].Offset:X4}/{wb[i].Offset:X4} at {wa[i].Work}/{wb[i].Work}");
+                }
+            }
+            output.WriteLine($"{label}: {a.Count} pixels in the works before waits {string.Join(" ", waitsOfWipe)}, the port's instruction {min}–{max} after the original's");
+            Assert.True(wrong.Count == 0, $"{label}: {wrong.Count} pixels differ (original/port): {string.Join(", ", wrong.Take(10))}");
+            weeks++;
+        }
+        Assert.True(weeks == 2, $"{weeks} wipes");
+    }
+
+    /// <summary>
+    /// Instructions a pixel of a line may come later in the port than in the original: the port charges a pixel's loop
+    /// (11 or 13 instructions of 23CD:3821) before its write, the original writes at the fourth; the line's 67 instructions
+    /// outside the loop come before the first pixel, the original runs the last 10 of them after the loop.
+    /// </summary>
+    // Write times within a line: the order and the sum per line are the original's, the time of a pixel lags it by up to 26
+    // instructions (RefEmu, the report's wipe).
+    private const int LineWriteLag = 30;
+
+    /// <summary>
     /// The palette steps 2295:00C5 (#461 P3-1): after its retrace wait the routine writes the 256 colour registers for 6 671
     /// instructions, longer than the retrace (4 296), so the RefEmu's picture taken at the end of that retrace shows the
     /// palette half written and the next picture the whole. In the game of the scenario h2-h6-partie (fades and blends of the
@@ -1270,6 +1367,151 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
 
     /// <summary>Index of the set-up wait of the robot shop (after the picture load and eight fade-out stages of five waits).</summary>
     private const int SetUpWait = 40;
+
+    /// <summary>
+    /// The first RefEmu frames of the windows of the scenario roboterwochen in which a picture of a robot battle comes on
+    /// another frame in the port than in the original's own run (#468, review P3-1 of PR #462; <c>DOSBOX-VERGLEICH.md</c> §7.14):
+    /// the entry into the battles of weeks 2, 3 and 8 (first battle picture 38671, 53073, 145503 five frames after the last
+    /// picture of the lineup, port six) and the battle pass of week 7 that flips its page 4 254 instructions after the wait's
+    /// end (picture 123463 two frames after the one before, port one). The scenario runs the same game as <c>roboter</c> of §7.
+    /// </summary>
+    private static readonly long[] BattleWindowFrames = [38655, 53057, 123445, 145487];
+
+    /// <summary>Frames after the start of a window that its repetitions run (the window's deviations lie within them).</summary>
+    private const int BattleWindowFramesLong = 40;
+
+    /// <summary>
+    /// The pictures of the robot battles 0EDE:0009 of the scenario roboterwochen (weeks 1 to 9) on the time axis (#468): every
+    /// wait of each battle has the original's work (interrupts not counted), the pictures of the battle (and the last picture
+    /// of the lineup before it) are those of the original, and the frames between two of them are the original's – except
+    /// where the original's own timer phase decides (A066): there the port's distance lies within the span of the original's
+    /// repetitions over <see cref="Phases"/> phases of its next timer interrupt (from <see cref="BattleWindowFrames"/>, the
+    /// unshifted repetition gives the original's own distance). Review P3-1 of PR #462: the pass of week 7 whose page flip
+    /// 21FD:051F → 0B67:0238 comes 4 254 counted instructions after the wait's end shows its picture 1 frame after the
+    /// picture before in the port, 2 in the original's own run – a timer interrupt of 195 instructions there pushes the flip
+    /// past the end of the retrace (4 294); with 15 of 16 other phases the original also shows it after 1 frame. The work is
+    /// equal (4 265 instructions), nothing is counted short.
+    /// </summary>
+    // [DIFFERENTIAL] 0EDE:0009 – instruction count per frame of the battles in weeks 1 to 9 and their pictures against the
+    // original over the timer phase
+    [GameDataFact]
+    public void Robot_battle_pictures_lie_within_the_span_of_the_original_over_the_timer_phase()
+    {
+        var r = Run(SpanScenario);
+        var deviations = new List<(long Frame, string Before, string Hash, long Original, long Port)>();
+        int battles = 0, pairs = 0, pictures = 0, otherPicture = 0;
+        var missing = new List<string>();
+        var wrongWork = new List<string>();
+        for (int w = 1; w <= 9; w++)
+        {
+            string label = $"w{w}c18";
+            var a = r.Original.Where(x => x.Label.TrimEnd('k') == label).ToList();
+            var b = r.Port.Where(x => x.Label == label).ToList();
+            int start = a.FindIndex(x => x.Label.EndsWith('k'));
+            if (start < 0) continue;
+            Assert.True(a.Count == b.Count, $"{label}: {a.Count} waits in the original, {b.Count} in the port");
+            for (int i = start + 1; i < a.Count; i++)
+                if (a[i].OwnWork != b[i].Work) wrongWork.Add($"{label} {i - start}: {a[i].OwnWork}/{b[i].Work}");
+            // the original's pictures of the battle with the last one of the lineup before it, paired in order with the port's
+            var all = r.OriginalChanges.Where(c => c.Label.TrimEnd('k') == label).ToList();
+            int first = all.FindIndex(c => c.Label.EndsWith('k'));
+            var orig = all.Skip(Math.Max(0, first - 1)).ToList();
+            var port = r.PortChanges.Where(c => c.Label == label).ToList();
+            int j = port.FindLastIndex(c => c.Hash == orig[0].Hash);
+            Assert.True(j >= 0, $"{label}: the port does not show the original's picture {orig[0].Hash} before the battle");
+            Change? lastA = null, lastB = null;
+            foreach (var c in orig)
+            {
+                int k = port.FindIndex(j, Math.Min(4, port.Count - j), x => x.Hash == c.Hash);
+                if (k < 0)
+                {
+                    // another picture on the same frame (a palette step written across the frame's end, A066): the timing is the
+                    // original's, the next paired picture measures from the last one
+                    long expected = lastB is null || lastA is null ? -1 : lastB.Frame + c.Frame - lastA.Frame;
+                    if (port.Any(x => x.Frame == expected)) otherPicture++;
+                    else missing.Add($"{label} {c.Frame} ({c.Hash[..5]})");
+                    continue;
+                }
+                if (lastA is not null && lastB is not null)
+                {
+                    long da = c.Frame - lastA.Frame, db = port[k].Frame - lastB.Frame;
+                    if (da != db) deviations.Add((c.Frame, lastA.Hash, c.Hash, da, db));
+                    pairs++;
+                }
+                lastA = c;
+                lastB = port[k];
+                j = k + 1;
+                pictures++;
+            }
+            output.WriteLine($"{label}: battle from wait {start}, {orig.Count} pictures of the original, {pictures} paired");
+            pictures = 0;
+            battles++;
+        }
+        Assert.True(battles >= 8 && pairs > 2000, $"only {battles} battles, {pairs} picture distances");
+        output.WriteLine($"{otherPicture} pictures of the original with another picture of the port on the same frame");
+        Assert.True(missing.Count == 0, $"{missing.Count} pictures of the original without a picture of the port on their frame: {string.Join(", ", missing.Take(20))}");
+        Assert.True(otherPicture < 20, $"{otherPicture} pictures of the original with another picture in the port");
+        Assert.True(wrongWork.Count == 0, $"{wrongWork.Count} battle waits differ in the counted work (original/port): {string.Join(", ", wrongWork.Take(20))}");
+        output.WriteLine($"{pairs} picture distances, differing: {string.Join(", ", deviations.Select(d => $"{d.Frame} {d.Original}/{d.Port}"))}");
+        var outside = new List<string>();
+        foreach (var (frame, snapshot) in r.BattleWindows)
+        {
+            var inWindow = deviations.Where(d => d.Frame > frame && d.Frame <= frame + BattleWindowFramesLong).ToList();
+            if (inWindow.Count == 0) continue;
+            var runs = new List<List<(long Frame, string Hash)>> { BattlePictures(snapshot, null, frame + BattleWindowFramesLong) };
+            for (int k = 0; k < Phases; k++) runs.Add(BattlePictures(snapshot, 0x4000L * k / Phases, frame + BattleWindowFramesLong));
+            foreach (var d in inWindow)
+            {
+                var spans = runs.Select(p => Distance(p, d.Before, d.Hash, d.Frame - d.Original)).ToList();
+                Assert.True(spans[0] == d.Original, $"picture {d.Frame}: the unshifted repetition gives {spans[0]} frames, the run {d.Original}");
+                long min = spans.Min(), max = spans.Max();
+                output.WriteLine($"picture {d.Frame} ({d.Hash[..5]}): original {d.Original} (span {min}–{max} over {Phases} phases: " +
+                                 $"{string.Join(" ", spans.Skip(1))}), port {d.Port}");
+                if (d.Port < min || d.Port > max) outside.Add($"{d.Frame}: port {d.Port}, original {min}–{max}");
+            }
+            deviations.RemoveAll(inWindow.Contains);
+        }
+        Assert.True(deviations.Count == 0, $"{deviations.Count} picture distances differ outside the windows: " +
+            string.Join(", ", deviations.Select(d => $"{d.Frame} ({d.Hash[..5]}) {d.Original}/{d.Port}")));
+        Assert.True(outside.Count == 0, "outside the original's span over the timer phase: " + string.Join("; ", outside));
+    }
+
+    /// <summary>
+    /// The picture changes of the original from <paramref name="snapshot"/> up to <paramref name="to"/>, its next timer interrupt
+    /// <paramref name="shift"/> PIT clocks after the start (null: unshifted): frame and hash as <see cref="DosboxProbe"/> takes them.
+    /// </summary>
+    private static List<(long Frame, string Hash)> BattlePictures(Traders.RefEmu.Machine.MachineSnapshot snapshot, long? shift, long to)
+    {
+        var m = Traders.RefEmu.OriginalProgram.Resume(TestGameData.DosDir, snapshot).Machine;
+        if (shift is { } s) NextTimerIrq.SetValue(m, m.Now + s);
+        var list = new List<(long, string)>();
+        byte[]? prev = null;
+        while (m.FrameNumber <= to && !m.Exited)
+        {
+            long next = m.FrameNumber + 1;
+            m.RunFor(1.0, mm => mm.FrameNumber >= next || mm.Exited);
+            var (_, _, px) = m.Vga.RenderFrame();
+            var dac = m.Vga.Dac;
+            var rgb = new byte[px.Length * 3];
+            for (int i = 0; i < px.Length; i++)
+                for (int c = 0; c < 3; c++) rgb[3 * i + c] = (byte)(dac[3 * px[i] + c] & 0x3F);
+            if (prev is not null && !prev.AsSpan().SequenceEqual(rgb))
+                list.Add((m.FrameNumber, Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(rgb))[..12]));
+            prev = rgb;
+        }
+        return list;
+    }
+
+    /// <summary>Frames from the picture <paramref name="before"/> nearest to <paramref name="near"/> to the next picture <paramref name="hash"/>.</summary>
+    private static long Distance(List<(long Frame, string Hash)> pictures, string before, string hash, long near)
+    {
+        int i = Enumerable.Range(0, pictures.Count).Where(k => pictures[k].Hash == before)
+            .OrderBy(k => Math.Abs(pictures[k].Frame - near)).DefaultIfEmpty(-1).First();
+        Assert.True(i >= 0, $"repetition without the picture {before}");
+        int j = pictures.FindIndex(i + 1, x => x.Hash == hash);
+        Assert.True(j >= 0, $"repetition without the picture {hash} after {before}");
+        return pictures[j].Frame - pictures[i].Frame;
+    }
 }
 
 /// <summary>

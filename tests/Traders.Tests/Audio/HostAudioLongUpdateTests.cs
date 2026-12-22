@@ -145,7 +145,10 @@ public class HostAudioLongUpdateTests
     /// <summary>
     /// Rare spikes at 60 Hz (one update of 40 ms every 5 s, 120 s): the fill takes them as the longest update while they are in
     /// the window, at most three dry runs (review §2: 3 in 120 s); a slow phase of 70 ms updates and the return to 60 Hz: the
-    /// fill follows it at once and returns when no long update is left in the stall window (10 s, #458).
+    /// fill follows it at once and returns when no long update is left in the stall window (10 s, #458). The first update of the
+    /// slow phase is a stall: the device runs dry no longer than when the phase starts from calm play at 60 Hz without spikes
+    /// (until fix ton-extra, #471, the reserve and the extra buffers on top of a spike happened to hold back most of it, at most
+    /// 3 dry periods, for a key-on heard up to 87 ms after its tick; a fill that covers 70 ms cannot stay below DOSBox's 84 ms).
     /// </summary>
     [Fact]
     public void Spikes_and_a_slow_phase_are_followed_both_ways()
@@ -155,7 +158,10 @@ public class HostAudioLongUpdateTests
         int before = loop.Device.Underruns;
         for (int i = 0; i < 15 * 10; i++) loop.Step(0.070);
         Assert.Equal(70, loop.Audio.Longest.TotalMilliseconds, 0.01);
-        Assert.InRange(loop.Device.Underruns - before, 0, 3);
+        var calm = Run(_ => 1.0 / 60, 120);
+        for (int i = 0; i < 15 * 10; i++) calm.Step(0.070);
+        Assert.InRange(calm.Device.Underruns, 1, 14); // e57f694: 14
+        Assert.InRange(loop.Device.Underruns - before, 0, calm.Device.Underruns);
         for (int i = 0; i < 60 * 9; i++) loop.Step(1.0 / 60);
         Assert.Equal(70, loop.Audio.Longest.TotalMilliseconds, 0.01);
         for (int i = 0; i < 60 * 2; i++) loop.Step(1.0 / 60);

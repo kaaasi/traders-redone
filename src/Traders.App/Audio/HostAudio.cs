@@ -22,7 +22,8 @@ public interface IPcmOutput : IDisposable
 /// <see cref="Fill"/> samples, just enough that the device does not run dry before the next update (fix ton-latenz, #447):
 /// the fill follows the longest host update of the last seconds (<see cref="FillFor"/>; a slow host's rhythm above
 /// <see cref="LongestUpdate"/> too, #454 F1) and the device's bursts (<see cref="Burst"/>, #465), and grows by a device buffer
-/// after a dry run that no burst explains. The scheduler places a write one fill and one burst (at least a device period) after the sample the device is playing, shifted
+/// after a dry run that no burst explains. A single long update (30–50 ms in a menu at 120 Hz) is covered without that reserve on
+/// top (<see cref="Rhythm"/>, fix ton-extra, #471). The scheduler places a write one fill and one burst (at least a device period) after the sample the device is playing, shifted
 /// by its tick's distance from the host time (<see cref="SetHostTime"/>), and holds that lead in a band of
 /// <see cref="SlackFor"/> (<see cref="OplScheduler"/>): a write sounds a fixed time after its tick, the
 /// queue is never overtaken, and stalls or dry runs of the device do not add up. Before #447 the writes went a fixed
@@ -78,12 +79,29 @@ public sealed class HostAudio : IDisposable
 
     public static readonly TimeSpan ExtraHold = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// Share of the updates of the last <see cref="Window"/> that may be longer than the host's rhythm by more than
+    /// <see cref="Reserve"/> and still count as single long updates (<see cref="Rhythm"/>).
+    /// </summary>
+    // [APPROX] Host choice (#471 F2): 14 of the 480 updates of 4 s at 120 Hz, 7 of 240 at 60 Hz – a long update every 0.6 s or
+    // rarer is single; below 34 updates per window (a slow host, the first second) every update belongs to the rhythm.
+    public const double SingleShare = 0.03;
+
+    /// <summary>
+    /// Lead (fill and burst) up to which a single long update is covered with a spare device period; above it the spare one is
+    /// left out if the lead then stays within it (<see cref="CoverFor"/>).
+    /// </summary>
+    // [APPROX] Host choice (#471 F2): the DOSBox chain is heard 73–84 ms after the event (docs/analyse/TON.md §8); the simulated
+    // WASAPI device plays a write up to 16 ms after its lead (its period of 10 ms and one of 256 samples): 84 − 16 ms.
+    public static readonly TimeSpan MostSingleLead = TimeSpan.FromMilliseconds(68);
+
     private readonly IPcmOutput? _output;
     private readonly OplScheduler? _scheduler;
     private short[] _buffer = [];
     private readonly List<TimeSpan> _updates = [];
     private readonly List<TimeSpan> _long = [];
-    private TimeSpan _windowTotal, _sinceStarved, _recurring;
+    private readonly List<TimeSpan> _top = [];
+    private TimeSpan _windowTotal, _sinceStarved, _recurring, _dry;
 
     public HostAudio(IPcmOutput? output)
     {
@@ -139,10 +157,24 @@ public sealed class HostAudio : IDisposable
     public static int FillFor(TimeSpan longest, int rate, int chunk, int extra, int burst = 0)
     {
         long u = (long)Math.Ceiling(Math.Min(longest.TotalSeconds, MaxUpdate.TotalSeconds) * rate);
-        long reserve = Math.Max(1, (long)Math.Ceiling(Reserve.TotalSeconds * rate / chunk));
+        long reserve = ReservePeriods(rate, chunk);
         // periods the device takes during an update of u samples: ⌊(u + burst − chunk) / chunk⌋ + 1 (⌊u / chunk⌋ + 1 for one period)
         long over = Math.Max(burst, chunk) - chunk;
         return (int)(((u + over) / chunk + 1 + reserve + extra) * chunk);
+    }
+
+    private static int ReservePeriods(int rate, int chunk) => Math.Max(1, (int)Math.Ceiling(Reserve.TotalSeconds * rate / chunk));
+
+    /// <summary>
+    /// Queue fill that covers a single long update of <paramref name="update"/> (<see cref="Rhythm"/>): the periods the device
+    /// takes during it as in <see cref="FillFor"/> and one spare instead of <see cref="Reserve"/> and the extra ones (the jitter
+    /// they are for is that of the rhythm). The spare one is left out where that keeps the lead within <see cref="MostSingleLead"/>.
+    /// </summary>
+    public static int CoverFor(TimeSpan update, int rate, int chunk, int burst)
+    {
+        int fill = FillFor(update, rate, chunk, 1 - ReservePeriods(rate, chunk), burst);
+        double most = MostSingleLead.TotalSeconds * rate - Math.Max(burst, chunk);
+        return fill > most && fill - chunk <= most ? fill - chunk : fill;
     }
 
     /// <summary>Band above the scheduler's lead for device periods of <paramref name="chunk"/> and bursts of <paramref name="burst"/>.</summary>
@@ -202,7 +234,10 @@ public sealed class HostAudio : IDisposable
     /// <summary>Samples the queue holds after the last update (the scheduler's lead behind the playing sample).</summary>
     public int Fill { get; private set; }
 
-    /// <summary>Extra device buffers in <see cref="Fill"/> after dry runs.</summary>
+    /// <summary>
+    /// Extra device buffers after dry runs. After dry runs in single long updates only (<see cref="StarveReason.Single"/>) they
+    /// raise <see cref="Fill"/> no further than such an update needs (<see cref="CoverFor"/>).
+    /// </summary>
     public int Extra { get; private set; }
 
     /// <summary>
@@ -212,6 +247,15 @@ public sealed class HostAudio : IDisposable
     /// slow rhythm, #454 F1, or recurring stalls, #458 F1), held while one longer update is in that window (#458 F2).
     /// </summary>
     public TimeSpan Longest { get; private set; } = DefaultUpdate;
+
+    /// <summary>
+    /// The host's rhythm: <see cref="Longest"/> without single long updates, i.e. the longest update of the last
+    /// <see cref="Window"/> that is at most <see cref="Reserve"/> longer than all but <see cref="SingleShare"/> of them. The fill
+    /// keeps its reserve and the extra device buffers for the rhythm; a longer single update (30–50 ms while a menu runs at
+    /// 120 Hz) only has to be covered itself (<see cref="CoverFor"/>). Before fix ton-extra (#471 F2) reserve and extra buffers
+    /// came on top of it: the key-on was heard up to 98 ms after its tick, later than in DOSBox (73–84 ms).
+    /// </summary>
+    public TimeSpan Rhythm { get; private set; } = DefaultUpdate;
 
     /// <summary>Samples queued at the start of the last update (before topping up).</summary>
     public int QueuedBefore { get; private set; }
@@ -244,11 +288,17 @@ public sealed class HostAudio : IDisposable
         /// <summary>The update was longer than the fill was sized for (<see cref="Longest"/>, at least <see cref="LongestUpdate"/>).</summary>
         Stall,
 
-        /// <summary>An update within the sized length: the updates came less regularly than measured (one more device buffer).</summary>
+        /// <summary>An update within the rhythm: the updates came less regularly than measured (one more device buffer).</summary>
         Irregular,
 
         /// <summary>The device took more beyond the update's length than <see cref="Burst"/> (bursts; no extra buffer, #465).</summary>
         Burst,
+
+        /// <summary>
+        /// A single update up to <see cref="LongestUpdate"/> but longer than the rhythm and its reserve (<see cref="Rhythm"/>; one
+        /// more device buffer, at most up to the fill for such an update, #471).
+        /// </summary>
+        Single,
     }
 
     /// <summary>Reason of the most recent dry run (<see cref="Starved"/>).</summary>
@@ -289,6 +339,7 @@ public sealed class HostAudio : IDisposable
             _rises.Add((_sinceRise, _deviation));
         }
         int burstBefore = Burst;
+        var rhythmBefore = Rhythm;
         _updates.Add(elapsed);
         _excess.Add(excess);
         _windowTotal += elapsed;
@@ -335,9 +386,10 @@ public sealed class HostAudio : IDisposable
         // no long update left in the StallWindow: they no longer recur; while one is left, the recurring length is held (a
         // stall every few seconds leaves one in the window until the next comes: the fill does not swing with them, #458 F2)
         else if (_long.Count == 0) _recurring = TimeSpan.Zero;
+        var rhythm = _recurring > longest ? _recurring : RhythmOf(longest);
         if (_recurring > longest) longest = _recurring;
         // a window of stalls only keeps the length of before
-        if (longest > TimeSpan.Zero) Longest = longest;
+        if (longest > TimeSpan.Zero) (Longest, Rhythm) = (longest, rhythm);
         QueuedBefore = queued;
         QueuedAfterPrevious = _queuedAfter;
         if (Submitted > 0 && queued == 0)
@@ -346,9 +398,17 @@ public sealed class HostAudio : IDisposable
             // the device took more beyond the update's length than the fill was sized for: a burst (the fill follows it through
             // Burst), not a reason for an extra device buffer
             bool burstRun = !stall && excess > burstBefore;
-            LastStarveReason = stall ? StarveReason.Stall : burstRun ? StarveReason.Burst : StarveReason.Irregular;
-            // a dry run without a stall: the updates come less regularly than measured – one device buffer more
-            if (!stall && !burstRun && Extra < MaxExtra) Extra++;
+            bool single = elapsed > rhythmBefore + Reserve;
+            LastStarveReason = stall ? StarveReason.Stall : burstRun ? StarveReason.Burst
+                : single ? StarveReason.Single : StarveReason.Irregular;
+            // a dry run without a stall: the updates come less regularly than measured – one device buffer more; if only single
+            // long updates ran dry, no more than the longest of them needs
+            if (!stall && !burstRun)
+            {
+                if (Extra < MaxExtra) Extra++;
+                if (!single) _dry = TimeSpan.MaxValue;
+                else if (elapsed > _dry) _dry = elapsed;
+            }
             _sinceStarved = TimeSpan.Zero;
         }
         else
@@ -356,11 +416,17 @@ public sealed class HostAudio : IDisposable
             _sinceStarved += elapsed;
             if (Extra > 0 && _sinceStarved >= ExtraHold)
             {
-                Extra--;
+                if (--Extra == 0) _dry = TimeSpan.Zero;
                 _sinceStarved = TimeSpan.Zero;
             }
         }
-        Fill = FillFor(Longest, rate, DeviceSamples, Extra, Burst);
+        Fill = FillFor(Rhythm, rate, DeviceSamples, Extra, Burst);
+        if (Extra > 0 && _dry < TimeSpan.MaxValue)
+        {
+            int enough = Math.Max(FillFor(Rhythm, rate, DeviceSamples, 0, Burst), CoverFor(_dry, rate, DeviceSamples, Burst));
+            Fill = Math.Min(Fill, enough);
+        }
+        if (Longest > Rhythm) Fill = Math.Max(Fill, CoverFor(Longest, rate, DeviceSamples, Burst));
         _scheduler.LatencySamples = Fill + Burst;
         _scheduler.SlackSamples = SlackFor(DeviceSamples, Burst);
         int need = Fill - queued;
@@ -371,6 +437,31 @@ public sealed class HostAudio : IDisposable
         _scheduler.Render(span);
         _output.Submit(span);
         Submitted++;
+    }
+
+    /// <summary><see cref="Rhythm"/> for the updates held, <paramref name="longest"/> being the longest regular one.</summary>
+    private TimeSpan RhythmOf(TimeSpan longest)
+    {
+        int count = 0;
+        var recent = TimeSpan.Zero;
+        for (int i = _updates.Count - 1; i >= 0 && (recent += _updates[i]) <= Window; i--)
+            if (_updates[i] <= LongestUpdate) count++;
+        // the longest updates of the window, longest first: the single ones allowed and the next, which the rhythm reaches
+        int keep = (int)(count * SingleShare) + 1;
+        _top.Clear();
+        recent = TimeSpan.Zero;
+        for (int i = _updates.Count - 1; i >= 0 && (recent += _updates[i]) <= Window; i--)
+        {
+            var u = _updates[i];
+            if (u > LongestUpdate || (_top.Count == keep && u <= _top[^1])) continue;
+            int at = _top.Count;
+            while (at > 0 && _top[at - 1] < u) at--;
+            _top.Insert(at, u);
+            if (_top.Count > keep) _top.RemoveAt(keep);
+        }
+        if (_top.Count == 0) return longest;
+        var most = _top[^1] + Reserve;
+        return _top.Find(u => u <= most);
     }
 
     public void Dispose() => _output?.Dispose();
