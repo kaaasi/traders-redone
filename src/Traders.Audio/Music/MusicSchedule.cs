@@ -15,7 +15,7 @@ public sealed class MusicSchedule
     public readonly record struct Piece(string File, bool Repeat, int FadeStep);
 
     /// <summary>The calls of 218B:0094 in the game: intro (0, 0), menu (1, 2), end (2, 3).</summary>
-    // [ORIGINAL] 0DFD:000D, 1777:000C, 20B3:0060 – the arguments of the three callers
+    // callers and arguments: docs/routines/218B_21A7_ton.md, docs/analyse/FXDRIVER.md §6
     public static IReadOnlyList<Piece> GamePieces { get; } =
         [new("TRADINTR", false, 0x7F), new("TRADMENU", true, 0x7F), new("TRAD_END", true, 3)];
 
