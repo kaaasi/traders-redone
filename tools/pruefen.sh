@@ -97,6 +97,7 @@ TEIL_MUSTER_3=(
   Traders.Tests.Phases.
   Traders.Tests.Timing.BattleFieldCostTests
   Traders.Tests.Timing.RobotPurchasePlanCostTests
+  Traders.Tests.Audio.HostAudioWorkTests
   Traders.Tests.Audio.HostAudioLatencyTests
   Traders.Tests.Audio.HostAudioLongUpdateTests
   Traders.Tests.Audio.HostAudioStallPatternTests
