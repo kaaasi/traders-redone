@@ -1,5 +1,6 @@
 using Traders.App.Audio;
 using Traders.App.Timing;
+using Traders.Audio.Opl;
 
 namespace Traders.Tests.Audio;
 
@@ -107,6 +108,26 @@ public class AudioThreadModelTests
         var delays = starts.Select(e => (r.Device.HeardAt(e.Sample) - e.Tick / HostClock.TimerHz) * 1000).Where(d => !double.IsNaN(d)).ToList();
         Assert.InRange(delays.Max(), 0, DosboxChain);
         Assert.InRange(delays.Max() - delays.Min(), 0, 7); // one chunk
+    }
+
+    /// <summary>
+    /// The game's first 50 s (intro, menu with its music, start of a game): driver and effect machine of the audio thread, fed only with
+    /// the instructions, make the same OPL writes in the same ticks as in the game's thread today, as long as none is late.
+    /// Counter-check (local): an instruction sent with the tick before its own → red.
+    /// </summary>
+    [GameDataFact]
+    public void Instructions_in_time_give_the_same_opl_writes()
+    {
+        var trace = AudioThreadProbe.Record(50);
+        var writes = new List<OplWrite>();
+        var r = AudioThreadProbe.Thread(trace, AudioThreadProbe.Device(true, 465), AudioThreadProbe.Updates(60, 0, 0, 5, 50, 0),
+            0.005, 0.015, 0.020, 0, writes: writes);
+        Assert.Equal(0, r.Late);
+        long until = writes[^1].Tick - 1;
+        Assert.True(until > 49 * HostClock.TimerHz);
+        var game = trace.Writes.Select(w => w.Opl).Where(w => w.Tick <= until).ToList();
+        Assert.True(game.Count > 5000, $"{game.Count} writes");
+        Assert.Equal(game, writes.Where(w => w.Tick <= until));
     }
 
     /// <summary>

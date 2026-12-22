@@ -227,10 +227,12 @@ internal static class AudioThreadProbe
 
     /// <summary>
     /// The audio thread: wakes <paramref name="wait"/> s after its last wake-up and up to <paramref name="jitter"/> s late, runs driver and
-    /// effect machine with its own ticks; the game's instructions arrive when the update's work is done.
+    /// effect machine with its own ticks; the game's instructions arrive when the update's work is done. <paramref name="writes"/>
+    /// receives the OPL writes.
     /// </summary>
     public static Result Thread(Trace trace, SimulatedSdlDevice device, IEnumerable<(double Start, double Work)> updates,
-        double wait, double jitter, double allowance, int seed, bool keepDistance = true)
+        double wait, double jitter, double allowance, int seed, bool keepDistance = true,
+        List<OplWrite>? writes = null)
     {
         string? file = null;
         var sound = HostSound.ForDirectory(TestGameData.DosDir, (_, _) => file);
@@ -239,6 +241,7 @@ internal static class AudioThreadProbe
         long position = 0;
         Watch(sound, (w, music) =>
         {
+            writes?.Add(w);
             foreach (int c in keyOns.Of(w.Register, w.Value)) played.Add((new(w.Tick, c, music), position));
         });
         var timer = new TimerTicks();
