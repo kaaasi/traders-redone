@@ -220,7 +220,7 @@ public class OplHostAudioTests
         log.Update(TimeSpan.FromMilliseconds(400), audio);
         // the dry run of this update with its reason (#465): the device took 1536 samples in an update of 1/60 s (735), a burst
         Assert.Equal("Ton-Log 0.400 s: Leerlauf Schub (Gerät nahm mehr als bemessen), Füllstand vor Update 0, nach vorigem 1536, "
-                     + "Update 400.0 ms, Vorlauf 2048 Samples (+0 Gerätepuffer)" + Environment.NewLine, text.ToString());
+                     + "Update 400.0 ms, Vorlauf 2048 Samples (+0 Gerätepuffer), Schub 802 Samples" + Environment.NewLine, text.ToString());
         text.GetStringBuilder().Clear();
         log.Update(TimeSpan.FromMilliseconds(100), audio);
         Assert.Equal("", text.ToString());
@@ -229,6 +229,34 @@ public class OplHostAudioTests
         Assert.StartsWith("Ton-Log 1 s: Leerlauf 1, Neuverankerungen 0, Korrekturen 0, wartend 0, längstes Update 500.0 ms",
             text.ToString());
         Assert.Equal(TimeSpan.Zero, log.Longest);
+    }
+
+    /// <summary>
+    /// With a wall clock the log shows the time between two top-ups of the queue beside the update's length (#471): an update of
+    /// 8 ms topped up 40 ms after the one before, and the longest since the last summary line.
+    /// </summary>
+    [Fact]
+    public void Sound_log_shows_the_wall_time_between_two_top_ups()
+    {
+        var output = new FakeOutput();
+        using var audio = new HostAudio(output);
+        var text = new StringWriter();
+        var wall = TimeSpan.Zero;
+        var log = new SoundLog(text, TimeSpan.FromSeconds(1), () => wall);
+        audio.Update();
+        log.Update(TimeSpan.FromMilliseconds(8), audio);
+        wall += TimeSpan.FromMilliseconds(40);
+        output.Played = output.Samples.Count;
+        audio.Update();
+        log.Update(TimeSpan.FromMilliseconds(8), audio);
+        Assert.EndsWith(", Schub 802 Samples, Abstand 40.0 ms" + Environment.NewLine, text.ToString());
+        wall += TimeSpan.FromMilliseconds(10);
+        log.Update(TimeSpan.FromSeconds(1), audio);
+        Assert.EndsWith(", Schub 802 Samples, längster Abstand 40.0 ms" + Environment.NewLine, text.ToString());
+        text.GetStringBuilder().Clear();
+        wall += TimeSpan.FromMilliseconds(10);
+        log.Update(TimeSpan.FromSeconds(1), audio);
+        Assert.EndsWith(", längster Abstand 10.0 ms" + Environment.NewLine, text.ToString());
     }
 
     /// <summary>
