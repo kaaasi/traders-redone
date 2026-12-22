@@ -53,6 +53,9 @@ public sealed class GameSound : ISoundHost
     /// </summary>
     public void WaitForTables() => _ = Music;
 
+    /// <summary>True once nothing waits for the tables any more (<see cref="WaitForTables"/>, or no music).</summary>
+    public bool TablesReady => _files is null || _music is not null;
+
     /// <summary>True while the timer callback is the effect machine's tick 0000:0732 (27C6:041B).</summary>
     public bool EffectsTicking { get; private set; }
 

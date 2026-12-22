@@ -208,6 +208,9 @@ laufen auf ihrem Quarz (Abweichung im ppm-Bereich); die Echtzeitprobe mit Tonger
 
 ## 8. Versatz Bild → Effekt (Fixlauf `fix/ton-latenz`, #447)
 
+**Seit #475 (Teil 3) benutzt das Programm den Audiothread, [AUDIOTHREAD.md](AUDIOTHREAD.md) §8.** Dieser Abschnitt beschreibt die Ausgabe davor
+(`HostAudio`, `OplScheduler`, `TopUpTimer`) und deren Ton-Log; gekürzt wird er in Teil 4.
+
 Stand 20.12.2026. Befund der Windows-Abschlussprüfung v0.9 (Daten `kaaasi/traders-referenz` `windows-abschluss/v0.9/`): Effekte
 im Port 60–120 ms später zum Bild als in DOSBox 0.74-3.
 
@@ -465,7 +468,8 @@ höchstens über alle Abstände, `e57f694` → jetzt):
 
 Die Unterläufe sind in jedem dieser Muster genau so viele wie auf `e57f694`. **Grenze:** Mit Schüben bleiben einzelne Updates ab ≈ 40 ms
 über 84 ms. Wer 45 ms ohne Lücke überbrücken will, braucht schon 10 Perioden (58 ms) Füllung, dazu `Burst` und Gerät ≈ 30 ms; die Wahl
-ist dort Lücke oder Verzug, und der Fix lässt keine Lücke dazukommen. Gleiches gilt für einen dauernd langsamen Host (20–45 ms
+ist dort Lücke oder Verzug. In den Mustern der Tabelle kommt mit dem Fix keine Lücke dazu, in einer Zufallsprobe über 300 Läufe
+insgesamt vier Perioden (563 → 567, Review `2026-12-22-ton-extra.md` F2). Gleiches gilt für einen dauernd langsamen Host (20–45 ms
 ungleich, Schübe: 93 → 88 ms).
 
 **Preis:** Der frühere Überhang fing auch Unvorhergesehenes ab. Beginnt eine Phase mit 70-ms-Updates kurz nach einzelnen

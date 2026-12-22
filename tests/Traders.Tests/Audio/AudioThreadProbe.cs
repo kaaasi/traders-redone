@@ -16,7 +16,7 @@ namespace Traders.Tests.Audio;
 /// robot shop; keys of <see cref="SoundLatencyProbe"/>, computing time on) are recorded once – every timer tick, sound instruction and
 /// OPL write with the display frame it belongs to – and then played over a simulated window whose updates now and then work 20–100 ms:
 /// (a) <see cref="Today"/>: <see cref="HostAudio"/> filled by the game's thread after the work, as <see cref="HostGame"/> does it,
-/// (b) <see cref="Thread"/>: the same instructions to an <see cref="AudioThreadModel"/> with driver and effect machine of its own.
+/// (b) <see cref="Thread"/>: the same instructions to the host's <see cref="AudioThread"/>, woken on the simulated clock.
 /// Results and assumptions: docs/analyse/AUDIOTHREAD.md. Diagnosis only (<see cref="AudioThreadProbeRuns"/>).
 /// </summary>
 internal static class AudioThreadProbe
@@ -140,19 +140,19 @@ internal static class AudioThreadProbe
     /// <param name="Music">Distances of the music's notes off by more than 5 ms.</param>
     /// <param name="Effects">The same of the effects' notes.</param>
     public sealed record Result(int Underruns, double GapMs, double Median, double P99, double Max, int Music, double MusicMax,
-        int Effects, double EffectsMax, int Notes, int Missing, int Late, long MostLate, int Sent);
+        int Effects, double EffectsMax, int Notes, int Missing, long Late, long MostLate, long Sent);
 
     private const double WarmUp = 5;
 
     private static Result Measure(SimulatedSdlDevice device, double end, double gapBefore, List<Note> game, List<(Note Note, long Sample)> played,
-        AudioThreadModel? thread)
+        AudioThreadState? thread)
     {
         int underruns = device.UnderrunTimes.Count(t => t > WarmUp && t < end);
         double gap = device.GapSeconds - gapBefore;
         device.Advance(end + 0.2);
         var pairs = new List<(Note Note, double Model, double Heard)>();
         game = game.Where(n => n.Tick / HostClock.TimerHz < end - 0.5).ToList();
-        var match = Match(game, played);
+        var match = MatchByChannel(game, played);
         for (int i = 0; i < game.Count; i++)
         {
             double model = game[i].Tick / HostClock.TimerHz;
@@ -165,7 +165,23 @@ internal static class AudioThreadProbe
         List<double> music = Spacing(true), effects = Spacing(false);
         static double At(List<double> l, double q) => l.Count == 0 ? 0 : l[(int)Math.Min(l.Count - 1, q * l.Count)];
         return new(underruns, gap * 1000, At(delay, 0.5), At(delay, 0.99), At(delay, 1), music.Count(x => x > 5), At(music, 1),
-            effects.Count(x => x > 5), At(effects, 1), pairs.Count, match.Count(m => m < 0), thread?.Late ?? 0, thread?.MostLate ?? 0, thread?.Sent ?? 0);
+            effects.Count(x => x > 5), At(effects, 1), pairs.Count, match.Count(m => m < 0), thread?.Late ?? 0, thread?.MostLate ?? 0, thread?.Instructions ?? 0);
+    }
+
+    /// <summary>
+    /// <see cref="Match"/> for each channel on its own: an effect that comes late lets a note of an earlier one on another channel pass,
+    /// which loses neither.
+    /// </summary>
+    private static int[] MatchByChannel(List<Note> game, List<(Note Note, long Sample)> played)
+    {
+        var match = new int[game.Count];
+        foreach (var channel in Enumerable.Range(0, game.Count).GroupBy(i => (game[i].Music, game[i].Channel)))
+        {
+            List<int> from = [.. channel], to = [.. Enumerable.Range(0, played.Count).Where(j => (played[j].Note.Music, played[j].Note.Channel) == channel.Key)];
+            var found = Match([.. from.Select(i => game[i])], [.. to.Select(j => played[j])]);
+            for (int i = 0; i < from.Count; i++) match[from[i]] = found[i] < 0 ? -1 : to[found[i]];
+        }
+        return match;
     }
 
     /// <summary>
@@ -225,34 +241,67 @@ internal static class AudioThreadProbe
         return Measure(device, end, gapBefore, trace.Notes, played, null);
     }
 
+    /// <summary>A clock set by the simulation, in seconds.</summary>
+    public sealed class ManualTime : TimeProvider
+    {
+        public double Seconds { get; set; }
+        public override long TimestampFrequency => 1_000_000_000;
+        public override long GetTimestamp() => (long)Math.Round(Seconds * TimestampFrequency);
+    }
+
     /// <summary>
-    /// The audio thread: wakes <paramref name="wait"/> s after its last wake-up and up to <paramref name="jitter"/> s late, runs driver and
-    /// effect machine with its own ticks; the game's instructions arrive when the update's work is done. <paramref name="writes"/>
+    /// The audio thread of the host on a simulated clock: wakes <paramref name="wait"/> s after its last wake-up and up to
+    /// <paramref name="jitter"/> s late. Messages arrive between the wake-ups (<see cref="Until"/>, then into the queue).
+    /// </summary>
+    public sealed class Simulation(AudioThread thread, SimulatedSdlDevice device, ManualTime time, double wait, double jitter, int seed)
+    {
+        private readonly Random _random = new(seed);
+        private double _wake;
+
+        /// <summary>Runs device and thread up to <paramref name="seconds"/>.</summary>
+        public void Until(double seconds)
+        {
+            for (; _wake <= seconds; _wake += wait + jitter * _random.NextDouble())
+            {
+                time.Seconds = _wake;
+                device.Advance(_wake);
+                thread.Wake();
+                if (thread.State.Error is { } error) throw new InvalidOperationException(error);
+            }
+            time.Seconds = seconds;
+        }
+
+        /// <summary>The thread stands until <paramref name="seconds"/>, the device runs on.</summary>
+        public void Stand(double seconds)
+        {
+            time.Seconds = _wake = seconds;
+            device.Advance(seconds);
+        }
+    }
+
+    /// <summary>
+    /// The audio thread: wakes <paramref name="wait"/> s after its last wake-up and up to <paramref name="jitter"/> s late; the game's
+    /// time mark arrives at the start of an update, its instructions when the update's work is done. <paramref name="writes"/>
     /// receives the OPL writes.
     /// </summary>
     public static Result Thread(Trace trace, SimulatedSdlDevice device, IEnumerable<(double Start, double Work)> updates,
-        double wait, double jitter, double allowance, int seed, bool keepDistance = true,
-        List<OplWrite>? writes = null)
+        double wait, double jitter, int seed, List<OplWrite>? writes = null, Action<AudioThreadState>? state = null)
     {
-        string? file = null;
-        var sound = HostSound.ForDirectory(TestGameData.DosDir, (_, _) => file);
+        var sound = HostSound.ForDirectory(TestGameData.DosDir, (_, _) => null);
         var played = new List<(Note, long)>();
         var keyOns = new KeyOns();
-        long position = 0;
+        AudioThread? thread = null;
         Watch(sound, (w, music) =>
         {
             writes?.Add(w);
-            foreach (int c in keyOns.Of(w.Register, w.Value)) played.Add((new(w.Tick, c, music), position));
+            foreach (int c in keyOns.Of(w.Register, w.Value)) played.Add((new(w.Tick - thread!.State.Shift, c, music), thread.Rendered));
         });
-        var timer = new TimerTicks();
-        var thread = new AudioThreadModel(device, wait + jitter, allowance, device.Burst > 0 ? device.Burst + Chunk : Chunk, (tick, at) =>
-        {
-            position = at;
-            sound.Tick(tick, timer.Tick());
-        }, keepDistance);
+        var time = new ManualTime();
+        var (player, instructions) = sound.HandOver();
+        thread = new AudioThread(player, instructions, device, time);
+        var simulation = new Simulation(thread, device, time, wait, jitter, seed);
         var clock = new HostClock();
-        var random = new Random(seed);
-        double previous = 0, wake = 0, end = 0, gapBefore = 0;
+        double previous = 0, end = 0, gapBefore = 0;
         int next = 0;
         foreach (var (start, work) in updates)
         {
@@ -260,24 +309,14 @@ internal static class AudioThreadProbe
             previous = start;
             end = start + work;
             if (start < WarmUp) gapBefore = device.GapSeconds;
-            void WakeUntil(double t)
-            {
-                for (; wake <= t; wake += wait + jitter * random.NextDouble())
-                {
-                    device.Advance(wake);
-                    thread.Wake(wake);
-                }
-            }
-            WakeUntil(end);
+            simulation.Until(start);
+            instructions.Enqueue(SoundInstruction.Mark(new(clock.Clocks, time.GetTimestamp())));
+            simulation.Until(end);
             for (; next < trace.Entries.Count && trace.Entries[next].Frame <= HostGame.TargetFrame(clock); next++)
-                if (trace.Entries[next] is { Command: { } command } e)
-                    thread.Send(e.Tick, end, () =>
-                    {
-                        file = e.File;
-                        sound.Execute([command]);
-                    });
+                if (trace.Entries[next] is { Command: { } command } e) instructions.Enqueue(new(e.Tick, command, e.File));
+            state?.Invoke(thread.State);
         }
-        return Measure(device, end, gapBefore, trace.Notes, played, thread);
+        return Measure(device, end, gapBefore, trace.Notes, played, thread.State);
     }
 }
 
@@ -302,10 +341,8 @@ public class AudioThreadProbeRuns
         double seconds = double.Parse(Env("TON_THREAD_SEKUNDEN", "120"), CultureInfo.InvariantCulture);
         double wait = double.Parse(Env("TON_THREAD_WARTEN", "0.005"), CultureInfo.InvariantCulture);
         double jitter = double.Parse(Env("TON_THREAD_WECKER", "0.015"), CultureInfo.InvariantCulture);
-        double allowance = double.Parse(Env("TON_THREAD_FRIST", "0.020"), CultureInfo.InvariantCulture);
         int seeds = int.Parse(Env("TON_THREAD_LAEUFE", "3"), CultureInfo.InvariantCulture);
         double interval = double.Parse(Env("TON_THREAD_INTERVALL", "5"), CultureInfo.InvariantCulture);
-        bool keep = Env("TON_THREAD_ABSTAND", "1") == "1";
         bool today = Env("TON_THREAD_HEUTE", "1") == "1";
         var trace = AudioThreadProbe.Record(seconds);
         var c = CultureInfo.InvariantCulture;
@@ -313,7 +350,7 @@ public class AudioThreadProbeRuns
         // how late the game hands its instructions over by itself (display frame against tick, without update length and work)
         var own = trace.Entries.Where(e => e.Command is not null)
             .Select(e => ((e.Frame + 1) / 70.0 - e.Tick / HostClock.TimerHz) * 1000).Order().ToList();
-        w.WriteLine(string.Create(c, $"# instructions {own.Count}: frame end - tick min {own[0]:F1}, median {own[own.Count / 2]:F1}, p90 {own[own.Count * 9 / 10]:F1}, max {own[^1]:F1} ms; notes {trace.Notes.Count}; wait {wait * 1000} ms, wake-up up to {jitter * 1000} ms late, allowance {allowance * 1000} ms"));
+        w.WriteLine(string.Create(c, $"# instructions {own.Count}: frame end - tick min {own[0]:F1}, median {own[own.Count / 2]:F1}, p90 {own[own.Count * 9 / 10]:F1}, max {own[^1]:F1} ms; notes {trace.Notes.Count}; wait {wait * 1000} ms, wake-up up to {jitter * 1000} ms late"));
         w.WriteLine("system;device;hz;work_ms;pattern;underruns;gap_ms;delay_median;delay_p99;delay_max;music_over_5ms;music_max;effects_over_5ms;effects_max;notes;missing;late;most_late_ticks;sent");
         foreach (bool bursts in new[] { false, true })
             foreach (int hz in new[] { 60, 120 })
@@ -325,7 +362,7 @@ public class AudioThreadProbeRuns
                             {
                                 var device = AudioThreadProbe.Device(bursts, 465 + seed);
                                 var updates = AudioThreadProbe.Updates(hz, ms / 1000.0, cluster, interval, seconds, seed);
-                                return thread ? AudioThreadProbe.Thread(trace, device, updates, wait, jitter, allowance, seed, keep)
+                                return thread ? AudioThreadProbe.Thread(trace, device, updates, wait, jitter, seed)
                                     : AudioThreadProbe.Today(trace, device, updates);
                             }).ToList();
                             w.WriteLine(string.Create(c, $"{(thread ? "thread" : "heute")};{(bursts ? "schub" : "gleich")};{hz};{ms};{pattern};{all.Sum(r => r.Underruns)};{all.Sum(r => r.GapMs):F0};{all.Average(r => r.Median):F1};{all.Max(r => r.P99):F1};{all.Max(r => r.Max):F1};{all.Sum(r => r.Music)};{all.Max(r => r.MusicMax):F1};{all.Sum(r => r.Effects)};{all.Max(r => r.EffectsMax):F1};{all.Sum(r => r.Notes)};{all.Sum(r => r.Missing)};{all.Sum(r => r.Late)};{all.Max(r => r.MostLate)};{all.Sum(r => r.Sent)}"));

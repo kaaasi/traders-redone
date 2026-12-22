@@ -119,21 +119,7 @@ public sealed class HostAudio : IDisposable
     /// <paramref name="device"/> as there, null for SDL's choice); on any failure (no device, no SDL2) a silent instance.
     /// </summary>
     public static HostAudio Create(int sampleRate = DefaultSampleRate, TextWriter? log = null, string? driver = null,
-        string? device = null)
-    {
-        try
-        {
-            var output = new SdlPcmOutput(sampleRate, device, driver);
-            log?.WriteLine($"Ton: SDL2 ({output.Driver}), {sampleRate} Hz mono, Gerätepuffer {output.DeviceSamples} Samples");
-            return new HostAudio(output);
-        }
-        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException
-                                      or TypeInitializationException or InvalidOperationException or PlatformNotSupportedException)
-        {
-            log?.WriteLine($"Ton: kein Tongerät ({e.GetType().Name}: {e.Message}) – weiter ohne Ton");
-            return new HostAudio(null);
-        }
-    }
+        string? device = null) => new(SdlPcmOutput.TryOpen(sampleRate, log, driver, device));
 
     /// <summary>
     /// Reserve in the queue beyond the longest update seen: an update this much longer does not run the device dry (Windows

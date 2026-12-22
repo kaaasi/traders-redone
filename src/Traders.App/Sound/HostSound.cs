@@ -10,14 +10,17 @@ namespace Traders.App.Sound;
 /// <summary>
 /// The host's end of the sound control (<see cref="ISoundHost"/>): the game's side (<see cref="Game"/>: answers, computing time) and
 /// the player (<see cref="Player"/>: music driver, effect machine), connected only by the queue of instructions (#475 part 2,
-/// docs/analyse/AUDIOTHREAD.md §4). Until the player has a thread of its own (part 3) the queue is emptied here, in the game's thread,
-/// right after every call, and both sides tick together. The OPL writes, stamped with the tick, go to <see cref="Written"/>
-/// (the host's sound output). Without FXDRIVER.EXE or one of the music's modules there is no music driver (int 64h vector 0), as
+/// docs/analyse/AUDIOTHREAD.md §4). The window host gives the player away to the audio thread (<see cref="HandOver"/>) or, without a
+/// sound device, drops it (<see cref="Discard"/>); the game's side runs the same either way. Until then the queue is emptied here, in
+/// the caller's thread, right after every call, and both sides tick together (tests and probes); the OPL writes, stamped with the
+/// tick, go to <see cref="Written"/>. Without FXDRIVER.EXE or one of the music's modules there is no music driver (int 64h vector 0), as
 /// in the original started without TRADERS.BAT.
 /// </summary>
 public sealed class HostSound : ISoundHost
 {
     private readonly ConcurrentQueue<SoundInstruction> _instructions = new();
+    private SoundPlayer? _player;
+    private bool _discard;
 
     /// <param name="exe">T.EXE (the effect machine's image).</param>
     /// <param name="fxDriver">FXDRIVER.EXE, or null without the music driver.</param>
@@ -28,7 +31,7 @@ public sealed class HostSound : ISoundHost
         byte[] effects = EffectImage.FromExe(exe).ToArray();
         var files = MusicFiles.Read(fxDriver, openFile);
         Game = new GameSound(effects, files, fileName, _instructions);
-        Player = new SoundPlayer(effects, files);
+        _player = new SoundPlayer(effects, files);
     }
 
     /// <summary>The host for the original files in <paramref name="dosDirectory"/>; <paramref name="fileName"/> as above.</summary>
@@ -45,8 +48,36 @@ public sealed class HostSound : ISoundHost
     /// <summary>The game's side: everything the game reads from the sound.</summary>
     public GameSound Game { get; }
 
-    /// <summary>The side that is heard.</summary>
-    public SoundPlayer Player { get; }
+    /// <summary>The side that is heard, as long as it plays in the caller's thread.</summary>
+    public SoundPlayer Player => _player ?? throw new InvalidOperationException("the player belongs to the audio thread or is gone");
+
+    /// <summary>
+    /// Gives the player and the queue away (to the audio thread): from now on the calls here only fill the queue. Before the first
+    /// tick only.
+    /// </summary>
+    public (ISoundPlayer Player, ConcurrentQueue<SoundInstruction> Instructions) HandOver()
+    {
+        if (_ticked) throw new InvalidOperationException("the player must be handed over before the first tick");
+        var player = Player;
+        _player = null;
+        return (player, _instructions);
+    }
+
+    /// <summary>Without a sound device: nothing is played any more, the instructions are thrown away.</summary>
+    public void Discard()
+    {
+        _player = null;
+        _discard = true;
+        _instructions.Clear();
+    }
+
+    private bool _ticked;
+
+    /// <summary>Tells the audio thread where the game's clock stands (once per host update, before its ticks and frames).</summary>
+    public void Mark(HostTime time)
+    {
+        if (_player is null && !_discard) _instructions.Enqueue(SoundInstruction.Mark(time));
+    }
 
     /// <summary>The effect machine that is heard.</summary>
     public EffectMachine Effects => Player.Effects;
@@ -64,7 +95,7 @@ public sealed class HostSound : ISoundHost
     /// <summary>True while the timer callback is the effect machine's tick 0000:0732 (27C6:041B).</summary>
     public bool EffectsTicking => Game.EffectsTicking;
 
-    /// <summary>Commands executed so far, oldest first (diagnostics).</summary>
+    /// <summary>Commands played in the caller's thread so far, oldest first (diagnostics).</summary>
     public List<SoundCommand> Executed { get; } = [];
 
     public uint DriverVector => Game.DriverVector;
@@ -86,23 +117,26 @@ public sealed class HostSound : ISoundHost
         Play();
     }
 
-    /// <summary>One timer tick of both sides (<see cref="GameSound.Tick"/>, <see cref="SoundPlayer.Tick"/>).</summary>
+    /// <summary>One timer tick of both sides, or of the game's side alone once the player is given away (<see cref="GameSound.Tick"/>, <see cref="SoundPlayer.Tick"/>).</summary>
     public void Tick(long tick, bool chained)
     {
+        _ticked = true;
         Game.Tick(tick, chained);
-        Player.Tick(tick, chained);
+        _player?.Tick(tick, chained);
     }
 
     /// <summary>Points in the work of the effects not yet executed (<see cref="GameSound.EffectPoints"/>).</summary>
     public Queue<long> EffectPoints => Game.EffectPoints;
 
-    /// <summary>Empties the queue: the player executes everything the game's side has executed.</summary>
+    /// <summary>Empties the queue: the player executes everything the game's side has executed, unless it is given away.</summary>
     private void Play()
     {
+        if (_discard) _instructions.Clear();
+        if (_player is null) return;
         while (_instructions.TryDequeue(out var instruction))
         {
             Executed.Add(instruction.Command);
-            Player.Execute(instruction);
+            _player.Execute(instruction);
         }
     }
 }

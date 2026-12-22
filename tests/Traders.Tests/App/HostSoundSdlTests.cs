@@ -1,4 +1,6 @@
 using Traders.App.Audio;
+using Traders.App.Sound;
+using Traders.Audio.Opl;
 
 namespace Traders.Tests.App;
 
@@ -102,6 +104,48 @@ public sealed class HostSoundSdlTests : IDisposable
             Assert.True(audio.Submitted >= 30, $"{audio.Submitted} buffers in 0.6 s");
         }
 
+        short[] played = Played();
+        int loud = played.Count(s => Math.Abs((int)s) > 1000);
+        Assert.True(loud > Rate / 10, $"{loud} loud samples of {played.Length}");
+    }
+
+    private sealed class TonePlayer : ISoundPlayer
+    {
+        public event Action<OplWrite>? Written;
+
+        public void Execute(SoundInstruction instruction)
+        {
+            foreach (var (register, value) in new (byte, byte)[]
+                     {
+                         (0x20, 0x01), (0x40, 0x10), (0x60, 0xf0), (0x80, 0x77), (0x23, 0x01), (0x43, 0x00), (0x63, 0xf0), (0x83, 0x77),
+                         (0xc0, 0x01), (0xa0, 0x44), (0xb0, 0x32),
+                     })
+                Written?.Invoke(new OplWrite(instruction.Tick, register, value));
+        }
+
+        public void Tick(long tick, bool chained)
+        {
+        }
+    }
+
+    /// <summary>
+    /// The audio thread (#475) plays through SDL: opened here, filled there, closed here. The tone of one instruction reaches the device.
+    /// </summary>
+    [Fact]
+    public void The_audio_thread_plays_through_sdl()
+    {
+        var output = SdlPcmOutput.TryOpen(Rate, TextWriter.Null, driver: "disk", device: _file);
+        Assert.NotNull(output);
+        var queue = new System.Collections.Concurrent.ConcurrentQueue<SoundInstruction>();
+        using (var thread = new AudioThread(new TonePlayer(), queue, output, TimeProvider.System))
+        {
+            thread.Start();
+            queue.Enqueue(SoundInstruction.Mark(new(0, TimeProvider.System.GetTimestamp())));
+            queue.Enqueue(new(0, default, null));
+            WaitUntil(() => thread.State.Instructions == 1);
+            Thread.Sleep(600);
+            Assert.Null(thread.State.Error);
+        }
         short[] played = Played();
         int loud = played.Count(s => Math.Abs((int)s) > 1000);
         Assert.True(loud > Rate / 10, $"{loud} loud samples of {played.Length}");
