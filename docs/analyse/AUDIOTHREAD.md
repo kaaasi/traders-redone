@@ -29,7 +29,7 @@ ihrem Bild. Dann spielt dieselbe Aufzeichnung über ein simuliertes Fenster (Upd
 beginnt am ersten Bild danach; übliche Arbeit 1–3 ms):
 
 - **heute:** `HostAudio` wie in `HostGame`, Schreibungen und Auffüllen nach der Arbeit, Abstand der Füllungen wie `TopUpTimer`. Vergleichsstand:
-  `main` `a03f23e` + #472 (`6b148cf`) + #473 (`f943633`), nur lokal zusammengeführt.
+  `main` `a03f23e` + #472 (`6b148cf`) + #473 (`f943633`), lokal zusammengeführt; der Quelltext ist gleich `main` `de78ddc`.
 - **Audiothread:** `AudioThreadModel` am selben `SimulatedSdlDevice`, eigener Musiktreiber und eigene Effektmaschine, eigene Ticks. Anweisungen
   kommen am Ende der Arbeit an (ungünstigster Fall).
 
@@ -233,7 +233,8 @@ Wecken: `WaitHandle` mit 5 ms, Priorität über normal. SDL2 stellt den Windows-
 
 ## 6. Weitere Teile
 
-Voraussetzung ab Teil 3: #472 und #473 sind auf `main`.
+#472 und #473 sind auf `main` (`de78ddc`); die Teile bauen darauf auf. Die Grenze aus Review #473 F1 (bei 60 Hz Lücken schon ab ≈ 34 ms Arbeit)
+entfällt mit Teil 3.
 
 | Teil | Inhalt | Dateien | Abnahme |
 |---|---|---|---|
