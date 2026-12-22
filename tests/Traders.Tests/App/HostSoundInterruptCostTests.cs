@@ -6,13 +6,13 @@ namespace Traders.Tests.App;
 /// <summary>
 /// The host's part of the music driver's interrupt (#429 A073, spur rechenzeit-kampf part 1): the DOS call by which the driver
 /// sets int 8 back at the end of a piece goes through the game's DOS filter 27C6:058B, whose instructions the host adds
-/// (<see cref="HostSound.DosSetTimerVector"/>). The driver's own instructions per tick: <c>Audio.MusicDriverCostTests</c>.
+/// (<see cref="GameSound.DosSetTimerVector"/>). The driver's own instructions per tick: <c>Audio.MusicDriverCostTests</c>.
 /// </summary>
 public class HostSoundInterruptCostTests
 {
     /// <summary>
     /// In the RefEmu booted to the main menu with FXDRIVER resident: int 21h with AX = 2508h and the chain's current target
-    /// costs the stub's int, retf and stop trap (3) plus <see cref="HostSound.DosSetTimerVector"/> own instructions (interrupts
+    /// costs the stub's int, retf and stop trap (3) plus <see cref="GameSound.DosSetTimerVector"/> own instructions (interrupts
     /// not counted), stores the target in 27C6:0412 and leaves vector 8 at the game's handler. Counter-check (local): 14 instead
     /// of 5 + 10 → red.
     /// </summary>
@@ -41,6 +41,6 @@ public class HostSoundInterruptCostTests
         Assert.Equal(((ushort)(seg ^ 0x1111), (ushort)(off ^ 0x2222)), (newSeg, newOff));
         Assert.Equal(input, m.Mem.Read16(0, 0x22));
         Assert.Equal(vector8, m.Mem.Read16(0, 0x22));
-        Assert.Equal(3 + HostSound.DosSetTimerVector, own);
+        Assert.Equal(3 + GameSound.DosSetTimerVector, own);
     }
 }

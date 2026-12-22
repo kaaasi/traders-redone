@@ -1,7 +1,7 @@
 # Audiothread: Ton, Effekte und Musik außerhalb des Spielthreads (#475)
 
-Stand 22.12.2026, Spur `umbau/audiothread`, Teil 1 (Probe, Musiktabelle, Entwurf). **Noch kein Umbau im Spiel**; neu sind nur
-`src/Traders.Audio/Music/MusicSchedule.cs`, `MusicTimetable.cs`, `FxMusicDriver.Timetable.cs` (von niemandem benutzt) und Tests.
+Stand 22.12.2026, Spur `umbau/audiothread`, Teile 1 (Probe, Musiktabelle, Entwurf) und 2 (Trennung ohne Thread, §7). **Einen Audiothread gibt
+es noch nicht**, am Ton hat sich nichts geändert. „Heute“ meint in §1–§5 den Stand `de78ddc` vor Teil 2.
 Heutige Ausgabe und ihre Geschichte: [TON.md](TON.md) §8. „Belegt“ heißt hier: in Simulation oder Test gemessen; unter Windows ist
 nichts davon gemessen.
 
@@ -241,3 +241,25 @@ entfällt mit Teil 3.
 | 2 | **Trennung ohne Thread:** `GameSound` (Tabelle, stumme Effekte, `LastInterrupt`) und `SoundPlayer` (Treiber, hörbare Effekte), verbunden durch die Warteschlange, noch im selben Thread geleert. Tabellen beim Start | neu `src/Traders.App/Sound/GameSound.cs`, `SoundPlayer.cs`, `SoundInstruction.cs`; `HostSound.cs`, `TypewriterClicks.cs`, `ProgramHost.cs`; Tests `App/HostSound*` und neue | Bildzeitachse, Kern, `DS:10D2` bitgleich; `LastInterrupt`/`PlaybackState` je Tick gleich dem alten Stand; OPL-Folge gleich; kein `FxMusicDriver` im Spielteil; hörbar unverändert |
 | 3 | **Audiothread:** `ToneClock` und `AudioThread` (`Wake`, Zeitmarken, Regeln §4.4), Einbau in `HostGame`, Ton-Log mit Wartezeit, Verspätung, Leerlauf | neu `src/Traders.App/Audio/AudioThread.cs`, `ToneClock.cs`; `HostGame.cs`, `SoundLog.cs`, `SdlPcmOutput.cs`; Tests | Probe mit der echten Klasse: 0 Unterläufe bis 100 ms, Tick → hörbar ≤ 84 ms im ruhigen Spiel, Musik ohne Verschiebung; Schreibfolge ohne Verspätung gleich; Test mit echtem Thread; Ende, kein Gerät, Fehlerfall |
 | 4 | **Aufräumen und Übergabe an die Nachmessung:** alte Regelung und ihre Tests entfernen, `TON.md` §8 kürzen, Kurzaufruf für die Windows-Nachmessung (auch langsamerer Rechner) | `HostAudio.cs`, `OplScheduler.cs`, `TopUpTimer.cs`, `HostAudio*Tests`, `docs/analyse/` | Gesamtprüfung in allen drei Läufen; danach Nutzer: Laden ≤ −20/−10 ms, Fat Mike ≤ +175 ms, keine Leerläufe im Spiel, Hörtest |
+
+## 7. Stand nach Teil 2
+
+`HostSound` ist nur noch die Klammer um zwei Seiten, die allein die Anweisungswarteschlange verbindet; es leert sie nach jedem Aufruf im
+Spielthread:
+
+- **`GameSound`** (Spielteil): Zustand aus `MusicSchedule`, `LastInterrupt`, `Defer`/`RunDeferred`. Die stumme Effektmaschine gibt es nur mit
+  Rechenzeit (`CountInterrupts`); ihre Schreibungen werden sofort verworfen.
+- **`SoundPlayer`** (hörbar): `FxMusicDriver`, `EffectMachine`; kennt nur `SoundInstruction` (Tick, `SoundCommand`, Dateiname) und Ticks.
+- **`MusicFiles`**: `FXDRIVER.EXE` und die drei Stücke, einmal beim Start gelesen; danach öffnet niemand mehr eine Datei. Fehlt eines, ist der
+  Vektor 0 (`[APPROX]`). Die Tabellen entstehen parallel im Hintergrund, `HostGame.LoadContent` wartet darauf. Wer sie früher braucht, wartet
+  dort: Der Ablauf hängt nie vom Rechner ab. Im ersten Bild gewartet, wäre es eine Stockung über `MaxStep` gewesen (gemessen ≈ 270 ms).
+
+**Startzeit** bis zum ersten Bild des Programms (Prüfrechner mit 2 Kernen, Xvfb, SDL `dummy`, je 10 Starts, Median): 333 → 581 ms; auf einen Kern
+beschränkt ≈ 0,35 → ≈ 1,0 s (je 3 Starts). Die Tabellen brauchen dabei 424 ms. Unter Windows nicht gemessen.
+
+**Belege** (`HostSoundSplitTests`, Vergleich mit dem alten `HostSound` von `de78ddc`, im Testprojekt als `HostSoundBeforeSplit`): vier ganze Partien (Vorspann,
+Menü, zwei Wochen, Ende, zurück im Menü), mit und ohne Rechenzeit: Datensegment und Bildzeit in jedem Bild, Zustand und
+Interruptlänge in jedem Tick, alle OPL-Schreibungen gleich. Dazu 4000 zufällige Schritte mit Musik und Effekten zugleich, was im Spiel nicht vorkommt.
+
+**Für Teil 3:** `HostSound.Tick` gibt `chained` noch an beide Seiten; der Spieler braucht dann eigene `TimerTicks`. `HostSound.Executed`
+(nur Diagnose der Proben) sammelt weiter alle Befehle und kann mit `HostSound` entfallen.

@@ -425,8 +425,9 @@ Simulation (Schub-Gerät, Wecken bis 1 ms später, 120 Hz, Arbeit 1 ms, ab 50 s 
 | 36 ms | 142 / 124 ms; 16, 93 ms | 112 / 83 ms; 26, 151 ms |
 | 45 ms | 155 / 143 ms; 31, 180 ms | 88 / 53 ms; **151, 877 ms** |
 
-Bei 45 ms liegt der Abstand der Füllungen über `LongestUpdate` (50 ms) und zählt als seltene Stockung, die `Fill` nicht deckt. Im Ton-Log
-der Nachmessung waren die längsten Updates im Spiel 36–40 ms. Tests `HostAudioWorkTests`. In Echtzeit unter Windows nicht nachgemessen.
+Bei 120 Hz ab ≈ 43 ms, bei 60 Hz ab ≈ 34 ms Arbeit liegt der Abstand der Füllungen über `LongestUpdate` (50 ms) und zählt als seltene
+Stockung, die `Fill` nicht deckt. Im Ton-Log der Nachmessung waren die längsten Updates im Spiel 36–40 ms. Tests `HostAudioWorkTests`.
+Windows: Nachmessung 3, siehe unten.
 
 **Effekt beim Laden vor dem Bild (#465 Punkt 3).** Gemessen nach `20d9b6336fee` −79 / −13 / −33 ms (DOSBox −20 / −10). Der Effekt
 liegt schon im Modell vor dem Bild: Probe −85 ms (Rechenzeit), DOSBox-ZMBV −93 / −94 ms – Originalverhalten, kein früher Zeitbezug
@@ -477,14 +478,15 @@ Korrekturen 134 → 0, höchstens 87 → 61 ms) und 50 ms / 1,4 s (87 → 75 ms)
 Updatelängen des Ton-Logs, `CoverFor`, `Rhythm`), in `HostAudioBurstTests` Band über einen Schub, Haltezeit des Schubs und ruhiges
 Spiel auf acht Geräten (9 Neuverankerungen, `9aefd1a` 36). Echtzeit unter Windows nicht gemessen.
 
-**Offen: Arbeitszeit im Update zählt als Schub (#465).** Nachmessung 2 auf `cb67486`, Daten
+**Erledigt mit #473: Arbeitszeit im Update zählte als Schub (#465).** Nachmessung 2 auf `cb67486`, Daten
 `windows-abschluss/v0.9/nachmessung-2/` (kaaasi/traders-referenz#8). Gemessen: `Extra` immer 0, aber `Fill` bis 3584 und beim Laden in zwei von drei Läufen später als DOSBox
 (+26 / −3 gegen −20 / −10 ms). Aus dem Code: `HostGame` bekommt die Updatelänge am **Anfang** des Updates, `HostAudio` liest die
 Warteschlange **nach** dessen Arbeit. Dauert die Arbeit 36 ms, meldet das Update 8 ms, das Gerät hat aber 44 ms Samples genommen: Das
 sieht wie ein Schub von ≈ 36 ms aus. `Burst` hält ihn mindestens 10 s, je nach Abstand bis über 30 s; erst das nächste Update ist 36 ms
 lang. Länge und Schub gehen beide in `Fill`, `Burst` noch einmal in den Vorlauf. Die Simulation mit Arbeitszeit (`Loop.Step(…, work)`)
-trifft die Messwerte: `Extra` 0, `Fill` 3328–4352, `Burst` 1700–2230. Belegt ist das für Code und Simulation; unter Windows ist es eine
-begründete Vermutung, bis das Ton-Log den Abstand der Füllungen zeigt.
+trifft die Messwerte: `Extra` 0, `Fill` 3328–4352, `Burst` 1700–2230. Nachmessung 3
+(`windows-abschluss/v0.9/nachmessung-3/`, #472 + #473) stützt das: `Burst` ab 40 s 539–644, `Fill` 1280–2304 (10-s-Zeilen), Laden
+−39 / −47 / −25 ms (DOSBox −20 / −10).
 
 Schübe, Wecken bis 3 ms später, 120 Hz, Arbeit alle 10 s, 5 × 90 s (Tick → hörbar höchstens / Mittel, Unterläufe):
 
@@ -494,11 +496,10 @@ Schübe, Wecken bis 3 ms später, 120 Hz, Arbeit alle 10 s, 5 × 90 s (Tick → 
 | 36 ms | 136 / 117 ms, 7 | 122 / 109 ms, 7 | 106 / 76 ms, 11 |
 | 45 ms | 161 / 138 ms, 21 | 149 / 128 ms, 21 | 112 / 83 ms, 37 |
 
-`fix/ton-extra` hilft hier also kaum. Die Probe (Wanduhr in `HostAudio`, Stockung erst ab 66,7 ms, nicht eingebaut) senkt den Verzug im Mittel um 38–55 ms, läuft
-aber öfter leer: Ein Abstand von 44 ms lässt sich mit ≤ 84 ms nicht ohne Lücke überbrücken. Das ist eine Entscheidung zwischen Verzug
-und Lücke, oder die Warteschlange muss während der Arbeit nachgefüllt werden (eigener Audiothread). Den heutigen Stand hält
-`HostAudioSingleUpdateTests.Work_within_an_update_still_counts_as_a_burst` fest.
+Eingebaut ist der Abstand der Füllungen (`TopUpTimer`, oben), die Stockungsgrenze blieb bei 50 ms. Preis: 3 / 4 / 2 Leerläufe im
+Spiel, im Hörtest nicht zu hören. Bei 60 Hz ist die Grenze schon ab ≈ 34 ms Arbeit erreicht (120 Hz: ≈ 43 ms). Endgültige Lösung: #475.
+`HostAudioSingleUpdateTests.Work_within_an_update_still_counts_as_a_burst` hält fest, was `HostAudio` mit der Fensterlänge täte.
 
 **Ton-Log** seit #471: jede Zeile endet mit `, Schub <Burst> Samples, Abstand <ms> ms` (10-s-Zeile: `längster Abstand`), der Wandzeit
-zwischen zwei Füllungen der Warteschlange. Liegt der längste Abstand deutlich über dem längsten Update und steigt `Schub` im selben
-Fenster, ist die Vermutung belegt.
+zwischen zwei Füllungen. Seit #473 ist auch „Update“ diese Zeit (gemessen vor statt nach dem Auffüllen); beide Werte sind fast gleich
+und zeigen die Arbeitszeit nicht mehr. Ob Arbeit als Schub zählt, zeigt nur `Schub`.

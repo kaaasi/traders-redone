@@ -138,11 +138,11 @@ public class HostAudioSingleUpdateTests
     }
 
     /// <summary>
-    /// Known limit, not the wanted state (Windows measurement on <c>cb67486</c>, #465: fill up to 3584, <see cref="HostAudio.Extra"/>
-    /// 0, loading heard later than in DOSBox): a long update is one with much work. Its length is taken at its start, the queue is
-    /// read after the work, so the device seems to run ahead by the work: 36 ms of work every 20 s count as a burst, and burst
-    /// and length both enter the fill and the lead. With the time between the top-ups instead of the update's length the burst
-    /// stays small, but the device runs dry more often (docs/analyse/TON.md §8); a fix of that turns this test around.
+    /// What <see cref="HostAudio"/> does with the window's update length, which <see cref="HostGame"/> gave it before #473: a long update
+    /// is one with much work. Its length is taken at its start, the queue is read after the work, so the device seems to run ahead
+    /// by the work: 36 ms of work every 20 s count as a burst, and burst and length both enter the fill and the lead (measured under
+    /// Windows on <c>cb67486</c>, #465: fill up to 3584, <see cref="HostAudio.Extra"/> 0, loading heard later than in DOSBox). The host
+    /// gives the time between the top-ups instead (<see cref="TopUpTimer"/>, <see cref="HostAudioWorkTests"/>; docs/analyse/TON.md §8).
     /// </summary>
     [Fact]
     public void Work_within_an_update_still_counts_as_a_burst()

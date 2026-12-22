@@ -22,7 +22,7 @@ public sealed class MusicSchedule
     /// <summary>Sub-ticks a piece may leave to the next one (at most four ticks per row, DS:0048 = 3).</summary>
     public const int SubTicks = 4;
 
-    private readonly Dictionary<(Piece, int SubTick), MusicTimetable> _tables;
+    private readonly IReadOnlyDictionary<(Piece Piece, int SubTick), MusicTimetable> _tables;
     private readonly byte[] _notes = new byte[MusicTimetable.Voices];
     private readonly List<(long Tick, int Difference)> _corrections = [];
     private MusicTimetable? _playing;
@@ -32,18 +32,20 @@ public sealed class MusicSchedule
     private bool _fadeIn;
     private long _tick;
 
-    private MusicSchedule(Dictionary<(Piece, int), MusicTimetable> tables) => _tables = tables;
+    /// <summary>A schedule on recorded tables (<see cref="Tables"/>); they never change, so schedules may share them.</summary>
+    public MusicSchedule(IReadOnlyDictionary<(Piece Piece, int SubTick), MusicTimetable> tables) => _tables = tables;
 
     /// <summary>
-    /// Records the tables of <paramref name="pieces"/> for every start sub-tick. Runs the driver, so not in the game's loop.
+    /// Records the tables of <paramref name="pieces"/> for every start sub-tick. Runs the driver, so not in the game's
+    /// loop; <paramref name="openFile"/> is called from several threads.
     /// </summary>
     public static MusicSchedule Record(FxDriverImage image, Func<string, byte[]?> openFile, IEnumerable<Piece> pieces)
     {
-        var tables = new Dictionary<(Piece, int), MusicTimetable>();
-        foreach (var p in pieces)
-            for (int s = 0; s < SubTicks; s++)
-                tables[(p, s)] = FxMusicDriver.Record(image, openFile, p.File, p.Repeat, p.FadeStep, s)
-                    ?? throw new FileNotFoundException("Music module missing", p.File);
+        // every table is recorded by a driver of its own, so the processors share the work; the result does not depend on it
+        var tables = (from p in pieces from s in Enumerable.Range(0, SubTicks) select (Piece: p, SubTick: s)).AsParallel()
+            .Select(k => (Key: k, Table: FxMusicDriver.Record(image, openFile, k.Piece.File, k.Piece.Repeat, k.Piece.FadeStep, k.SubTick)
+                ?? throw new FileNotFoundException("Music module missing", k.Piece.File)))
+            .ToDictionary(t => t.Key, t => t.Table);
         return new MusicSchedule(tables);
     }
 
@@ -73,7 +75,7 @@ public sealed class MusicSchedule
         {
             case 0x00:
                 _loaded = Name(fileName ?? "");
-                if (_tables.First(t => t.Key.Item1.File == _loaded).Value.Percussion) PercussionNotes();
+                if (_tables.First(t => t.Key.Piece.File == _loaded).Value.Percussion) PercussionNotes();
                 break;
             case 0x01: Start(); break;
             case 0x03:

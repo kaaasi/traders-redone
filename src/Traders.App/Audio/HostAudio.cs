@@ -315,7 +315,10 @@ public sealed class HostAudio : IDisposable
     /// <summary>Tops up the device queue assuming an update of <see cref="DefaultUpdate"/>.</summary>
     public void Update() => Update(DefaultUpdate);
 
-    /// <summary>Tops up the device queue to <see cref="Fill"/>; call once per host update with its length <paramref name="elapsed"/>.</summary>
+    /// <summary>
+    /// Tops up the device queue to <see cref="Fill"/>; call once per host update, after its work, with the time since the last top-up
+    /// <paramref name="elapsed"/> (<see cref="TopUpTimer"/>, #473).
+    /// </summary>
     public void Update(TimeSpan elapsed)
     {
         if (_output is null || _scheduler is null) return;

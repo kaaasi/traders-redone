@@ -90,6 +90,8 @@ public sealed class HostGame : Game
         {
             _audio = HostAudio.Create(log: Console.Out);
             sound.Written += w => _audio.Write(w.Tick, w.Register, w.Value);
+            // here and not in the first frame, where the wait would be a stall of the game's clock (#475)
+            sound.Game.WaitForTables();
         }
         _batch = new SpriteBatch(GraphicsDevice);
         _texture = new Texture2D(GraphicsDevice, FramePresenter.Width, FramePresenter.Height, false, SurfaceFormat.Color);

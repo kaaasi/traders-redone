@@ -10,7 +10,8 @@ namespace Traders.App.Audio;
 /// queue fill before the update and after the previous one, the update length and the fill (docs/analyse/TON.md §8).
 /// Every line ends with the burst the fill and the lead are sized for (<see cref="HostAudio.Burst"/>) and, with
 /// <paramref name="clock"/>, the wall time between two top-ups of the queue (event: this one, else the longest since the last
-/// line): an update's length is taken when it starts, the queue is read after its work, so the two differ by the work (#471).
+/// line; #471). The update length <see cref="HostGame"/> gives is that time too (<see cref="TopUpTimer"/>, #473), taken before instead
+/// of after the top-up, so the two are nearly the same and neither shows an update's work.
 /// Diagnosis only; no effect on the sound.
 /// </summary>
 /// <param name="output">Receives the lines.</param>

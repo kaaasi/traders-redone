@@ -381,21 +381,22 @@ public sealed class ProgramHost
             Time = new ComputingTime(Driver, Layers.Dac);
             if (SoundHost is HostSound sound)
             {
-                // the sound ticks with the model's timer interrupts (their lengths are the effect machine's counts, #429)
+                // the sound ticks with the model's timer interrupts (their lengths are the counts of the game's side, #429)
+                sound.Game.CountInterrupts();
                 var timer = new TimerTicks();
                 long tick = 0;
                 Time.TimerTick = () =>
                 {
                     sound.Tick(++tick, timer.Tick());
-                    return sound.LastInterrupt;
+                    return sound.Game.LastInterrupt;
                 };
                 // the effects from their point in the work on (the shop charges 21A7:0054 where the original queues them)
-                sound.Defer = true;
-                Logic.SoundIssued = () => sound.EffectPoints.Enqueue(Driver.Instructions);
+                sound.Game.Defer = true;
+                Logic.SoundIssued = () => sound.Game.EffectPoints.Enqueue(Driver.Instructions);
                 Time.RunSound = until =>
                 {
                     sound.RunDeferred(until);
-                    if (until == long.MaxValue) sound.EffectPoints.Clear();
+                    if (until == long.MaxValue) sound.Game.EffectPoints.Clear();
                 };
             }
         }
