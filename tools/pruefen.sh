@@ -99,12 +99,6 @@ TEIL_MUSTER_3=(
   Traders.Tests.Phases.
   Traders.Tests.Timing.BattleFieldCostTests
   Traders.Tests.Timing.RobotPurchasePlanCostTests
-  Traders.Tests.Audio.HostAudioWorkTests
-  Traders.Tests.Audio.HostAudioLatencyTests
-  Traders.Tests.Audio.HostAudioLongUpdateTests
-  Traders.Tests.Audio.HostAudioStallPatternTests
-  Traders.Tests.Audio.HostAudioBurstTests
-  Traders.Tests.Audio.HostAudioSingleUpdateTests
   Traders.Tests.Audio.SoundLatencyProbeRuns
 )
 teil_filter() {   # teil_filter <n> -> filter expression for dotnet test

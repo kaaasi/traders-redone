@@ -13,6 +13,9 @@ namespace Traders.App.Audio;
 /// </summary>
 public sealed class SdlPcmOutput : IPcmOutput
 {
+    /// <summary>Output rate of the host in Hz.</summary>
+    public const int DefaultSampleRate = 44_100;
+
     /// <summary>
     /// Samples of the device's own buffer asked for (SDL rounds to its needs, <see cref="DeviceSamples"/>); about 5.8 ms at
     /// 44.1 kHz. 512 before fix ton-latenz (#447): every period of it is in the delay of a write twice (the period SDL takes at

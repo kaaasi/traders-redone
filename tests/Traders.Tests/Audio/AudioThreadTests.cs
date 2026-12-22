@@ -66,14 +66,17 @@ public class AudioThreadTests
     /// <summary>A window on the simulated clock with the thread and its device.</summary>
     private sealed class Setup
     {
+        private readonly double _speed;
         private double _last;
 
-        public Setup(bool bursts, int seed = 0, double wait = 0.005, double jitter = 0.015, SimulatedSdlDevice? device = null)
+        /// <param name="speed">The device's clock against the computer's (1.01: it plays 1 % faster).</param>
+        public Setup(bool bursts, int seed = 0, double wait = 0.005, double jitter = 0.015, double speed = 1)
         {
-            Device = device ?? AudioThreadProbe.Device(bursts, 465 + seed);
+            _speed = speed;
+            Device = AudioThreadProbe.Device(bursts, 465 + seed);
             Thread = new AudioThread(Player, Queue, Device, Time);
             Player.Thread = Thread;
-            Simulation = new(Thread, Device, Time, wait, jitter, seed);
+            Simulation = new(Thread, s => Device.Advance(s * speed), Time, wait, jitter, seed);
         }
 
         public AudioThreadProbe.ManualTime Time { get; } = new();
@@ -119,17 +122,17 @@ public class AudioThreadTests
         /// </summary>
         public List<(int Number, double Ms)> Delays()
         {
-            Device.Advance(Time.Seconds + 0.2);
+            Device.Advance((Time.Seconds + 0.2) * _speed);
             return [.. Player.Effects.GroupBy(e => e.Number).Select(g => (Number: (int)g.Key,
-                Ms: (Device.HeardAt(g.First().Sample) - Given[g.Key] - 1 / HostClock.TimerHz) * 1000)).Where(d => !double.IsNaN(d.Ms))];
+                Ms: (Device.HeardAt(g.First().Sample) / _speed - Given[g.Key] - 1 / HostClock.TimerHz) * 1000)).Where(d => !double.IsNaN(d.Ms))];
         }
     }
 
     private static void MusicIsEven(Setup s, long fromTick = 73)
     {
-        // the lead settles within the first second (ToneClock: up to 1 % nearer or farther)
+        // the lead settles within the first second (ToneClock: up to 1 % nearer or farther; places are whole samples)
         foreach (var (a, b) in s.Player.Music.Zip(s.Player.Music.Skip(1)).Where(m => m.First.Tick > fromTick))
-            Assert.InRange((b.Sample - a.Sample) / Tick - 8, -0.081, 0.081);
+            Assert.InRange((b.Sample - a.Sample) / Tick - 8, -0.08 - 1 / Tick, 0.08 + 1 / Tick);
     }
 
     public static TheoryData<bool, int, int, int> Work()
@@ -143,8 +146,8 @@ public class AudioThreadTests
     }
 
     /// <summary>
-    /// Updates that work 20–100 ms, one or five in a row every 5 s (34–45 ms at 60 Hz: review #473 F1, where the queue filled by the
-    /// game's thread began to run dry): the device never does, the music's notes keep their distance to a millisecond, no effect is lost
+    /// Updates that work 20–100 ms, one or five in a row every 5 s (34–45 ms at 60 Hz: review #473 F1, where the queue ran dry as
+    /// long as the game's thread filled it): the device never does, the music's notes keep their distance to a millisecond, no effect is lost
     /// and the notes within one keep their distance, however late its instruction came.
     /// </summary>
     [Theory]
@@ -157,6 +160,8 @@ public class AudioThreadTests
             s.Updates(AudioThreadProbe.Updates(hz, ms / 1000.0, cluster, 5, 20, seed));
             Assert.Equal(0, s.Device.Underruns);
             Assert.Equal(0, s.Thread.State.Starved);
+            // the work is no burst of the device (#465): two chunks and a WASAPI period at most
+            Assert.InRange(s.Thread.State.Burst, 256, bursts ? 2 * 256 + 441 : 256);
             MusicIsEven(s);
             Assert.True(s.Given.Count > 30);
             Assert.InRange(s.Player.Executed.Count, s.Given.Count - 1, s.Given.Count);
@@ -166,27 +171,184 @@ public class AudioThreadTests
         }
     }
 
+    /// <summary>Update lengths of a computer that is slow or stalls again and again, up to <paramref name="seconds"/>.</summary>
+    private static IEnumerable<(double Start, double Work)> Pattern(string name, double seconds)
+    {
+        var random = new Random(458);
+        const double usual = 1.0 / 60;
+        double start = 0;
+        for (int n = 0; start < seconds; n++)
+        {
+            double length = name switch
+            {
+                "60 ms every 1.5 s" => n % 90 == 45 ? 0.060 : usual,
+                "150 ms every 4.5 s" => n % 270 == 135 ? 0.150 : usual,
+                "30-45 ms" => 0.030 + random.NextDouble() * 0.015,
+                "50-80 ms" => 0.050 + random.NextDouble() * 0.030,
+                "100 ms" => 0.100,
+                "300 ms" => 0.300,
+                "20 and 70 ms" => n % 2 == 0 ? 0.020 : 0.070,
+                "60 Hz and 70 ms by turns" => (int)(start / 10) % 2 == 0 ? usual : 0.070,
+                "loading" => (start % 10) switch { < 0.01 => 0.250, > 0.2 and < 1.96 => 0.100, _ => usual },
+                "pause of 10 s" => n == 600 ? 10 : usual,
+                _ => throw new ArgumentException(name),
+            };
+            // the work fills a long update
+            yield return (start, length > 0.025 ? length - 0.001 : 0.001);
+            start += length;
+        }
+    }
+
     /// <summary>
-    /// The counter-check: the queue filled by the game's thread (<see cref="HostAudio"/>, as before #475) runs dry in the same updates
-    /// that work 36 ms (60 Hz, review #473 F1) or 100 ms now and then.
+    /// A slow computer, stalls that come back every few seconds and changes between the two (reviews 2026-12-20-ton-latenz and
+    /// -ton-stockung, where the queue filled by the game's thread ran dry): no gap, even music, every effect once and in order.
+    /// The delay stays within what the updates themselves cost: <paramref name="mostMs"/> is a tenth above the longest one measured (300 ms
+    /// are more than the game takes over at once, so its clock falls behind the sound's all the time).
     /// </summary>
     [Theory]
-    [InlineData(false, 36)]
-    [InlineData(true, 36)]
-    [InlineData(false, 100)]
-    [InlineData(true, 100)]
-    public void The_queue_filled_by_the_games_thread_runs_dry(bool bursts, int ms)
+    [InlineData("60 ms every 1.5 s", 105)]
+    [InlineData("150 ms every 4.5 s", 185)]
+    [InlineData("30-45 ms", 140)]
+    [InlineData("50-80 ms", 190)]
+    [InlineData("100 ms", 255)]
+    [InlineData("300 ms", 620)]
+    [InlineData("20 and 70 ms", 135)]
+    [InlineData("60 Hz and 70 ms by turns", 200)]
+    [InlineData("loading", 230)]
+    [InlineData("pause of 10 s", 84)]
+    public void A_slow_computer_leaves_no_gap(string pattern, double mostMs)
     {
-        var device = AudioThreadProbe.Device(bursts, 465);
-        using var audio = new HostAudio(device);
-        double previous = 0;
-        foreach (var (start, work) in AudioThreadProbe.Updates(60, ms / 1000.0, 1, 5, 40, 0))
+        foreach (bool bursts in new[] { false, true })
         {
-            device.Advance(start + work);
-            audio.Update(TimeSpan.FromSeconds(start + work - previous));
-            previous = start + work;
+            var s = new Setup(bursts);
+            s.Updates(Pattern(pattern, 40));
+            Assert.Equal((0, 0), (s.Device.Underruns, s.Thread.State.Starved));
+            MusicIsEven(s);
+            Assert.InRange(s.Player.Executed.Count, s.Given.Count - 1, s.Given.Count);
+            Assert.Equal(Enumerable.Range(1, s.Player.Executed.Count), s.Player.Executed.Select(e => (int)e.Command.Bx));
+            var delays = s.Delays().Where(d => d.Number > 5).Select(d => d.Ms).Order().ToList();
+            Assert.InRange(delays[^1], 0, mostMs);
         }
-        Assert.True(device.Underruns > 0);
+    }
+
+    /// <summary>
+    /// A first update of 0.25 s (window, JIT) and one of 0.2 s every 10 s: a second after each the effects are heard as in calm play again.
+    /// Before #447 every stall stayed in the delay for good (docs/analyse/TON.md §8). Counter-check (local): a delay never made up → red.
+    /// </summary>
+    [Fact]
+    public void Stalls_do_not_add_up_in_the_delay()
+    {
+        var s = new Setup(true);
+        var stalls = new List<double>();
+        double start = 0;
+        for (int n = 0; start < 100; n++)
+        {
+            bool stall = n % 600 == 0;
+            double length = !stall ? 1.0 / 60 : n == 0 ? 0.25 : 0.2;
+            if (stall) stalls.Add(start + length);
+            s.Update(start, stall ? length - 0.001 : 0.001);
+            start += length;
+        }
+        Assert.Equal(0, s.Device.Underruns);
+        Assert.InRange(s.Thread.State.Late, 2, stalls.Count);
+        var delays = s.Delays();
+        Assert.True(delays.Max(d => d.Ms) > 100, "no effect fell into a stall");
+        var settled = delays.Where(d => !stalls.Any(t => s.Given[d.Number] - t is > -0.3 and < 1)).Select(d => d.Ms).ToList();
+        Assert.True(settled.Count > 100);
+        Assert.InRange(settled.Max(), 0, DosboxChain);
+    }
+
+    /// <summary>
+    /// An instruction whose tick lies ahead of the game's clock waits for it: the computing time runs the work of a retrace at once, its
+    /// ticks up to 50 ms ahead (#429).
+    /// </summary>
+    [Fact]
+    public void An_instruction_ahead_of_the_clock_waits_for_its_tick()
+    {
+        var s = new Setup(true) { GiveEffects = false };
+        for (int n = 0; n < 600; n++)
+        {
+            s.Update(n / 60.0, 0.001);
+            if (n % 30 == 0) s.Queue.Enqueue(Effect(s.Clock.Ticks + n / 30 % 5, n));
+        }
+        Assert.Equal((0, 0), (s.Thread.State.Late, s.Thread.State.Shift));
+        // executed with the tick it was given
+        Assert.InRange(s.Player.Executed.Count, 19, 20);
+        Assert.All(s.Player.Executed, e => Assert.Equal((long)(e.Command.Bx / 60.0 * HostClock.TimerHz + 1e-6) + e.Command.Bx / 30 % 5, e.Tick));
+    }
+
+    /// <summary>
+    /// A burst counts at once and for half a minute (#471 F1: larger ones come now and then, the fill must not swing with them): an even
+    /// device takes 20 ms of samples ahead once.
+    /// </summary>
+    [Fact]
+    public void A_burst_is_held_for_half_a_minute()
+    {
+        var device = AudioThreadProbe.Device(false, 465);
+        var time = new AudioThreadProbe.ManualTime();
+        var player = new FakePlayer();
+        var thread = new AudioThread(player, new ConcurrentQueue<SoundInstruction>(), device, time);
+        player.Thread = thread;
+        double ahead = 0;
+        void Until(double seconds)
+        {
+            for (; time.Seconds < seconds; time.Seconds += 0.005)
+            {
+                device.Advance(time.Seconds + ahead);
+                thread.Wake();
+            }
+        }
+        Until(45);
+        var calm = thread.State;
+        Assert.Equal(256, calm.Burst);
+        ahead = 0.020;
+        Until(45.1);
+        var burst = thread.State;
+        Assert.InRange(burst.Burst, 2 * 256, 0.020 * Rate + 256);
+        Assert.True(burst.Fill > calm.Fill, $"fill {burst.Fill}, before the burst {calm.Fill}");
+        while (time.Seconds < 74.9)
+        {
+            Until(time.Seconds + 1);
+            Assert.Equal((burst.Burst, burst.Fill), (thread.State.Burst, thread.State.Fill));
+        }
+        Until(86);
+        Assert.Equal((calm.Burst, calm.Fill), (thread.State.Burst, thread.State.Fill));
+    }
+
+    /// <summary>
+    /// A device whose clock is far off (SDL's dummy driver plays 16 % too fast): nothing piles up on one place and nothing runs dry; the ticks
+    /// stay even and only <see cref="ToneClock.Shift"/> follows, so the delay does not grow (R9K-2).
+    /// </summary>
+    [Theory]
+    [InlineData(0.95)]
+    [InlineData(1.01)]
+    [InlineData(1.05)]
+    [InlineData(1.16)]
+    public void A_device_far_off_the_clock_neither_piles_up_nor_runs_dry(double speed)
+    {
+        var s = new Setup(false, speed: speed);
+        s.Updates(AudioThreadProbe.Updates(60, 0, 0, 5, 60, 0));
+        Assert.Equal(0, s.Device.Underruns);
+        MusicIsEven(s);
+        var delays = s.Delays().Where(d => d.Number > 5).Select(d => d.Ms).ToList();
+        Assert.InRange(delays.Max() - delays.Min(), 0, 50);
+    }
+
+    /// <summary>
+    /// The port with the key sequence of the Windows final check (<see cref="SoundLatencyProbe"/>, 200 s, with computing time, updates of
+    /// 1/60 s ± 0.5 ms) on the bursting device: no gap, and every key-on is heard no later than the DOSBox chain after its tick.
+    /// </summary>
+    [GameDataFact]
+    public void Windows_final_check_on_the_bursting_device()
+    {
+        var log = new StringWriter();
+        var random = new Random(2);
+        var r = SoundLatencyProbe.Run(true, 200, _ => 1.0 / 60 + (random.NextDouble() - 0.5) * 0.001, AudioThreadProbe.Device(true, 465), soundLog: log);
+        Assert.Equal((null, 0, 0, 0), (r.Sound.Error, r.Underruns, r.Sound.Starved, r.Sound.Shift));
+        Assert.DoesNotContain("Leerlauf ×", log.ToString());
+        var delays = r.KeyOns.Where(k => k.Wall > 5).Select(k => (k.Heard - k.ModelSeconds) * 1000).Where(d => !double.IsNaN(d)).ToList();
+        Assert.True(delays.Count > 50);
+        Assert.InRange(delays.Max(), 0, DosboxChain);
     }
 
     /// <summary>
@@ -598,7 +760,7 @@ public class AudioThreadTests
         Assert.Contains("geweckt 100×, Anweisungen 0, verspätet 0 ", text.ToString());
         Assert.EndsWith(", beendet: X: y" + Environment.NewLine, text.ToString());
         text.GetStringBuilder().Clear();
-        log.Update(TimeSpan.FromSeconds(1), (AudioThreadState?)null);
+        log.Update(TimeSpan.FromSeconds(1), null);
         Assert.Equal("Ton-Log 3 s: kein Tongerät" + Environment.NewLine, text.ToString());
     }
 }

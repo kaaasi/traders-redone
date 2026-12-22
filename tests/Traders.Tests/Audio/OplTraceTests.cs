@@ -108,7 +108,7 @@ public class OplTraceTests
             OplClock.Pit, rate, origin: 0, tailSeconds: 0);
         var reference = Envelope(original, (long)(started!.Value * rate), frames + 20);
 
-        var (port, _) = ToneProbe.Port(TestGameData.DosDir, 10.5);
+        var port = ToneProbe.Port(TestGameData.DosDir, 10.5);
         long tick = port.Writes.First(w => w.Register == 0xbd && (w.Value & 0x20) != 0).Tick; // the start's percussion mode
         long from = OplClock.TimerTick.SampleAt(tick, rate);
         double best = -1;

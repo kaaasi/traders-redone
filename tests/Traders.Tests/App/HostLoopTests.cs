@@ -32,7 +32,7 @@ public class HostLoopTests
                 thread =>
                 {
                     Started++;
-                    Simulation = new(thread, Device, Time, 0.005, 0.015, 0);
+                    Simulation = new(thread, Device.Advance, Time, 0.005, 0.015, 0);
                 });
         }
 
@@ -280,7 +280,7 @@ public class HostLoopTests
     {
         private int _queued;
         public volatile bool Disposed;
-        public int SampleRate => HostAudio.DefaultSampleRate;
+        public int SampleRate => SdlPcmOutput.DefaultSampleRate;
         public int DeviceSamples => 256;
         public int QueuedSamples => _queued = Math.Max(0, _queued - 256);
         public void Submit(ReadOnlySpan<short> samples) => _queued += samples.Length;

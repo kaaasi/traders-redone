@@ -20,7 +20,7 @@ RefEmu, WAV mit `OPL_WAV_OUT=<verzeichnis>` – nie ins Repo).
 **Host** (`src/Traders.App/Audio/`): `AudioThread` erzeugt Musik, Effekte und Synthese in einem eigenen Thread mit eigener Tonuhr (`ToneClock`) und
 füllt die SDL2-Warteschlange (`SdlPcmOutput`: P/Invoke, `SDL_QueueAudio`, S16 little-endian mono, 44,1 kHz); der Spielthread schickt
 nur Anweisungen und je Update eine Zeitmarke (`HostLoop`). Ohne Tongerät stumm, ohne Thread. Regeln und Messwerte:
-`docs/analyse/AUDIOTHREAD.md` §8. `HostAudio` und `OplScheduler` (Ausgabe davor, `docs/analyse/TON.md` §8) benutzen nur noch Tests.
+`docs/analyse/AUDIOTHREAD.md` §8. Geschichte der Ausgabe davor: `docs/analyse/TON.md` §8.
 
 **Hörprobe:** `traders-tools opl-wav <opl-trace.txt[.gz]> <out.wav> [rate]` rendert eine `OplTrace`-Textdatei
 (z. B. `opl.txt.gz` aus `GameRunTests` mit `REFEMU_GAME_OUT`, oder `opl-menu.txt` aus `OplTraceTests` mit `OPL_WAV_OUT`).

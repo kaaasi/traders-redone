@@ -63,8 +63,12 @@ public sealed class AudioThread : IDisposable
     public const double MostWait = 0.035;
 
     /// <summary>Time a measured wait or burst counts at least (up to a third longer).</summary>
-    // [APPROX] Host choice, as HostAudio.BurstHold.
+    // [APPROX] Host choice (#465): the largest bursts of the simulated WASAPI device (wake-ups up to 3 ms late) recur within it.
     public const double Hold = 30;
+
+    /// <summary>Largest burst of the device the queue is filled for, in seconds.</summary>
+    // [APPROX] Host choice (#465): a device that takes more than 0.1 s at once runs dry anyway.
+    public const double MostBurst = 0.1;
 
     /// <summary>Time on top of the distance of the game's updates that an instruction may come after its tick.</summary>
     // [APPROX] Host choice: the usual work of an update (1–3 ms) and the frames of the computing time, which end up to 23 ms after
@@ -212,7 +216,7 @@ public sealed class AudioThread : IDisposable
             _lastStarvedWait = wait;
         }
         _clock.Device(now, Rendered - queued);
-        _bursts.Add(now, Math.Min(_clock.Ahead, HostAudio.MaxBurst.TotalSeconds * rate));
+        _bursts.Add(now, Math.Min(_clock.Ahead, MostBurst * rate));
         while (_instructions.TryDequeue(out var message))
             if (message.Time is { } mark) Mark(mark);
             else _waiting.Enqueue(message);

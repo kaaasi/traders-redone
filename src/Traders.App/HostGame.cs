@@ -64,7 +64,7 @@ public sealed class HostGame : Game
     private HostGame(HostOptions options, ProgramHost? program, ModeXMemory vram, byte[] dac)
     {
         _program = program;
-        _loop = new HostLoop(program, TimeProvider.System, () => SdlPcmOutput.TryOpen(HostAudio.DefaultSampleRate, Console.Out),
+        _loop = new HostLoop(program, TimeProvider.System, () => SdlPcmOutput.TryOpen(SdlPcmOutput.DefaultSampleRate, Console.Out),
             Console.Out, SoundLog.FromEnvironment(Console.Out));
         _options = options;
         Vram = vram;
