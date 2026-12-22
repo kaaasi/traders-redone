@@ -57,6 +57,9 @@ public sealed class HostGame : Game
     private bool _haltReported;
     private HostAudio? _audio;
     private long _tick;
+    /// <summary>Real time between the top-ups of the sound device, which come after the update's work (#465).</summary>
+    private readonly TopUpTimer _topUp = new(TimeProvider.System);
+
     private readonly SoundLog? _soundLog = SoundLog.FromEnvironment(Console.Out);
 
     public HostGame(HostOptions options, ProgramHost program) : this(options, program.Driver.Vram, program.Layers.Dac.Registers) =>
@@ -135,8 +138,9 @@ public sealed class HostGame : Game
                 : $"Traders Redone {HostArguments.ShortVersionText}"
                   + (_program.Deviation is { } deviation ? $" – {deviation}" : "");
         if (_options.MaxFrames is long max && _clock.Frames >= max) Exit();
-        _audio?.Update(gameTime.ElapsedGameTime);
-        if (_audio is not null) _soundLog?.Update(gameTime.ElapsedGameTime, _audio);
+        var sinceTopUp = _topUp.Next(gameTime.ElapsedGameTime);
+        _audio?.Update(sinceTopUp);
+        if (_audio is not null) _soundLog?.Update(sinceTopUp, _audio);
         base.Update(gameTime);
     }
 
