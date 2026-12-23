@@ -1,6 +1,6 @@
 # Audiothread: Ton, Effekte und Musik außerhalb des Spielthreads (#475)
 
-Stand 22.12.2026, Spur `umbau/audiothread`, fertig umgesetzt. **Unter Windows ist nichts davon gemessen oder gehört** (Nachmessung: §9).
+Stand 23.12.2026, Spur `umbau/audiothread`, fertig umgesetzt. **Unter Windows ist nichts davon gemessen oder gehört** (Nachmessung: §9).
 „Belegt“ heißt hier: in Simulation oder Test gemessen. Vergleichsstand ist überall `de78ddc` (`main` mit #472 und #473), wo der Spielthread die
 Warteschlange füllte; Befund und Geschichte dieser Ausgabe: [TON.md](TON.md) §8.
 
@@ -157,8 +157,14 @@ Aufnahmen in §9.
 
 ### 8.1 Preis
 
-Gegen Nachmessung 3 (120 Hz, Laden −39 / −47 / −25 ms) kommen rechnerisch 0 bis +11 ms hinzu. Mit schlechtem Wecker läge der späteste Lauf bei ≈ −14 ms, zwischen den
-DOSBox-Werten −20 und −10.
+Gegen Nachmessung 3 (120 Hz) kommen rechnerisch 0 bis +11 ms hinzu (Median im ruhigen Spiel, Schub-Gerät: 59 → 59 bzw. 70 ms), an beiden Messstellen gleich:
+
+| spätester Lauf | DOSBox | Nachmessung 3 | Wecker bis 2 ms (+0) | Wecker bis 15 ms (+11) |
+|---|---:|---:|---:|---:|
+| Laden `20d9b6336fee` | −20 / −10 ms | −25 ms | −25 ms | **−14 ms**, zwischen den DOSBox-Werten |
+| Fat Mike `2754c78be798` | +175 ms | +170 ms | +170 ms | **+181 ms, Ziel um 6 ms verfehlt** |
+
+Mit schlechtem Wecker ist das Ziel also bei Fat Mike rechnerisch nicht erreicht (Review #476 F2). Entscheiden muss die Windows-Nachmessung (§9).
 
 ### 8.2 Host-Wahlen (`[APPROX]`)
 
@@ -228,10 +234,10 @@ Gleichmäßiges Gerät, Auszug:
 | 120 | 100 | gehäuft | 0 → 0 | 141 → 225 (218) | 239 → 234 (222) | 45 → 0 | 118 → 55 | 99 → 178 |
 
 - **Kein Unterlauf** in allen 52 Zeilen, auch nicht bei 34 und 40 ms (`AudioThreadTests`, 60 und 120 Hz). Review #473 F1 ist damit in der Simulation behoben.
-- **Nach dem Aufräumen (Teil 4) gleich:** Die Ausgabe von `AudioThreadProbeRuns` stimmt in allen 52 Zeilen des Audiothreads Zeichen für Zeichen mit `8c4913b` überein.
+- **Nach dem Aufräumen (Teil 4) gleich:** Die Ausgabe von `AudioThreadProbeRuns` stimmt in allen 52 Zeilen des Audiothreads Zeichen für Zeichen mit `8c4913b` überein,
+  ebenso nach dem Fixlauf zum Review #476 (nur Tests, Kommentare und Doku; Wecker bis 15 und bis 2 ms).
 - **Ruhiges Spiel ≤ 84 ms**: höchstens 81 ms (Schübe, 60 Hz, schlechter Wecker). Aber **höher als bisher**: Median 79 statt 62 ms bei 60 Hz, 70 statt 59 ms bei
-  120 Hz, mit gutem Wecker 68 und 59 ms. Gegen Nachmessung 3 (120 Hz, Laden −39 / −47 / −25 ms) kommen damit rechnerisch 0 bis +11 ms hinzu; mit
-  schlechtem Wecker läge der späteste Lauf bei ≈ −14 ms, zwischen den DOSBox-Werten −20 und −10. Entscheiden muss die Windows-Nachmessung.
+  120 Hz, mit gutem Wecker 68 und 59 ms. Was das für Laden und Fat Mike heißt: §8.1.
 - **Musik nie verschoben.**
 
 ### 8.4 Gehäufte lange Arbeit
@@ -268,6 +274,14 @@ Ton-Log 41.250 s: Tonuhr versetzt von <n> auf <n> Ticks, Füllung …
 
 `Wartezeit` ist der gemessene Wecker (Soll 5 ms), Zeitraum 10–12 s. `Leerlauf` und `Versatz` zählen seit dem Start, `verspätet`, `Anweisungen` und `geweckt` seit der letzten Zeile.
 
+**`Leerlauf` heißt „Warteschlange leer vorgefunden“, nicht „Lücke im Ton“** (Review #476 F3): Das Gerät kann die letzten Samples gerade erst geholt haben. Eine Stunde ruhiges
+Spiel, Schub-Gerät, Wecker bis 15 ms, sechs Startwerte: 4 / 3 / 2 / 1 / 0 / 2 Einträge, aber **0** Unterläufe des Geräts (kurzer Fall als Test: `An_empty_queue_need_not_be_a_gap`).
+
+- **`gedeckt` in der Ereigniszeile hilft nicht beim Trennen:** Es gilt ab diesem Aufwachen und enthält dessen Wartezeit schon, ist also bis 35 ms nie kleiner – auch bei einer echten
+  Lücke (`The_covered_wait_after_a_gap_includes_its_wait`).
+- Vergleichen mit `gedeckt` der **10-s-Zeile davor**: War die Wartezeit nicht länger (so alle zwölf Einträge oben), ist es wahrscheinlich ein Fehlalarm, sonst wahrscheinlich eine Lücke.
+- Sicher ist nur die Aufnahme: an der Stelle jedes Eintrags nachsehen.
+
 ### 8.6 Befunde aus den Reviews
 
 | Befund | Stand |
@@ -277,6 +291,9 @@ Ton-Log 41.250 s: Tonuhr versetzt von <n> auf <n> Ticks, Füllung …
 | #473 F3, #472 F2 (überholte Texte) | entfallen: Klassen und Texte sind entfernt, TON.md §8 ist gekürzt |
 | #472 F1 (Übergang in eine langsame Phase) | entfallen: Die Füllung hängt nicht mehr von der Länge der Updates ab. Test: Wechsel zwischen 60 Hz und 70 ms ohne Leerlauf |
 | #472 F3 (Takterkennung kippt) | entfallen: gibt es nicht mehr |
+| #476 F1 (Abstandsregel nach 10 s Spiel ungetestet) | behoben: `Instructions_behind_a_late_one_keep_their_distance` läuft nach 12 s statt 2 s |
+| #476 F2 (Risiko bei Fat Mike fehlt) | ergänzt: §8.1, §9 |
+| #476 F3 (`Leerlauf` ist nicht immer eine Lücke) | ergänzt: §8.5, §9, Kommentare; zwei Tests |
 
 ## 9. Windows-Nachmessung
 
@@ -284,9 +301,9 @@ Stand: **noch nicht gemessen.** Ergebnis als Kommentar in #465, Werte danach hie
 
 | | Ziel | Nachmessung 3 (Vergleich) | Audiothread |
 |---|---|---|---|
-| Laden `20d9b6336fee` | ≤ −20 / −10 ms (DOSBox) | −39 / −47 / −25 ms | – |
-| Fat Mike `2754c78be798` | ≤ +175 ms (DOSBox) | +160 / +150 / +170 ms | – |
-| Leerläufe im Spiel | 0 | 3 / 4 / 2 | – |
+| Laden `20d9b6336fee` | ≤ −20 / −10 ms (DOSBox) | −39 / −47 / −25 ms | – (erwartet: spätester −25 bis −14 ms) |
+| Fat Mike `2754c78be798` | ≤ +175 ms (DOSBox) | +160 / +150 / +170 ms | – (erwartet: spätester +170 bis **+181 ms**, §8.1) |
+| Lücken im Spiel (Aufnahme) | 0; ein `Leerlauf` im Ton-Log allein ist noch keine (§8.5) | 3 / 4 / 2 `Leerlauf`, keine hörbar | – |
 | längste Wartezeit des Threads | zeigt, welche Spalte in §8.3 gilt (≤ 7 ms: „bis 2 ms“, 15–20 ms: „bis 15 ms“) | – | – |
 | verspätete Anweisungen | nur bei langen Updates | – | – |
 | Start bis zum ersten Spielbild | – | 994 / 970 / 945 ms | – |
@@ -306,7 +323,8 @@ Läufen am Anfang (939–1051 ms).
 > `cmd /c "set TRADERS_TON_LOG=1&& Traders.exe --scale 2 > port-thread-langsam-port.txt 2>&1"` mit etwa 10 min Spiel samt Laden und Fat Mike.
 > **Auswerten:** Versatz an `20d9b6336fee` und `2754c78be798` gegen DOSBox (−20/−10, +175 ms) und Nachmessung 3 (−39/−47/−25, +160/+150/+170); Startzeit nach §9; aus dem Ton-Log
 > (Format AUDIOTHREAD.md §8.5, `tonlog.py` aus Nachmessung 3 liest nur das alte und ist anzupassen): Leerläufe beim Start und im Spiel, längste und mittlere Wartezeit je 10-s-Zeile
-> (`gedeckt` daneben), verspätete Anweisungen mit Ticks und Updatelänge, Füllung, Schub, Vorlauf, Frist, Versatz der Tonuhr, längstes Update.
+> (`gedeckt` daneben); zu jedem `Leerlauf` Wartezeit und `gedeckt` der 10-s-Zeile davor und in der Aufnahme nachsehen, ob dort wirklich eine Lücke ist (§8.5: der Eintrag allein
+> kann ein Fehlalarm sein); verspätete Anweisungen mit Ticks und Updatelänge, Füllung, Schub, Vorlauf, Frist, Versatz der Tonuhr, längstes Update.
 > **Hörtest** (Nutzer): drei Läufe vollständig und Ausschnitte um jeden Leerlauf; dazu von Hand im Vorspann das Fenster 5 s lang mit der Maus verschieben – die Musik soll ohne
 > Aussetzer weiterlaufen, danach sollen Effekte wieder zum Bild passen.
 > Ablage im Referenz-Repo `windows-abschluss/v0.9/nachmessung-4/` per PR (`daten/…`), Ergebnis als Kommentar in #465. Am Code nichts ändern.

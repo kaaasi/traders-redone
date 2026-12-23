@@ -398,14 +398,16 @@ public class AudioThreadTests
 
     /// <summary>
     /// Late instructions: the first runs before the next tick made, the ones behind it keep their distance to it, also one that came in
-    /// time; a pause of half a second makes the delay up.
+    /// time; a pause of half a second makes the delay up. After more than ten seconds of play, as almost always.
     /// </summary>
     [Fact]
     public void Instructions_behind_a_late_one_keep_their_distance()
     {
         var s = new Setup(false);
         s.GiveEffects = false;
-        s.Updates(AudioThreadProbe.Updates(60, 0, 0, 5, 2, 0));
+        // longer than Patience: until then no delay would be made up, even if the late one were not remembered (review #476 F1)
+        s.Updates(AudioThreadProbe.Updates(60, 0, 0, 5, 12, 0));
+        Assert.True(s.Player.Ticks[^1].Tick > AudioThread.Patience);
         long next = s.Player.Ticks[^1].Tick + 1;
         long[] after = [next - 9, next - 6, next - 2, next + 6, next + 45, next + 47];
         for (int i = 0; i < after.Length; i++) s.Queue.Enqueue(Effect(after[i], 1000 + i));
@@ -473,6 +475,38 @@ public class AudioThreadTests
         Assert.True(later.Count > 8);
         Assert.All(later, d => Assert.InRange(d, usual - 25, usual + 25));
         Assert.InRange(s.Thread.State.Shift, -18, -12); // 0.4 s less what the queue held and the 0.15 s the game lost too
+    }
+
+    /// <summary>
+    /// A calm half minute on the bursting device: once the queue is found empty, but the device never lacks samples – it has just taken
+    /// the last ones. <see cref="AudioThreadState.Starved"/> counts empty queues, not gaps (review #476 F3).
+    /// </summary>
+    [Fact]
+    public void An_empty_queue_need_not_be_a_gap()
+    {
+        var s = new Setup(true, seed: 1);
+        s.Updates(AudioThreadProbe.Updates(60, 0, 0, 5, 30, 1));
+        Assert.Equal((1, 0), (s.Thread.State.Starved, s.Device.Underruns));
+        Assert.InRange(s.Thread.State.LastStarvedWait, 0.019, AudioThread.FirstWait);
+    }
+
+    /// <summary>
+    /// A real gap after a wait of 30 ms while the queue was filled for 10: <see cref="AudioThreadState.CoveredWait"/> is taken after the
+    /// wake-up and covers that wait already, so the two in one line of the log do not tell a gap from an empty queue without one.
+    /// </summary>
+    [Fact]
+    public void The_covered_wait_after_a_gap_includes_its_wait()
+    {
+        var s = new Setup(false, wait: 0.005, jitter: 0.001);
+        s.Updates(AudioThreadProbe.Updates(60, 0, 0, 5, 45, 0));
+        Assert.Equal((0, 0, AudioThread.LeastWait), (s.Thread.State.Starved, s.Device.Underruns, s.Thread.State.CoveredWait));
+        double late = s.Time.Seconds + 0.03;
+        s.Simulation.Stand(late);
+        s.Thread.Wake();
+        Assert.Equal(1, s.Thread.State.Starved);
+        Assert.True(s.Device.Underruns > 0);
+        Assert.InRange(s.Thread.State.LastStarvedWait, 0.03, AudioThread.MostWait);
+        Assert.Equal(s.Thread.State.LastStarvedWait, s.Thread.State.CoveredWait);
     }
 
     /// <summary>

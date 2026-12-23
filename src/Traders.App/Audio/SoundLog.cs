@@ -2,10 +2,10 @@ namespace Traders.App.Audio;
 
 /// <summary>
 /// Log of the host's sound path in real time (lane ton, R12P-6), on when the environment variable TRADERS_TON_LOG is set: every
-/// ten seconds of host time one line with the counters of the audio thread (<see cref="AudioThreadState"/>, #475) – its waits, the gaps
-/// in the sound, late instructions – and the longest host update since the last line; between those lines one per update in which a
-/// gap, a late instruction or a shift of the sound's clock is seen (docs/analyse/AUDIOTHREAD.md §8.5). Diagnosis only; no effect on
-/// the sound.
+/// ten seconds of host time one line with the counters of the audio thread (<see cref="AudioThreadState"/>, #475) – its waits, the times
+/// the device's queue was empty (not always a gap in the sound), late instructions – and the longest host update since the last line;
+/// between those lines one per update in which an empty queue, a late instruction or a shift of the sound's clock is seen
+/// (docs/analyse/AUDIOTHREAD.md §8.5). Diagnosis only; no effect on the sound.
 /// </summary>
 /// <param name="output">Receives the lines.</param>
 /// <param name="period">Host time between two summary lines.</param>

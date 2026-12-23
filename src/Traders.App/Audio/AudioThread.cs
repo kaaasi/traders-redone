@@ -13,8 +13,10 @@ namespace Traders.App.Audio;
 /// <param name="LongestWait">Longest time between two looks at the queue, recent.</param>
 /// <param name="MeanWait">Mean of it over the last wake-ups.</param>
 /// <param name="LongestWork">Longest time a wake-up took to make the samples, recent.</param>
-/// <param name="CoveredWait">The wait the queue is filled for.</param>
-/// <param name="Starved">Times the device's queue was found empty (a gap in the sound).</param>
+/// <param name="CoveredWait">The wait the queue is filled for from this wake-up on; its own wait counts already, up to
+/// <see cref="AudioThread.MostWait"/>.</param>
+/// <param name="Starved">Times the device's queue was found empty. Not always a gap in the sound: the device may just have taken the
+/// last samples.</param>
 /// <param name="LastStarvedWait">The wait before the last of them.</param>
 /// <param name="Fill">Samples in the queue after a wake-up.</param>
 /// <param name="Burst">Samples the device is taken to run ahead of its even course.</param>
