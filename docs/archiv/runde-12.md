@@ -247,3 +247,90 @@ Delta-Prüfung Leitstelle (nur Plantext). Actions-Kontingent: Nutzer prüft (R12
   (Sonnet) je Welle hielten den Takt. Erstreviews mit Sonnet reichten für Fixläufe. Fixläufe, die dieselben Dateien berühren
   (Paket, Workflow, Host-Start), brauchen eine feste Integrationsfolge im Plan-Nachtrag. Der Codex-Gesamtreview brauchte zwei
   Sitzungen (Schnelllauf > Sitzungsdauer). Echtzeit-Tests mit fester Schwelle sind auf geteilten Rechnern instabil (#411).
+
+## Nachtrag zur Runde (05.–22.12.2026): Arbeit bis zur Freigabe von v0.9
+
+Entwurf im Auftrag der Leitstelle, Stand `main` `de78ddc` (22.12.2026). **v0.9 ist nicht veröffentlicht:** Der Nutzer hat das Release am
+05.12.2026 angehalten (#416, „Warte mit dem Release noch.“); seither liefen Vergleiche mit DOSBox, Prüfungen unter Windows und die
+Fixläufe daraus. Sie standen nicht in `docs/arbeitspakete.md`, ihr Status steht in den PRs. „OFFEN:“ markiert, was von #476 oder der
+Windows-Nachmessung 4 (#465) abhängt oder noch zu entscheiden ist.
+
+### Bis 15.12.2026: Auslieferung, DOSBox-Vergleich, Rechenzeit
+
+| PR | Inhalt | Review (PR, Datei in `docs/reviews/`) |
+|---|---|---|
+| #419 | Release nur für Windows (`win-x64`), Linux nur noch als Prüfbau (#416); Issue-Vorlage dazu #421 | #420 `2026-12-08-r12-nur-windows.md`, ja |
+| #422 | Werkzeuge `tools/dosbox/` für Aufnahmen mit DOSBox 0.74-3; Vorlage dazu #417, #418 | #423 `2026-12-09-r12-dosbox-aufnahme.md`, ja |
+| #425 | Aufnahmen gegen RefEmu und Port (#424, `analyse/DOSBOX-VERGLEICH.md`): Musik gleich, A059 → E; neu #426, #427 | #428 `2026-12-09-r12-dosbox-vergleich.md`, ja |
+| #430 | Rechenzeit des Originals im Host (`ComputingTime`), Ladepausen als bewusste Abweichung (#426), #427 | #431 `2026-12-11-fix-ladepausen.md`, ja (Teilmerge) |
+| #432 | Rechenzeit Anbau, Warteschleife, Kopf des Kampfes; A066 → E | #433 `2026-12-12-rechenzeit-rest.md`, ja (Teilmerge) |
+| #434 | Rechenzeit Wochenbilanz, Ernte, Katastrophen, Endbilder, Handel | #436 `2026-12-13-rechenzeit-folge.md`, nein (P2-1 CI-Zeitgrenze); #438 `2026-12-14-rechenzeit-folge-nachpruefung.md`, ja |
+| #435 | CI: Lauf mit Originaldaten auf parallele Jobs verteilt, Zählprüfung | #437 `2026-12-13-ci-aufteilen.md`, ja |
+| #439 | Rechenzeit Musiktick, Kampf, Fat Mike und Wettbewerb | #440 `2026-12-14-rechenzeit-kampf.md`, ja |
+| #441 | Rechenzeit Wochenereignisse, Stationen, Zusatzphase, Einkauf; #429 geschlossen | #442 `2026-12-15-rechenzeit-phasen.md`, ja; P3 → #443 |
+
+### Ab 19.12.2026: Windows-Abschlussprüfung und Fixläufe
+
+Die Abschlussprüfung unter Windows (Kommentar vom 19.12. in #429, `main` `9db919f`; Vorprüfung des Pakets am 11.12.) fand am Paket,
+Speichern und Laden nichts. Befunde: #445 (Endbild), #446 (Test unter Windows rot), #447 (Effekte 60–120 ms nach dem Bild).
+Werkzeuge dafür: #444, Review #450 `2026-12-19-werkzeug-windows-abschluss.md` (ja, nur Codelesen; F1 P2 → #451).
+
+| PR | Ergebnis | Review (PR, Datei in `docs/reviews/`) |
+|---|---|---|
+| #448 | Rangzeilen im Endbild werden wie im Original nach und nach aufgedeckt (#445); keine festen `/tmp`-Pfade in Tests (#446) | #453 `2026-12-20-endbild-rang.md`, ja; P3 → #454 |
+| #449 | Ton-Ausgabe nach Füllstand, Effekte in der Probe 41–46 statt 71–85 ms nach dem Tick (#447) | #452 `2026-12-20-ton-latenz.md`, ja; P3 → #454 |
+| #455 | Dauerhaft lange Updates ohne zusätzliche Tonaussetzer (#454 F1, F2) | #457 `2026-12-20-ton-stockung.md`, ja; P3 → #458 |
+| #456 | Seitenkopien und Aufdeckung im selben Bild wie im RefEmu (#454 P3-1, P3-2) | #460 `2026-12-21-seitenkopie.md`, ja; P3 → #461 |
+| #459 | Wiederkehrende Stockungen: Fenster von 10 s, kein Pendeln des Vorlaufs (#458) | #463 `2026-12-21-ton-fenster.md`, ja; P3 → #464 |
+| #462 | Farbblenden, Seitenwechsel und letztes Bild einer Arbeit mit ihrer Zeit, erstes Bild des Wischers der Wochenbilanz (#461) | #467 `2026-12-21-palette-wischer.md`, ja; P3 → #468 |
+| #466 | Tonabruf in Schüben (WASAPI), Ton-Log mit Grund je Ereignis, Werkzeug (#465, #451 F3) | #470 `2026-12-22-ton-wasapi.md`, ja; P3 → #471 |
+| #469 | Roboterkampf-Bild und Wischer (#468): kein Port-Fehler, beides hängt an der Interruptphase (A066); zwei Differenztests neu | #474 `2026-12-21-fix-kampfbild.md`, ja |
+| #472 | Einzelne lange Updates heben den Vorlauf nicht mehr (#471) | #477 `2026-12-22-ton-extra.md`, ja; P3 F1–F3 → #475 |
+| #473 | Arbeitszeit im Update zählt nicht mehr als Schub des Tongeräts (#465) | #478 `2026-12-22-ton-schub-stockung.md`, ja; F1 (P2), F2, F3 (P3) → #475 |
+
+**Windows-Nachmessungen des Toneinsatzes** (Versatz zum Bild in ms, je drei Läufe; Daten in `kaaasi/traders-referenz`):
+
+| Stand | Laden Woche 0 (DOSBox −20 / −10) | Fat Mike Woche 0 (DOSBox +175) | Hörtest des Nutzers |
+|---|---|---|---|
+| vor #449 (19.12.) | +113 / +120 / +107 | +295 / +260 | – |
+| 1: `c75b583`, mit #449 (#447, 21.12.) | −79 / −13 / −33 | +75 / +155 / +160 | keine Aussetzer, kein Knacken |
+| 2: `cb67486`, #466 (#465, 21.12.) | −27 / +26 / −3 | +110 / +165 / +145 | keine Aussetzer, kein Knacken |
+| 3: #472 + #473 (#465, 22.12.) | −39 / −47 / −25 | +160 / +150 / +170 | keine Aussetzer, kein Knacken |
+
+Nachmessung 3 liegt in allen Läufen nicht später als DOSBox, zeigt aber 3 / 4 / 2 Leerläufe des Tongeräts im Spiel, im Hörtest nicht zu
+hören. Sie gilt für eine Anzeige mit 120 Hz; bei 60 Hz beginnen häufigere Lücken laut Review #478 F1 schon ab ≈ 34 ms Arbeit je Update.
+
+### Entscheidungen des Nutzers (Nachtrag)
+
+| Datum | Entscheidung | Fundstelle |
+|---|---|---|
+| 05.12.2026 | Release nur für Windows; mit dem Release noch warten | #416 |
+| 09.12.2026 | Nur Ladepausen dürfen kürzer sein als im Original, Bewegungen und Spielablauf nicht schneller | #426 |
+| 10.12.2026 | Weg (a): Rechenzeit des Originals nachbilden; v0.9 wartet | #429, PR #430 |
+| 11.12.2026 | Teilmerge von #430; Bewegungen höchstens 2 Bilder schneller oder langsamer als der RefEmu; v0.9 wartet auf #429 | #429 |
+| 11.12.2026 | A066: Port innerhalb der Spanne des Originals über die Interruptphase ±1 Bild | #429, PR #432 |
+| 12.12.2026 | A066: ±2 statt ±1 Bilder für Laden und Aufstellung | #429, PR #434 |
+| 13.12.2026 | Drift der Endbilder (A073) beheben, nicht als E zulassen | #429 |
+| 13.12.2026 | CI aufteilen; reicht das nicht, Tests lokal auf dem NUC | PR #435 |
+| 14.12.2026 | A063: Fat Mike und Wettbewerb zählen, den Rest (Aufrufe 9, 11, 24, 29) in einer Folgespur, nicht E | #429, PR #439 |
+| 15.12.2026 | A089 und A090 bleiben K | PR #441 |
+| 19.12.2026 | Tonversatz vor v0.9 beheben, Ziel: nicht später als DOSBox | #447 |
+| 20.12.2026 | P3 aus #454 vor v0.9 beheben | #454, PR #455, #456 |
+| 21.12.2026 | P3 aus #458 und #461 vor v0.9 beheben („ohne Bugs in die v0.9“) | #458, #461, PR #459, #462 |
+| 21.12.2026 | Fixlauf zu den Befunden der Nachmessung 1 | #465, PR #466 |
+| 21.12.2026 | Modellangaben in den Vorlagen: Sonnet 5.6, Opus 5.6 | Auftrag der Leitstelle zu diesem Nachtrag |
+| 22.12.2026 | Weniger Verzug bei etwas mehr kurzen Lücken angenommen; hört der Nutzer Lücken, #473 zurücknehmen oder die 50-ms-Grenze anheben | PR #473 |
+| 22.12.2026 | Ton, Effekte und Musik in einen eigenen Audiothread; zunächst vor v1.0, dann ausdrücklich **mit v0.9** | #475 |
+
+In #454, #458, #461 und #465 selbst steht keine Entscheidung; Datum und Inhalt stammen dort aus den genannten PR-Beschreibungen.
+
+### Stand und offene Punkte
+
+- CI auf `main` nach dem letzten Code-Merge `5d8d60b` (#473) grün.
+- OFFEN: Umbau Audiothread, PR #476 (#475) – umgesetzt, aber ohne Erstreview und nicht gemergt; Ergebnis hier nachtragen.
+- OFFEN: Windows-Nachmessung 4 mit Hörtest auf dem Stand von #476 (#465).
+- OFFEN: Review #478 F1 (P2, Lücken bei 60 Hz): mit #476 beheben; kommt #476 nicht in v0.9, vorher `LongestUpdate` auf 67 ms anheben (#475).
+- OFFEN: Review #477 F1–F3 und #478 F2, F3 je Punkt als behoben oder entfallen abhaken (#475).
+- OFFEN: Das Gesamtreview der Runde gilt für `bc36bae`; Leitstelle und Nutzer entscheiden, ob der Code danach ein weiteres braucht.
+- OFFEN: Freigabe des Nutzers für das Release v0.9 (Tag `v0.9`), danach Datum und Stand hier und im `CHANGELOG.md`.
+- Offene Issues für Runde 13: `docs/arbeitspakete.md`, „Aktuelle Runde“.
