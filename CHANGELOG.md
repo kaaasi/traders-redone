@@ -36,7 +36,7 @@ OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
 
 **Noch offen vor der Veröffentlichung**
 
-- OFFEN: Gesamtreview aller Änderungen seit dem 04.12.2026 (`docs/reviews/2026-12-23-r12-gesamt-v09.md`, liegt noch nicht vor).
+- Gesamtreview aller Änderungen seit dem 04.12.2026: „ja“, keine Programmfehler gefunden (`docs/reviews/2026-12-23-r12-gesamt-v09.md`).
 - OFFEN: Freigabe durch den Nutzer.
 
 ## Runde 12 – v0.9 zum Nutzertest (03.–05.12.2026) · letzter Code `bc36bae`, Abschluss nach Gesamtreview „Ja“ · Version 0.9.0

@@ -345,6 +345,8 @@ In #454, #458, #461 und #465 selbst steht keine Entscheidung; Datum und Inhalt s
 - Befunde aus den Reviews #477 (F1–F3) und #478 (F1–F3): alle behoben oder entfallen, je Punkt in [AUDIOTHREAD.md](../analyse/AUDIOTHREAD.md) §8.6. #478 F1 (P2, Lücken bei
   60 Hz) ist mit #476 behoben, `LongestUpdate` gibt es nicht mehr.
 - Bekannte Einschränkungen: längerer Start; Effekte können bei gehäufter langer Rechenarbeit verrutschen (AUDIOTHREAD.md §8.4).
-- OFFEN: Gesamtreview vor v0.9 (`docs/reviews/2026-12-23-r12-gesamt-v09.md`), Umfang: alle Änderungen seit `bc36bae`. Das Ergebnis liegt noch nicht vor.
+- Gesamtreview vor v0.9 (#482, ChatGPT/Codex, `docs/reviews/2026-12-23-r12-gesamt-v09.md`): alle Änderungen seit `bc36bae`, Head `4ae775a`, Empfehlung „ja“, keine Programmfehler.
+  Zwei Testlücken (P3): Bildinhalt von elf Ersatzbildern im Kampftest zu #468, echter Ladeweg über F8 mit Ton. Der dritte Befund (Text in
+  `AUDIOTHREAD.md` §8.5, N1 aus #481) ist mit diesem Nachtrag behoben.
 - OFFEN: Freigabe des Nutzers für das Release v0.9 (Tag `v0.9`), danach Datum und Stand hier und im `CHANGELOG.md`.
 - Offene Issues für Runde 13: `docs/arbeitspakete.md`, „Aktuelle Runde“.
