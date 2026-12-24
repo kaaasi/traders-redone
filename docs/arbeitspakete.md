@@ -7,8 +7,20 @@ abschnitte ändert die Leitstelle. Abgeschlossene Runden stehen in [archiv/](arc
 
 ## Aktuelle Runde: Runde 13 – Plan offen
 
-Noch kein Plan. Ausgangslage: v0.9 (Runde 12, [archiv/runde-12.md](archiv/runde-12.md)) beim Nutzer im Test; Meldungen über die
-Issue-Vorlage „Testbefund v0.9“ (Label `v0.9-test`). Die Leitstelle R13 plant nach `docs/vorlagen/leitstelle-start.md`.
+Noch kein Plan. Ausgangslage: v0.9 (Runde 12, [archiv/runde-12.md](archiv/runde-12.md)) ist **noch nicht veröffentlicht**. Der Audiothread (#476)
+ist gemergt, die Windows-Nachmessung 4 (#465) ausgewertet, das Gesamtreview (`docs/reviews/2026-12-23-r12-gesamt-v09.md`) sagt „ja“. OFFEN:
+Freigabe des Nutzers. Danach testet der Nutzer; Meldungen über die Issue-Vorlage
+„Testbefund v0.9“ (Label `v0.9-test`). Die Leitstelle R13 plant nach `docs/vorlagen/leitstelle-start.md`.
+
+**Offene Issues** (alle offenen laut API, 24.12.2026):
+
+| Issue | Prio | Worum es geht |
+|---|---|---|
+| #262 | P3 | Tastenklicks (`21A7:0054`) entstehen noch in den Szenen und sollen als Kern-Ereignis in `Core/Field` und `Core/Stations` (A012). |
+| #411 | P3 | Aufräumen vor v1.0: Heuristiken in `abdeckung.py` und `check-architecture.py`, Kommentarstellung, feste Echtzeitschwelle in `HostSoundSdlTests`, Kleinigkeiten in `tools/dosbox/`. |
+| #443 | P3 | Rechenzeit: Wortlaut von A089 und A090, zwei Testtoleranzen; Menü und Programmstart zählen keine Spiellogik. |
+| #451 | P2 | Werkzeuge der Windows-Prüfung: Aufrufe je Tabellenzeile festhalten (F1), Hängerregel in `ruckler.py` (F2), Fehlerpfade in `loopback.cs` (F4); F3 ist mit #466 erledigt. Neu (24.12.2026): Zeitanker in `aufnahme.py:89` mit Farbmarken gegen die Wanduhr eichen, vorher sind Absolutwerte nicht belastbar. Betrifft nur die Messung, nicht das Spiel. |
+| #483 | P3 | Testlücken aus dem Gesamtreview: Bildinhalt von elf Ersatzbildern im Kampftest, Laden über F8 mit Ton. Fixlauf noch in Runde 12. |
 
 ## Fahrplan
 

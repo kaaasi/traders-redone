@@ -12,7 +12,7 @@ außer der Nutzer verlangt eine Ablage (dann nur die Fassung `--ohne-texte`, AGE
 > Repo kaaasi/traders-redone. Erstelle den Abdeckungsüberblick nach `docs/vorlagen/abdeckung-grafik.md`.
 > Stand: `<main | Branch/SHA>`.
 
-**Modell:** Claude Sonnet 5.5 reicht: Die Zuordnung läuft über Skripte und feste Regeln, Unklares wird rot. Claude Opus 5.5 nur,
+**Modell:** Claude Sonnet 5.6 reicht: Die Zuordnung läuft über Skripte und feste Regeln, Unklares wird rot. Claude Opus 5.6 nur,
 wenn die unbekannten Funktionen inhaltlich eingeordnet werden sollen (Zusatz im Kurzaufruf: „mit Einordnung der roten
 Funktionen“).
 
