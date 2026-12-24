@@ -94,8 +94,15 @@ Dateiname) und **Zeitmarke** (je Update: `HostClock.Clocks` mit Zeitstempel). Zu
 unveränderliche Kopie der Zähler für Ton-Log und Fehlermeldung.
 
 Dritte Nachricht seit #486: **Anhalten** (`SoundHold`, Beginn und Ende mit Zeitstempel) für den Fehlerbericht mit F12. Beim Beginn nimmt der Thread die Füllung vom Gerät
-zurück bis auf 5 ms, in denen der Ton ausgeblendet wird; beim Ende gibt er den Rest eingeblendet wieder hin. Jedes Sample wird genau einmal gespielt. Die Zeit dazwischen fehlt
-in der Zeit des Threads wie in der des Spiels, deshalb ändern sich weder `Shift` noch die Abstände der Ticks (`AudioThreadHoldTests`).
+zurück bis auf 5 ms, in denen der Ton ausgeblendet wird; beim Ende gibt er erst so viel Stille hin, wie das Gerät inzwischen gespielt hat, dann den Rest, eingeblendet. Jedes
+Sample wird genau einmal gespielt. Die Zeit dazwischen fehlt in der Zeit des Threads wie in der des Spiels.
+
+- **Der Ton bleibt so weit hinter dem Spiel wie vorher,** auch nach vielen Meldungen: im Mittel auf rund 2 ms, in einer einzelnen Sekunde auf 15 ms, denn das Gerät läuft in anderer Phase
+  weiter und der Ton folgt ihm mit höchstens 1 %. Diese neue Phase zählt nicht als Schub (`ToneClock.Resume`). Keine verspätete Anweisung, `Shift` unverändert (Simulation mit gleichmäßigem
+  und Schub-Gerät, 25 Startwerte, Meldungen im Abstand von 1 bis 10 s Spielzeit; Wächter: `AudioThreadHoldTests`).
+- **Grenze:** Bei 100 Meldungen im Abstand von 0,2 s Spielzeit am Schub-Gerät kommt die Nachführung nicht mehr mit; `Shift` änderte sich in 17 von 25 Läufen, ab 0,5 s in keinem.
+- **Warum Stille und kein Abzug:** Ohne Ausgleich ist das Gerät nach jeder Meldung um die Blende voraus, der Ton kam bis 25 ms später (Review #487, F4). Zieht man die Blende nur in
+  `ToneClock.Device` ab, bleibt das Gerät voraus, und der Ton rückt mit jeder Meldung 5 ms näher an das Spiel: nach 30 Meldungen 146 ms, mit verspäteten Anweisungen.
 
 ### 4.3 Zeitabgleich Tick ↔ Gerätezeit
 
