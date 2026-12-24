@@ -36,6 +36,7 @@ public sealed class BugReportControl(HostLoop loop, ProgramHost? program, BugRep
         if (!active) pressed = [];
         if (Window is { } window)
         {
+            if (active && !_wasActive) window.Return(pressed);
             switch (window.Update(pressed, elapsed))
             {
                 case ReportAction.Save: Save(window); break;

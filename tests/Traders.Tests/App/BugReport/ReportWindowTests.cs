@@ -194,7 +194,7 @@ public class ReportWindowTests
     }
 
     [Fact]
-    public void The_folder_is_shown_for_a_while_or_until_a_key()
+    public void The_folder_is_shown_until_a_key()
     {
         var w = Window();
         Assert.Equal(ReportAction.Save, w.Update([Keys.LeftControl, Keys.Enter], Step));
@@ -202,9 +202,9 @@ public class ReportWindowTests
         w.Type('a');
         Assert.Equal("", w.Field.Text);
         Assert.Equal(ReportAction.None, w.Update([Keys.LeftControl, Keys.Enter], Step)); // still held from saving
-        Assert.Equal(ReportAction.None, w.Update([], ReportWindow.SavedTime / 2));
+        // the game does not go on by itself (review F1), however long nobody presses anything
+        for (int i = 0; i < 100; i++) Assert.Equal(ReportAction.None, w.Update([], TimeSpan.FromMinutes(1)));
         Assert.Equal(ReportAction.Close, w.Update([Keys.A], Step));
-        Assert.Equal(ReportAction.Close, w.Update([], ReportWindow.SavedTime));
     }
 
     private static uint[] TestPicture()

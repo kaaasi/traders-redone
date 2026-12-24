@@ -13,7 +13,7 @@ public enum ReportAction
 
 /// <summary>
 /// The bug report window (#486) without the host's window: takes the keys held and the characters typed, holds the text and draws itself on
-/// a <see cref="Canvas"/> for a window of any size. Ctrl+Enter saves, Esc closes; after saving it shows the folder for a moment.
+/// a <see cref="Canvas"/> for a window of any size. Ctrl+Enter saves, Esc closes; after saving it shows the folder until a key is pressed.
 /// </summary>
 /// <param name="picture">The held picture (320 × 200, window pixels).</param>
 /// <param name="place">Week and phase for the title.</param>
@@ -23,8 +23,15 @@ public sealed class ReportWindow(uint[] picture, string place, Func<string> clip
 {
     public const string Hint = "Strg+Enter speichern · Esc abbrechen";
 
-    /// <summary>Time a key is held before it repeats, time between two repeats, time the folder is shown.</summary>
-    public static readonly TimeSpan RepeatDelay = TimeSpan.FromSeconds(0.4), RepeatEvery = TimeSpan.FromSeconds(0.035), SavedTime = TimeSpan.FromSeconds(6);
+    /// <summary>Time a key is held before it repeats, time between two repeats.</summary>
+    public static readonly TimeSpan RepeatDelay = TimeSpan.FromSeconds(0.4), RepeatEvery = TimeSpan.FromSeconds(0.035);
+
+    /// <summary>
+    /// Time after the keyboard has come back (<see cref="Return"/>) in which no key closes the window: a key held meanwhile may be reported only with its
+    /// next repeat (Windows), and closing cannot be undone.
+    /// </summary>
+    // [APPROX] Host choice: the usual delay of Windows before the first repeat; a key held since before that repeats every few hundredths of a second.
+    public static readonly TimeSpan ReturnTime = TimeSpan.FromSeconds(0.5);
 
     private static readonly uint Shade = 0xA0000000, Panel = Canvas.Rgb(24, 28, 40), Border = Canvas.Rgb(120, 140, 190), Paper = Canvas.Rgb(10, 12, 18),
         Ink = Canvas.Rgb(235, 235, 235), Quiet = Canvas.Rgb(165, 175, 200), Title = Canvas.Rgb(255, 214, 110), Warning = Canvas.Rgb(255, 130, 110),
@@ -32,7 +39,7 @@ public sealed class ReportWindow(uint[] picture, string place, Func<string> clip
 
     private readonly HashSet<Keys> _held = [.. held];
     private Keys? _repeating;
-    private TimeSpan _untilRepeat, _shown, _blink;
+    private TimeSpan _untilRepeat, _blink, _sinceReturn = ReturnTime;
     private int _top;
 
     public TextField Field { get; } = new();
@@ -51,23 +58,30 @@ public sealed class ReportWindow(uint[] picture, string place, Func<string> clip
         _blink = TimeSpan.Zero;
     }
 
+    /// <summary>The window has the keyboard again: the keys held now count once they are pressed again.</summary>
+    public void Return(IReadOnlyCollection<Keys> keys)
+    {
+        _held.Clear();
+        _held.UnionWith(keys);
+        _repeating = null;
+        _sinceReturn = TimeSpan.Zero;
+    }
+
     /// <summary>One update with the keys held now.</summary>
     public ReportAction Update(IReadOnlyCollection<Keys> keys, TimeSpan elapsed)
     {
         _blink += elapsed;
+        bool mayClose = _sinceReturn >= ReturnTime;
+        if (!mayClose) _sinceReturn += elapsed;
         var pressed = keys.Where(k => !_held.Contains(k)).ToList();
         _held.Clear();
         _held.UnionWith(keys);
-        if (SavedTo is not null)
-        {
-            _shown += elapsed;
-            return pressed.Count > 0 || _shown >= SavedTime ? ReportAction.Close : ReportAction.None;
-        }
+        if (SavedTo is not null) return pressed.Count > 0 && mayClose ? ReportAction.Close : ReportAction.None;
         // Alt Gr is Ctrl + Alt on Windows
         bool control = (_held.Contains(Keys.LeftControl) || _held.Contains(Keys.RightControl)) && !_held.Contains(Keys.LeftAlt) && !_held.Contains(Keys.RightAlt);
         foreach (var key in pressed)
         {
-            if (key == Keys.Escape) return ReportAction.Close;
+            if (key == Keys.Escape && mayClose) return ReportAction.Close;
             if (key == Keys.Enter && control) return ReportAction.Save;
             if (key == Keys.V && control) Field.Insert(clipboard());
             else if (!Edit(key)) continue;
