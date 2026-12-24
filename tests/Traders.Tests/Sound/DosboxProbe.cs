@@ -70,6 +70,9 @@ public static class DosboxProbe
         public readonly List<(double T, string What)> Events = [];
         public readonly List<(long Frame, double T, int Rows, int First, int Last, string Label, string Hash)> Changes = [];
         public string Label = "start";
+
+        /// <summary>Called for every picture change with its frame, the pixels (palette indices) and the colour registers shown.</summary>
+        public Action<long, byte[], byte[]>? PictureChanged;
         public double Marker = double.NaN;
         public int Clock;
         public int Passes;
@@ -261,6 +264,7 @@ public static class DosboxProbe
             {
                 var (rows, first, last) = Diff(prev, rgbRows, wd * 3);
                 o.Changes.Add((frame, m.Seconds, rows, first, last, o.Label, Hash6(rgbRows)));
+                o.PictureChanged?.Invoke(frame, px, dac);
             }
             prev = rgbRows;
             _last = (wd, px, (byte[])dac.Clone());
@@ -351,13 +355,16 @@ public static class DosboxProbe
                 var (rows, first, last) = Diff(prev, rgb, FramePresenter.Width * 3);
                 var dacR = host.ShownDac;
                 var rgb6 = new byte[px.Length * 3];
+                var indices = new byte[px.Length];
                 for (int y = 0; y < FramePresenter.Height; y++)
                     for (int x = 0; x < FramePresenter.Width; x++)
                     {
                         int ci6 = host.ShownVram.Pixel(host.ShownDisplayStart, x, y), j = 3 * (y * FramePresenter.Width + x);
+                        indices[j / 3] = (byte)ci6;
                         rgb6[j] = (byte)(dacR[3 * ci6] & 0x3F); rgb6[j + 1] = (byte)(dacR[3 * ci6 + 1] & 0x3F); rgb6[j + 2] = (byte)(dacR[3 * ci6 + 2] & 0x3F);
                     }
                 o.Changes.Add((clock.Frames - 1, now, rows, first, last, o.Label, Hash6(rgb6)));
+                o.PictureChanged?.Invoke(clock.Frames - 1, indices, dacR);
             }
             prev = rgb;
             return now;

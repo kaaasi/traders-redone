@@ -32,10 +32,25 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         IReadOnlyList<(string Label, long WaitEnd)> PaletteSteps,
         IReadOnlyList<(long Frame, Traders.RefEmu.Machine.MachineSnapshot Snapshot)> BattleWindows,
         IReadOnlyList<(string Label, int Wait, long Work, int Offset)> OriginalLineWrites,
-        IReadOnlyList<(string Label, int Wait, long Work, int Offset)> PortShownWrites);
+        IReadOnlyList<(string Label, int Wait, long Work, int Offset)> PortShownWrites,
+        IReadOnlyDictionary<long, Content> OriginalContents, IReadOnlyDictionary<long, Content> PortContents);
 
     /// <summary>A picture change of a run (<see cref="DosboxProbe.Output.Changes"/>): display frame and hash of the picture shown.</summary>
     private sealed record Change(long Frame, string Label, string Hash);
+
+    /// <summary>What a picture shows: hash of its pixels (palette indices) and the 256 colour registers (three components of six bits).</summary>
+    private sealed record Content(string Pixels, byte[] Dac)
+    {
+        public ReadOnlySpan<byte> Register(int index) => Dac.AsSpan(3 * index, 3);
+    }
+
+    /// <summary>Keeps the content of every picture change of <paramref name="o"/> by its frame (#483).</summary>
+    private static void KeepContents(DosboxProbe.Output o, Dictionary<long, Content>? contents)
+    {
+        if (contents is null) return;
+        o.PictureChanged = (frame, pixels, dac) => contents[frame] = new Content(
+            Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(pixels)), [.. dac.Take(768).Select(v => (byte)(v & 0x3F))]);
+    }
 
     private static List<Change> Changes(DosboxProbe.Output o) => [.. o.Changes.Select(c => new Change(c.Frame, c.Label, c.Hash))];
 
@@ -57,12 +72,15 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         var steps = new List<(string, long)>();
         var windows = s is SpanScenario ? new List<(long, Traders.RefEmu.Machine.MachineSnapshot)>() : null;
         var lines = s is EndScenario ? new List<(string, int, long, int)>() : null;
-        var (original, run) = Original(s, starts, reveals, copies, steps, windows, lines);
+        var contents = s is SpanScenario ? new Dictionary<long, Content>() : null;
+        var portContents = s is SpanScenario ? new Dictionary<long, Content>() : null;
+        var (original, run) = Original(s, starts, reveals, copies, steps, windows, lines, contents);
         var shown = s is EndScenario ? new List<(string, int, long, int)>() : null;
-        var port = Port(s, run, out var portRun, shown);
+        var port = Port(s, run, out var portRun, shown, portContents);
         return new Runs(original.AsReadOnly(), (starts ?? []).AsReadOnly(), port.AsReadOnly(), Clicks, ClicksWithPoints,
             run.Events.AsReadOnly(), Changes(run).AsReadOnly(), Changes(portRun).AsReadOnly(), reveals.AsReadOnly(),
-            copies.AsReadOnly(), steps.AsReadOnly(), (windows ?? []).AsReadOnly(), (lines ?? []).AsReadOnly(), (shown ?? []).AsReadOnly());
+            copies.AsReadOnly(), steps.AsReadOnly(), (windows ?? []).AsReadOnly(), (lines ?? []).AsReadOnly(), (shown ?? []).AsReadOnly(),
+            contents ?? [], portContents ?? []);
     })).Value;
 
     /// <summary>The RefEmu of the last <see cref="Original"/> run (diagnostics).</summary>
@@ -94,11 +112,12 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         List<(long Entry, long Exit, long WaitEnd)>? reveals = null, List<(string Label, long Frame, long WaitEnd, bool Load, long NextWaitEnd, bool PageShownAfter)>? copies = null,
         List<(string Label, long WaitEnd)>? paletteSteps = null,
         List<(long Frame, Traders.RefEmu.Machine.MachineSnapshot Snapshot)>? battleWindows = null,
-        List<(string Label, int Wait, long Work, int Offset)>? lineWrites = null)
+        List<(string Label, int Wait, long Work, int Offset)>? lineWrites = null, Dictionary<long, Content>? contents = null)
     {
         var waits = new List<Wait>();
         var run = DosboxProbe.RefEmu(TestGameData.DosDir, Path.GetTempPath(), scenario, (p, o) =>
         {
+            KeepContents(o, contents);
             var m = p.Machine;
             long exitFrame = -1;
             bool load = false, plan = false;
@@ -234,13 +253,14 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     private static List<Wait> Port(string scenario, DosboxProbe.Output original) => Port(scenario, original, out _);
 
     private static List<Wait> Port(string scenario, DosboxProbe.Output original, out DosboxProbe.Output run,
-        List<(string Label, int Wait, long Work, int Offset)>? shownWrites = null)
+        List<(string Label, int Wait, long Work, int Offset)>? shownWrites = null, Dictionary<long, Content>? contents = null)
     {
         var waits = new List<Wait>();
         Clicks = ClicksWithPoints = 0;
         var gates = original.PassesAtKey.Where(k => DosboxProbe.Scenario(scenario)[k.Key] is DosboxProbe.Key).ToDictionary();
-        run = DosboxProbe.Port(TestGameData.DosDir, Path.GetTempPath(), scenario, original.Clock, gates, (host, _) =>
+        run = DosboxProbe.Port(TestGameData.DosDir, Path.GetTempPath(), scenario, original.Clock, gates, (host, o) =>
         {
+            KeepContents(o, contents);
             var time = host.Time ?? throw new InvalidOperationException("computing time off");
             // review P3-3 (#432): a key click's effect would take the point of a core effect still waiting in the queue
             var sound = (Traders.App.Sound.HostSound)host.SoundHost;
@@ -1391,6 +1411,10 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// picture before in the port, 2 in the original's own run – a timer interrupt of 195 instructions there pushes the flip
     /// past the end of the retrace (4 294); with 15 of 16 other phases the original also shows it after 1 frame. The work is
     /// equal (4 265 instructions), nothing is counted short.
+    /// A picture of the original that the port does not have (eleven) must be a palette step of a fade cut at another register by one
+    /// timer interrupt, between the same two pictures (<see cref="OtherPictureError"/>, #483); any other picture is an error.
+    /// Counter-checks (local, all red, green before #483): in one of the eleven pictures a pixel changed, a colour register changed,
+    /// all registers alike, the cut 400 instructions later; the test itself offers every other picture of the week's call.
     /// </summary>
     // [DIFFERENTIAL] 0EDE:0009 – instruction count per frame of the battles in weeks 1 to 9 and their pictures against the
     // original over the timer phase
@@ -1401,6 +1425,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         var deviations = new List<(long Frame, string Before, string Hash, long Original, long Port)>();
         int battles = 0, pairs = 0, pictures = 0, otherPicture = 0;
         var missing = new List<string>();
+        var wrongPicture = new List<string>();
         var wrongWork = new List<string>();
         for (int w = 1; w <= 9; w++)
         {
@@ -1420,16 +1445,33 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             int j = port.FindLastIndex(c => c.Hash == orig[0].Hash);
             Assert.True(j >= 0, $"{label}: the port does not show the original's picture {orig[0].Hash} before the battle");
             Change? lastA = null, lastB = null;
-            foreach (var c in orig)
+            for (int i = 0; i < orig.Count; i++)
             {
+                var c = orig[i];
                 int k = port.FindIndex(j, Math.Min(4, port.Count - j), x => x.Hash == c.Hash);
                 if (k < 0)
                 {
-                    // another picture on the same frame (a palette step written across the frame's end, A066): the timing is the
-                    // original's, the next paired picture measures from the last one
+                    // another picture on the same frame: only a palette step cut at another register (A066); the timing is then
+                    // the original's, the next paired picture measures from the last one
                     long expected = lastB is null || lastA is null ? -1 : lastB.Frame + c.Frame - lastA.Frame;
-                    if (port.Any(x => x.Frame == expected)) otherPicture++;
-                    else missing.Add($"{label} {c.Frame} ({c.Hash[..5]})");
+                    int at = expected < 0 ? -1 : port.FindIndex(j, x => x.Frame == expected);
+                    if (at < 0)
+                    {
+                        missing.Add($"{label} {c.Frame} ({c.Hash[..5]})");
+                        continue;
+                    }
+                    string where = $"{label} {c.Frame} ({c.Hash[..5]}), port {expected} ({port[at].Hash[..5]})";
+                    if (OtherPictureError(r, orig, i, port, at, out string cuts) is { } error) wrongPicture.Add($"{where}: {error}");
+                    else
+                    {
+                        otherPicture++;
+                        output.WriteLine($"{where}: {cuts}");
+                        // counter-check: any other picture of the port in this week's call is refused at this place
+                        var accepted = port.Where(x => x.Hash != port[at].Hash && x.Hash != c.Hash && StepError(r.OriginalContents[orig[i - 1].Frame],
+                            r.OriginalContents[orig[i + 1].Frame], r.OriginalContents[c.Frame], r.PortContents[x.Frame], out _) is null).ToList();
+                        Assert.True(accepted.Count == 0, $"{where}: the check accepts other pictures too: {string.Join(", ", accepted.Take(5))}");
+                    }
+                    j = at + 1;
                     continue;
                 }
                 if (lastA is not null && lastB is not null)
@@ -1448,9 +1490,10 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
             battles++;
         }
         Assert.True(battles >= 8 && pairs > 2000, $"only {battles} battles, {pairs} picture distances");
-        output.WriteLine($"{otherPicture} pictures of the original with another picture of the port on the same frame");
+        output.WriteLine($"{otherPicture} palette steps of the original cut at another register in the port");
         Assert.True(missing.Count == 0, $"{missing.Count} pictures of the original without a picture of the port on their frame: {string.Join(", ", missing.Take(20))}");
-        Assert.True(otherPicture < 20, $"{otherPicture} pictures of the original with another picture in the port");
+        Assert.True(wrongPicture.Count == 0, $"{wrongPicture.Count} pictures of the port are not the original's at their place: {string.Join("; ", wrongPicture.Take(20))}");
+        Assert.True(otherPicture < 20, $"{otherPicture} palette steps cut at another register in the port");
         Assert.True(wrongWork.Count == 0, $"{wrongWork.Count} battle waits differ in the counted work (original/port): {string.Join(", ", wrongWork.Take(20))}");
         output.WriteLine($"{pairs} picture distances, differing: {string.Join(", ", deviations.Select(d => $"{d.Frame} {d.Original}/{d.Port}"))}");
         var outside = new List<string>();
@@ -1474,6 +1517,65 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         Assert.True(deviations.Count == 0, $"{deviations.Count} picture distances differ outside the windows: " +
             string.Join(", ", deviations.Select(d => $"{d.Frame} ({d.Hash[..5]}) {d.Original}/{d.Port}")));
         Assert.True(outside.Count == 0, "outside the original's span over the timer phase: " + string.Join("; ", outside));
+    }
+
+    /// <summary>
+    /// Registers by which the cut of a palette step may differ between the port and the original (#483): one timer interrupt.
+    /// The step 2295:00C5 writes a colour register every 26 instructions after its retrace wait and is still at it when the
+    /// retrace ends (4 296 instructions), where the picture is taken: 164 registers are written then without an interrupt in
+    /// between, 157 or 158 behind one (168–173 instructions in the battles, 6–7 registers). Which of the two a step gets depends on
+    /// the timer phase (A066); all eleven cases of the scenario are such steps, in both directions. Repeated with 64 timer phases from
+    /// six frames before, the original shows these two cuts at each of the eleven places and no other, and the port's is the other one.
+    /// </summary>
+    private const int InterruptRegisters = 7;
+
+    /// <summary>
+    /// Checks the port's picture <paramref name="at"/> shown in place of the original's picture <paramref name="i"/>: null if both
+    /// are the same palette step 2295:00C5, half written, between the same two pictures; otherwise what is wrong.
+    /// </summary>
+    private static string? OtherPictureError(Runs r, List<Change> original, int i, List<Change> port, int at, out string cuts)
+    {
+        cuts = "";
+        if (i == 0 || i + 1 >= original.Count || at == 0 || at + 1 >= port.Count) return "no picture before or after it";
+        var (before, after) = (original[i - 1], original[i + 1]);
+        if (port[at - 1].Hash != before.Hash) return $"the port's picture before it is {port[at - 1].Hash[..5]}, the original's {before.Hash[..5]}";
+        if (port[at + 1].Hash != after.Hash) return $"the port's picture after it is {port[at + 1].Hash[..5]}, the original's {after.Hash[..5]}";
+        // the step is whole one frame later
+        if (after.Frame != original[i].Frame + 1 || port[at + 1].Frame != port[at].Frame + 1) return "the picture after it is not on the next frame";
+        return StepError(r.OriginalContents[before.Frame], r.OriginalContents[after.Frame], r.OriginalContents[original[i].Frame],
+            r.PortContents[port[at].Frame], out cuts);
+    }
+
+    /// <summary>
+    /// Null if <paramref name="original"/> and <paramref name="port"/> both show the step from <paramref name="before"/> to
+    /// <paramref name="after"/> in the course of its writes: the same pixels in all four, the registers up to a cut as after the
+    /// step and from it on as before it, and the cuts at most <see cref="InterruptRegisters"/> apart.
+    /// </summary>
+    private static string? StepError(Content before, Content after, Content original, Content port, out string cuts)
+    {
+        cuts = "";
+        if (original.Pixels != before.Pixels || original.Pixels != after.Pixels) return "the original changes pixels, not only the palette";
+        if (port.Pixels != original.Pixels) return "other pixels than the original";
+        if (Cut(original) is not { } a) return "the original's registers are not a palette step written so far";
+        if (Cut(port) is not { } b) return "the port's registers are not the palette step written so far";
+        cuts = $"registers written {Text(a)} in the original, {Text(b)} in the port";
+        int apart = Math.Max(0, Math.Max(a.Least - b.Most, b.Least - a.Most));
+        return apart <= InterruptRegisters ? null : $"{cuts}: {apart} apart";
+
+        // the registers written: at least up to the last one not as before, at most up to the first one not as after (registers
+        // the step does not change leave it open)
+        (int Least, int Most)? Cut(Content c)
+        {
+            int least = 0, most = 256;
+            for (int i = 0; i < 256; i++)
+            {
+                if (!c.Register(i).SequenceEqual(before.Register(i))) least = i + 1;
+                if (most == 256 && !c.Register(i).SequenceEqual(after.Register(i))) most = i;
+            }
+            return least <= most ? (least, most) : null;
+        }
+
+        static string Text((int Least, int Most) cut) => cut.Least == cut.Most ? $"{cut.Least}" : $"{cut.Least}–{cut.Most}";
     }
 
     /// <summary>
