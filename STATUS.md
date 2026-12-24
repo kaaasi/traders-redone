@@ -1,6 +1,6 @@
 # Portierungsstatus
 
-Stand: 03.12.2026 · Runde 11 (Roboterkampf, M12) abgeschlossen ([archiv/runde-11.md](docs/archiv/runde-11.md)); nächste: Runde 12 (v0.9 zum Test durch den Nutzer)
+Stand: 24.12.2026 · Runde 12 (v0.9 zum Test durch den Nutzer) mit Nachtrag umgesetzt ([archiv/runde-12.md](docs/archiv/runde-12.md)); v0.9 noch nicht veröffentlicht, Gesamtreview „ja“, OFFEN: Freigabe des Nutzers; nächste: Runde 13 (Plan offen)
 
 **Legende:** ✅ portiert und gegen Original geprüft · 🟢 portiert, Tests grün, Originalvergleich
 (RefEmu) noch offen · 🟡 in Arbeit · 🔍 analysiert, noch nicht portiert · ⬜ offen

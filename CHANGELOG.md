@@ -1,5 +1,45 @@
 # Zwischenstände
 
+## Version 0.9.0 – Testversion für Windows, aus Nutzersicht (Stand 24.12.2026, `main` `4ae775a`, **noch nicht veröffentlicht**)
+
+OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
+
+**Was die Version kann**
+
+- Ganze Partien vom Hauptmenü bis zum Endbild, mit Computergegnern, Roboterkampf, Musik und Effekten.
+- Läuft unter Windows ohne Installation: ZIP entpacken, eigene Originaldateien der DOS-Fassung nach `gamedata/dos/` legen, `Traders.exe`
+  starten. Originaldateien sind nicht enthalten. Spielstände liegen in `spielstaende/`.
+- Fehler bitte mit der Issue-Vorlage „Testbefund v0.9“ melden; Einzelheiten in `LIESMICH.txt`.
+
+**Geändert seit dem Rundenabschluss am 05.12.2026**
+
+- Tempo: Bewegungen und Abläufe laufen so schnell wie im Original auf einem Rechner mit 3 Millionen Befehlen je Sekunde, vorher
+  teils schneller (z. B. Fat Mike und Roboterkauf). Abweichung höchstens 2 Bilder; beim Laden und Aufstellen der Roboter und bei den
+  Endbildern schwankt schon das Original (#429). `--ohne-rechenzeit` schaltet das für Vergleiche ab.
+- Endbild: Die Rangzeilen werden nach und nach aufgedeckt wie im Original, statt auf einmal zu erscheinen (#445).
+- Bild: Farbblenden, Seitenwechsel und die Wischblende der Wochenbilanz folgen dem Takt des Originals; vorher fehlten Zwischenbilder (#454, #461).
+- Ton: Effekte kommen in den gemessenen Szenen im Rahmen der Messgenauigkeit nicht mehr später zum Bild als in DOSBox, vorher rund 0,1 s zu spät (#447, #465).
+- Ton läuft unabhängig vom Spielablauf: Musik und laufende Effekte spielen weiter, auch wenn das Spiel länger rechnet, eine Szene lädt oder das Fenster
+  verschoben wird (#475). Gemessen und gehört auf zwei Windows-Rechnern, darunter ein langsamer: keine Aussetzer, kein Knacken (#465).
+- Auslieferung nur noch für Windows, kein Linux-Paket (#416).
+
+**Bewusst anders als im Original**
+
+- Ladepausen sind kürzer (#426).
+- Die Code-Abfrage beim Start wird nicht gezeigt.
+- Nach dem Spielende geht es zurück ins Hauptmenü (`--original-ende` beendet das Programm stattdessen wie das Original).
+
+**Bekannte Einschränkungen**
+
+- Der Start dauert rund 0,2 s (schneller PC) bis 0,4 s (langsamer Mini-PC) länger als vor dem Umbau des Tons.
+- Rechnet das Spiel mehrmals kurz hintereinander lange, können Effekte gegeneinander verrutschen, in der Simulation um höchstens 0,18 s, und sehr selten wird
+  ein Effektton abgeschnitten. Der Verzug baut sich in der nächsten Pause der Effekte oder nach etwa 10 s wieder ab. Die Musik bleibt im Takt. Im Hörtest ist das nicht aufgefallen (Einzelheiten: `docs/analyse/AUDIOTHREAD.md` §8.4).
+
+**Prüfung und Freigabe**
+
+- Gesamtreview aller Änderungen seit dem 04.12.2026: „ja“, keine Programmfehler gefunden (`docs/reviews/2026-12-23-r12-gesamt-v09.md`).
+- OFFEN: Freigabe durch den Nutzer.
+
 ## Runde 12 – v0.9 zum Nutzertest (03.–05.12.2026) · letzter Code `bc36bae`, Abschluss nach Gesamtreview „Ja“ · Version 0.9.0
 
 - Prozess: Plan (PR #363, Plan-Review „Nein“ R12P-1–9 eingearbeitet), Nachtrag (PR #382).

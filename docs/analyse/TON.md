@@ -222,9 +222,10 @@ DOSBox 0.74-3. Gemessen wird an zwei Bezugsbildern (Hash von `tools/dosbox/bildf
 | | DOSBox ZMBV (Modell) | DOSBox Bildschirm | Port Bildschirm, v0.9 vor #447 | Port Modell (Probe) |
 |---|---:|---:|---:|---:|
 | `20d9b` → nächster Effekt | −93 / −94 ms | −20 / −10 ms | +113 (`port-1`), +120 / +107 (`port-ohne-1/-2`) | −85 / −55 ms |
-| `2754c` → erster Effekt | +97 ms | +175 ms | +295 (`port-1`), +260 (`port-ohne-1`) | +87 / +93 ms |
+| `2754c` → erster Effekt | +97 ms | +175 ms | +295 (`port-1`), +260 / +245 (`port-ohne-1/-2`) | +87 / +93 ms |
 
 - **DOSBox-Kette** (Bildschirm − ZMBV): **73–84 ms** (`prebuffer=25`, Blockgröße 1024, WASAPI, Anzeige). Daran misst sich die Ausgabe des Ports.
+  Folgerung, nicht gemessen: Die Bildschirmwerte sind nicht geeicht, die wirkliche Kette ist eher länger (§8.2).
 - **Der Effekt beim Laden liegt schon im Modell vor dem Bild** (Probe −85 ms, DOSBox-ZMBV −93 / −94 ms). Das ist Originalverhalten, kein
   Fehler im Zeitbezug des Ports.
 - Das Modell des Ports liegt mit Rechenzeit innerhalb ±10 ms zu DOSBox, es hat keinen Anteil am Befund.
@@ -233,7 +234,7 @@ DOSBox 0.74-3. Gemessen wird an zwei Bezugsbildern (Hash von `tools/dosbox/bildf
 
 ### 8.2 Windows-Messungen
 
-Rechner OptiPlex 3080, Anzeige 120 Hz, je drei Läufe. Ziel: Toneinsatz nicht später als DOSBox.
+Rechner OptiPlex 3080 (PC), Anzeige 120 Hz, je drei Läufe, wo nichts anderes steht. Ziel: Toneinsatz nicht später als DOSBox.
 
 | Stand | Daten in `windows-abschluss/v0.9/` | Laden `20d9b` (DOSBox −20 / −10 ms) | Fat Mike `2754c` (DOSBox +175 ms) | Neuverankerungen je Lauf | Leerläufe |
 |---|---|---:|---:|---|---|
@@ -241,8 +242,18 @@ Rechner OptiPlex 3080, Anzeige 120 Hz, je drei Läufe. Ziel: Toneinsatz nicht sp
 | `c75b583` (#449) | `nachmessung/` | −79 / −13 / −33 | +75 / +155 / +160 | 194 / 210 (Lauf 2/3) | 8 / 10 (Lauf 2/3) |
 | `cb67486` (#466) | `nachmessung-2/` | −27 / +26 / −3 | +110 / +165 / +145 | 11 / 16 / 14 | 2 / 2 / 2, alle in den ersten 0,3 s |
 | #472 + #473 | `nachmessung-3/` | **−39 / −47 / −25** | **+160 / +150 / +170** | 12 / 25 / 13 | 2 / 2 / 2 beim Start, **3 / 4 / 2 im Spiel** |
+| `8c4913b` (#476, Audiothread), PC 120 Hz | `nachmessung-4/pc/` | −85\* / −49 / −108\* | +110 / +155 / +95 | entfällt | **0 / 0 / 0** |
+| wie oben, PC 60 Hz (zwei Läufe) | `nachmessung-4/pc/` | −81 / −72\* | +100 / +130 | entfällt | **0 / 0** |
+| wie oben, NUC 59 Hz, **geeicht** | `nachmessung-4/nuc/` | −15 / −20 / ≈ −24\* | +165 / +185 / +165 | entfällt | **0** in allen Läufen |
 
-- Nachmessung 3 ist der **Vergleichsstand für den Audiothread**: Ziel erreicht, Hörtest ohne Befund, aber Leerläufe im Spiel bei Updates von 27–66 ms (einmal 145 ms
+\* Bezugsbild nicht aufgenommen, Zeitpunkt aus Nachbarbildern bestimmt.
+
+- **Absolutwerte nicht geeicht (#451):** `tools/dosbox/aufnahme.py:89` setzt den Zeitanker des Videos erst, wenn ffmpeg das erste Bild verarbeitet. Der Ton erscheint dadurch je Lauf
+  um einen anderen Betrag **zu früh**, auf dem NUC gemessen 189, 33 und 75 ms. Das betrifft alle PC-Zeilen dieser Tabelle (Nachmessungen 1 bis 4 und die Messung davor), die
+  DOSBox-Werte und damit das Ziel sowie die daraus berechnete DOSBox-Kette (§8.1); die Größe ist dort unbekannt. Vergleiche zwischen Läufen sind nur grob.
+- **Nachmessung 4:** Ziel erreicht, Hörtest auf beiden Rechnern ohne Befund. Fat Mike liegt auf dem NUC einmal 10 ms über dem Ziel, innerhalb der Unsicherheit (rund 17 ms).
+  Einzelheiten, Ton-Log und Startzeit: AUDIOTHREAD.md §9.
+- Nachmessung 3 war der **Vergleichsstand für den Audiothread**: Ziel erreicht, Hörtest ohne Befund, aber Leerläufe im Spiel bei Updates von 27–66 ms (einmal 145 ms
   durch einen Hänger des Grafiktreibers). Die längsten Updates im Spiel dauern sonst 42–46 ms.
 - Lauf 1 auf `c75b583` ist eine andere Partie (Fat Mike 30 s später), sein Modellversatz ist nicht gemessen.
 - **WASAPI holt in Schüben:** SDL2 meldet 256 Samples je Periode, nimmt aber alle 10 ms (441 Samples) meist zwei Perioden auf einmal, ab und zu eine, dazwischen
