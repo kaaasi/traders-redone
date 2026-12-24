@@ -253,7 +253,7 @@ Delta-Prüfung Leitstelle (nur Plantext). Actions-Kontingent: Nutzer prüft (R12
 Entwurf im Auftrag der Leitstelle, Stand `main` `4ae775a` (24.12.2026). **v0.9 ist nicht veröffentlicht:** Der Nutzer hat das Release am
 05.12.2026 angehalten (#416, „Warte mit dem Release noch.“); seither liefen Vergleiche mit DOSBox, Prüfungen unter Windows und die
 Fixläufe daraus. Sie standen nicht in `docs/arbeitspakete.md`, ihr Status steht in den PRs. „OFFEN:“ markiert, was vor der
-Veröffentlichung noch fehlt: Gesamtreview und Freigabe.
+Veröffentlichung noch fehlt: die Freigabe des Nutzers.
 
 ### Bis 15.12.2026: Auslieferung, DOSBox-Vergleich, Rechenzeit
 
@@ -293,7 +293,7 @@ Werkzeuge dafür: #444, Review #450 `2026-12-19-werkzeug-windows-abschluss.md` (
 
 | Stand | Laden Woche 0 (DOSBox −20 / −10) | Fat Mike Woche 0 (DOSBox +175) | Hörtest des Nutzers |
 |---|---|---|---|
-| vor #449 (19.12.) | +113 / +120 / +107 | +295 / +260 | – |
+| vor #449 (19.12.) | +113 / +120 / +107 | +295 / +260 / +245 | – |
 | 1: `c75b583`, mit #449 (#447, 21.12.) | −79 / −13 / −33 | +75 / +155 / +160 | keine Aussetzer, kein Knacken |
 | 2: `cb67486`, #466 (#465, 21.12.) | −27 / +26 / −3 | +110 / +165 / +145 | keine Aussetzer, kein Knacken |
 | 3: #472 + #473 (#465, 22.12.) | −39 / −47 / −25 | +160 / +150 / +170 | keine Aussetzer, kein Knacken |

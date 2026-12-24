@@ -45,6 +45,7 @@ Beispiel:  Traders.exe D:\Spiele\Traders\DOS --scale 4 --aspect
 
 3. Bewusste Abweichungen vom Original
 -------------------------------------
+- Die Code-Abfrage beim Start ("INSERT COIN!") wird nicht gezeigt.
 - Nach dem Spielende kehrt das Programm in das Hauptmenü zurück statt sich zu beenden (abschaltbar mit --original-ende).
 - Die Roboterphase kann mit --ohne-roboter übersprungen werden (Standard: sie wird gespielt).
 - Das Fenster ist in der Größe veränderbar und skaliert das 320x200-Bild; der Ton wird über das Audiogerät des Rechners

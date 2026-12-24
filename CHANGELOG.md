@@ -26,15 +26,16 @@ OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
 **Bewusst anders als im Original**
 
 - Ladepausen sind kürzer (#426).
-- Die Code-Abfrage beim Start wird nicht gezeigt; nach dem Spielende geht es zurück ins Hauptmenü (`--original-ende` schaltet das ab).
+- Die Code-Abfrage beim Start wird nicht gezeigt.
+- Nach dem Spielende geht es zurück ins Hauptmenü (`--original-ende` beendet das Programm stattdessen wie das Original).
 
 **Bekannte Einschränkungen**
 
 - Der Start dauert rund 0,2 s (schneller PC) bis 0,4 s (langsamer Mini-PC) länger als vor dem Umbau des Tons.
-- Rechnet das Spiel mehrmals kurz hintereinander lange, können Effekte gegeneinander verrutschen, in der Simulation um höchstens 0,18 s; die Musik bleibt im
-  Takt. Im Hörtest ist das nicht aufgefallen (Einzelheiten: `docs/analyse/AUDIOTHREAD.md` §8.4).
+- Rechnet das Spiel mehrmals kurz hintereinander lange, können Effekte gegeneinander verrutschen, in der Simulation um höchstens 0,18 s, und sehr selten wird
+  ein Effektton abgeschnitten. Der Verzug baut sich in der nächsten Pause der Effekte oder nach etwa 10 s wieder ab. Die Musik bleibt im Takt. Im Hörtest ist das nicht aufgefallen (Einzelheiten: `docs/analyse/AUDIOTHREAD.md` §8.4).
 
-**Noch offen vor der Veröffentlichung**
+**Prüfung und Freigabe**
 
 - Gesamtreview aller Änderungen seit dem 04.12.2026: „ja“, keine Programmfehler gefunden (`docs/reviews/2026-12-23-r12-gesamt-v09.md`).
 - OFFEN: Freigabe durch den Nutzer.

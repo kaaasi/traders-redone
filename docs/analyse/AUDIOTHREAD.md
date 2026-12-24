@@ -8,7 +8,7 @@ Warteschlange füllte; Befund und Geschichte dieser Ausgabe: [TON.md](TON.md) §
 
 - **Kein Leerlauf** bei Arbeit im Update bis 100 ms, bei 60 und 120 Hz (vorher 393 Unterläufe in 30 von 52 Mustern), auch auf dauernd langsamen
   Rechnern und nach Stockungen. Musik und laufende Effekte behalten ihren Takt.
-- **Im ruhigen Spiel ist der Ton nicht früher als vorher, sondern je nach Wecker des Threads 0 bis 17 ms später** (Schub-Gerät, Median; höchstens 81 ms, DOSBox-Kette 73–84 ms). Der
+- **Im ruhigen Spiel ist der Ton nicht früher als vorher, sondern je nach Wecker des Threads 0 bis 17 ms später** (Schub-Gerät, Median; höchstens 81 ms, DOSBox-Kette 73–84 ms, ungeeicht, siehe TON.md §8.1). Der
   Toneinsatz beim Laden hängt damit vom Wecker ab (§8.3). Unter Windows liegt er im Ziel (§9).
 - **Neue Anweisungen bleiben an den Spielthread gebunden.** Ein Effekt, der in langer Arbeit entsteht, kommt um diese Arbeit später, wie vorher und
   zusammen mit seinem Bild. Bei gehäufter langer Arbeit rückt er gegen die laufenden (§8.4).

@@ -222,10 +222,10 @@ DOSBox 0.74-3. Gemessen wird an zwei Bezugsbildern (Hash von `tools/dosbox/bildf
 | | DOSBox ZMBV (Modell) | DOSBox Bildschirm | Port Bildschirm, v0.9 vor #447 | Port Modell (Probe) |
 |---|---:|---:|---:|---:|
 | `20d9b` → nächster Effekt | −93 / −94 ms | −20 / −10 ms | +113 (`port-1`), +120 / +107 (`port-ohne-1/-2`) | −85 / −55 ms |
-| `2754c` → erster Effekt | +97 ms | +175 ms | +295 (`port-1`), +260 (`port-ohne-1`) | +87 / +93 ms |
+| `2754c` → erster Effekt | +97 ms | +175 ms | +295 (`port-1`), +260 / +245 (`port-ohne-1/-2`) | +87 / +93 ms |
 
 - **DOSBox-Kette** (Bildschirm − ZMBV): **73–84 ms** (`prebuffer=25`, Blockgröße 1024, WASAPI, Anzeige). Daran misst sich die Ausgabe des Ports.
-  Die Bildschirmwerte sind nicht geeicht, die wirkliche Kette ist eher länger (§8.2).
+  Folgerung, nicht gemessen: Die Bildschirmwerte sind nicht geeicht, die wirkliche Kette ist eher länger (§8.2).
 - **Der Effekt beim Laden liegt schon im Modell vor dem Bild** (Probe −85 ms, DOSBox-ZMBV −93 / −94 ms). Das ist Originalverhalten, kein
   Fehler im Zeitbezug des Ports.
 - Das Modell des Ports liegt mit Rechenzeit innerhalb ±10 ms zu DOSBox, es hat keinen Anteil am Befund.
