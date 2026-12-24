@@ -72,7 +72,7 @@ public sealed class BugReportRecorder(Func<ShownPicture> shown, RecentLines mess
             _held[code] = _now[code];
             _keys[_changes++ % KeyCount] = new KeyChange(at.Frame, at.Retrace, at.Clocks, (byte)code, _now[code]);
         }
-        if (at.Clocks < _nextPicture) return;
+        if (at.Clocks < _nextPicture || at.Frame < 0) return;
         // after a stall one picture, not several of the same
         _nextPicture += PictureClocks * (1 + (at.Clocks - _nextPicture) / PictureClocks);
         _pictures[_taken++ % PictureCount].Take(shown(), at);

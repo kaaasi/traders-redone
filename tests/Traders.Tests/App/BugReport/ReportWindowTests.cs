@@ -6,6 +6,15 @@ using Traders.Vga;
 
 namespace Traders.Tests.App.BugReport;
 
+/// <summary>A probe that only runs when an environment variable is set.</summary>
+public sealed class ReportProbeFactAttribute : FactAttribute
+{
+    public ReportProbeFactAttribute(string variable)
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(variable))) Skip = $"Probe, nur mit {variable}";
+    }
+}
+
 /// <summary>Font, text field and window of the bug report (#486); no original routine involved, all pictures are test pictures.</summary>
 public class ReportWindowTests
 {
@@ -293,10 +302,10 @@ public class ReportWindowTests
     }
 
     /// <summary>Writes pictures of the window over the colour bars (PPM) into the folder FEHLERBERICHT_BILD; for a look, not a check.</summary>
-    [Fact]
+    [ReportProbeFact("FEHLERBERICHT_BILD")]
     public void Pictures_of_the_window_for_a_look()
     {
-        if (Environment.GetEnvironmentVariable("FEHLERBERICHT_BILD") is not { Length: > 0 } folder) return;
+        string folder = Environment.GetEnvironmentVariable("FEHLERBERICHT_BILD")!;
         var w = Window();
         w.Field.Insert("Beim Handel in Woche 5 bleibt der Zähler für Öl stehen, obwohl ich „+“ gedrückt halte.\n\nErwartet: Er läuft bis 40 weiter.\nZeichen: ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 ÄÖÜ äöü ß !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~ §°€„“”–—…‚‘’·éÉèàµ×");
         Write("eingabe-960x600", w, 960, 600);

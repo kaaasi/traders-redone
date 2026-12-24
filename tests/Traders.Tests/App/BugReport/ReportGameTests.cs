@@ -279,6 +279,29 @@ public sealed class ReportGameTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
+    /// A program that has halted (call 18 left out, <see cref="ProgramHost.Halt"/>) and the end screens can be reported too: with the phase's name, the
+    /// notice, all files, and no SAVEGAME.DAT.
+    /// </summary>
+    [GameDataTheory]
+    [InlineData(false, "woche-0-roboter")]
+    [InlineData(true, "woche-1-endbild")]
+    public void A_halted_program_and_the_end_screens_can_be_reported(bool skipRobots, string name)
+    {
+        var program = ProgramHostTests.PlayToHalt(skipRobotPhase: skipRobots);
+        byte[] before = [.. program.Core.Bytes];
+        var recorder = new BugReportRecorder(() => new ShownPicture(program.ShownVram, program.ShownDisplayStart, program.ShownDac), new RecentLines(1));
+        using var loop = new HostLoop(program, new AudioThreadProbe.ManualTime(), () => null, TextWriter.Null) { Recorder = recorder };
+        var report = Report.Take(loop, program, recorder, new("0.9.0", "abc", "", "Linux", "Fenster", "Ton", Privacy.Here()), new DateTime(2026, 12, 24));
+        Assert.EndsWith(name, report.FolderName);
+        var files = report.Files("");
+        string text = System.Text.Encoding.UTF8.GetString(files[0].Content);
+        Assert.Equal(!skipRobots, text.Contains("Das Programm ist angehalten: `week 0: call 18 "));
+        Assert.Contains("nicht möglich", text);
+        Assert.Equal([Report.TextFile, Report.PictureFile, Report.StateFile, Report.SegmentFile, Report.FormatFile, Report.KeyFile, Report.SoundFile, Report.MessageFile], files.Select(f => f.Name));
+        Assert.Equal(before, program.Core.Bytes);
+    }
+
+    /// <summary>
     /// The data segment of a report loaded into a fresh host (<see cref="ReportedGame"/>) goes on as the game it was taken from: with the same keys,
     /// counted from the start of each call, the whole data segment is the same after every call – from the week report of week 0 to
     /// that of week 1, and from the start of calls whose first frame changes nothing yet (the loaded call starts again). Left out is only which of the two pages is drawn on (<see cref="WeekScreens.PageState"/>),
@@ -324,6 +347,36 @@ public sealed class ReportGameTests(ITestOutputHelper output) : IDisposable
             output.WriteLine($"before call {step} of week {game.Core.S16(DgroupLayout.Week)}: equal");
         }
         if (call == WeekSteps.ReportCall) Assert.True(other); // two calls alone may not draw enough
+    }
+
+    /// <summary>
+    /// What the recorder costs the running game: the run of <see cref="A_run_with_reports_is_the_run_without"/> without a report as fast as it goes, with and
+    /// without it, in turn; then its own time and memory for an update and a picture. Needs the original files.
+    /// </summary>
+    [ReportProbeFact("FEHLERBERICHT_MESSUNG")]
+    public void Cost_of_the_recorder()
+    {
+        var times = new Dictionary<bool, List<double>> { [false] = [], [true] = [] };
+        for (int run = 0; run < 16; run++)
+        {
+            bool recorder = run % 2 == 1;
+            using var host = new Host(_folder, computingTime: true, sound: false, recorder);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            while (host.Played < 45 * 64) host.Update(Played(host.Played));
+            if (run >= 4) times[recorder].Add(watch.Elapsed.TotalMilliseconds);
+        }
+        foreach (var (recorder, list) in times) output.WriteLine($"{(recorder ? "mit" : "ohne")}: Median {list.Order().ElementAt(list.Count / 2):F0} ms für 45 s Spiel ({string.Join(" ", list.Select(t => t.ToString("F0")))})");
+
+        using var one = new Host(_folder, computingTime: true, sound: false);
+        one.Update();
+        const int n = 100_000;
+        foreach (bool pictures in new[] { false, true })
+        {
+            long clocks = one.Loop.Clock.Clocks + BugReportRecorder.PictureClocks * n, bytes = GC.GetAllocatedBytesForCurrentThread();
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < n; i++) one.Recorder.Update((1, 1, pictures ? clocks + i * BugReportRecorder.PictureClocks : 0), TimeSpan.Zero, []);
+            output.WriteLine($"Update {(pictures ? "mit" : "ohne")} Bild: {watch.Elapsed.TotalMicroseconds / n:F2} µs, {(GC.GetAllocatedBytesForCurrentThread() - bytes) / n} Bytes");
+        }
     }
 
     private static List<int> Different(ProgramHost a, ProgramHost b) =>
