@@ -108,7 +108,7 @@ public partial class ComputingTimeDifferentialTests
     /// start and menu are not compared (the port has no loading there).
     /// Counter-checks: <see cref="Robot_phase_and_the_other_calls_report_changed_pictures"/>.
     /// </summary>
-    // [DIFFERENTIAL] 2295:00C5 – the cut of every palette step in the picture of its retrace
+    // Against the RefEmu, 2295:00C5: the cut of every palette step in the picture of its retrace
     [GameDataFact]
     public void Robot_phase_and_the_other_calls_show_no_picture_only_the_port_has()
     {
@@ -200,8 +200,8 @@ public partial class ComputingTimeDifferentialTests
     /// each of the three routines that draw on the page shown, and never differs in more than the rule allows the port
     /// (<see cref="LineInProgress"/>).
     /// </summary>
-    // [DIFFERENTIAL] 0B9F:080C – the line in progress of the trade's transition over the timer phase
-    // [DIFFERENTIAL] 111D:07E2 – the line in progress of the catastrophe's columns over the timer phase
+    // Against the RefEmu, 0B9F:080C: the line in progress of the trade's transition over the timer phase
+    // Against the RefEmu, 111D:07E2: the line in progress of the catastrophe's columns over the timer phase
     [GameDataFact]
     public void Robot_phase_scenario_line_in_progress_moves_with_the_timer_phase_in_the_original()
     {
