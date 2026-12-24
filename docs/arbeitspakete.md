@@ -7,20 +7,19 @@ abschnitte ändert die Leitstelle. Abgeschlossene Runden stehen in [archiv/](arc
 
 ## Aktuelle Runde: Runde 13 – Plan offen
 
-Noch kein Plan. Ausgangslage: v0.9 (Runde 12, [archiv/runde-12.md](archiv/runde-12.md)) ist **noch nicht veröffentlicht**. OFFEN: Merge von
-#476 (Audiothread), Windows-Nachmessung 4 (#465) und Freigabe des Nutzers. Danach testet der Nutzer; Meldungen über die Issue-Vorlage
+Noch kein Plan. Ausgangslage: v0.9 (Runde 12, [archiv/runde-12.md](archiv/runde-12.md)) ist **noch nicht veröffentlicht**. Der Audiothread (#476)
+ist gemergt, die Windows-Nachmessung 4 (#465) ausgewertet. OFFEN: Gesamtreview vor v0.9 (`docs/reviews/2026-12-23-r12-gesamt-v09.md`) und
+Freigabe des Nutzers. Danach testet der Nutzer; Meldungen über die Issue-Vorlage
 „Testbefund v0.9“ (Label `v0.9-test`). Die Leitstelle R13 plant nach `docs/vorlagen/leitstelle-start.md`.
 
-**Offene Issues** (alle offenen laut API, 23.12.2026):
+**Offene Issues** (alle offenen laut API, 24.12.2026):
 
 | Issue | Prio | Worum es geht |
 |---|---|---|
 | #262 | P3 | Tastenklicks (`21A7:0054`) entstehen noch in den Szenen und sollen als Kern-Ereignis in `Core/Field` und `Core/Stations` (A012). |
 | #411 | P3 | Aufräumen vor v1.0: Heuristiken in `abdeckung.py` und `check-architecture.py`, Kommentarstellung, feste Echtzeitschwelle in `HostSoundSdlTests`, Kleinigkeiten in `tools/dosbox/`. |
 | #443 | P3 | Rechenzeit: Wortlaut von A089 und A090, zwei Testtoleranzen; Menü und Programmstart zählen keine Spiellogik. |
-| #451 | P2 | Werkzeuge der Windows-Prüfung: Aufrufe je Tabellenzeile festhalten (F1), Hängerregel in `ruckler.py` (F2), Fehlerpfade in `loopback.cs` (F4); F3 ist mit #466 erledigt. |
-| #465 | – | Ton unter Windows/WASAPI. OFFEN: Nachmessung 4 auf dem Stand von #476; gehört vor v0.9. |
-| #475 | – | Ton und Musik im eigenen Audiothread. OFFEN: Umsetzung in PR #476, Review und Merge; gehört vor v0.9 (Nutzer 22.12.2026). |
+| #451 | P2 | Werkzeuge der Windows-Prüfung: Aufrufe je Tabellenzeile festhalten (F1), Hängerregel in `ruckler.py` (F2), Fehlerpfade in `loopback.cs` (F4); F3 ist mit #466 erledigt. Neu (24.12.2026): Zeitanker in `aufnahme.py:89` mit Farbmarken gegen die Wanduhr eichen, vorher sind Absolutwerte nicht belastbar. Betrifft nur die Messung, nicht das Spiel. |
 
 ## Fahrplan
 

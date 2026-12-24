@@ -1,7 +1,7 @@
 # Audiothread: Ton, Effekte und Musik außerhalb des Spielthreads (#475)
 
-Stand 23.12.2026, Spur `umbau/audiothread`, fertig umgesetzt. **Unter Windows ist nichts davon gemessen oder gehört** (Nachmessung: §9).
-„Belegt“ heißt hier: in Simulation oder Test gemessen. Vergleichsstand ist überall `de78ddc` (`main` mit #472 und #473), wo der Spielthread die
+Stand 24.12.2026, Spur `umbau/audiothread`, gemergt mit PR #476 (`7b662f4`). **Unter Windows auf zwei Rechnern gemessen und gehört: §9.**
+„Belegt“ heißt in §1 bis §8: in Simulation oder Test gemessen. Vergleichsstand ist überall `de78ddc` (`main` mit #472 und #473), wo der Spielthread die
 Warteschlange füllte; Befund und Geschichte dieser Ausgabe: [TON.md](TON.md) §8.
 
 ## 1. Ergebnis
@@ -9,7 +9,7 @@ Warteschlange füllte; Befund und Geschichte dieser Ausgabe: [TON.md](TON.md) §
 - **Kein Leerlauf** bei Arbeit im Update bis 100 ms, bei 60 und 120 Hz (vorher 393 Unterläufe in 30 von 52 Mustern), auch auf dauernd langsamen
   Rechnern und nach Stockungen. Musik und laufende Effekte behalten ihren Takt.
 - **Im ruhigen Spiel ist der Ton nicht früher als vorher, sondern je nach Wecker des Threads 0 bis 17 ms später** (Schub-Gerät, Median; höchstens 81 ms, DOSBox-Kette 73–84 ms). Der
-  Toneinsatz beim Laden hängt damit vom Wecker ab; das kann nur die Windows-Nachmessung entscheiden (§8.3).
+  Toneinsatz beim Laden hängt damit vom Wecker ab (§8.3). Unter Windows liegt er im Ziel (§9).
 - **Neue Anweisungen bleiben an den Spielthread gebunden.** Ein Effekt, der in langer Arbeit entsteht, kommt um diese Arbeit später, wie vorher und
   zusammen mit seinem Bild. Bei gehäufter langer Arbeit rückt er gegen die laufenden (§8.4).
 - **Der Start dauert länger** (Musiktabellen, §7).
@@ -23,7 +23,7 @@ ihrem Bild. Dann spielt dieselbe Aufzeichnung über ein simuliertes Fenster (Upd
 beginnt am ersten Bild danach; übliche Arbeit 1–3 ms) in den echten `AudioThread` an einem simulierten Gerät (`SimulatedSdlDevice`). Anweisungen kommen am
 Ende der Arbeit an (ungünstigster Fall).
 
-Annahmen (nicht unter Windows gemessen): Der Thread wartet 5 ms und wacht **0–15 ms zu spät** auf (gleichverteilt; Windows-Zeitgeber ohne
+Annahmen (Vergleich mit Windows: §9): Der Thread wartet 5 ms und wacht **0–15 ms zu spät** auf (gleichverteilt; Windows-Zeitgeber ohne
 erhöhte Auflösung), zum Vergleich 0–2 ms. Gerät gleichmäßig (256 Samples) oder in WASAPI-Schüben (441, Wecken bis 3 ms später). Nicht
 simuliert: Rechenlast auf dem Audiothread, Speicherbereinigung (hält auch ihn an).
 
@@ -32,8 +32,8 @@ TON_THREAD_OUT=<ordner> TR_REQUIRE_GAMEDATA=1 dotnet test tests/Traders.Tests -c
 # TON_THREAD_WECKER=0.002 | TON_THREAD_WARTEN=0.005 | TON_THREAD_INTERVALL=15 | TON_THREAD_LAEUFE=3 | TON_THREAD_SEKUNDEN=120 | TON_THREAD_NAME=…
 ```
 
-**Grenzen der Aussage:** eine Partie, zwei Minuten, simuliertes Gerät. Die Zahlen zeigen die Mechanik; wie der Wecker unter Windows wirklich läuft, muss
-gemessen werden.
+**Grenzen der Aussage:** eine Partie, zwei Minuten, simuliertes Gerät. Die Zahlen zeigen die Mechanik; wie der Wecker unter Windows wirklich läuft,
+steht in §9.
 
 ## 3. Musiktabelle
 
@@ -119,7 +119,7 @@ unveränderliche Kopie der Zähler für Ton-Log und Fehlermeldung.
 | Fehler im Audiothread | fangen, einmal melden, stumm weiter; nie das Spiel beenden |
 | `--ohne-rechenzeit` | Ticks aus `HostLoop` vor dem Bild; `MusicSchedule` weiter nötig (Zustand), stumme Effektmaschine nicht |
 
-**Rückfall**, falls der Wecker unter Windows schlecht ist: SDL-Rückruf statt Warteschlange (das Gerät weckt selbst). SDL2 stellt den Windows-Zeitgeber nach unserem
+**Rückfall**, falls der Wecker unter Windows schlecht ist (nach Nachmessung 4 nicht nötig, §9): SDL-Rückruf statt Warteschlange (das Gerät weckt selbst). SDL2 stellt den Windows-Zeitgeber nach unserem
 Kenntnisstand auf 1 ms (nicht geprüft), dann gälte eher die Spalte „bis 2 ms“.
 
 ## 5. Tests
@@ -150,8 +150,8 @@ Die Tabellen entstehen parallel im Hintergrund, `HostLoop.Load` wartet vor dem e
 ab. Im ersten Bild gewartet, wäre es eine Stockung über `MaxStep` gewesen (gemessen ≈ 270 ms).
 
 Bis zum ersten Bild des Programms (Prüfrechner mit 2 Kernen, Xvfb, SDL `dummy`, je 10 Starts, Median): 333 → 581 ms; auf einen Kern
-beschränkt ≈ 0,35 → ≈ 1,0 s (je 3 Starts). Die Tabellen brauchen dabei 424 ms. Unter Windows nicht gemessen; Vergleichswerte aus den bisherigen
-Aufnahmen in §9.
+beschränkt ≈ 0,35 → ≈ 1,0 s (je 3 Starts). Die Tabellen brauchen dabei 424 ms. Unter Windows rund 0,2 s (PC)
+bzw. 0,4 s (NUC) länger, §9.
 
 ## 8. Konstanten, Messwerte, Ton-Log
 
@@ -164,7 +164,8 @@ Gegen Nachmessung 3 (120 Hz) kommen rechnerisch 0 bis +11 ms hinzu (Median im ru
 | Laden `20d9b6336fee` | −20 / −10 ms | −25 ms | −25 ms | **−14 ms**, zwischen den DOSBox-Werten |
 | Fat Mike `2754c78be798` | +175 ms | +170 ms | +170 ms | **+181 ms, Ziel um 6 ms verfehlt** |
 
-Mit schlechtem Wecker ist das Ziel also bei Fat Mike rechnerisch nicht erreicht (Review #476 F2). Entscheiden muss die Windows-Nachmessung (§9).
+Mit schlechtem Wecker ist das Ziel also bei Fat Mike rechnerisch nicht erreicht (Review #476 F2). Gemessen: §9; alle Werte
+dieser Tabelle hängen am ungeeichten Zeitanker.
 
 ### 8.2 Host-Wahlen (`[APPROX]`)
 
@@ -279,14 +280,17 @@ Spiel, Schub-Gerät, Wecker bis 15 ms, sechs Startwerte: 4 / 3 / 2 / 1 / 0 / 2 E
 
 - **`gedeckt` in der Ereigniszeile hilft nicht beim Trennen:** Es gilt ab diesem Aufwachen und enthält dessen Wartezeit schon, ist also bis 35 ms nie kleiner – auch bei einer echten
   Lücke (`The_covered_wait_after_a_gap_includes_its_wait`).
-- Vergleichen mit `gedeckt` der **10-s-Zeile davor**: War die Wartezeit nicht länger (so alle zwölf Einträge oben), ist es wahrscheinlich ein Fehlalarm, sonst wahrscheinlich eine Lücke.
+- Vergleichen mit `gedeckt` der **10-s-Zeile davor**: War die Wartezeit nicht länger (so alle elf Einträge oben, die eine solche Zeile haben), ist es wahrscheinlich ein
+  Fehlalarm, sonst offen: nur die Aufnahme zeigt es (Nachprüfung #481 N1).
 - Sicher ist nur die Aufnahme: an der Stelle jedes Eintrags nachsehen.
 
 ### 8.6 Befunde aus den Reviews
 
+Nummern nach dem geprüften PR. Reviews: #472 → #477, #473 → #478, #476 → #480 und Nachprüfung #481. Alle Punkte sind behoben oder entfallen.
+
 | Befund | Stand |
 |---|---|
-| #473 F1 (Lücken bei 60 Hz ab ≈ 34 ms) | behoben in der Simulation (8.3), unter Windows offen |
+| #473 F1 (Lücken bei 60 Hz ab ≈ 34 ms) | behoben: in der Simulation (8.3) und unter Windows, 0 Leerläufe bei 60 Hz (PC) und 59 Hz (NUC, Updates bis 137 ms), §9 |
 | #473 F2 (Verdrahtung ohne Test) | behoben: `HostLoop`, `HostLoopTests` |
 | #473 F3, #472 F2 (überholte Texte) | entfallen: Klassen und Texte sind entfernt, TON.md §8 ist gekürzt |
 | #472 F1 (Übergang in eine langsame Phase) | entfallen: Die Füllung hängt nicht mehr von der Länge der Updates ab. Test: Wechsel zwischen 60 Hz und 70 ms ohne Leerlauf |
@@ -294,25 +298,56 @@ Spiel, Schub-Gerät, Wecker bis 15 ms, sechs Startwerte: 4 / 3 / 2 / 1 / 0 / 2 E
 | #476 F1 (Abstandsregel nach 10 s Spiel ungetestet) | behoben: `Instructions_behind_a_late_one_keep_their_distance` läuft nach 12 s statt 2 s |
 | #476 F2 (Risiko bei Fat Mike fehlt) | ergänzt: §8.1, §9 |
 | #476 F3 (`Leerlauf` ist nicht immer eine Lücke) | ergänzt: §8.5, §9, Kommentare; zwei Tests |
+| #481 N1 („sonst wahrscheinlich eine Lücke“) | berichtigt: §8.5; §9 enthält die Aussage nicht |
 
 ## 9. Windows-Nachmessung
 
-Stand: **noch nicht gemessen.** Ergebnis als Kommentar in #465, Werte danach hier und in [TON.md](TON.md) §8.2.
+**Nachmessung 4** (Aufnahmen 22.12.2026, Hör- und Handtest 24.12.2026) auf `8c4913b`; sie gilt für den gemergten Stand (Nachprüfung #481: am Ton nichts geändert).
+Ergebnis: Ziel erreicht (Auswertung der Leitstelle in #465, 24.12.2026). Berichte in `kaaasi/traders-referenz`, `windows-abschluss/v0.9/nachmessung-4/`
+(`pc/README.md`, `nuc/README.md`). **PC:** OptiPlex 3080, i5-10500T, drei Läufe bei 120 Hz, zwei bei 60 Hz. **NUC:** NUC6CAY, Celeron J3455, 59 Hz.
 
-| | Ziel | Nachmessung 3 (Vergleich) | Audiothread |
-|---|---|---|---|
-| Laden `20d9b6336fee` | ≤ −20 / −10 ms (DOSBox) | −39 / −47 / −25 ms | – (erwartet: spätester −25 bis −14 ms) |
-| Fat Mike `2754c78be798` | ≤ +175 ms (DOSBox) | +160 / +150 / +170 ms | – (erwartet: spätester +170 bis **+181 ms**, §8.1) |
-| Lücken im Spiel (Aufnahme) | 0; ein `Leerlauf` im Ton-Log allein ist noch keine (§8.5) | 3 / 4 / 2 `Leerlauf`, keine hörbar | – |
-| längste Wartezeit des Threads | zeigt, welche Spalte in §8.3 gilt (≤ 7 ms: „bis 2 ms“, 15–20 ms: „bis 15 ms“) | – | – |
-| verspätete Anweisungen | nur bei langen Updates | – | – |
-| Start bis zum ersten Spielbild | – | 994 / 970 / 945 ms | – |
-| Hörtest | ohne Befund, Musik läuft beim Verschieben des Fensters weiter | ohne Befund | – |
+| | Ziel | Nachmessung 3 (PC, 120 Hz) | PC 120 Hz | PC 60 Hz | NUC 59 Hz, **geeicht** |
+|---|---|---|---|---|---|
+| Laden `20d9b6336fee`, ms | ≤ −20 / −10 (DOSBox) | −39 / −47 / −25 | −85\* / −49 / −108\* | −81 / −72\* | −15 / −20 / ≈ −24\* |
+| Fat Mike `2754c78be798`, ms | ≤ +175 (DOSBox) | +160 / +150 / +170 | +110 / +155 / +95 | +100 / +130 | +165 / **+185** / +165 |
+| `Leerlauf` im Ton-Log, auch beim Start | 0 Lücken | 5 / 6 / 4, keine hörbar | 0 / 0 / 0 | 0 / 0 | 0 in sechs Läufen und im Hörtest |
+| längste Wartezeit im Spiel, ms | – | – | 7,6 / 7,2 / 7,3 | 7,8 / 7,3 | 9,2–15,7; ohne Bildaufnahme 8,5 |
+| mittlere Wartezeit, ms | 5 (Soll) | – | 5,4–5,5 | 5,5 | 5,3–5,4 |
+| verspätete Anweisungen im Spiel | nur bei langen Updates | – | 1 / 0 / 2, höchstens 1 Tick | 4 / 2, höchstens 1 Tick | 1–7 je Lauf, höchstens 2 Ticks |
+| Vorlauf im Spiel | – | – | 59 ms | 67 ms | 66–73 ms |
+| längstes Update im Spiel, ms | – | 42–46, einmal 66 und 145 | 40,4 / 43,6 / 22,6 | 38,2 / 42,1 | 120–137 |
+| Hörtest des Nutzers | ohne Befund | ohne Befund | ohne Befund | ohne Befund | ohne Befund |
 
-**Startzeit** aus der Aufnahme: Zeit des ersten Bilds `dd3de02cec0d` in `<lauf>-bildfolge.csv` − „Start Epoche“ in `<lauf>-protokoll.tsv`. Das Bild steht in allen neun bisherigen
-Läufen am Anfang (939–1051 ms).
+\* Bezugsbild nicht aufgenommen, Zeitpunkt aus Nachbarbildern bestimmt (PC: Fehler in der Gegenprobe höchstens 9 ms).
 
-**Kurzaufruf** (`<head>` = Head des PR; am Ton gleich `8c4913b`, §8.3):
+- **Messfehler des Zeitankers (#451):** `tools/dosbox/aufnahme.py:89` liest die Wanduhr, wenn ffmpeg das erste Bild *verarbeitet*. Dessen Anlaufzeit verschiebt alle Bilder eines Laufs
+  nach hinten, der Ton erscheint um denselben Betrag **zu früh**. Auf dem NUC waren es 189, 33 und 75 ms (Farbmarken gegen die Wanduhr); diese Werte sind oben abgezogen.
+  **Nicht geeicht sind die Absolutwerte der Nachmessungen 1 bis 4 auf dem PC und die DOSBox-Werte**, also auch das Ziel. Wie groß der Fehler dort ist, ist unbekannt. Weil er je Lauf
+  anders ausfällt, sind auch Vergleiche zwischen diesen Läufen nur grob.
+- **Frei von diesem Fehler** ist der Abstand Fat Mike − Laden im selben Lauf: DOSBox 195 / 185 ms, Nachmessung 3 199 / 197 / 195, PC 195 / 204 / 203 / 181 / 202, NUC 180 / 205 / ≈ 189.
+  Auf dem PC streuen Laden und Fat Mike um rund 60 ms, ihr Abstand nur um 23 ms. Vermutlich kommt der Ton beim Laden auf dem PC deshalb scheinbar früher als in §8.1 erwartet;
+  belegen kann das nur ein geeichter Lauf dort.
+- **Fat Mike auf dem NUC** liegt einmal 10 ms über dem Ziel, innerhalb der Unsicherheit von rund einem Monitorbild (17 ms). Das wahre Ziel liegt eher höher, weil auch der Ton von DOSBox
+  zu früh erscheint. Sicher ist: kein Rückstand von mehr als 30 ms gegen die DOSBox-Werte.
+- **Wecker:** Auf dem PC gilt am ehesten die Spalte „bis 2 ms“ aus §8.3. Der NUC liegt zwischen beiden Spalten, beim Start wartet der Thread dort bis 39 ms, ebenfalls ohne Leerlauf.
+- **Außerhalb des Spiels:** auf dem PC je Lauf 1 bis 2 verspätete Anweisungen beim Start (höchstens 5 Ticks) und eine beim Übergang vom Menü ins Spiel (höchstens 3 Ticks).
+- **Fenster verschieben:** Die Musik läuft weiter, die Tonuhr wird versetzt (PC 159 und 20 Ticks, NUC von 23 auf 168 Ticks), kein Leerlauf. Im Hörtest auf dem NUC
+  gab es 7 verspätete Anweisungen, höchstens 5 Ticks.
+
+**Startzeit und Beenden** (Median, Starts abwechselnd; „erstes Bild“ ist auf beiden Rechnern verschieden bestimmt):
+
+| | `main` `de78ddc` | `8c4913b` |
+|---|---:|---:|
+| PC, Prozessstart → `dd3de02cec0d` (je 6 Starts) | 976 ms | **1178 ms** |
+| NUC, Prozessstart → erstes Bild (je 8 Starts) | 1839 ms | **2256 ms** |
+| Fenster schließen → Prozessende, PC / NUC | 0,18 / 0,30 s | 0,18 / 0,30 s |
+
+Der Start dauert also rund 0,2 s (PC) bis 0,4 s (NUC) länger. Auf dem NUC entsteht die Mehrzeit, bevor das Fenster erscheint. Die Ursache wurde dort nicht untersucht; die Tabellen (§7) liegen nahe.
+
+**Startzeit** aus der Aufnahme: Zeit des ersten Bilds `dd3de02cec0d` in `<lauf>-bildfolge.csv` − „Start Epoche“ in `<lauf>-protokoll.tsv`. Das Bild steht in den neun Läufen
+vor Nachmessung 4 am Anfang (939–1051 ms).
+
+**Kurzaufruf** der Nachmessung 4 (ausgeführt; für eine Wiederholung zuerst den Zeitanker eichen, #451; `<head>` = Head des PR, am Ton gleich `8c4913b`, §8.3):
 
 > Repo kaaasi/traders-redone. Lokale Windows-Nachmessung 4, Ton mit Audiothread (#465, #475), auf PR #476 Head `<head>`. Ablauf, Fenster und Auswertung wie
 > `windows-abschluss/v0.9/nachmessung-3/README.md` (kaaasi/traders-referenz), Ziele und Vergleichswerte in `docs/analyse/AUDIOTHREAD.md` §9. Paket wie Job `win-x64` aus diesem Head.

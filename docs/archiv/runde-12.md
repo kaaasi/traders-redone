@@ -248,12 +248,12 @@ Delta-Prüfung Leitstelle (nur Plantext). Actions-Kontingent: Nutzer prüft (R12
   (Paket, Workflow, Host-Start), brauchen eine feste Integrationsfolge im Plan-Nachtrag. Der Codex-Gesamtreview brauchte zwei
   Sitzungen (Schnelllauf > Sitzungsdauer). Echtzeit-Tests mit fester Schwelle sind auf geteilten Rechnern instabil (#411).
 
-## Nachtrag zur Runde (05.–22.12.2026): Arbeit bis zur Freigabe von v0.9
+## Nachtrag zur Runde (05.–24.12.2026): Arbeit bis zur Freigabe von v0.9
 
-Entwurf im Auftrag der Leitstelle, Stand `main` `de78ddc` (22.12.2026). **v0.9 ist nicht veröffentlicht:** Der Nutzer hat das Release am
+Entwurf im Auftrag der Leitstelle, Stand `main` `4ae775a` (24.12.2026). **v0.9 ist nicht veröffentlicht:** Der Nutzer hat das Release am
 05.12.2026 angehalten (#416, „Warte mit dem Release noch.“); seither liefen Vergleiche mit DOSBox, Prüfungen unter Windows und die
-Fixläufe daraus. Sie standen nicht in `docs/arbeitspakete.md`, ihr Status steht in den PRs. „OFFEN:“ markiert, was von #476 oder der
-Windows-Nachmessung 4 (#465) abhängt oder noch zu entscheiden ist.
+Fixläufe daraus. Sie standen nicht in `docs/arbeitspakete.md`, ihr Status steht in den PRs. „OFFEN:“ markiert, was vor der
+Veröffentlichung noch fehlt: Gesamtreview und Freigabe.
 
 ### Bis 15.12.2026: Auslieferung, DOSBox-Vergleich, Rechenzeit
 
@@ -287,8 +287,9 @@ Werkzeuge dafür: #444, Review #450 `2026-12-19-werkzeug-windows-abschluss.md` (
 | #469 | Roboterkampf-Bild und Wischer (#468): kein Port-Fehler, beides hängt an der Interruptphase (A066); zwei Differenztests neu | #474 `2026-12-21-fix-kampfbild.md`, ja |
 | #472 | Einzelne lange Updates heben den Vorlauf nicht mehr (#471) | #477 `2026-12-22-ton-extra.md`, ja; P3 F1–F3 → #475 |
 | #473 | Arbeitszeit im Update zählt nicht mehr als Schub des Tongeräts (#465) | #478 `2026-12-22-ton-schub-stockung.md`, ja; F1 (P2), F2, F3 (P3) → #475 |
+| #476 | Ton, Effekte und Musik in einem eigenen Audiothread, frühere Tonregelung entfernt (#475); gemergt 24.12.2026 (`7b662f4`) | #480 `2026-12-23-audiothread.md`, ja; F1–F3 (P3) im PR behoben; #481 `2026-12-23-audiothread-nachpruefung.md`, ja; N1 (P3, Doku) in diesem Nachtrag behoben |
 
-**Windows-Nachmessungen des Toneinsatzes** (Versatz zum Bild in ms, je drei Läufe; Daten in `kaaasi/traders-referenz`):
+**Windows-Nachmessungen des Toneinsatzes** (Versatz zum Bild in ms; Daten in `kaaasi/traders-referenz`, `windows-abschluss/v0.9/`):
 
 | Stand | Laden Woche 0 (DOSBox −20 / −10) | Fat Mike Woche 0 (DOSBox +175) | Hörtest des Nutzers |
 |---|---|---|---|
@@ -296,9 +297,21 @@ Werkzeuge dafür: #444, Review #450 `2026-12-19-werkzeug-windows-abschluss.md` (
 | 1: `c75b583`, mit #449 (#447, 21.12.) | −79 / −13 / −33 | +75 / +155 / +160 | keine Aussetzer, kein Knacken |
 | 2: `cb67486`, #466 (#465, 21.12.) | −27 / +26 / −3 | +110 / +165 / +145 | keine Aussetzer, kein Knacken |
 | 3: #472 + #473 (#465, 22.12.) | −39 / −47 / −25 | +160 / +150 / +170 | keine Aussetzer, kein Knacken |
+| 4: `8c4913b`, #476, PC 120 Hz (#465, 24.12.) | −85\* / −49 / −108\* | +110 / +155 / +95 | ohne Befund |
+| 4: PC 60 Hz | −81 / −72\* | +100 / +130 | ohne Befund |
+| 4: NUC 59 Hz, geeicht | −15 / −20 / ≈ −24\* | +165 / +185 / +165 | keine Aussetzer, kein Knacken |
+
+\* Bezugsbild nicht aufgenommen, Zeitpunkt aus Nachbarbildern bestimmt.
+
+**Absolutwerte nicht geeicht (#451):** Der Zeitanker des Videos (`tools/dosbox/aufnahme.py:89`) lässt den Ton je Lauf um einen anderen Betrag zu früh erscheinen, auf dem NUC
+um 189, 33 und 75 ms (dort abgezogen). Die Werte der Nachmessungen 1 bis 4 auf dem PC, die Messung davor und die DOSBox-Werte enthalten diesen Fehler in unbekannter Größe.
 
 Nachmessung 3 liegt in allen Läufen nicht später als DOSBox, zeigt aber 3 / 4 / 2 Leerläufe des Tongeräts im Spiel, im Hörtest nicht zu
 hören. Sie gilt für eine Anzeige mit 120 Hz; bei 60 Hz beginnen häufigere Lücken laut Review #478 F1 schon ab ≈ 34 ms Arbeit je Update.
+
+Nachmessung 4 (Audiothread) zeigt auf beiden Rechnern keinen einzigen Leerlauf, auch bei 60 Hz und bei Updates bis 137 ms (NUC). Das Ziel ist erreicht
+(Auswertung der Leitstelle in #465); Fat Mike liegt auf dem NUC einmal 10 ms darüber, innerhalb der Unsicherheit von rund 17 ms. Der Start dauert rund 0,2 s (PC)
+bis 0,4 s (NUC) länger. Einzelheiten: [AUDIOTHREAD.md](../analyse/AUDIOTHREAD.md) §9.
 
 ### Entscheidungen des Nutzers (Nachtrag)
 
@@ -321,16 +334,17 @@ hören. Sie gilt für eine Anzeige mit 120 Hz; bei 60 Hz beginnen häufigere Lü
 | 21.12.2026 | Modellangaben in den Vorlagen: Sonnet 5.6, Opus 5.6 | Auftrag der Leitstelle zu diesem Nachtrag |
 | 22.12.2026 | Weniger Verzug bei etwas mehr kurzen Lücken angenommen; hört der Nutzer Lücken, #473 zurücknehmen oder die 50-ms-Grenze anheben | PR #473 |
 | 22.12.2026 | Ton, Effekte und Musik in einen eigenen Audiothread; zunächst vor v1.0, dann ausdrücklich **mit v0.9** | #475 |
+| 23.12.2026 | Vor v0.9 ein weiteres Gesamtreview über alle Änderungen seit `bc36bae` | PR #479 (Kommentar der Leitstelle) |
 
 In #454, #458, #461 und #465 selbst steht keine Entscheidung; Datum und Inhalt stammen dort aus den genannten PR-Beschreibungen.
 
 ### Stand und offene Punkte
 
-- CI auf `main` nach dem letzten Code-Merge `5d8d60b` (#473) grün.
-- OFFEN: Umbau Audiothread, PR #476 (#475) – umgesetzt, aber ohne Erstreview und nicht gemergt; Ergebnis hier nachtragen.
-- OFFEN: Windows-Nachmessung 4 mit Hörtest auf dem Stand von #476 (#465).
-- OFFEN: Review #478 F1 (P2, Lücken bei 60 Hz): mit #476 beheben; kommt #476 nicht in v0.9, vorher `LongestUpdate` auf 67 ms anheben (#475).
-- OFFEN: Review #477 F1–F3 und #478 F2, F3 je Punkt als behoben oder entfallen abhaken (#475).
-- OFFEN: Das Gesamtreview der Runde gilt für `bc36bae`; Leitstelle und Nutzer entscheiden, ob der Code danach ein weiteres braucht.
+- CI auf `main` nach dem letzten Code-Merge `7b662f4` (#476) grün.
+- Erledigt am 24.12.2026: Umbau Audiothread gemergt (#476, Reviews #480 und #481), Windows-Nachmessung 4 mit Hörtest ausgewertet; #465 und #475 geschlossen.
+- Befunde aus den Reviews #477 (F1–F3) und #478 (F1–F3): alle behoben oder entfallen, je Punkt in [AUDIOTHREAD.md](../analyse/AUDIOTHREAD.md) §8.6. #478 F1 (P2, Lücken bei
+  60 Hz) ist mit #476 behoben, `LongestUpdate` gibt es nicht mehr.
+- Bekannte Einschränkungen: längerer Start; Effekte können bei gehäufter langer Rechenarbeit verrutschen (AUDIOTHREAD.md §8.4).
+- OFFEN: Gesamtreview vor v0.9 (`docs/reviews/2026-12-23-r12-gesamt-v09.md`), Umfang: alle Änderungen seit `bc36bae`. Das Ergebnis liegt noch nicht vor.
 - OFFEN: Freigabe des Nutzers für das Release v0.9 (Tag `v0.9`), danach Datum und Stand hier und im `CHANGELOG.md`.
 - Offene Issues für Runde 13: `docs/arbeitspakete.md`, „Aktuelle Runde“.
