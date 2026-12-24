@@ -93,16 +93,12 @@ TEIL_MUSTER_2=(
 # (fix ton-latenz, #447, fix ton-stockung, #454, and fix ton-wasapi, #465; the probe is skipped without TON_LATENZ_OUT). Everything else (the remainder,
 # part 4) is the rest.
 TEIL_MUSTER_3=(
+  Traders.Tests.Audio.AudioThread
+  Traders.Tests.Audio.MusicScheduleTests
   Traders.Tests.Ai.
   Traders.Tests.Phases.
   Traders.Tests.Timing.BattleFieldCostTests
   Traders.Tests.Timing.RobotPurchasePlanCostTests
-  Traders.Tests.Audio.HostAudioWorkTests
-  Traders.Tests.Audio.HostAudioLatencyTests
-  Traders.Tests.Audio.HostAudioLongUpdateTests
-  Traders.Tests.Audio.HostAudioStallPatternTests
-  Traders.Tests.Audio.HostAudioBurstTests
-  Traders.Tests.Audio.HostAudioSingleUpdateTests
   Traders.Tests.Audio.SoundLatencyProbeRuns
 )
 teil_filter() {   # teil_filter <n> -> filter expression for dotnet test

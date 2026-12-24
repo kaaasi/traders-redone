@@ -11,14 +11,15 @@ using Traders.Core.State;
 using Traders.RefEmu;
 using Traders.RefEmu.Hardware;
 using Traders.RefEmu.Machine;
+using Traders.Tests.Audio;
 
 namespace Traders.Tests.Sound;
 
 /// <summary>
 /// Sound diagnosis of lane ton (round 12, part 1; issues #285–#287): the program start up to the main menu and then the menu
 /// without input, on three layers – the RefEmu with the resident FXDRIVER (the oracle), the port's sound output stamped with
-/// timer ticks (core, effect machine, music driver, no host timing) and the host path (the same writes through
-/// <see cref="HostAudio"/>/<see cref="OplScheduler"/> into a simulated sound device). Each run gives its OPL writes, its sound
+/// timer ticks (core, effect machine, music driver, no host timing) and the host path (the program in <see cref="HostLoop"/>, its
+/// <see cref="AudioThread"/> on a simulated sound device). Each run gives its OPL writes, its sound
 /// events with times and a WAV; <c>tools/ton_messung.py</c> measures the WAVs against the DOSBox recording relative to a marker.
 /// </summary>
 public static class ToneProbe
@@ -102,7 +103,8 @@ public static class ToneProbe
 
         private readonly Queue<short> _queue = new();
 
-        public int DeviceSamples => 1; // plays sample by sample up to the position given
+        /// <summary>It plays sample by sample up to the position given; the audio thread sizes its reserve for a usual period.</summary>
+        public int DeviceSamples => SdlPcmOutput.RequestedDeviceSamples;
 
         public int QueuedSamples => _queue.Count;
 
@@ -132,38 +134,47 @@ public static class ToneProbe
         public void Dispose() { }
     }
 
-    /// <summary>
-    /// The port as the host runs it (HostGame.Update with updates every <paramref name="updateSeconds"/>, jittered by
-    /// <paramref name="jitter"/> · random), no input, for <paramref name="secondsAfterMenu"/> after the main menu. Returns the
-    /// tick-stamped writes rendered at their ticks ("port") and the output of the simulated device ("host").
-    /// </summary>
-    public static (Run Port, Run Host) Port(string dosDir, double secondsAfterMenu, double updateSeconds = 1 / 60.0,
-        double jitter = 0, int seed = 1)
+    /// <summary>Updates every 1/60 s, no input, until <paramref name="secondsAfterMenu"/> after the main menu; notes its steps.</summary>
+    private static double Updates(ProgramHost host, double secondsAfterMenu, double jitter, int seed, List<Event> events, Action<double, double> update)
     {
-        var host = new ProgramHost(dosDir, new RecordedClock([0x1234]), new NoSaveFile());
+        double now = 0, menu = -1, longest = 0;
+        int step = -1;
+        var rng = new Random(seed);
+        while (menu < 0 || now < menu + secondsAfterMenu)
+        {
+            double dt = Math.Max(0, 1 / 60.0 * (1 + jitter * (rng.NextDouble() * 2 - 1)));
+            longest = Math.Max(longest, dt);
+            now += dt;
+            update(now, dt);
+            if (host.Machine.NextStep != step)
+            {
+                step = host.Machine.NextStep;
+                events.Add(new(now, $"step {step} {host.Machine.Status}"));
+            }
+            if (menu < 0 && host.Menu.Menu is { RandomCalls.Count: > 0 }) { menu = now; events.Add(new(now, "main menu (first random call)")); }
+        }
+        return longest;
+    }
+
+    private static ProgramHost Program(string dosDir) => new(dosDir, new RecordedClock([0x1234]), new NoSaveFile());
+
+    /// <summary>
+    /// The port for <paramref name="secondsAfterMenu"/> after the main menu, its sound played in the caller's thread: the tick-stamped
+    /// writes rendered at their ticks.
+    /// </summary>
+    public static Run Port(string dosDir, double secondsAfterMenu)
+    {
+        var host = Program(dosDir);
         var sound = (HostSound)host.SoundHost;
-        var device = new SimulatedDevice(SampleRate);
-        var audio = new HostAudio(device);
         var clock = new HostClock();
         var timer = new TimerTicks();
         var writes = new List<OplWrite>();
         var events = new List<Event>();
-        sound.Written += w =>
-        {
-            writes.Add(w);
-            audio.Write(w.Tick, w.Register, w.Value);
-        };
+        sound.Written += writes.Add;
         int commands = 0;
         long tick = 0;
-        double now = 0, menu = -1;
-        int step = -1;
-        var rng = new Random(seed);
-        double longest = 0;
-        while (menu < 0 || now < menu + secondsAfterMenu)
+        Updates(host, secondsAfterMenu, 0, 1, events, (now, dt) =>
         {
-            double dt = updateSeconds * (1 + jitter * (rng.NextDouble() * 2 - 1));
-            longest = Math.Max(longest, dt);
-            now += dt;
             var (ticks, frames) = clock.Advance(TimeSpan.FromSeconds(dt));
             for (int i = 0; i < ticks; i++) sound.Tick(++tick, timer.Tick());
             if (frames > 0) host.Frame(HostGame.TargetFrame(clock), []);
@@ -173,21 +184,36 @@ public static class ToneProbe
                 if (c is { Kind: SoundCommandKind.Driver, Function: 0x10 or 0x12 }) continue;
                 events.Add(new(now, $"tick {tick} {c}"));
             }
-            if (host.Machine.NextStep != step)
-            {
-                step = host.Machine.NextStep;
-                events.Add(new(now, $"step {step} {host.Machine.Status}"));
-            }
-            if (menu < 0 && host.Menu.Menu is { RandomCalls.Count: > 0 }) { menu = now; events.Add(new(now, "main menu (first random call)")); }
-            device.PlayTo((long)(now * SampleRate));
-            audio.Update(TimeSpan.FromSeconds(dt));
-        }
-        var s = audio.Scheduler!;
-        events.Add(new(now, $"host: anchorings {s.Anchorings}, corrections {s.Corrections}, underruns {device.Underruns} " +
-                           $"({device.UnderrunSamples} samples), longest update {longest * 1000:F1} ms"));
-        var port = OplRenderer.Render(writes, OplClock.TimerTick, SampleRate, origin: 0, tailSeconds: 0);
-        return (new Run("port", port, events, writes, OplClock.TimerTick),
-            new Run("host", [.. device.Played], events, writes, OplClock.TimerTick));
+        });
+        return new Run("port", OplRenderer.Render(writes, OplClock.TimerTick, SampleRate, origin: 0, tailSeconds: 0), events, writes, OplClock.TimerTick);
+    }
+
+    /// <summary>
+    /// The same program as the window host runs it: updates of 1/60 s, jittered by <paramref name="jitter"/> · random, the audio thread
+    /// woken every 5 ms and up to 15 ms late (docs/analyse/AUDIOTHREAD.md §2). Returns what the simulated device played.
+    /// </summary>
+    public static Run Host(string dosDir, double secondsAfterMenu, double jitter = 0, int seed = 1)
+    {
+        var host = Program(dosDir);
+        var device = new SimulatedDevice(SampleRate);
+        var time = new AudioThreadProbe.ManualTime();
+        AudioThreadProbe.Simulation? simulation = null;
+        var writes = new List<OplWrite>();
+        var events = new List<Event>();
+        ((HostSound)host.SoundHost).Written += writes.Add;
+        using var loop = new HostLoop(host, time, () => device, TextWriter.Null,
+            start: thread => simulation = new(thread, s => device.PlayTo((long)(s * SampleRate)), time, 0.005, 0.015, seed));
+        loop.Load();
+        double end = 0;
+        double longest = Updates(host, secondsAfterMenu, jitter, seed, events, (now, dt) =>
+        {
+            simulation!.Until(end = now);
+            loop.Update(TimeSpan.FromSeconds(dt), []);
+        });
+        var state = loop.Audio!.State;
+        events.Add(new(end, $"host: underruns {device.Underruns} ({device.UnderrunSamples} samples), late instructions {state.Late}, " +
+                            $"shift {state.Shift} ticks, longest update {longest * 1000:F1} ms"));
+        return new Run("host", [.. device.Played], events, writes, OplClock.TimerTick);
     }
 
     /// <summary>
@@ -285,18 +311,15 @@ public class ToneProbeRuns
     [ToneProbeFact]
     public void Port_and_host_from_start_to_the_menu()
     {
-        var (port, host) = ToneProbe.Port(TestGameData.DosDir, Seconds);
+        var port = ToneProbe.Port(TestGameData.DosDir, Seconds);
         port.Save(Out);
-        host.Save(Out);
+        ToneProbe.Host(TestGameData.DosDir, Seconds).Save(Out);
         ToneProbe.Spaced(port).Save(Out);
         using var w = File.CreateText(Path.Combine(Out, "port-retrigger.txt"));
         w.WriteLine("# key: retriggers inside one tick, of these lost on one sample (no net change)");
         foreach (var (key, (r, l)) in ToneProbe.LostRetriggers(port.Writes)) w.WriteLine($"{key} {r} {l}");
-        // host updates with jitter (TON_PROBE_JITTER = fraction of 1/60 s, e.g. 3 for 0–67 ms): scheduler and device under load
+        // host updates with jitter (TON_PROBE_JITTER = fraction of 1/60 s, e.g. 3 for 0–67 ms)
         if (double.TryParse(Environment.GetEnvironmentVariable("TON_PROBE_JITTER"), CultureInfo.InvariantCulture, out var jitter))
-        {
-            var (_, jittered) = ToneProbe.Port(TestGameData.DosDir, Seconds, jitter: jitter);
-            (jittered with { Name = "host-jitter" }).Save(Out);
-        }
+            (ToneProbe.Host(TestGameData.DosDir, Seconds, jitter) with { Name = "host-jitter" }).Save(Out);
     }
 }
