@@ -18,7 +18,7 @@ OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
 **Geändert seit dem Rundenabschluss am 05.12.2026**
 
 - Tasten zählen nach ihrem Platz wie im Original, nicht nach der Beschriftung. Auf deutscher Tastatur lag „links“ von Spieler 2 vorher auf Z statt auf Y;
-  Tasten mit Umlauten und `<` kamen gar nicht an, und das `+` neben Ü wirkte wie das des Ziffernblocks (#490).
+  Tasten mit Umlauten und ß kamen gar nicht an, und das `+` neben Ü wirkte wie das des Ziffernblocks (#490).
 - Tempo: Bewegungen und Abläufe laufen so schnell wie im Original auf einem Rechner mit 3 Millionen Befehlen je Sekunde, vorher
   teils schneller (z. B. Fat Mike und Roboterkauf). Abweichung höchstens 2 Bilder; beim Laden und Aufstellen der Roboter und bei den
   Endbildern schwankt schon das Original (#429). `--ohne-rechenzeit` schaltet das für Vergleiche ab.
