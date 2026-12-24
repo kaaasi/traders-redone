@@ -130,7 +130,7 @@ py -3 tools/dosbox/ton_pruefen.py port-1-loopback.wav --start json --fenster fat
 - **`SDL_VIDEODRIVER=windib`** setzt `aufnahme.py` für DOSBox (SDL 1.2 brach sonst mit „DirectInput::CreateDevice: Device not
   registered“ ab).
 - **Ausgabe des Ports:** `aufnahme.py port` schreibt `stdout`/`stderr` von `Traders.exe` nach `<ordner>/<name>-port.txt` (mit
-  `TRADERS_TON_LOG=1` das Ton-Log, TON.md §8). Ohne eigene Umleitung erbt die WinExe unter Windows keine Ausgabe (Nachmessung
+  `TRADERS_TON_LOG=1` das Ton-Log, AUDIOTHREAD.md §8.5). Ohne eigene Umleitung erbt die WinExe unter Windows keine Ausgabe (Nachmessung
   #447, #465). `ton_pruefen.py --json` hält je Fenster die Grenzen (`fenster_epoche`) und die Epoche des ersten Samples
   (`start_epoche`) fest (#451 F3).
 - **`--bereich`** startet den Mitschnitt vor dem Programm, damit der Vorspann ganz drauf ist. Das Fenster wird nicht verschoben;
