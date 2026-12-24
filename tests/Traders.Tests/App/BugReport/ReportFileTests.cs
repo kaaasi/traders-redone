@@ -103,6 +103,13 @@ public sealed class ReportFileTests : IDisposable
         h.Update(false, Keys.F12);
         h.Update(Keys.F12);
         Assert.Null(h.Control.Window);
+        // F12 still held when the window closes does not open it again
+        h.Update();
+        h.Update(Keys.F12);
+        h.Update(Keys.F12, Keys.Escape);
+        h.Update(Keys.F12);
+        h.Update(Keys.F12);
+        Assert.Null(h.Control.Window);
         Assert.All(h.Game, keys => Assert.DoesNotContain(Keys.F12, keys));
         Assert.Empty(Traders.App.Input.HostKeyMap.Bytes(Keys.F12, true));
         Assert.DoesNotContain(Keys.F12, Traders.App.Input.HostKeyMap.MappedKeys);
