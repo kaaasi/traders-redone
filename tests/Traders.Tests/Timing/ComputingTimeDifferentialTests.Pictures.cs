@@ -150,6 +150,13 @@ public partial class ComputingTimeDifferentialTests
                         green.Add($"{call.Key} port {pictures[i].Frame + 1} ({hash[..5]})");
                 }
         }
+        // two of them by name, green in every test before #489: the trade of week 0 and the shop of week 1
+        foreach (var (call, frame) in new[] { ("w0c23", 8087L), ("w1c18", 16138L) })
+        {
+            var errors = ComparePictures(r, WithPicture(r.PortChanges, frame, Invented), call).Errors;
+            output.WriteLine($"{call} port frame {frame}: {(errors.Count > 0 ? "red" : "green")} {string.Join("; ", errors)}");
+            if (errors.Count == 0) green.Add($"{call} port {frame}");
+        }
         output.WriteLine($"{inserted} pictures inserted");
         Assert.True(inserted > 400, $"only {inserted} pictures inserted");
         Assert.True(green.Count == 0, $"{green.Count} inserted pictures not reported: {string.Join(", ", green.Take(20))}");
