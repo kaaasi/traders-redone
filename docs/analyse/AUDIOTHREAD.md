@@ -93,6 +93,10 @@ Kern → SoundCommand → GameSound                        SoundPlayer: FxMusicD
 Dateiname) und **Zeitmarke** (je Update: `HostClock.Clocks` mit Zeitstempel). Zurück geht nichts, was das Spiel auswertet, nur `AudioThreadState`, eine
 unveränderliche Kopie der Zähler für Ton-Log und Fehlermeldung.
 
+Dritte Nachricht seit #486: **Anhalten** (`SoundHold`, Beginn und Ende mit Zeitstempel) für den Fehlerbericht mit F12. Beim Beginn nimmt der Thread die Füllung vom Gerät
+zurück bis auf 5 ms, in denen der Ton ausgeblendet wird; beim Ende gibt er den Rest eingeblendet wieder hin. Jedes Sample wird genau einmal gespielt. Die Zeit dazwischen fehlt
+in der Zeit des Threads wie in der des Spiels, deshalb ändern sich weder `Shift` noch die Abstände der Ticks (`AudioThreadHoldTests`).
+
 ### 4.3 Zeitabgleich Tick ↔ Gerätezeit
 
 - Der Audiothread zählt eigene Ticks in gleichem Sampleabstand (Rate · 4000h / 1 193 182). Eine Anweisung „nach Tick t“ läuft unmittelbar vor Tick t + 1, jeder vierte

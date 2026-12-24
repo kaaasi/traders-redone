@@ -20,12 +20,11 @@ internal static class ReportedGame
 
     /// <summary>A host that goes on with the report in <paramref name="folder"/>; its next frame is <see cref="ProgramHost.LastFrame"/> + 1.</summary>
     /// <param name="clock">For a random(0) later on.</param>
-    /// <param name="call">Call of the week loop to start at; null: the report's.</param>
-    public static ProgramHost Load(string folder, IClockInput clock, int? call = null)
+    public static ProgramHost Load(string folder, IClockInput clock)
     {
         using var state = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(folder, Report.StateFile)));
-        int step = call ?? (state.RootElement.TryGetProperty("weekStep", out var number) ? number.GetInt32()
-            : throw new InvalidOperationException("The report was not taken in a week."));
+        int step = state.RootElement.TryGetProperty("weekStep", out var number) ? number.GetInt32()
+            : throw new InvalidOperationException("The report was not taken in a week.");
         if (step <= WeekSteps.ReportCall) step = 1;
         var host = HostArguments.Parse([HostArguments.WithoutComputingTime]).CreateProgram(TestGameData.DosDir, new RecordedClock([1]));
         // the program start sets up texts, fonts and pages; then the menu of this other game is left
