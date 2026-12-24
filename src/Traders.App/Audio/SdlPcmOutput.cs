@@ -5,13 +5,17 @@ namespace Traders.App.Audio;
 
 /// <summary>
 /// SDL2 audio device as <see cref="IPcmOutput"/> (fix ton-sdl2, #379): 16-bit signed little-endian mono PCM at
-/// <see cref="SampleRate"/>, queued with <c>SDL_QueueAudio</c> (no callback, no audio thread of our own). SDL2 converts to the
+/// <see cref="SampleRate"/>, queued with <c>SDL_QueueAudio</c> (no callback) from the audio thread (<see cref="AudioThread"/>, #475). SDL locks the device
+/// in these calls, so opening here and queueing there needs no lock of our own; only closing must wait for the thread. SDL2 converts to the
 /// device's own format and rate if they differ, so the format is the same on every platform. SDL2 is the library MonoGame
 /// DesktopGL already ships and loads for window and input; the host no longer uses MonoGame's audio classes, so OpenAL Soft
 /// is neither loaded nor shipped.
 /// </summary>
 public sealed class SdlPcmOutput : IPcmOutput
 {
+    /// <summary>Output rate of the host in Hz.</summary>
+    public const int DefaultSampleRate = 44_100;
+
     /// <summary>
     /// Samples of the device's own buffer asked for (SDL rounds to its needs, <see cref="DeviceSamples"/>); about 5.8 ms at
     /// 44.1 kHz. 512 before fix ton-latenz (#447): every period of it is in the delay of a write twice (the period SDL takes at
@@ -61,6 +65,23 @@ public sealed class SdlPcmOutput : IPcmOutput
         Driver = Sdl.CurrentDriver();
         DeviceSamples = obtained.Samples > 0 ? obtained.Samples : RequestedDeviceSamples;
         Sdl.SDL_PauseAudioDevice(_device, 0);
+    }
+
+    /// <summary>Opens the device as the constructor does; null, with a line in <paramref name="log"/>, when there is none or no SDL2.</summary>
+    public static SdlPcmOutput? TryOpen(int sampleRate, TextWriter? log = null, string? driver = null, string? device = null)
+    {
+        try
+        {
+            var output = new SdlPcmOutput(sampleRate, device, driver);
+            log?.WriteLine($"Ton: SDL2 ({output.Driver}), {sampleRate} Hz mono, Gerätepuffer {output.DeviceSamples} Samples");
+            return output;
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException
+                                      or TypeInitializationException or InvalidOperationException or PlatformNotSupportedException)
+        {
+            log?.WriteLine($"Ton: kein Tongerät ({e.GetType().Name}: {e.Message}) – weiter ohne Ton");
+            return null;
+        }
     }
 
     public int SampleRate { get; }
