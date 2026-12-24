@@ -59,8 +59,7 @@ public sealed class ReportGameTests(ITestOutputHelper output) : IDisposable
     /// <summary>The program as <see cref="HostGame"/> runs it.</summary>
     private sealed class Host : IDisposable
     {
-        private readonly KeyboardEdges _edges = new();
-        private readonly KeyStateTable _table = new();
+        private readonly HostKeyboard _keyboard = new(enterFires: true);
         private AudioThreadProbe.Simulation? _thread;
         private long _updates;
 
@@ -95,13 +94,10 @@ public sealed class ReportGameTests(ITestOutputHelper output) : IDisposable
             _thread?.Until(now);
             Time.Seconds = now;
             bool held = Loop.Held;
-            Control.Update(true, pressed, TimeSpan.FromSeconds(1 / UpdateHz), keys =>
+            Control.Update(true, UsKeyboard.Hold(pressed), TimeSpan.FromSeconds(1 / UpdateHz), keys =>
             {
-                var bytes = new List<byte>();
-                _edges.Update(keys, bytes);
-                _table.Receive(bytes.ToArray());
                 if (!Loop.Held) Played++;
-                Loop.Update(_updates == 1 ? TimeSpan.Zero : TimeSpan.FromSeconds(1 / UpdateHz), [.. Enumerable.Range(0, 0x80).Select(i => (byte)i).Where(_table.IsDown)]);
+                Loop.Update(_updates == 1 ? TimeSpan.Zero : TimeSpan.FromSeconds(1 / UpdateHz), _keyboard.Update(keys));
             });
             if (held != Loop.Held) Loop.Audio?.Wake(); // the thread is woken at once (AudioThread.Hurry)
         }
@@ -272,10 +268,11 @@ public sealed class ReportGameTests(ITestOutputHelper output) : IDisposable
         Check("woche-0-stationen", save: false);
         string keys = File.ReadAllText(Path.Combine(_folder, seen[^1], Report.KeyFile));
         Assert.Contains("  1C  gedrückt\n", keys);
+        Assert.Contains("  52  gedrückt\n", keys); // Enter as fire (#490)
         Assert.Contains("  40  losgelassen\n", keys); // F6 in the menu
         Assert.DoesNotContain("  58  ", keys);
         Assert.Contains("Ton-Log 10 s: ", File.ReadAllText(Path.Combine(_folder, seen[^1], Report.SoundFile)));
-        Assert.Contains("Spieler 1: ", File.ReadAllText(Path.Combine(_folder, seen[^1], Report.TextFile)));
+        Assert.Contains("Spieler 1: Computer, Steuerung Pfeiltasten, ", File.ReadAllText(Path.Combine(_folder, seen[^1], Report.TextFile)));
     }
 
     /// <summary>

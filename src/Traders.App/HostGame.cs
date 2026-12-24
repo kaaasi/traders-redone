@@ -1,6 +1,5 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Microsoft.Xna.Framework.Input;
 using Traders.App.Audio;
 using Traders.App.BugReport;
 using Traders.App.Input;
@@ -22,6 +21,9 @@ public sealed record HostOptions
     /// <summary>Exit after this many frames (manual smoke test); null = run until the window is closed.</summary>
     public long? MaxFrames { get; init; }
 
+    /// <summary>The keys and controls of the original (<c>--original-tasten</c>, #490): Enter does not fire, all control types in the menu.</summary>
+    public bool OriginalKeys { get; init; }
+
     /// <summary>The command line as given, for the bug report.</summary>
     public string CommandLine { get; init; } = "";
 }
@@ -42,7 +44,6 @@ public sealed class HostGame : Game
 
     private readonly GraphicsDeviceManager _graphics;
     private readonly HostOptions _options;
-    private readonly List<byte> _scancodes = [];
     private readonly uint[] _pixels = new uint[FramePresenter.Width * FramePresenter.Height];
     private SpriteBatch _batch = null!;
     private Texture2D _texture = null!;
@@ -50,11 +51,9 @@ public sealed class HostGame : Game
     public ModeXMemory Vram { get; }
     public byte[] Dac { get; }
     public ushort DisplayStart { get; set; }
-    public KeyStateTable Keys { get; } = new();
-    public KeyboardEdges Edges { get; } = new();
 
     private readonly ProgramHost? _program;
-    private readonly List<byte> _held = [];
+    private readonly HostKeyboard _keyboard;
     private bool _haltReported;
     private readonly HostLoop _loop;
     private readonly RecentLines _messages = new(500, Console.Out, () => $"{DateTime.Now:HH:mm:ss.fff} ");
@@ -74,6 +73,7 @@ public sealed class HostGame : Game
     {
         _program = program;
         _options = options;
+        _keyboard = new HostKeyboard(enterFires: !options.OriginalKeys);
         Vram = vram;
         Dac = dac;
         var recorder = new BugReportRecorder(() => Shown, _messages);
@@ -120,16 +120,7 @@ public sealed class HostGame : Game
 
     protected override void Update(GameTime gameTime)
     {
-        _report.Update(IsActive, Keyboard.GetState().GetPressedKeys(), gameTime.ElapsedGameTime, pressed =>
-        {
-            _scancodes.Clear();
-            Edges.Update(pressed, _scancodes);
-            Keys.Receive(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_scancodes));
-            _held.Clear();
-            for (int sc = 0; sc < KeyStateTable.Size; sc++)
-                if (Keys.IsDown((byte)sc)) _held.Add((byte)sc);
-            _loop.Update(gameTime.ElapsedGameTime, _held);
-        });
+        _report.Update(IsActive, HeldKeys.Now(), gameTime.ElapsedGameTime, pressed => _loop.Update(gameTime.ElapsedGameTime, _keyboard.Update(pressed)));
         if (_program is not null)
         {
             if (_program.Machine.Status == Traders.Core.Phases.ProgramStatus.Ended) Exit();

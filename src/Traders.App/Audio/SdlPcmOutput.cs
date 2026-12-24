@@ -97,6 +97,19 @@ public sealed class SdlPcmOutput : IPcmOutput
         }
     }
 
+    /// <summary>
+    /// The keys held now by their place on the keyboard (SDL's, as the library is bound here; for <see cref="Input.HeldKeys.Now"/>). SDL keeps this state
+    /// up to date while MonoGame's loop fetches the events, and clears it when the window loses the keyboard.
+    /// </summary>
+    public static IReadOnlyCollection<Input.KeyPosition> HeldKeys()
+    {
+        var held = new List<Input.KeyPosition>();
+        IntPtr state = Sdl.SDL_GetKeyboardState(out int keys);
+        for (int k = 0; k < keys; k++)
+            if (Marshal.ReadByte(state, k) != 0) held.Add((Input.KeyPosition)k);
+        return held;
+    }
+
     public int SampleRate { get; }
 
     /// <summary>Sample rate of the device as opened (SDL converts if it differs from <see cref="SampleRate"/>; not allowed to here).</summary>
@@ -221,6 +234,10 @@ public sealed class SdlPcmOutput : IPcmOutput
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern void SDL_CloseAudioDevice(uint device);
+
+        /// <summary>One byte per scancode, 1 = held; the memory is SDL's.</summary>
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern IntPtr SDL_GetKeyboardState(out int keys);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         private static extern IntPtr SDL_GetClipboardText();

@@ -86,7 +86,7 @@ public sealed class GameSnapshot
 
     private static string Device(sbyte device) => device switch
     {
-        0 => "Computer", 1 => "Joystick 1", 2 => "Joystick 2", 3 => "Maus", 4 => "Tastatur links", 5 => "Tastatur rechts", _ => $"{device}",
+        0 => "Joystick 1", 1 => "Joystick 2", 2 => "Maus", 3 => "Tasten Q, A, Y, X, Leertaste", 4 => "Pfeiltasten", 5 => "Parallelport", _ => $"{device}",
     };
 
     /// <summary>

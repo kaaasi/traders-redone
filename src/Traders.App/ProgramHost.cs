@@ -403,6 +403,19 @@ public sealed class ProgramHost
         return Time;
     }
 
+    /// <summary>True when human players get key controls only (<see cref="UseKeyboardControls"/>).</summary>
+    public bool KeyboardControlsOnly { get; private set; }
+
+    /// <summary>
+    /// Human players control the game with the keyboard only (<see cref="KeyboardControls"/>, #490). Off by default (the differential tests compare
+    /// with the original); the window host turns it on (<c>HostArguments.CreateProgram</c>).
+    /// </summary>
+    public void UseKeyboardControls()
+    {
+        KeyboardControlsOnly = true;
+        KeyboardControls.Apply(Core, []);
+    }
+
     /// <summary>
     /// True when the program ticks its sound host itself (computing time on with <see cref="HostSound"/>): the host's own timer
     /// then must not tick it (<see cref="HostSound.Tick"/>).
@@ -444,8 +457,10 @@ public sealed class ProgramHost
         Machine.DrainWeekEvents();
         Sound.Flush();
         if (MenuReturn?.Continue(Machine, events) is { } next) Machine = next;
+        var menuEvents = Menu.DrainEvents();
+        if (KeyboardControlsOnly) KeyboardControls.Apply(Core, menuEvents);
         Scene.NextFrame();
-        foreach (var e in Menu.DrainEvents()) Scene.Apply(e);
+        foreach (var e in menuEvents) Scene.Apply(e);
         PlayEarlier();
     }
 
