@@ -8,7 +8,7 @@ namespace Traders.Tests.Audio;
 /// the RefEmu and <see cref="Traders.Audio.Music.FxMusicDriver"/> get the same calls and ticks (<see cref="MusicDriverHarness"/>);
 /// for every tick the RefEmu's instructions are the port's <c>TickInstructions</c> plus the harness's stub (pushf, call far, retf
 /// and the host's stop trap: 4), the old int 8 handler the driver calls first (the RefEmu's BIOS with int 1Ch:
-/// <see cref="HostSound.PreviousHandler"/>) and, in the tick that ends a piece, the RefEmu's int 21h (trap, retf 2: 2). Expected
+/// <see cref="GameSound.PreviousHandler"/>) and, in the tick that ends a piece, the RefEmu's int 21h (trap, retf 2: 2). Expected
 /// values come only from the emulated driver.
 /// </summary>
 public class MusicDriverCostTests(ITestOutputHelper output)
@@ -25,7 +25,7 @@ public class MusicDriverCostTests(ITestOutputHelper output)
             between?.Invoke(t);
             if (!h.Port.TimerActive) break;
             h.Tick();
-            long expected = h.TickInstructions - Stub - HostSound.PreviousHandler - (h.Port.TickRestoredVector ? RefEmuDos : 0);
+            long expected = h.TickInstructions - Stub - GameSound.PreviousHandler - (h.Port.TickRestoredVector ? RefEmuDos : 0);
             if (expected != h.Port.TickInstructions && differ.Count < 20)
                 differ.Add($"{step} tick {t}: original {expected}, port {h.Port.TickInstructions}");
             _ticks++;
