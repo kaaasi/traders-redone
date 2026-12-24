@@ -8,7 +8,8 @@ namespace Traders.App.Input;
 /// </summary>
 // [APPROX] The host reports keys by label (layout dependent), the original reads key positions. The table follows the
 // US layout, so on a German keyboard the key labelled Z sends 2Ch (US Z) instead of 15h. Pause/Print Screen (multi-byte
-// sequences) and the Windows keys are not mapped; the original does not read them.
+// sequences) and the Windows keys are not mapped; the original does not read them. F12 (58h) is not mapped either: it opens the
+// bug report (#486, deliberate extension) and never reaches the game, not even where the original waits for any key.
 public static class HostKeyMap
 {
     public const byte ExtendedPrefix = 0xE0;
@@ -23,7 +24,7 @@ public static class HostKeyMap
             [Keys.Enter] = (0x1C, false), [Keys.LeftControl] = (0x1D, false), [Keys.LeftShift] = (0x2A, false),
             [Keys.RightShift] = (0x36, false), [Keys.LeftAlt] = (0x38, false), [Keys.Space] = (0x39, false),
             [Keys.CapsLock] = (0x3A, false), [Keys.NumLock] = (0x45, false), [Keys.Scroll] = (0x46, false),
-            [Keys.F11] = (0x57, false), [Keys.F12] = (0x58, false),
+            [Keys.F11] = (0x57, false),
 
             [Keys.OemMinus] = (0x0C, false), [Keys.OemPlus] = (0x0D, false), [Keys.OemOpenBrackets] = (0x1A, false),
             [Keys.OemCloseBrackets] = (0x1B, false), [Keys.OemSemicolon] = (0x27, false), [Keys.OemQuotes] = (0x28, false),

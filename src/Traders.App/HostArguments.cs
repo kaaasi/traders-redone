@@ -48,6 +48,18 @@ public sealed record HostArguments(string? Directory, HostOptions Options, bool 
         }
     }
 
+    /// <summary>The commit the program was built from (the SDK puts it behind the version), "unbekannt" without a repository.</summary>
+    public static string CommitText
+    {
+        get
+        {
+            string version = System.Reflection.CustomAttributeExtensions
+                .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(HostArguments).Assembly)?.InformationalVersion ?? "";
+            int at = version.IndexOf('+');
+            return at < 0 ? "unbekannt" : version[(at + 1)..];
+        }
+    }
+
     /// <summary>Option that turns the robot switch on: call 18 is skipped (deviation, F1 = A of R11).</summary>
     public const string WithoutRobots = "--ohne-roboter";
 

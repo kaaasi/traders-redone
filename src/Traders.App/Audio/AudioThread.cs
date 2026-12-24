@@ -43,6 +43,11 @@ public sealed record AudioThreadState(long Wakes, double LongestWait, double Mea
 /// (<see cref="State"/>), which nothing of the game reads. All rules are in <see cref="Wake"/>, which the tests call without a thread;
 /// <see cref="Start"/> starts the thread that calls it. An error ends the sound, not the game.
 /// </para>
+/// <para>
+/// While the host holds the game (<see cref="SoundHold"/>, bug report #486) the thread makes nothing: it takes the queue back from the device but
+/// for the <see cref="FadeSeconds"/> in which the sound fades out, and hands the rest over, faded in, when the game goes on. Every sample
+/// is played once and in order, and the time between is left out of the thread's own (<see cref="Seconds"/>), so neither the ticks nor the music jump.
+/// </para>
 /// </summary>
 public sealed class AudioThread : IDisposable
 {
@@ -85,6 +90,10 @@ public sealed class AudioThread : IDisposable
     // [APPROX] Host choice: half of ToneClock.Pull, so the ticks can follow without a jump.
     public const double LeadFall = ToneClock.Pull / 2;
 
+    /// <summary>Time in which the sound fades out and in when the game is held (#486).</summary>
+    // [APPROX] Host choice: long enough that no click is heard, short enough to be silent at once.
+    public const double FadeSeconds = 0.005;
+
     /// <summary>Longest time <see cref="Dispose"/> waits for the thread.</summary>
     public static readonly TimeSpan EndTimeout = TimeSpan.FromSeconds(1);
 
@@ -114,6 +123,12 @@ public sealed class AudioThread : IDisposable
     private Thread? _thread;
     private AudioThreadState _state;
 
+    private readonly int _fade;
+    private readonly short[] _sent; // the last samples given to the device, a ring by place in the stream
+    private short[]? _held;         // the samples taken back while the game is held, else null
+    private long _heldAt, _left;    // timestamp of the hold; timestamps of all holds so far
+    private int _fadedIn;           // samples of the fade-in made
+
     /// <param name="player">Makes the OPL writes; from now on only used here.</param>
     /// <param name="instructions">The game's instructions and time marks.</param>
     /// <param name="output">The sound device; closed by <see cref="Dispose"/>.</param>
@@ -128,6 +143,9 @@ public sealed class AudioThread : IDisposable
         _stream = new OplStream(output.SampleRate);
         Chunk = output.DeviceSamples > 0 ? output.DeviceSamples : SdlPcmOutput.RequestedDeviceSamples;
         _clock = new ToneClock(output.SampleRate, Chunk);
+        // as much as the queue is ever filled to
+        _sent = new short[FillFor(MostWait, output.SampleRate, Chunk, (int)(MostBurst * output.SampleRate))];
+        _fade = _fadedIn = (int)(FadeSeconds * output.SampleRate);
         player.Written += w => _stream.Write(w.Register, w.Value);
         _waits.Add(0, FirstWait);
         _state = Copy(0);
@@ -155,6 +173,12 @@ public sealed class AudioThread : IDisposable
         if (_thread is not null || _disposed) throw new InvalidOperationException("the audio thread was started already");
         _thread = new Thread(Run) { IsBackground = true, Name = "Traders sound", Priority = ThreadPriority.AboveNormal };
         _thread.Start();
+    }
+
+    /// <summary>Wakes the thread now instead of at its next <see cref="Interval"/>.</summary>
+    public void Hurry()
+    {
+        if (!_disposed) _wake.Set();
     }
 
     private void Run()
@@ -189,10 +213,12 @@ public sealed class AudioThread : IDisposable
         }
     }
 
-    private double Seconds(long timestamp) => (double)(timestamp - _start) / _time.TimestampFrequency;
+    /// <summary>The thread's time: without the times the game was held.</summary>
+    private double Seconds(long timestamp) => (double)(timestamp - _start - _left) / _time.TimestampFrequency;
 
     private void Play()
     {
+        if (_held is not null && !GoesOn()) return;
         int rate = _output.SampleRate;
         // the queue and the time belong together: once more if the thread was interrupted between the two
         long before = _time.GetTimestamp(), after = before;
@@ -204,7 +230,8 @@ public sealed class AudioThread : IDisposable
             if (_time.GetElapsedTime(before, after).TotalMilliseconds < 1) break;
             before = after;
         }
-        double now = Seconds(before);
+        // after a hold the thread may be a moment behind the time it stopped at
+        double now = double.IsNaN(_last) ? Seconds(before) : Math.Max(_last, Seconds(before));
         double wait = double.IsNaN(_last) ? 0 : now - _last;
         _last = now;
         _wakes++;
@@ -221,7 +248,13 @@ public sealed class AudioThread : IDisposable
         _bursts.Add(now, Math.Min(_clock.Ahead, MostBurst * rate));
         while (_instructions.TryDequeue(out var message))
             if (message.Time is { } mark) Mark(mark);
-            else _waiting.Enqueue(message);
+            else if (message.Hold is { Begin: true } hold)
+            {
+                Stop(hold);
+                Volatile.Write(ref _state, Copy(0));
+                return;
+            }
+            else if (message.Hold is null) _waiting.Enqueue(message);
 
         int burst = Burst, fill = FillFor(Covered, rate, Chunk, burst);
         double lead = fill + burst + Allowance * rate;
@@ -237,10 +270,54 @@ public sealed class AudioThread : IDisposable
         {
             if (_buffer.Length < need) _buffer = new short[need];
             Render(_buffer.AsSpan(0, need));
-            _output.Submit(_buffer.AsSpan(0, need));
+            Submit(_buffer.AsSpan(0, need), Rendered - need);
         }
         _recentWork.Add(now, Seconds(_time.GetTimestamp()) - now);
         Volatile.Write(ref _state, Copy(fill));
+    }
+
+    /// <summary>Gives samples to the device, the first after a hold faded in; <paramref name="place"/>: their place in the stream.</summary>
+    private void Submit(Span<short> samples, long place)
+    {
+        for (int i = 0; i < samples.Length; i++) _sent[(place + i) % _sent.Length] = samples[i];
+        for (int i = 0; i < samples.Length && _fadedIn < _fade; i++) samples[i] = Faded(samples[i], ++_fadedIn);
+        _output.Submit(samples);
+    }
+
+    /// <summary>A sample at step <paramref name="step"/> of a fade from silence (0) to full (<see cref="_fade"/>).</summary>
+    private short Faded(short sample, int step) => (short)(sample * (0.5 - 0.5 * Math.Cos(Math.PI * step / _fade)));
+
+    /// <summary>The game is held: the queue fades out, what is behind it stays here.</summary>
+    private void Stop(SoundHold hold)
+    {
+        _heldAt = hold.Timestamp;
+        _held = [];
+        _output.Replace(queued =>
+        {
+            queued = Math.Min(queued, _sent.Length);
+            var samples = new short[queued];
+            for (int i = 0; i < queued; i++) samples[i] = _sent[(Rendered - queued + i) % _sent.Length];
+            int fade = Math.Min(_fade, queued);
+            for (int i = 0; i < fade; i++) samples[i] = Faded(samples[i], (int)((long)(fade - 1 - i) * _fade / fade));
+            _held = samples[fade..];
+            _fadedIn = 0;
+            return samples[..fade];
+        });
+    }
+
+    /// <summary>True when the game goes on: the samples taken back are the device's again.</summary>
+    private bool GoesOn()
+    {
+        while (_instructions.TryDequeue(out var message))
+        {
+            if (message.Hold is not { Begin: false } end) continue; // nothing else comes while the game is held
+            _left += end.Timestamp - _heldAt;
+            var samples = _held!;
+            _held = null;
+            Submit(samples, Rendered - samples.Length);
+            return true;
+        }
+        return false;
     }
 
     private double Covered => Math.Max(LeastWait, _waits.Value);
