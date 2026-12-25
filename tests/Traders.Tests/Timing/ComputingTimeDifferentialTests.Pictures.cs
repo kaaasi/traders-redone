@@ -5,8 +5,8 @@ using Traders.RefEmu.Machine;
 namespace Traders.Tests.Timing;
 
 /// <summary>
-/// The pictures of whole weeks, one by one (#489, review of PR #484 P3): no picture of the port may be stepped over in the
-/// comparison with the original. The robot battles have their own, stricter test
+/// The pictures of whole weeks, one by one (#489, review of PR #484 P3; #494): no picture of the port may be stepped over in the
+/// comparison with the original, and none of the original's may be missing in the port. The robot battles have their own, stricter test
 /// (<see cref="Robot_battle_pictures_lie_within_the_span_of_the_original_over_the_timer_phase"/>).
 /// </summary>
 public partial class ComputingTimeDifferentialTests
@@ -49,6 +49,28 @@ public partial class ComputingTimeDifferentialTests
     ];
 
     /// <summary>
+    /// A picture of the original's own run that the port does not show (#494). It is accepted only if the original itself leaves it
+    /// out there in a repetition from <paramref name="Start"/> with another timer phase (A066) and then goes from the picture before
+    /// it to the one after it exactly as the port does (<see cref="ExplainMissing"/>).
+    /// </summary>
+    /// <param name="Frame">RefEmu frame of the picture.</param>
+    /// <param name="Start">RefEmu frame from which the original is repeated (before the picture before it).</param>
+    /// <param name="Reason">Why it comes and goes with the phase.</param>
+    private sealed record MissingPicture(long Frame, long Start, string Reason);
+
+    private static readonly MissingPicture[] MissingPictures =
+    [
+        // the last palette step before the set-up of the shop changes no visible colour behind register 163: without an interrupt its
+        // retrace writes 164 registers and shows it whole at once (as the port), behind one only 157, and one frame more shows the rest
+        new(51977, 51967, "fade-out of the shop, week 3"),
+        // the page copy 0A96:0C3F onto the page shown, 260 315 own instructions after the wait's end (entry of 23CD:06B9; the frame's
+        // picture is taken 261 436 after the start of the retrace): with six interrupts before it (1 024 instructions) it is in that
+        // picture, in the colours before the fade-in; with the seventh (1 192, as the port) it comes after it, and the next picture
+        // shows it with the first palette step
+        new(80007, 79993, "page copy of the stations, week 5"),
+    ];
+
+    /// <summary>
     /// Where the original draws on the page shown, one window for each routine: the report's opening wipe 0825:09C9, the
     /// catastrophe's columns 111D:07E2 and the trade's transition 0B9F:080C (21FD:0590). A picture there shows the line in
     /// progress at the end of the retrace.
@@ -60,7 +82,7 @@ public partial class ComputingTimeDifferentialTests
     private static bool DrawsOnShownPage(string label) => LineWindows.Any(w => label.EndsWith(w.Call, StringComparison.Ordinal));
 
     private static IReadOnlyList<long> PictureStartFrames { get; } =
-        [.. KnownPictures.Select(k => k.Start).Concat(LineWindows.Select(w => w.From)).Distinct().Order()];
+        [.. KnownPictures.Select(k => k.Start).Concat(MissingPictures.Select(k => k.Start)).Concat(LineWindows.Select(w => w.From)).Distinct().Order()];
 
     /// <summary>
     /// Pixels by which a line in progress may differ behind one timer interrupt: 26 (168–173 instructions, 6 to 7 a pixel in the
@@ -104,9 +126,12 @@ public partial class ComputingTimeDifferentialTests
     ///   (b) the same drawing on the page shown, a few pixels of the line in progress further or less far
     ///       (<see cref="LineError"/>), or
     ///   (c) what the original shows there itself with another timer phase (<see cref="KnownPictures"/>, repeated here).
-    /// Any other picture is an error, above all one the port shows in addition (#489): before, no test looked for one. Program
+    /// Any other picture is an error, above all one the port shows in addition (#489): before, no test looked for one. The other way
+    /// round, every picture of the original's calls that no picture of the port is or stands for is an error too (#494), unless the
+    /// original itself leaves it out with another timer phase (<see cref="MissingPictures"/>, repeated here). Program
     /// start and menu are not compared (the port has no loading there).
-    /// Counter-checks: <see cref="Robot_phase_and_the_other_calls_report_changed_pictures"/>.
+    /// Counter-checks: <see cref="Robot_phase_and_the_other_calls_report_changed_pictures"/>,
+    /// <see cref="Robot_phase_and_the_other_calls_report_left_out_pictures"/>.
     /// </summary>
     // Against the RefEmu, 2295:00C5: the cut of every palette step in the picture of its retrace
     [GameDataFact]
@@ -115,13 +140,16 @@ public partial class ComputingTimeDifferentialTests
         var r = Run(SpanScenario);
         var found = ComparePictures(r, r.PortChanges);
         output.WriteLine($"{found.Calls} calls, {found.Paired} pictures of the port are the original's; " + string.Join(", ",
-            found.Others.GroupBy(o => o.Kind).Select(g => $"{g.Count()} {g.Key}")) + $"; {found.OnlyOriginal} only in the original");
+            found.Others.GroupBy(o => o.Kind).Select(g => $"{g.Count()} {g.Key}")) + $"; {found.OnlyOriginal.Count} only in the original");
         foreach (var o in found.Others.Where(o => o.Kind == "known")) output.WriteLine($"{o.Label} port {o.Port.Frame}: {o.Text}");
-        Assert.True(found.Errors.Count == 0, $"{found.Errors.Count} pictures of the port are not the original's: {string.Join("; ", found.Errors.Take(20))}");
+        foreach (var o in found.OnlyOriginal) output.WriteLine($"{o.Label} original {o.Known.Frame}: {o.Text}");
+        Assert.True(found.Errors.Count == 0, $"{found.Errors.Count} pictures differ between port and original: {string.Join("; ", found.Errors.Take(20))}");
         Assert.True(found.Calls > 90 && found.Paired > 25_000, $"only {found.Calls} calls, {found.Paired} pictures compared");
         // a known place that no longer differs is to be removed from the list
         var unused = KnownPictures.Where(k => found.Others.All(o => o.Known != k)).ToList();
         Assert.True(unused.Count == 0, $"known places without a difference: {string.Join(", ", unused.Select(k => k.Frame))}");
+        var shown = MissingPictures.Where(k => found.OnlyOriginal.All(o => o.Known != k)).ToList();
+        Assert.True(shown.Count == 0, $"known missing pictures that are not missing: {string.Join(", ", shown.Select(k => k.Frame))}");
     }
 
     /// <summary>
@@ -195,6 +223,80 @@ public partial class ComputingTimeDifferentialTests
     }
 
     /// <summary>
+    /// Counter-checks to <see cref="Robot_phase_and_the_other_calls_show_no_picture_only_the_port_has"/> for the other direction (#494):
+    /// a picture of the port left out is reported – in every call the pictures at a quarter, half and three quarters, the first and the last
+    /// one, one that stands for another picture of the original of each kind, both neighbours of every <see cref="MissingPictures"/>, and in the robot
+    /// battles every <see cref="BattleOmissionStep"/>-th picture, there also by the battles' own pairing (<see cref="PairBattles"/>).
+    /// </summary>
+    [GameDataFact]
+    public void Robot_phase_and_the_other_calls_report_left_out_pictures()
+    {
+        var r = Run(SpanScenario);
+        var green = new List<string>();
+        int calls = 0, battles = 0;
+        // the RefEmu run ends within its last call: the port's pictures after its last picture are not compared
+        string last = r.OriginalChanges[^1].Label.TrimEnd('k');
+        var accepted = ComparePictures(r, r.PortChanges);
+        Assert.Empty(accepted.Errors);
+        void LeaveOut(Change c, string what)
+        {
+            calls++;
+            if (ComparePictures(r, Without(r.PortChanges, c), c.Label).Errors.Count == 0) green.Add($"{c.Label} port {c.Frame} ({what})");
+        }
+        foreach (var call in r.PortChanges.Where(c => c.Label.StartsWith('w')).GroupBy(c => c.Label).TakeWhile(g => g.Key != last))
+        {
+            var pictures = call.ToList();
+            foreach (int i in new[] { 0, pictures.Count / 4, pictures.Count / 2, pictures.Count * 3 / 4, pictures.Count - 1 }.Distinct())
+                LeaveOut(pictures[i], "in the call");
+        }
+        foreach (var kind in accepted.Others.Where(o => !o.Extra).GroupBy(o => (o.Kind, o.Label)))
+            LeaveOut(kind.ElementAt(kind.Count() / 2).Port, kind.Key.Kind);
+        // the other way round: without a picture only the port shows, the call is as the original's own run
+        foreach (var o in accepted.Others.Where(o => o.Extra))
+            Assert.Empty(ComparePictures(r, Without(r.PortChanges, o.Port), o.Label).Errors);
+        foreach (var missing in accepted.OnlyOriginal)
+        {
+            LeaveOut(missing.Before, "before a known missing picture");
+            LeaveOut(missing.After, "after a known missing picture");
+            // the repetitions are no free pass: with some phases the original shows the picture, and with none it goes on without the next one too
+            int at = r.PortChanges.ToList().IndexOf(missing.After);
+            long frame = r.OriginalChanges.Last(c => c.Frame < missing.Known.Frame).Frame;
+            var repetitions = MissingRepetitions(r, missing.Known);
+            Assert.Contains(repetitions, p => p.Any(x => x.Frame == missing.Known.Frame && x.Hash == r.OriginalChanges.First(c => c.Frame == x.Frame).Hash));
+            Assert.DoesNotContain(repetitions, p => GoesAsThePort(p, missing.Before, r.PortChanges[at + 1], frame));
+        }
+        // the robot battles: the port's pictures from the original's first one of the battle on
+        for (int w = 1; w <= 9; w++)
+        {
+            string label = $"w{w}c18";
+            if (r.OriginalChanges.FirstOrDefault(c => c.Label == label + "k") is not { } first) continue;
+            var port = r.PortChanges.Where(c => c.Label == label).ToList();
+            int from = port.FindLastIndex(c => c.Hash == first.Hash);
+            Assert.True(from > 0, $"{label}: the port does not show the first picture of the battle");
+            for (int i = from; i < port.Count; i += BattleOmissionStep)
+            {
+                battles++;
+                LeaveOut(port[i], "battle");
+                if (PairBattles(r, Without(r.PortChanges, port[i]), _ => { }).Missing.Count == 0) green.Add($"{label} port {port[i].Frame} (battle pairing)");
+            }
+        }
+        output.WriteLine($"{calls} pictures left out, {battles} of them in the battles");
+        Assert.True(calls > 500 && battles > 80, $"only {calls} pictures left out, {battles} in the battles");
+        Assert.True(green.Count == 0, $"{green.Count} left out pictures not reported: {string.Join(", ", green.Take(20))}");
+    }
+
+    /// <summary>Every how many pictures of a robot battle one is left out in <see cref="Robot_phase_and_the_other_calls_report_left_out_pictures"/>.</summary>
+    private const int BattleOmissionStep = 23;
+
+    /// <summary>The changes without <paramref name="picture"/>: the port keeps the picture before it.</summary>
+    private static List<Change> Without(IReadOnlyList<Change> changes, Change picture)
+    {
+        var rest = changes.Where(c => c != picture).ToList();
+        Assert.True(rest.Count == changes.Count - 1, $"picture {picture.Frame} is there {changes.Count - rest.Count} times");
+        return rest;
+    }
+
+    /// <summary>
     /// The evidence for (b) of <see cref="Robot_phase_and_the_other_calls_show_no_picture_only_the_port_has"/>: repeated with
     /// <see cref="Phases"/> timer phases, the original itself shows the line in progress further or less far on the same frame, in
     /// each of the three routines that draw on the page shown, and never differs in more than the rule allows the port
@@ -232,11 +334,15 @@ public partial class ComputingTimeDifferentialTests
     private sealed record OtherPicture(string Label, int OriginalIndex, Change Port, Change? Before, Change? After, bool Extra, string Kind,
         string Text, KnownPicture? Known);
 
-    private sealed record PictureComparison(int Calls, int Paired, int OnlyOriginal, List<OtherPicture> Others, List<string> Errors);
+    /// <summary>A picture of the original the port does not show, accepted (<see cref="MissingPictures"/>), and the port's pictures around it.</summary>
+    private sealed record OnlyOriginalPicture(string Label, MissingPicture Known, Change Before, Change After, string Text);
+
+    private sealed record PictureComparison(int Calls, int Paired, List<OnlyOriginalPicture> OnlyOriginal, List<OtherPicture> Others, List<string> Errors);
 
     /// <summary>
     /// Compares the port's pictures call by call with the original's: the longest common sequence pairs them, every other picture
-    /// of the port needs an explanation (<see cref="Explain"/>). With <paramref name="only"/> set, only that call.
+    /// of the port needs an explanation (<see cref="Explain"/>), and so does every picture of the original left over
+    /// (<see cref="ExplainMissing"/>, #494). With <paramref name="only"/> set, only that call.
     /// </summary>
     private static PictureComparison ComparePictures(Runs r, IReadOnlyList<Change> portChanges, string? only = null)
     {
@@ -247,7 +353,8 @@ public partial class ComputingTimeDifferentialTests
         var ports = portChanges.Where(c => c.Label.StartsWith('w')).GroupBy(c => c.Label).ToDictionary(g => g.Key, g => g.ToList());
         var others = new List<OtherPicture>();
         var errors = new List<string>();
-        int paired = 0, onlyOriginal = 0, compared = 0;
+        var onlyOriginal = new List<OnlyOriginalPicture>();
+        int paired = 0, compared = 0;
         // the calls up to the last one of the RefEmu run are the same ones in the same order
         if (only is null && !ports.Keys.Take(calls.Count).SequenceEqual(calls.Select(c => c.Label)))
             errors.Add($"other calls with pictures: {string.Join(" ", ports.Keys.Take(calls.Count).Except(calls.Select(c => c.Label)))} only in the port, " +
@@ -263,11 +370,25 @@ public partial class ComputingTimeDifferentialTests
             {
                 var (a0, b0) = g == 0 ? (-1, -1) : pairs[g - 1];
                 var (a1, b1) = g == pairs.Count ? (indices.Count, b.Count) : pairs[g];
-                // the RefEmu run ends within its last call: what the port shows after the last pair is not compared
-                if (label == calls[^1].Label && g == pairs.Count) continue;
                 long? before = a0 < 0 ? null : b[b0].Frame - original[indices[a0]].Frame;
                 long? after = a1 == indices.Count ? null : b[b1].Frame - original[indices[a1]].Frame;
+                // the RefEmu run ends within its last call: what the port shows after the original's last picture is not compared
+                if (label == calls[^1].Label && g == pairs.Count)
+                    while (b1 > b0 + 1 && (before is null || b[b1 - 1].Frame - before > original[indices[^1]].Frame)) b1--;
                 int next = a0 + 1;
+                void Missing(int from, int to)
+                {
+                    for (int i = from; i < to; i++)
+                    {
+                        // the port's pictures around its place: the last one up to it and the first one after it
+                        long? shift = before ?? after;
+                        int behind = shift is null ? -1 : b.FindIndex(b0 + 1, x => x.Frame - shift >= original[indices[i]].Frame);
+                        var (text, known, pb, pa) = ExplainMissing(r, indices[i], behind > 0 ? b[behind - 1] : null, behind < 0 ? null : b[behind]);
+                        if (known is null || pb is null || pa is null)
+                            errors.Add($"{label} original {original[indices[i]].Frame} ({original[indices[i]].Hash[..5]}): {text}");
+                        else onlyOriginal.Add(new OnlyOriginalPicture(label, known, pb, pa, text));
+                    }
+                }
                 for (int j = b0 + 1; j < b1; j++)
                 {
                     // the original's picture on the same frame, counted from the pair before or after
@@ -276,23 +397,30 @@ public partial class ComputingTimeDifferentialTests
                     bool extra = at < 0;
                     if (!extra)
                     {
-                        onlyOriginal += at - next;
+                        Missing(next, at);
                         next = at + 1;
                     }
                     // for a picture only the port shows: the original's picture before it (−1 before the first pair of a call)
                     int index = extra ? (a0 < 0 ? -1 : indices[a0]) : indices[at];
                     var (pb, pa) = (j > 0 ? b[j - 1] : null, j + 1 < b.Count ? b[j + 1] : null);
                     var (kind, text, known) = r.PortContents.TryGetValue(b[j].Frame, out var content)
-                        ? Explain(r, index, b[j], content, pb, pa, extra)
+                        ? Explained.GetOrAdd((r, index, b[j], pb, pa, extra), _ => Explain(r, index, b[j], content, pb, pa, extra))
                         : (null, "a picture the port did not show", null);
                     if (kind is null) errors.Add($"{label} port {b[j].Frame} ({b[j].Hash[..5]}): {text}");
                     else others.Add(new OtherPicture(label, index, b[j], pb, pa, extra, kind, text, known));
                 }
-                onlyOriginal += a1 - next;
+                Missing(next, a1);
             }
         }
         return new PictureComparison(compared, paired, onlyOriginal, others, errors);
     }
+
+    /// <summary>
+    /// The answers of <see cref="Explain"/> for the port's own pictures: the counter-checks compare the same calls again and again with
+    /// one picture more or less, and unpacking the pixels of all lines in progress each time took them minutes.
+    /// </summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Runs, int Index, Change Port, Change? Before, Change? After, bool Extra),
+        (string? Kind, string Text, KnownPicture? Known)> Explained = new();
 
     /// <summary>
     /// Why the port may show <paramref name="content"/> for the original's picture <paramref name="index"/> (or, with
@@ -332,6 +460,36 @@ public partial class ComputingTimeDifferentialTests
         return shown == 0
             ? (null, $"{error}; the original does not show it over {PicturePhases} timer phases either (frame {frame})", null)
             : ("known", $"{known.Reason}, frame {frame}: {error}; the original shows it in {shown} of {PicturePhases} timer phases", known);
+    }
+
+    /// <summary>
+    /// Why the port may leave out the original's picture <paramref name="index"/> between its pictures <paramref name="before"/> and
+    /// <paramref name="after"/>; no known place: it may not, and the text says what is wrong.
+    /// </summary>
+    private static (string Text, MissingPicture? Known, Change? Before, Change? After) ExplainMissing(Runs r, int index, Change? before, Change? after)
+    {
+        var c = r.OriginalChanges[index];
+        const string error = "not shown by the port";
+        if (MissingPictures.FirstOrDefault(k => k.Frame == c.Frame) is not { } known) return (error, null, null, null);
+        if (before is null || after is null) return ($"{error}, no picture of the port before or after it", null, null, null);
+        // the port goes from the original's picture before it to the original's picture after it
+        if (before.Hash != r.OriginalChanges[index - 1].Hash || after.Hash != r.OriginalChanges[index + 1].Hash)
+            return ($"{error}, and its pictures before and after it are not the original's", null, null, null);
+        int without = MissingRepetitions(r, known).Count(p => GoesAsThePort(p, before, after, r.OriginalChanges[index - 1].Frame));
+        return without == 0
+            ? ($"{error}; the original does not leave it out as the port does over {PicturePhases} timer phases either", null, null, null)
+            : ($"{known.Reason}; the original leaves it out in {without} of {PicturePhases} timer phases", known, before, after);
+    }
+
+    /// <summary>
+    /// True if the repetition shows <paramref name="after"/> as the next picture after <paramref name="before"/> (on the original's frame
+    /// <paramref name="frame"/>), as many frames later as the port does.
+    /// </summary>
+    private static bool GoesAsThePort(List<Picture> repetition, Change before, Change after, long frame)
+    {
+        int i = repetition.FindIndex(p => p.Frame == frame && p.Hash == before.Hash);
+        return i >= 0 && i + 1 < repetition.Count && repetition[i + 1].Hash == after.Hash
+            && repetition[i + 1].Frame - frame == after.Frame - before.Frame;
     }
 
     /// <summary>
@@ -411,6 +569,12 @@ public partial class ComputingTimeDifferentialTests
     /// <summary>The original from the start of a known place with <see cref="PicturePhases"/> timer phases (run once).</summary>
     private static List<List<Picture>> Repetitions(Runs r, KnownPicture known) => KnownRepetitions.GetOrAdd(known, k =>
         [.. Enumerable.Range(0, PicturePhases).Select(n => Repeat(r.PictureStarts[k.Start], 0x4000L * k.Ticks + 0x4000L * n / PicturePhases, k.Frame + 6, effect: k.Effect))]);
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<MissingPicture, List<List<Picture>>> KnownMissingRepetitions = new();
+
+    /// <summary>The same for a known missing picture.</summary>
+    private static List<List<Picture>> MissingRepetitions(Runs r, MissingPicture known) => KnownMissingRepetitions.GetOrAdd(known, k =>
+        [.. Enumerable.Range(0, PicturePhases).Select(n => Repeat(r.PictureStarts[k.Start], 0x4000L * n / PicturePhases, k.Frame + 6))]);
 
     /// <summary>
     /// The picture changes of the original from <paramref name="snapshot"/> up to <paramref name="to"/>, its next timer interrupt
