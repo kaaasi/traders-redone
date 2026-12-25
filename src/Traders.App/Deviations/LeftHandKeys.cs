@@ -19,7 +19,7 @@ public sealed class LeftHandKeys
     private const byte Q = 0x10, W = 0x11, A = 0x1E, S = 0x1F, D = 0x20, Z = 0x2C, X = 0x2D;
 
     /// <summary>Codes the control reader 0E9E:0035 reads for type 3.</summary>
-    // [ORIGINAL] 0E9E:00C1
+    // [ORIGINAL] 0E9E:0035 – case at 00C1
     private const byte Up = Q, Down = A, Left = Z, Right = X;
 
     private readonly HashSet<byte> _letGo = [], _before = [];
