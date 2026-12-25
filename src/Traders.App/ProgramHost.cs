@@ -429,6 +429,27 @@ public sealed class ProgramHost
         LeftHand = new LeftHandKeys();
     }
 
+    private HostSound? _menuMusic;
+
+    /// <summary>
+    /// The music goes on under the clicks of the menus (<see cref="MenuMusic"/>, #502). Off by default (the differential tests compare with the
+    /// original); the window host turns it on. Before the first frame only; nothing without the host's own sound.
+    /// </summary>
+    public void UseMenuMusic()
+    {
+        if (LastFrame >= 0) throw new InvalidOperationException("the menu music must be chosen before the first frame");
+        _menuMusic = SoundHost as HostSound;
+        _menuMusic?.UseMenuMusic();
+    }
+
+    /// <summary>Where the program is, for the menu music: between menu and week loop nothing changes, so a piece the program starts for the menu is not anticipated.</summary>
+    private void TellMenuMusic(HostSound sound)
+    {
+        if (Machine.Status is ProgramStatus.InWeek or ProgramStatus.Ended) sound.Menu(MenuMusicState.Off);
+        else if (Machine is { Status: ProgramStatus.Waiting, NextStep: ProgramLoop.MainMenu })
+            sound.Menu(Core.S16(DgroupLayout.Sound) == 0 ? MenuMusicState.Silent : MenuMusicState.On);
+    }
+
     /// <summary>
     /// True when the program ticks its sound host itself (computing time on with <see cref="HostSound"/>): the host's own timer
     /// then must not tick it (<see cref="HostSound.Tick"/>).
@@ -472,6 +493,7 @@ public sealed class ProgramHost
         Machine.DrainWeekEvents();
         Sound.Flush();
         if (MenuReturn?.Continue(Machine, events) is { } next) Machine = next;
+        if (_menuMusic is not null) TellMenuMusic(_menuMusic);
         var menuEvents = Menu.DrainEvents();
         if (KeyboardControlsOnly) KeyboardControls.Apply(Core, menuEvents);
         Scene.NextFrame();

@@ -1,3 +1,4 @@
+using Traders.App.Deviations;
 using Traders.Audio.Effects;
 using Traders.Audio.Music;
 using Traders.Audio.Opl;
@@ -10,6 +11,9 @@ public interface ISoundPlayer
 {
     /// <summary>OPL writes, stamped with the timer tick.</summary>
     event Action<OplWrite>? Written;
+
+    /// <summary>The music of the menus on an OPL2 of its own (#502), or null.</summary>
+    MenuMusic? Menu => null;
 
     /// <summary>Executes <paramref name="instruction"/>; its writes carry its tick.</summary>
     void Execute(SoundInstruction instruction);
@@ -27,7 +31,8 @@ public sealed class SoundPlayer : ISoundPlayer
 {
     /// <param name="effectImage">The effect machine's image (<see cref="EffectImage"/>).</param>
     /// <param name="files">The music's files, or null without music.</param>
-    public SoundPlayer(ReadOnlySpan<byte> effectImage, MusicFiles? files)
+    /// <param name="menuMusic">The music goes on under the clicks of the menus (<see cref="MenuMusic"/>).</param>
+    public SoundPlayer(ReadOnlySpan<byte> effectImage, MusicFiles? files, bool menuMusic = false)
     {
         Effects = new EffectMachine(effectImage);
         Effects.WrittenAt += w => Written?.Invoke(w);
@@ -35,6 +40,7 @@ public sealed class SoundPlayer : ISoundPlayer
         Music = new FxMusicDriver(files.Driver, files.Open);
         Music.WrittenAt += w => Written?.Invoke(w);
         Music.Install();
+        if (menuMusic) Menu = new MenuMusic(files);
     }
 
     /// <summary>The effect machine (0000:06FE–15B1).</summary>
@@ -42,6 +48,9 @@ public sealed class SoundPlayer : ISoundPlayer
 
     /// <summary>The music driver, or null without music.</summary>
     public FxMusicDriver? Music { get; }
+
+    /// <inheritdoc/>
+    public MenuMusic? Menu { get; }
 
     /// <summary>OPL writes of the effect machine and the music driver, stamped with the timer tick.</summary>
     public event Action<OplWrite>? Written;
@@ -52,12 +61,18 @@ public sealed class SoundPlayer : ISoundPlayer
     /// <summary>Executes <paramref name="instruction"/>; its writes carry its tick.</summary>
     public void Execute(SoundInstruction instruction)
     {
+        if (instruction.Menu is { } state)
+        {
+            Menu?.Set(state, Music!, instruction.Tick);
+            return;
+        }
         var c = instruction.Command;
         switch (c.Kind)
         {
             case SoundCommandKind.Driver when Music is not null:
                 Music.CurrentTick = instruction.Tick;
                 Music.Call(c.Function, c.Bx, c.Cx, c.Dx, instruction.File);
+                Menu?.Called(instruction, Music);
                 break;
             case SoundCommandKind.EffectsReset:
                 Effects.CurrentTick = instruction.Tick;
@@ -81,5 +96,6 @@ public sealed class SoundPlayer : ISoundPlayer
         if (EffectsTicking) Effects.Tick(tick);
         Effects.ClearWrites();
         if (chained && Music is { TimerActive: true }) Music.Tick(tick);
+        if (chained) Menu?.Tick(tick, Music!);
     }
 }
