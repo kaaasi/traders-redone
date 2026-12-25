@@ -163,6 +163,34 @@ public sealed class ReportFileTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
+    /// A key already held when F12 opens the window is no press in it (review of #492, N1): Esc does not close, Ctrl+Enter does not save, Backspace and Enter
+    /// leave the text alone. Pressed again they work. Counter-check (local), red: the window opened without the keys held.
+    /// </summary>
+    [Theory]
+    [InlineData(Keys.Escape)]
+    [InlineData(Keys.LeftControl, Keys.Enter)]
+    [InlineData(Keys.Enter)]
+    [InlineData(Keys.Back)]
+    public void A_key_held_when_the_window_opens_is_no_press(params Keys[] held)
+    {
+        using var h = NewHost();
+        h.Update();
+        h.Update(held);
+        h.Update([.. held, Keys.F12]);
+        var window = h.Control.Window!;
+        window.Field.Insert("hallo");
+        for (int i = 0; i < 100; i++) h.Update(held); // longer than ReportWindow.RepeatDelay
+        Assert.Same(window, h.Control.Window);
+        Assert.Null(window.SavedTo);
+        Assert.Equal("hallo", window.Field.Text);
+        h.Update();
+        h.Update(held);
+        Assert.Equal(held is [Keys.Escape], h.Control.Window is null);
+        Assert.Equal(held.Length == 2, window.SavedTo is not null);
+        Assert.Equal(held switch { [Keys.Enter] => "hallo\n", [Keys.Back] => "hall", _ => "hallo" }, window.Field.Text);
+    }
+
+    /// <summary>
     /// The time held does not exist for the game's clock, the time between the last update and the hold and that from the release on does;
     /// held twice without an update in between too. Counter-checks (local), red: the time before the hold dropped, the update's own time taken.
     /// </summary>
@@ -384,6 +412,65 @@ public sealed class ReportFileTests(ITestOutputHelper output) : IDisposable
     [InlineData("Erika Musterfrau", "Erika Musterfrau")]
     public void Names_and_paths_are_taken_out(string text, string clean) => Assert.Equal(clean, Around.Privacy.Clean(text));
 
+    /// <summary>
+    /// Two paths in one line: what stands between them stays (#497), above all the file name and the first calls of an exception in a build of one's own
+    /// in the user's folder. A folder on the way still goes where the user's or the program's folder stands inside another path.
+    /// </summary>
+    [Theory]
+    // the two examples of the review
+    [InlineData(@"Could not find file 'D:\a\x.dat'. at A.B() in C:\Users\Erika Muster\src\X.cs:line 12", @"Could not find file '<Pfad>\x.dat'. at A.B() in <Pfad>\X.cs:line 12")]
+    [InlineData("'/a/b/x.dat' fehlt, siehe '/c/d/y.dat'", "'<Pfad>/x.dat' fehlt, siehe '<Pfad>/y.dat'")]
+    // the second path in quotes, of any kind
+    [InlineData(@"'D:\a\x.dat' fehlt, siehe 'C:\Users\Erika Muster\b\y.dat'", @"'<Pfad>\x.dat' fehlt, siehe '<Pfad>\y.dat'")]
+    [InlineData(@"'D:\a\x.dat' fehlt (siehe '\\werkbank\c\y.dat')", @"'<Pfad>\x.dat' fehlt (siehe '<Pfad>\y.dat')")]
+    [InlineData(@"'D:\a\x.dat', '..\b\y.dat'", @"'<Pfad>\x.dat', '..\b\y.dat'")]
+    [InlineData("'/a/b' '/c/d'", "'<Pfad>/b' '<Pfad>/d'")]
+    // the second path in the program's folder
+    [InlineData(@"Could not find file 'E:\a\x.dat'. at A.B() in D:\Spiele\Traders\src\X.cs:line 12", @"Could not find file '<Pfad>\x.dat'. at A.B() in .\src\X.cs:line 12")]
+    [InlineData(@"E:\a\x.dat (D:\Spiele\Traders\gamedata\dos)", @"<Pfad>\x.dat (.\gamedata\dos)")]
+    // folders whose names look like the end of a path
+    [InlineData(@"'D:\Hans' Bilder\Erika's Spiele\x.dat' fehlt", @"'<Pfad>\x.dat' fehlt")]
+    [InlineData(@"'D:\Geheim 'neu'\x.dat' fehlt", @"'<Pfad>\x.dat' fehlt")]
+    public void The_text_between_two_paths_stays(string text, string clean) => Assert.Equal(clean, Around.Privacy.Clean(text));
+
+    /// <summary>The user's or the program's folder inside another path is a part of that path: the folders before it go too.</summary>
+    [Theory]
+    [InlineData("/mnt/Geheim (alt)/home/erika/Geheim/x", "<Pfad>/x")]
+    [InlineData("/mnt/Geheim (alt)/opt/traders/Geheim/x", "<Pfad>/x")]
+    [InlineData("'/mnt/Geheim's & (alt)/home/erika/x' fehlt", "'<Pfad>/x' fehlt")]
+    [InlineData("Could not find file '/mnt/a/x.dat'. at A.B() in /home/erika/src/X.cs:line 12", "Could not find file '<Pfad>/x.dat'. at A.B() in <Pfad>/X.cs:line 12")]
+    [InlineData("Could not find file '/mnt/a/x.dat'. at A.B() in /opt/traders/src/X.cs:line 12", "Could not find file '<Pfad>/x.dat'. at A.B() in ./src/X.cs:line 12")]
+    [InlineData("/mnt/a/x.dat (/home/erika/y.dat)", "<Pfad>/x.dat (<Pfad>/y.dat)")]
+    public void A_folder_known_inside_another_path_is_a_part_of_it(string text, string clean) =>
+        Assert.Equal(clean, new Privacy("/opt/traders/", "/home/erika", "erika", "werkbank").Clean(text));
+
+    /// <summary>
+    /// The exception of a build of one's own in the user's folder under Windows: every call and every file stays, no folder does; in one line as
+    /// <see cref="HostGame"/> keeps it and in lines of its own.
+    /// </summary>
+    [Theory]
+    [InlineData(@"C:\Users\Erika Muster\source\Traders\src\Traders.App\bin\Release\net10.0\")] // run where it was built
+    [InlineData(@"D:\Spiele\Traders\")]
+    public void A_stack_trace_of_a_build_in_the_users_folder_keeps_its_calls(string programFolder)
+    {
+        const string source = @"C:\Users\Erika Muster\source\Traders\src\";
+        string[] Lines(string file, string folder) =>
+        [
+            $"Ausnahme System.IO.FileNotFoundException: Could not find file '{file}'.",
+            "   at System.IO.Strategies.OSFileStreamStrategy..ctor(String path, FileMode mode)",
+            $@"   at Traders.Assets.GameFiles.Read(String name) in {folder}GameFiles.cs:line 41",
+            $@"   at Traders.App.ProgramHost..ctor(String directory, IClockInput clock) in {folder}ProgramHost.cs:line 88",
+            "   at Traders.App.HostArguments.<>c.<CreateProgram>b__0(Object _)",
+            $@"   at Program.<Main>$(String[] args) in {folder}Program.cs:line 12",
+        ];
+        var privacy = new Privacy(programFolder, @"C:\Users\Erika Muster", "Erika Muster", "WERKBANK");
+        foreach (string separator in new[] { " ", "\n", "\r\n" })
+        {
+            foreach (string file in new[] { @"E:\Geheim\T.EXE", @"C:\Users\Erika Muster\Geheim\T.EXE", @"\\WERKBANK\Geheim\T.EXE" })
+                Assert.Equal(string.Join(separator, Lines(@"<Pfad>\T.EXE", @"<Pfad>\")), privacy.Clean(string.Join(separator, Lines(file, source + @"Traders.App\"))));
+        }
+    }
+
     /// <summary>Names that are words of the program's own messages: a short one only as a folder of its own, the program's own not at all.</summary>
     [Fact]
     public void Names_that_are_words_leave_the_messages_readable()
@@ -418,8 +505,24 @@ public sealed class ReportFileTests(ITestOutputHelper output) : IDisposable
             Assert.StartsWith("Anfang", clean);
             Assert.Contains("Ende", clean);
         }
+        // two of them in quotes: the words between stay too
+        for (int i = 0; i < 5000; i++)
+        {
+            string[] roots = ["C:", @"\\werkbank", @"C:\Users\Erika Muster", @"D:\Spiele\Traders", "/geheim"];
+            string Any(string end)
+            {
+                string slash = Pick(@"\", "/"), path = Pick(roots);
+                for (int n = random.Next(1, 4); n > 0; n--) path += slash + Pick("a", "a b", "a's & (b)", "Erika Muster", "a, b", "a.d");
+                return path + slash + end;
+            }
+            string text = $"Anfang '{Any("Ende.dat")}'{Pick("", ".", ",")} at A.B(C d) {Pick("in ", "in '", "(")}{Any("Schluss.cs")}:line 3";
+            string clean = Around.Privacy.Clean(text);
+            Assert.False(clean.Contains("geheim", StringComparison.OrdinalIgnoreCase) || clean.Contains("erika", StringComparison.OrdinalIgnoreCase)
+                || clean.Contains("werkbank", StringComparison.OrdinalIgnoreCase), $"{text} -> {clean}");
+            Assert.True(System.Text.RegularExpressions.Regex.IsMatch(clean, @"^Anfang '.*Ende\.dat'[.,]? at A\.B\(C d\) (in |in '|\().*Schluss\.cs:line 3$"), $"{text} -> {clean}");
+        }
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        foreach (string part in new[] { "a ", "a/", @"C:\a ", @"C:\a\b in ", " / ", "a.", @"\", "at A.B(C d) in /x y/z.cs:line 5 " })
+        foreach (string part in new[] { "a ", "a/", @"C:\a ", @"C:\a\b in ", " / ", "a.", @"\", "at A.B(C d) in /x y/z.cs:line 5 ", @"C:\a' '", "a' '", @"C:\Users\Erika Muster\a in " })
             Around.Privacy.Clean(string.Concat(Enumerable.Repeat(part, 10_000 / part.Length)));
         Assert.InRange(watch.Elapsed.TotalSeconds, 0, 5);
         output.WriteLine($"PROBE {watch.Elapsed.TotalMilliseconds:F0} ms");
