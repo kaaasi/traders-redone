@@ -2,6 +2,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Traders.App.Audio;
 using Traders.App.BugReport;
+using Traders.App.Deviations;
 using Traders.App.Input;
 using Traders.App.Rendering;
 using Traders.App.Timing;
@@ -31,7 +32,8 @@ public sealed record HostOptions
 /// <summary>
 /// Desktop host: counts timer ticks and frames from host time, turns key presses into scancode bytes for the key-state table
 /// and, with a <see cref="ProgramHost"/>, hands every frame with the held keys to the core's program machine (R4) and shows
-/// the page the scene drew. Without one (no original files) it shows a fixed mode-X page. Everything that does not need the window –
+/// the page the scene drew. Without one (no original files) it shows the message of <see cref="OriginalFilesStart"/> and starts the game once a folder
+/// dropped on the window has them (#503). Everything that does not need the window –
 /// clock, program, sound – is in <see cref="HostLoop"/>, the bug report of F12 (#486) in <see cref="BugReportControl"/>; here is only
 /// what MonoGame calls and gives.
 /// </summary>
@@ -48,37 +50,28 @@ public sealed class HostGame : Game
     private SpriteBatch _batch = null!;
     private Texture2D _texture = null!;
 
-    public ModeXMemory Vram { get; }
-    public byte[] Dac { get; }
-    public ushort DisplayStart { get; set; }
+    private readonly OriginalFilesStart _start;
+    private ShownPicture _message;
+    private IReadOnlyList<string>? _dropped;
+    private Canvas? _messageCanvas;
 
-    private readonly ProgramHost? _program;
-    private readonly HostKeyboard _keyboard;
+    // the game that runs, or the message without one; another one after a drop
+    private ProgramHost? _program;
+    private HostKeyboard _keyboard;
     private bool _haltReported;
-    private readonly HostLoop _loop;
+    private HostLoop _loop;
+    private BugReportControl _report;
     private readonly RecentLines _messages = new(500, Console.Out, () => $"{DateTime.Now:HH:mm:ss.fff} ");
-    private readonly BugReportControl _report;
     private string _soundDevice = "kein Tongerät";
     private Texture2D? _reportTexture;
 
-    public HostGame(HostOptions options, ProgramHost program) : this(options, program, program.Driver.Vram, program.Layers.Dac.Registers)
+    public HostGame(HostOptions options, OriginalFilesStart start)
     {
-    }
-
-    public HostGame(HostOptions options, ModeXMemory vram, byte[] dac) : this(options, null, vram, dac)
-    {
-    }
-
-    private HostGame(HostOptions options, ProgramHost? program, ModeXMemory vram, byte[] dac)
-    {
-        _program = program;
         _options = options;
-        _keyboard = new HostKeyboard(options);
-        Vram = vram;
-        Dac = dac;
-        var recorder = new BugReportRecorder(() => Shown, _messages);
-        _loop = new HostLoop(program, TimeProvider.System, OpenSound, _messages, SoundLog.FromEnvironment(Console.Out)) { Recorder = recorder };
-        _report = new BugReportControl(_loop, program, recorder, Surroundings, ReportStore.ForPackage(), SdlPcmOutput.ClipboardText, () => DateTime.Now);
+        _start = start;
+        _program = start.Begin();
+        _message = start.Picture();
+        (_keyboard, _loop, _report) = Connect(_program);
         AppDomain.CurrentDomain.FirstChanceException += KeepException;
         _graphics = new GraphicsDeviceManager(this)
         {
@@ -90,6 +83,54 @@ public sealed class HostGame : Game
         Window.AllowUserResizing = true;
         Window.Title = $"Traders Redone {HostArguments.ShortVersionText}";
         Window.TextInput += (_, e) => _report.Type(e.Character);
+        // comes while MonoGame fetches the events, before an update; the next update looks at it
+        Window.FileDrop += (_, e) => _dropped = e.Files;
+    }
+
+    /// <summary>Keyboard, clock with sound, and bug report for <paramref name="program"/> or, without one, for the message.</summary>
+    private (HostKeyboard, HostLoop, BugReportControl) Connect(ProgramHost? program)
+    {
+        var recorder = new BugReportRecorder(() => Shown, _messages);
+        var loop = new HostLoop(program, TimeProvider.System, OpenSound, _messages, SoundLog.FromEnvironment(Console.Out)) { Recorder = recorder };
+        return (new HostKeyboard(_options), loop,
+            new BugReportControl(loop, program, recorder, Surroundings, ReportStore.ForPackage(), SdlPcmOutput.ClipboardText, () => DateTime.Now));
+    }
+
+    /// <summary>Something was dropped on the message: starts the game if the original files are there. A running game takes nothing.</summary>
+    private void Drop(IReadOnlyList<string> paths)
+    {
+        if (_program is not null || _report.Window is not null) return;
+        _program = _start.Drop(paths);
+        ShowMessageAnew();
+        if (_program is null) return;
+        _loop.Dispose();
+        (_keyboard, _loop, _report) = Connect(_program);
+        LoadLoop();
+    }
+
+    private void ShowMessageAnew()
+    {
+        _messageCanvas = null;
+        _message = _start.Picture();
+    }
+
+    /// <summary>Sound and music of the game; with files that cannot be used the message comes back.</summary>
+    private void LoadLoop()
+    {
+        try
+        {
+            _loop.Load();
+            if (_program is not null) _start.Runs();
+        }
+        catch (Exception e) when (_program is not null)
+        {
+            _start.Fail(e);
+            ShowMessageAnew();
+            _loop.Dispose();
+            _program = null;
+            (_keyboard, _loop, _report) = Connect(null);
+            _loop.Load();
+        }
     }
 
     private SdlPcmOutput? OpenSound()
@@ -104,7 +145,7 @@ public sealed class HostGame : Game
         _messages.Keep($"Ausnahme {e.Exception.GetType().FullName}: {e.Exception.Message.ReplaceLineEndings(" ")} {e.Exception.StackTrace?.ReplaceLineEndings(" ").Trim()}");
 
     /// <summary>The picture on the screen: with the computing time the one of the retrace before while the original computes.</summary>
-    private ShownPicture Shown => _program is null ? new(Vram, DisplayStart, Dac) : new(_program.ShownVram, _program.ShownDisplayStart, _program.ShownDac);
+    private ShownPicture Shown => _program is null ? _message : new(_program.ShownVram, _program.ShownDisplayStart, _program.ShownDac);
 
     private ReportSurroundings Surroundings() => new(HostArguments.VersionText, HostArguments.CommitText, _options.CommandLine,
         $"{System.Runtime.InteropServices.RuntimeInformation.OSDescription} ({System.Runtime.InteropServices.RuntimeInformation.OSArchitecture})",
@@ -113,19 +154,20 @@ public sealed class HostGame : Game
 
     protected override void LoadContent()
     {
-        _loop.Load();
+        LoadLoop();
         _batch = new SpriteBatch(GraphicsDevice);
         _texture = new Texture2D(GraphicsDevice, FramePresenter.Width, FramePresenter.Height, false, SurfaceFormat.Color);
     }
 
     protected override void Update(GameTime gameTime)
     {
-        _report.Update(IsActive, HeldKeys.Now(), gameTime.ElapsedGameTime, pressed => _loop.Update(gameTime.ElapsedGameTime, _keyboard.Update(pressed)));
-        if (_program is not null)
+        if (_dropped is { } dropped)
         {
-            if (_program.Machine.Status == Traders.Core.Phases.ProgramStatus.Ended) Exit();
-            DisplayStart = _program.ShownDisplayStart;
+            _dropped = null;
+            Drop(dropped);
         }
+        _report.Update(IsActive, HeldKeys.Now(), gameTime.ElapsedGameTime, pressed => _loop.Update(gameTime.ElapsedGameTime, _keyboard.Update(pressed)));
+        if (_program?.Machine.Status == Traders.Core.Phases.ProgramStatus.Ended) Exit();
 
         if (_program?.Halt is { } notice && !_haltReported)
         {
@@ -133,7 +175,7 @@ public sealed class HostGame : Game
             _messages.WriteLine($"Traders: {notice}");
         }
         Window.Title = _program is null
-            ? $"Traders Redone {HostArguments.ShortVersionText}"
+            ? $"Traders Redone {HostArguments.ShortVersionText} – Originaldateien fehlen"
             : _program.Halt is { } halt
                 ? $"Traders Redone {HostArguments.ShortVersionText} – {halt}"
                 : $"Traders Redone {HostArguments.ShortVersionText}"
@@ -161,13 +203,17 @@ public sealed class HostGame : Game
 
     protected override void Draw(GameTime gameTime)
     {
-        var shown = Shown;
-        FramePresenter.Present(shown.Vram, shown.DisplayStart, shown.Dac, _pixels);
-        _texture.SetData(_pixels);
         GraphicsDevice.Clear(Color.Black);
         _batch.Begin(samplerState: SamplerState.PointClamp);
-        _batch.Draw(_texture, Viewport(GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height, _options.AspectCorrection),
-            Color.White);
+        if (_program is null) DrawMessage();
+        else
+        {
+            var shown = Shown;
+            FramePresenter.Present(shown.Vram, shown.DisplayStart, shown.Dac, _pixels);
+            _texture.SetData(_pixels);
+            _batch.Draw(_texture, Viewport(GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height, _options.AspectCorrection),
+                Color.White);
+        }
         if (_report.Window is { } window) DrawReport(window);
         _batch.End();
         base.Draw(gameTime);
@@ -176,15 +222,34 @@ public sealed class HostGame : Game
     /// <summary>The bug report window over the held picture.</summary>
     private void DrawReport(ReportWindow window)
     {
-        int width = GraphicsDevice.Viewport.Width, height = GraphicsDevice.Viewport.Height, scale = ReportWindow.Scale(width, height);
-        var canvas = window.Draw(width, height);
-        if (_reportTexture is null || _reportTexture.Width != canvas.Width || _reportTexture.Height != canvas.Height)
+        int width = GraphicsDevice.Viewport.Width, height = GraphicsDevice.Viewport.Height;
+        DrawCanvas(window.Draw(width, height), ReportWindow.Scale(width, height), ref _reportTexture);
+    }
+
+    private (int Width, int Height, int Scale) _messageSize;
+    private Texture2D? _messageTexture;
+
+    /// <summary>What to do without the original files; made anew only when the window or the message has changed.</summary>
+    private void DrawMessage()
+    {
+        int width = GraphicsDevice.Viewport.Width, height = GraphicsDevice.Viewport.Height;
+        if (_messageCanvas is null || (_messageSize.Width, _messageSize.Height) != (width, height))
         {
-            _reportTexture?.Dispose();
-            _reportTexture = new Texture2D(GraphicsDevice, canvas.Width, canvas.Height, false, SurfaceFormat.Color);
+            _messageCanvas = _start.Draw(width, height, out int scale);
+            _messageSize = (width, height, scale);
         }
-        _reportTexture.SetData(canvas.Pixels);
-        _batch.Draw(_reportTexture, new Rectangle(0, 0, canvas.Width * scale, canvas.Height * scale), Color.White);
+        DrawCanvas(_messageCanvas, _messageSize.Scale, ref _messageTexture);
+    }
+
+    private void DrawCanvas(Canvas canvas, int scale, ref Texture2D? texture)
+    {
+        if (texture is null || texture.Width != canvas.Width || texture.Height != canvas.Height)
+        {
+            texture?.Dispose();
+            texture = new Texture2D(GraphicsDevice, canvas.Width, canvas.Height, false, SurfaceFormat.Color);
+        }
+        texture.SetData(canvas.Pixels);
+        _batch.Draw(texture, new Rectangle(0, 0, canvas.Width * scale, canvas.Height * scale), Color.White);
     }
 
     /// <summary>

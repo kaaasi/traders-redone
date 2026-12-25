@@ -1,9 +1,10 @@
+using Traders.App.Rendering;
 using Traders.Vga;
 
-namespace Traders.App.Rendering;
+namespace Traders.Tests.App;
 
-/// <summary>Content for the host window while there are no scenes yet (R3).</summary>
-public static class DemoPicture
+/// <summary>A picture for tests that need no original files (until #503 what the window showed without them).</summary>
+internal static class DemoPicture
 {
     /// <summary>Writes linear 320-wide pixels (at least 200 rows) into page 0 of the planar memory.</summary>
     public static void Write(ModeXMemory vram, ReadOnlySpan<byte> linear)

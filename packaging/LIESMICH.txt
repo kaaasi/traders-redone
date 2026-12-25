@@ -20,9 +20,14 @@ aus Ihrer eigenen Kopie der DOS-Fassung stammen.
     fehlerberichte/                entsteht mit dem ersten Fehlerbericht (F12, Abschnitt 6)
 - Originaldateien: den Inhalt des DOS-Ordners des Spiels (T.EXE, FXDRIVER.EXE, die *.PP- und *.CMF-Dateien und ENGLISCH.TXT)
   in den Ordner gamedata/dos/ kopieren. Danach genügt ein Doppelklick auf das Programm.
-- Windows:  Traders.exe   (Doppelklick, oder  Traders.exe <Ordner-mit-den-Originaldateien>)
-- Ohne Angabe sucht das Programm "gamedata/dos" zuerst im Ordner des Programms und darüber, dann im aktuellen Arbeitsordner und
-  darüber; findet es nichts, zeigt es nur Farbbalken.
+- Oder die Dateien lassen, wo sie sind: Traders.exe doppelklicken und den Ordner mit den Originaldateien auf das Fenster ziehen. Der
+  Ordner darüber oder eine Datei daraus geht auch. Das Spiel startet sofort, und beim nächsten Mal genügt der Doppelklick.
+- Mit Angabe:  Traders.exe <Ordner-mit-den-Originaldateien>
+- Reihenfolge der Suche: der angegebene Ordner (dann nur dieser); sonst gamedata/dos beim Programm und in den Ordnern darüber,
+  gamedata/dos im Arbeitsordner und darüber, der zuletzt benutzte Ordner. Fehlt etwas, nennt das Fenster die fehlenden Dateien und
+  die durchsuchten Ordner.
+- Den zuletzt benutzten Ordner merkt sich das Programm in %LOCALAPPDATA%\TradersRedone\originalordner.txt. Zum Vergessen die Datei
+  löschen. Im Fehlerbericht steht er nicht.
 - Das Programm ist eine einzelne Datei und entpackt beim ersten Start seine Bibliotheken (SDL2) in einen Ordner des
   Benutzers (%TEMP%\.net); der erste Start dauert deshalb etwas länger.
 - Das Programm benötigt eine Grafikausgabe mit OpenGL (Fenster) und ein Audiogerät (Ausgabe über SDL 2). Es ändert nichts am
@@ -37,7 +42,9 @@ aus Ihrer eigenen Kopie der DOS-Fassung stammen.
   --original-roboter Roboterphase spielen (Standard; Gegenstück zu --ohne-roboter, die zuletzt genannte Option gilt)
   --original-ende    nach dem Spielende beendet sich das Programm wie das Original (Standard: zurück ins Hauptmenü)
   --original-tasten  Tasten und Steuerungsarten wie im Original: Enter feuert nicht, das Steuerungsmenü bietet wieder alle
-                     sechs Arten an (Standard: Enter feuert, nur Tastatur; Abschnitt 3)
+                     sechs Arten an, die linken Tasten sind Q, A, Y, X (Standard: Enter feuert, nur Tastatur, W, A, S, D;
+                     Abschnitt 3)
+  --original-musik   im Menü beendet der erste Klick die Musik wie im Original (Standard: sie läuft weiter; Abschnitt 4)
   --ohne-rechenzeit  ohne die Rechenzeit des Originals (nur für Vergleiche; Standard: Abläufe so schnell wie das
                      Original auf einem Rechner mit 3 Mio. Befehlen je Sekunde)
   --frames <n>       beendet das Programm nach n Bildern (nur für Messungen)
@@ -52,10 +59,10 @@ Zwei Spieler teilen sich eine Tastatur. Die Bezeichnungen gelten für eine deuts
 der Taste, nicht ihre Beschriftung.
 
                Spieler 1 (rechte Tasten)                  Spieler 2 (linke Tasten)
-  hoch         Pfeil hoch                                 Q
-  runter       Pfeil runter                               A
-  links        Pfeil links                                Y
-  rechts       Pfeil rechts                               X
+  hoch         Pfeil hoch                                 W
+  runter       Pfeil runter                               S
+  links        Pfeil links                                A
+  rechts       Pfeil rechts                               D
   Feuer        Enter, Einfg oder Ziffernblock 0           Leertaste
 
 - Welcher Spieler welche Tasten hat, wechseln Sie im Steuerungsmenü vor dem Spiel mit F1 bis F4 (F1 = Spieler 1).
@@ -63,13 +70,18 @@ der Taste, nicht ihre Beschriftung.
   Tasten: Jeder Tastendruck gilt dann für beide.
 - Joystick, Maus und Parallelport sind in dieser Version nicht angeschlossen und stehen nicht zur Wahl. Ein Spielstand mit einer
   solchen Steuerung bekommt beim Laden die Tasten der Tabelle.
+- In den Menüs behalten Q, A und S ihre Bedeutung aus dem Original (Beenden, altes Spiel fortsetzen, Ton bzw. Speichern).
 - In den Menüs bestätigt Enter wie im Original. P hält das Spiel an und setzt es fort.
 
 
 4. Bewusste Abweichungen vom Original
 -------------------------------------
 - Enter ist auch Feuertaste der rechten Tasten (Original: nur Einfg und Ziffernblock 0), und das Steuerungsmenü bietet nur die
-  beiden Tastensteuerungen an (beides abschaltbar mit --original-tasten).
+  beiden Tastensteuerungen an. Die linken Tasten sind W, A, S, D statt Q, A, Y, X (alles abschaltbar mit --original-tasten).
+- Die Musik im Hauptmenü läuft weiter, bis eine Partie beginnt (Original: Der erste Klick beendet sie; abschaltbar mit
+  --original-musik). Nach dem Vorspann (rund dreieinhalb Minuten) folgt die Menümusik und wiederholt sich.
+  S in den Einstellungen schaltet alles stumm; wieder eingeschaltet, geht die Musik an derselben Stelle weiter.
+- Ohne Originaldateien zeigt das Fenster, was fehlt, und nimmt den Ordner per Ziehen an (Abschnitt 1).
 - Die Code-Abfrage beim Start ("INSERT COIN!") wird nicht gezeigt.
 - Nach dem Spielende kehrt das Programm in das Hauptmenü zurück statt sich zu beenden (abschaltbar mit --original-ende).
 - Die Roboterphase kann mit --ohne-roboter übersprungen werden (Standard: sie wird gespielt).

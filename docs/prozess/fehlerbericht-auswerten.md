@@ -39,5 +39,5 @@ Liegt `UNVOLLSTAENDIG.txt` im Ordner, wurde das Schreiben abgebrochen.
 6. **Fixlauf** wie üblich: roter Regressionstest zuerst (`AGENTS.md` 2.6). Der Test liest den Bericht nicht (er liegt nicht unter `gamedata/`), sondern stellt
    den Zustand aus einzelnen Werten her.
 
-Probe des Fensters ohne Originaldaten: `FEHLERBERICHT_BILD=<ordner>` mit dem Test `Pictures_of_the_window_for_a_look` schreibt Bilder über Farbbalken;
+Probe des Fensters ohne Originaldaten: `FEHLERBERICHT_BILD=<ordner>` mit dem Test `Pictures_of_the_window_for_a_look` schreibt Bilder über Farbbalken (nur noch Testbild);
 `FEHLERBERICHT_MESSUNG=1` mit `Cost_of_the_recorder` misst den Ringspeicher.

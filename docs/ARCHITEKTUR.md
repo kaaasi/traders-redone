@@ -22,3 +22,14 @@ Wiederanlaufstest. Dies ist ein Zukunftsvertrag, keine bereits implementierte Ne
 CPU-Interpreter bei fachlichen Änderungen nach Instruktionsgruppen aufteilen, wenn dies Reviews
 verbessert; kein rein kosmetischer Großumbau parallel zu laufender RefEmu-Arbeit. Gemeinsame Schnittstellenänderungen
 als eigene Vorarbeit integrieren, danach abhängige Pakete darauf aktualisieren.
+
+## Start ohne Originaldateien (#503)
+
+Bewusste Erweiterung (Nutzer 25.12.2026), nur im Host: `Startup/OriginalFiles` sucht den Ordner (Angabe beim Start, dann nur diese; sonst `gamedata/dos` am Programm und darüber, am
+Arbeitsordner und darüber, gemerkter Ordner; der erste vollständige gilt), `Startup/RememberedFolder` merkt ihn in `%LOCALAPPDATA%\TradersRedone\originalordner.txt`,
+`Deviations/OriginalFilesStart` zeichnet die Meldung mit `PixelFont` und macht aus einem gezogenen Pfad das Programm. `HostGame` tauscht danach Programm, `HostLoop` und
+`BugReportControl` aus. Pflicht sind `T.EXE`, `ENGLISCH.TXT`, `FONTS.PP`, `MASKS.PP` und die zehn `V-*.PP`; ohne `FXDRIVER.EXE` und `*.CMF` läuft das Spiel wie bisher ohne Musik.
+
+- **`Window.FileDrop`** liefert MonoGame DesktopGL 3.8.6 (SDL-Ereignisse `DropFile`, `DropComplete`). Belegt mit dem laufenden Programm unter Xvfb und echtem Ziehen (XDND): leerer
+  Ordner → Meldung nennt ihn, Ordner über `dos` → Spiel startet, zweiter Start ohne Angabe → Hauptmenü. Unter Windows nicht ausgeführt.
+- **Gemerkt** wird erst, wenn das Programm mit den Dateien läuft. Der Pfad kommt in keine Meldung des Programms und nicht ins Bild des Fehlerberichts.
