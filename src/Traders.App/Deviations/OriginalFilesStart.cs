@@ -88,7 +88,7 @@ public sealed class OriginalFilesStart(FolderSearch search, Func<string, Program
         }
         if (detail == Detail.All && paths)
         {
-            text.Add((Quiet, "Gesucht wurde:\n" + string.Join("\n", search.Places.Select(p => $"- {p.What}: {p.Path}{(p.Found is null ? "" : " (unvollständig)")}"))));
+            text.Add((Quiet, "Gesucht wurde:\n" + string.Join("\n", search.Places.Select(p => $"- {p.What}: {p.Path}{(p.Found is null ? "" : p.Found.Complete ? " (nicht lesbar)" : " (unvollständig)")}"))));
         }
         text.Add((Title, $"{Drag} Das Spiel startet sofort und merkt sich den Ordner."));
         if (detail == Detail.All) text.Add((Ink, paths ? $"Oder die Dateien nach {Path.Combine(programFolder, "gamedata", "dos")} kopieren und das Programm neu starten."

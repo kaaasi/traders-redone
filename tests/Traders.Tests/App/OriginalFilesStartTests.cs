@@ -183,6 +183,7 @@ public sealed class OriginalFilesStartTests(ITestOutputHelper output) : IDisposa
         string flat = Shown(start).Replace("\n", "").Replace(" ", "");
         Assert.Contains("Originaldateiennichtlesbar", flat);
         Assert.Contains("Kopffehlt", flat);
+        Assert.DoesNotContain("unvollständig", flat);
         Assert.Null(memory.Load());
         start.Drop([Folder("leer")]);
         Assert.DoesNotContain("Kopffehlt", Shown(start).Replace("\n", "").Replace(" ", ""));
