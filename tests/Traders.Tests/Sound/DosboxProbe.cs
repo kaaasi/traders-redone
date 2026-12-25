@@ -260,6 +260,10 @@ public static class DosboxProbe
             dac.CopyTo(pic, px.Length);
             // palette changes count as changes (bildwechsel.py compares RGB): compare rendered RGB rows
             var rgbRows = Rgb(px, dac, wd);
+            // a picture of another size is the machine caught between two writes to the VGA's mode registers (roboterwochen, frame
+            // 47930 after a load: 640 × 200 for one frame); the next one is compared with the last of its own size, or its change
+            // would be lost (#489)
+            if (prev is not null && prev.Length != rgbRows.Length && prev.Length == ScreenBytes) return m.Seconds;
             if (prev is not null && prev.Length == rgbRows.Length && !prev.AsSpan().SequenceEqual(rgbRows))
             {
                 var (rows, first, last) = Diff(prev, rgbRows, wd * 3);
@@ -284,6 +288,9 @@ public static class DosboxProbe
     }
 
     private static (int W, byte[] Px, byte[] Dac) _last;
+
+    /// <summary>Bytes of a picture of the game (320 × 200, three components a pixel).</summary>
+    private const int ScreenBytes = 320 * 200 * 3;
 
     private static string Hash6(byte[] rgb6) => Convert.ToHexString(SHA1.HashData(rgb6))[..12];
 

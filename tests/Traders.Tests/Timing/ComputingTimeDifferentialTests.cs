@@ -13,11 +13,11 @@ namespace Traders.Tests.Timing;
 /// on the same frame relative to the one before. Only a wait whose work loads a file (a load pause, user decision on #426)
 /// may take the port fewer frames.
 /// </summary>
-public class ComputingTimeDifferentialTests(ITestOutputHelper output)
+public partial class ComputingTimeDifferentialTests(ITestOutputHelper output)
 {
     private sealed record Wait(string Label, long Frames, bool Load, long Work = 0, long OwnWork = 0, long Interrupts = 0,
         long ExitOffset = 0, long PollInterrupts = 0, bool BidPlan = false, long BidPlanWork = 0, double At = 0, long Hidden = 0,
-        long Video = -1);
+        long Video = -1, long EndFrame = -1);
 
     /// <summary>
     /// The runs of one scenario, shared by all tests of this class (review P2-1, PR #434): the RefEmu run with its waits (and,
@@ -33,13 +33,15 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         IReadOnlyList<(long Frame, Traders.RefEmu.Machine.MachineSnapshot Snapshot)> BattleWindows,
         IReadOnlyList<(string Label, int Wait, long Work, int Offset)> OriginalLineWrites,
         IReadOnlyList<(string Label, int Wait, long Work, int Offset)> PortShownWrites,
-        IReadOnlyDictionary<long, Content> OriginalContents, IReadOnlyDictionary<long, Content> PortContents);
+        IReadOnlyDictionary<long, Content> OriginalContents, IReadOnlyDictionary<long, Content> PortContents,
+        IReadOnlyDictionary<long, Traders.RefEmu.Machine.MachineSnapshot> PictureStarts);
 
     /// <summary>A picture change of a run (<see cref="DosboxProbe.Output.Changes"/>): display frame and hash of the picture shown.</summary>
     private sealed record Change(long Frame, string Label, string Hash);
 
     /// <summary>What a picture shows: hash of its pixels (palette indices) and the 256 colour registers (three components of six bits).</summary>
-    private sealed record Content(string Pixels, byte[] Dac)
+    /// <param name="Packed">The pixels themselves, deflated – only where <see cref="DrawsOnShownPage"/> (#489).</param>
+    private sealed record Content(string Pixels, byte[] Dac, byte[]? Packed = null)
     {
         public ReadOnlySpan<byte> Register(int index) => Dac.AsSpan(3 * index, 3);
     }
@@ -48,8 +50,15 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     private static void KeepContents(DosboxProbe.Output o, Dictionary<long, Content>? contents)
     {
         if (contents is null) return;
-        o.PictureChanged = (frame, pixels, dac) => contents[frame] = new Content(
-            Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(pixels)), [.. dac.Take(768).Select(v => (byte)(v & 0x3F))]);
+        // the last picture before a call that draws on the page shown is the first one's predecessor: its pixels are kept too
+        (long Frame, byte[] Pixels)? before = null;
+        o.PictureChanged = (frame, pixels, dac) =>
+        {
+            bool lines = DrawsOnShownPage(o.Label);
+            if (lines && before is { } b && contents[b.Frame] is { Packed: null } c) contents[b.Frame] = c with { Packed = Pack(b.Pixels) };
+            contents[frame] = ContentOf(pixels, dac, lines);
+            before = (frame, [.. pixels]);
+        };
     }
 
     private static List<Change> Changes(DosboxProbe.Output o) => [.. o.Changes.Select(c => new Change(c.Frame, c.Label, c.Hash))];
@@ -74,13 +83,14 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         var lines = s is EndScenario ? new List<(string, int, long, int)>() : null;
         var contents = s is SpanScenario ? new Dictionary<long, Content>() : null;
         var portContents = s is SpanScenario ? new Dictionary<long, Content>() : null;
-        var (original, run) = Original(s, starts, reveals, copies, steps, windows, lines, contents);
+        var pictureStarts = new Dictionary<long, Traders.RefEmu.Machine.MachineSnapshot>();
+        var (original, run) = Original(s, starts, reveals, copies, steps, windows, lines, contents, pictureStarts);
         var shown = s is EndScenario ? new List<(string, int, long, int)>() : null;
         var port = Port(s, run, out var portRun, shown, portContents);
         return new Runs(original.AsReadOnly(), (starts ?? []).AsReadOnly(), port.AsReadOnly(), Clicks, ClicksWithPoints,
             run.Events.AsReadOnly(), Changes(run).AsReadOnly(), Changes(portRun).AsReadOnly(), reveals.AsReadOnly(),
             copies.AsReadOnly(), steps.AsReadOnly(), (windows ?? []).AsReadOnly(), (lines ?? []).AsReadOnly(), (shown ?? []).AsReadOnly(),
-            contents ?? [], portContents ?? []);
+            contents ?? [], portContents ?? [], pictureStarts);
     })).Value;
 
     /// <summary>The RefEmu of the last <see cref="Original"/> run (diagnostics).</summary>
@@ -112,7 +122,8 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         List<(long Entry, long Exit, long WaitEnd)>? reveals = null, List<(string Label, long Frame, long WaitEnd, bool Load, long NextWaitEnd, bool PageShownAfter)>? copies = null,
         List<(string Label, long WaitEnd)>? paletteSteps = null,
         List<(long Frame, Traders.RefEmu.Machine.MachineSnapshot Snapshot)>? battleWindows = null,
-        List<(string Label, int Wait, long Work, int Offset)>? lineWrites = null, Dictionary<long, Content>? contents = null)
+        List<(string Label, int Wait, long Work, int Offset)>? lineWrites = null, Dictionary<long, Content>? contents = null,
+        Dictionary<long, Traders.RefEmu.Machine.MachineSnapshot>? pictureStarts = null)
     {
         var waits = new List<Wait>();
         var run = DosboxProbe.RefEmu(TestGameData.DosDir, Path.GetTempPath(), scenario, (p, o) =>
@@ -163,6 +174,18 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
                 {
                     if (battleWindows.Count < BattleWindowFrames.Length && mm.FrameNumber >= BattleWindowFrames[battleWindows.Count])
                         battleWindows.Add((mm.FrameNumber, Traders.RefEmu.Machine.MachineSnapshot.Capture(mm)));
+                });
+            }
+            if (pictureStarts is not null && scenario == SpanScenario)
+            {
+                // the machine at the first wait end from each of PictureStartFrames on, to repeat with other timer phases (#489)
+                var frames = PictureStartFrames;
+                int next = 0;
+                m.AddCodeHook(p.Segment(0x0D73), 0x00F7, mm =>
+                {
+                    if (next >= frames.Count || mm.FrameNumber < frames[next]) return;
+                    var snapshot = Traders.RefEmu.Machine.MachineSnapshot.Capture(mm);
+                    for (; next < frames.Count && mm.FrameNumber >= frames[next]; next++) pictureStarts[frames[next]] = snapshot;
                 });
             }
             if (Environment.GetEnvironmentVariable("TR_REF_PHASE") is { Length: > 0 } refPhase)
@@ -238,7 +261,7 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
                 long poll = mm.InterruptInstructions - (entryInstr - entryOwn);
                 if (exitFrame >= 0) waits.Add(new Wait(o.Label, frame - exitFrame, load, entryInstr - exitInstr, entryOwn - exitOwn,
                     ExitOffset: offset * 3_000_000 / Traders.RefEmu.Hardware.Pit.ClockHz, PollInterrupts: poll, BidPlan: plan,
-                    BidPlanWork: planWork, At: mm.Seconds));
+                    BidPlanWork: planWork, At: mm.Seconds, EndFrame: frame));
                 exitFrame = frame;
                 exitInstr = mm.Cpu.InstructionCount;
                 exitOwn = mm.Cpu.InstructionCount - mm.InterruptInstructions;
@@ -1415,6 +1438,8 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// timer interrupt, between the same two pictures (<see cref="OtherPictureError"/>, #483); any other picture is an error.
     /// Counter-checks (local, all red, green before #483): in one of the eleven pictures a pixel changed, a colour register changed,
     /// all registers alike, the cut 400 instructions later; the test itself offers every other picture of the week's call.
+    /// A picture only the port shows is an error too (#489, <see cref="PairBattles"/>); the other calls of the weeks:
+    /// <see cref="Robot_phase_and_the_other_calls_show_no_picture_only_the_port_has"/>.
     /// </summary>
     // [DIFFERENTIAL] 0EDE:0009 – instruction count per frame of the battles in weeks 1 to 9 and their pictures against the
     // original over the timer phase
@@ -1422,77 +1447,12 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
     public void Robot_battle_pictures_lie_within_the_span_of_the_original_over_the_timer_phase()
     {
         var r = Run(SpanScenario);
-        var deviations = new List<(long Frame, string Before, string Hash, long Original, long Port)>();
-        int battles = 0, pairs = 0, pictures = 0, otherPicture = 0;
-        var missing = new List<string>();
-        var wrongPicture = new List<string>();
-        var wrongWork = new List<string>();
-        for (int w = 1; w <= 9; w++)
-        {
-            string label = $"w{w}c18";
-            var a = r.Original.Where(x => x.Label.TrimEnd('k') == label).ToList();
-            var b = r.Port.Where(x => x.Label == label).ToList();
-            int start = a.FindIndex(x => x.Label.EndsWith('k'));
-            if (start < 0) continue;
-            Assert.True(a.Count == b.Count, $"{label}: {a.Count} waits in the original, {b.Count} in the port");
-            for (int i = start + 1; i < a.Count; i++)
-                if (a[i].OwnWork != b[i].Work) wrongWork.Add($"{label} {i - start}: {a[i].OwnWork}/{b[i].Work}");
-            // the original's pictures of the battle with the last one of the lineup before it, paired in order with the port's
-            var all = r.OriginalChanges.Where(c => c.Label.TrimEnd('k') == label).ToList();
-            int first = all.FindIndex(c => c.Label.EndsWith('k'));
-            var orig = all.Skip(Math.Max(0, first - 1)).ToList();
-            var port = r.PortChanges.Where(c => c.Label == label).ToList();
-            int j = port.FindLastIndex(c => c.Hash == orig[0].Hash);
-            Assert.True(j >= 0, $"{label}: the port does not show the original's picture {orig[0].Hash} before the battle");
-            Change? lastA = null, lastB = null;
-            for (int i = 0; i < orig.Count; i++)
-            {
-                var c = orig[i];
-                int k = port.FindIndex(j, Math.Min(4, port.Count - j), x => x.Hash == c.Hash);
-                if (k < 0)
-                {
-                    // another picture on the same frame: only a palette step cut at another register (A066); the timing is then
-                    // the original's, the next paired picture measures from the last one
-                    long expected = lastB is null || lastA is null ? -1 : lastB.Frame + c.Frame - lastA.Frame;
-                    int at = expected < 0 ? -1 : port.FindIndex(j, x => x.Frame == expected);
-                    if (at < 0)
-                    {
-                        missing.Add($"{label} {c.Frame} ({c.Hash[..5]})");
-                        continue;
-                    }
-                    string where = $"{label} {c.Frame} ({c.Hash[..5]}), port {expected} ({port[at].Hash[..5]})";
-                    if (OtherPictureError(r, orig, i, port, at, out string cuts) is { } error) wrongPicture.Add($"{where}: {error}");
-                    else
-                    {
-                        otherPicture++;
-                        output.WriteLine($"{where}: {cuts}");
-                        // counter-check: any other picture of the port in this week's call is refused at this place
-                        var accepted = port.Where(x => x.Hash != port[at].Hash && x.Hash != c.Hash && StepError(r.OriginalContents[orig[i - 1].Frame],
-                            r.OriginalContents[orig[i + 1].Frame], r.OriginalContents[c.Frame], r.PortContents[x.Frame], out _) is null).ToList();
-                        Assert.True(accepted.Count == 0, $"{where}: the check accepts other pictures too: {string.Join(", ", accepted.Take(5))}");
-                    }
-                    j = at + 1;
-                    continue;
-                }
-                if (lastA is not null && lastB is not null)
-                {
-                    long da = c.Frame - lastA.Frame, db = port[k].Frame - lastB.Frame;
-                    if (da != db) deviations.Add((c.Frame, lastA.Hash, c.Hash, da, db));
-                    pairs++;
-                }
-                lastA = c;
-                lastB = port[k];
-                j = k + 1;
-                pictures++;
-            }
-            output.WriteLine($"{label}: battle from wait {start}, {orig.Count} pictures of the original, {pictures} paired");
-            pictures = 0;
-            battles++;
-        }
+        var (battles, pairs, otherPicture, deviations, missing, wrongPicture, wrongWork, extra) = PairBattles(r, r.PortChanges, output.WriteLine);
         Assert.True(battles >= 8 && pairs > 2000, $"only {battles} battles, {pairs} picture distances");
         output.WriteLine($"{otherPicture} palette steps of the original cut at another register in the port");
         Assert.True(missing.Count == 0, $"{missing.Count} pictures of the original without a picture of the port on their frame: {string.Join(", ", missing.Take(20))}");
         Assert.True(wrongPicture.Count == 0, $"{wrongPicture.Count} pictures of the port are not the original's at their place: {string.Join("; ", wrongPicture.Take(20))}");
+        Assert.True(extra.Count == 0, $"{extra.Count} pictures only the port shows: {string.Join(", ", extra.Take(20))}");
         Assert.True(otherPicture < 20, $"{otherPicture} palette steps cut at another register in the port");
         Assert.True(wrongWork.Count == 0, $"{wrongWork.Count} battle waits differ in the counted work (original/port): {string.Join(", ", wrongWork.Take(20))}");
         output.WriteLine($"{pairs} picture distances, differing: {string.Join(", ", deviations.Select(d => $"{d.Frame} {d.Original}/{d.Port}"))}");
@@ -1517,6 +1477,132 @@ public class ComputingTimeDifferentialTests(ITestOutputHelper output)
         Assert.True(deviations.Count == 0, $"{deviations.Count} picture distances differ outside the windows: " +
             string.Join(", ", deviations.Select(d => $"{d.Frame} ({d.Hash[..5]}) {d.Original}/{d.Port}")));
         Assert.True(outside.Count == 0, "outside the original's span over the timer phase: " + string.Join("; ", outside));
+    }
+
+    /// <summary>What <see cref="PairBattles"/> finds: the pairs and everything in which the port's pictures are not the original's.</summary>
+    private sealed record BattlePairs(int Battles, int Pairs, int OtherPicture,
+        List<(long Frame, string Before, string Hash, long Original, long Port)> Deviations, List<string> Missing,
+        List<string> WrongPicture, List<string> WrongWork, List<string> Extra)
+    {
+        /// <summary>The pictures that are not the original's: missing, wrong at their place, or only in the port.</summary>
+        public IEnumerable<string> Errors => [.. Missing, .. WrongPicture, .. Extra.Select(e => "only in the port: " + e)];
+    }
+
+    /// <summary>
+    /// Pairs the pictures of the original's robot battles (weeks 1 to 9) in order with <paramref name="portChanges"/>, the port's
+    /// (its own, or changed ones of a counter-check). Every picture of the port from the last one of the lineup to the end of the
+    /// week's call is either paired, or stands for a picture of the original on the same frame (a palette step cut at another
+    /// register, <see cref="OtherPictureError"/>), or is reported as shown only by the port (#489; no exception is known here).
+    /// </summary>
+    private static BattlePairs PairBattles(Runs r, IReadOnlyList<Change> portChanges, Action<string> log)
+    {
+        var deviations = new List<(long Frame, string Before, string Hash, long Original, long Port)>();
+        int battles = 0, pairs = 0, pictures = 0, otherPicture = 0;
+        var missing = new List<string>();
+        var wrongPicture = new List<string>();
+        var extra = new List<string>();
+        var wrongWork = new List<string>();
+        for (int w = 1; w <= 9; w++)
+        {
+            string label = $"w{w}c18";
+            var a = r.Original.Where(x => x.Label.TrimEnd('k') == label).ToList();
+            var b = r.Port.Where(x => x.Label == label).ToList();
+            int start = a.FindIndex(x => x.Label.EndsWith('k'));
+            if (start < 0) continue;
+            Assert.True(a.Count == b.Count, $"{label}: {a.Count} waits in the original, {b.Count} in the port");
+            for (int i = start + 1; i < a.Count; i++)
+                if (a[i].OwnWork != b[i].Work) wrongWork.Add($"{label} {i - start}: {a[i].OwnWork}/{b[i].Work}");
+            // the original's pictures of the battle with the last one of the lineup before it, paired in order with the port's
+            var all = r.OriginalChanges.Where(c => c.Label.TrimEnd('k') == label).ToList();
+            int first = all.FindIndex(c => c.Label.EndsWith('k'));
+            var orig = all.Skip(Math.Max(0, first - 1)).ToList();
+            var port = portChanges.Where(c => c.Label == label).ToList();
+            int j = port.FindLastIndex(c => c.Hash == orig[0].Hash);
+            Assert.True(j >= 0, $"{label}: the port does not show the original's picture {orig[0].Hash} before the battle");
+            Change? lastA = null, lastB = null;
+            // the port's pictures from j up to the one now taken: stepped over, so only the port shows them (#489)
+            void Skip(int to) => extra.AddRange(port.Skip(j).Take(to - j).Select(x => $"{label} port {x.Frame} ({x.Hash[..5]})"));
+            for (int i = 0; i < orig.Count; i++)
+            {
+                var c = orig[i];
+                int k = port.FindIndex(j, Math.Min(4, port.Count - j), x => x.Hash == c.Hash);
+                if (k < 0)
+                {
+                    // another picture on the same frame: only a palette step cut at another register (A066); the timing is then
+                    // the original's, the next paired picture measures from the last one
+                    long expected = lastB is null || lastA is null ? -1 : lastB.Frame + c.Frame - lastA.Frame;
+                    int at = expected < 0 ? -1 : port.FindIndex(j, x => x.Frame == expected);
+                    if (at < 0)
+                    {
+                        missing.Add($"{label} {c.Frame} ({c.Hash[..5]})");
+                        continue;
+                    }
+                    string where = $"{label} {c.Frame} ({c.Hash[..5]}), port {expected} ({port[at].Hash[..5]})";
+                    if (OtherPictureError(r, orig, i, port, at, out string cuts) is { } error) wrongPicture.Add($"{where}: {error}");
+                    else
+                    {
+                        otherPicture++;
+                        log($"{where}: {cuts}");
+                        // counter-check: any other picture of the port in this week's call is refused at this place
+                        var accepted = port.Where(x => x.Hash != port[at].Hash && x.Hash != c.Hash && r.PortContents.ContainsKey(x.Frame) && StepError(r.OriginalContents[orig[i - 1].Frame],
+                            r.OriginalContents[orig[i + 1].Frame], r.OriginalContents[c.Frame], r.PortContents[x.Frame], out _) is null).ToList();
+                        if (accepted.Count > 0) wrongPicture.Add($"{where}: the check accepts other pictures too: {string.Join(", ", accepted.Take(5))}");
+                    }
+                    Skip(at);
+                    j = at + 1;
+                    continue;
+                }
+                if (lastA is not null && lastB is not null)
+                {
+                    long da = c.Frame - lastA.Frame, db = port[k].Frame - lastB.Frame;
+                    if (da != db) deviations.Add((c.Frame, lastA.Hash, c.Hash, da, db));
+                    pairs++;
+                }
+                Skip(k);
+                lastA = c;
+                lastB = port[k];
+                j = k + 1;
+                pictures++;
+            }
+            Skip(port.Count);
+            log($"{label}: battle from wait {start}, {orig.Count} pictures of the original, {pictures} paired");
+            pictures = 0;
+            battles++;
+        }
+        return new BattlePairs(battles, pairs, otherPicture, deviations, missing, wrongPicture, wrongWork, extra);
+    }
+
+    /// <summary>
+    /// Counter-check to #489 (review of PR #484, P3): an invented picture between two paired pictures of the port in the battles of
+    /// weeks 1 and 7, on a frame on which the port shows no new picture, must be reported at each of the eight places. Before the
+    /// fix the pairing looked for every picture of the original among the next four of the port and stepped over it.
+    /// </summary>
+    [GameDataFact]
+    public void Robot_battle_pictures_report_a_picture_only_the_port_shows()
+    {
+        var r = Run(SpanScenario);
+        Assert.Empty(PairBattles(r, r.PortChanges, _ => { }).Errors);
+        var green = new List<long>();
+        foreach (long frame in new long[] { 16911, 18084, 19746, 21050, 105814, 107189, 108997, 111297 })
+        {
+            var port = WithPicture(r.PortChanges, frame, Invented);
+            var found = PairBattles(r, port, _ => { });
+            bool red = found.Errors.Any();
+            output.WriteLine($"port frame {frame}: {(red ? "red" : "green")} {string.Join("; ", found.Errors)}");
+            if (!red) green.Add(frame);
+        }
+        Assert.True(green.Count == 0, $"{green.Count} invented pictures not reported: port frames {string.Join(", ", green)}");
+    }
+
+    /// <summary>Hash of a picture neither run shows.</summary>
+    private const string Invented = "INVENTED0000";
+
+    /// <summary>The changes with one more on <paramref name="frame"/>, on which there must be none yet.</summary>
+    private static List<Change> WithPicture(IReadOnlyList<Change> changes, long frame, string hash)
+    {
+        int at = changes.ToList().FindIndex(c => c.Frame >= frame);
+        Assert.True(at > 0 && changes[at].Frame > frame, $"a picture change on frame {frame} already");
+        return [.. changes.Take(at), new Change(frame, changes[at - 1].Label, hash), .. changes.Skip(at)];
     }
 
     /// <summary>
