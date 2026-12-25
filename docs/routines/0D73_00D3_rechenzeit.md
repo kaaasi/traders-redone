@@ -412,6 +412,12 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
 - `tests/Traders.Tests/Timing/WaitLoopCostTests.cs` (A080): `1F63:113E` für 3 000 Zustände (Zähler, Startwert), `0825:0686` je
   Spieler; Listenroutinen und Seitenwechsel als `retf`, deren eine Anweisung abgezogen. Gegenprobe (lokal): `1F63:104B` ein
   Befehl zu wenig → rot.
+- `ComputingTimeDifferentialTests.Robot_phase_and_the_other_calls_show_no_picture_only_the_port_has` (#489, #494): Wochen 0–10 von
+  `roboterwochen` Bild für Bild, zusätzliche Portbilder und fehlende Originalbilder sind Fehler. Zwei Originalbilder von einem Bild Dauer
+  fehlen im Port, beide A066 (RefEmu mit 64 Phasen wiederholt): 51977 (Woche 3, Aufruf 18, Abblende; ein Interrupt schneidet die Stufe
+  `2295:00C5` früher) fehlt im Original in 58 von 64 Phasen, 80007 (Woche 5, Aufruf 11, Seitenkopie `0A96:0C3F` vor der Aufblende) in 23
+  von 64. Die Kopie beginnt 260 315 eigene Befehle nach dem Warteende (`23CD:06B9`), die Bildgrenze liegt bei 261 436: Mit sechs
+  Interrupts davor (1 024 Befehle) steht sie noch im Bild, mit sieben (1 192, im Port 1 194) kommt sie erst mit dem nächsten.
 - `ComputingTimeDifferentialTests.Report_wait_loop_takes_the_frames…` (A080, seit `rechenzeit-folge` Teil 1 die ganze Bilanz):
   Wochenbilanz (Aufruf 3, Szenario `wochen`, Wochen 0–2) jedes Warten ab der Ladepause mit der Bildzahl und der Arbeit des
   Originals (je 352 Warten; vorher erst ab der Warteschleife, Warten 2/3/10/11 wichen ab). `tests/Traders.Tests/Timing/ReportCostTests.cs`:
