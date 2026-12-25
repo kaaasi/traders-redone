@@ -1,4 +1,4 @@
-using Microsoft.Xna.Framework.Input;
+using Traders.App.Input;
 
 namespace Traders.App.BugReport;
 
@@ -14,9 +14,9 @@ namespace Traders.App.BugReport;
 public sealed class BugReportControl(HostLoop loop, ProgramHost? program, BugReportRecorder recorder, Func<ReportSurroundings> surroundings,
     ReportStore store, Func<string> clipboard, Func<DateTime> now)
 {
-    public const Keys OpenKey = Keys.F12;
+    public const KeyPosition OpenKey = KeyPosition.F12;
 
-    private readonly HashSet<Keys> _blocked = [];
+    private readonly HashSet<KeyPosition> _blocked = [];
     private Report? _report;
     private bool _openKeyHeld, _wasActive;
 
@@ -28,37 +28,38 @@ public sealed class BugReportControl(HostLoop loop, ProgramHost? program, BugRep
 
     /// <summary>One update of the host.</summary>
     /// <param name="active">The host's window has the keyboard.</param>
-    /// <param name="pressed">Keys held now.</param>
+    /// <param name="pressed">Keys held now: the window gets their labels, the game their places (#490).</param>
     /// <param name="elapsed">Time since the update before.</param>
     /// <param name="game">Runs the game's update with the keys it gets; not called while the window is open.</param>
-    public void Update(bool active, IReadOnlyCollection<Keys> pressed, TimeSpan elapsed, Action<IReadOnlyCollection<Keys>> game)
+    public void Update(bool active, HeldKeys pressed, TimeSpan elapsed, Action<IReadOnlyCollection<KeyPosition>> game)
     {
-        if (!active) pressed = [];
+        if (!active) pressed = HeldKeys.None;
+        bool openKey = pressed.Positions.Contains(OpenKey);
         if (Window is { } window)
         {
-            if (active && !_wasActive) window.Return(pressed);
-            switch (window.Update(pressed, elapsed))
+            if (active && !_wasActive) window.Return(pressed.Labels);
+            switch (window.Update(pressed.Labels, elapsed))
             {
                 case ReportAction.Save: Save(window); break;
-                case ReportAction.Close: Close(pressed); break;
+                case ReportAction.Close: Close(pressed.Positions); break;
             }
         }
         else
         {
-            _blocked.IntersectWith(pressed);
-            game([.. pressed.Where(k => k != OpenKey && !_blocked.Contains(k))]);
+            _blocked.IntersectWith(pressed.Positions);
+            game([.. pressed.Positions.Where(k => k != OpenKey && !_blocked.Contains(k))]);
             // a key already held when the window gets the keyboard is no press
-            if (pressed.Contains(OpenKey) && !_openKeyHeld && _wasActive)
+            if (openKey && !_openKeyHeld && _wasActive)
             {
-                Open(pressed);
+                Open(pressed.Labels);
                 game([]); // the held game does nothing; its keys are released
             }
         }
-        _openKeyHeld = pressed.Contains(OpenKey);
+        _openKeyHeld = openKey;
         _wasActive = active;
     }
 
-    private void Open(IReadOnlyCollection<Keys> pressed)
+    private void Open(IReadOnlyCollection<Microsoft.Xna.Framework.Input.Keys> pressed)
     {
         loop.Hold();
         _report = Report.Take(loop, program, recorder, surroundings(), now());
@@ -81,7 +82,7 @@ public sealed class BugReportControl(HostLoop loop, ProgramHost? program, BugRep
         recorder.Messages.WriteLine(stored.Folder is null ? $"Fehlerbericht nicht gespeichert: {stored.Error}" : $"Fehlerbericht gespeichert: {stored.Folder}");
     }
 
-    private void Close(IReadOnlyCollection<Keys> pressed)
+    private void Close(IReadOnlyCollection<KeyPosition> pressed)
     {
         _blocked.Clear();
         _blocked.UnionWith(pressed);

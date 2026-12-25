@@ -110,7 +110,7 @@ public sealed class PlayerState
 {
     /// <summary>DS:0840 0 human, 1 computer.</summary>
     public byte IsComputer { get; set; } = 1;
-    /// <summary>DS:083C 0 computer, 1 joystick 1, 2 joystick 2, 3 mouse, 4 left keys, 5 right keys.</summary>
+    /// <summary>DS:083C 0 joystick 1, 1 joystick 2, 2 mouse, 3 left keys, 4 right keys, 5 parallel port.</summary>
     public sbyte ControlDevice { get; set; }
     /// <summary>DS:3CD2</summary>
     public int Cash { get; set; }

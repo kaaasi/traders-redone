@@ -1,4 +1,3 @@
-using Microsoft.Xna.Framework.Input;
 using Traders.App.Input;
 using Traders.RefEmu;
 
@@ -83,16 +82,16 @@ public class HostInputDifferentialTests
         Assert.Equal(around1, p.ReadWord(KeyStateTable.TableOffset + KeyStateTable.Size));
     }
 
-    public static TheoryData<byte, Keys[], byte> ControlCases => new()
+    public static TheoryData<byte, KeyPosition[], byte> ControlCases => new()
     {
-        { 4, [Keys.Up], 0x04 },
-        { 4, [Keys.Down, Keys.Right], 0x09 },
-        { 4, [Keys.Left, Keys.Insert], 0x12 },
-        { 4, [Keys.NumPad8, Keys.NumPad0], 0x14 },   // keypad shares the codes of the cursor block
-        { 4, [Keys.Q, Keys.Space], 0x00 },
-        { 3, [Keys.Q, Keys.Z, Keys.Space], 0x16 },
-        { 3, [Keys.A, Keys.X], 0x09 },
-        { 3, [Keys.Up, Keys.Insert], 0x00 },
+        { 4, [KeyPosition.Up], 0x04 },
+        { 4, [KeyPosition.Down, KeyPosition.Right], 0x09 },
+        { 4, [KeyPosition.Left, KeyPosition.Insert], 0x12 },
+        { 4, [KeyPosition.Keypad8, KeyPosition.Keypad0], 0x14 },   // keypad shares the codes of the cursor block
+        { 4, [KeyPosition.Q, KeyPosition.Space], 0x00 },
+        { 3, [KeyPosition.Q, KeyPosition.Z, KeyPosition.Space], 0x16 },
+        { 3, [KeyPosition.A, KeyPosition.X], 0x09 },
+        { 3, [KeyPosition.Up, KeyPosition.Insert], 0x00 },
     };
 
     /// <summary>
@@ -101,7 +100,7 @@ public class HostInputDifferentialTests
     /// </summary>
     [GameDataTheory]
     [MemberData(nameof(ControlCases))]
-    public void Host_keys_reach_the_original_control_reader(byte type, Keys[] keys, byte expectedBits)
+    public void Host_keys_reach_the_original_control_reader(byte type, KeyPosition[] keys, byte expectedBits)
     {
         var edges = new KeyboardEdges();
         var bytes = new List<byte>();

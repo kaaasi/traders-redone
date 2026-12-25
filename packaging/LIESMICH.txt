@@ -17,7 +17,7 @@ aus Ihrer eigenen Kopie der DOS-Fassung stammen.
     lizenzen/                      Lizenztexte (LIZENZEN.txt, THIRD_PARTY.md, ein Text je Fremdkomponente, dotnet/)
     gamedata/dos/                  hierhin die Originaldateien (siehe HIER-ORIGINALDATEIEN.txt)
     spielstaende/                  Spielstand (SAVEGAME.DAT); liegt leer bei, das Programm schreibt hierhin
-    fehlerberichte/                entsteht mit dem ersten Fehlerbericht (F12, Abschnitt 5)
+    fehlerberichte/                entsteht mit dem ersten Fehlerbericht (F12, Abschnitt 6)
 - Originaldateien: den Inhalt des DOS-Ordners des Spiels (T.EXE, FXDRIVER.EXE, die *.PP- und *.CMF-Dateien und ENGLISCH.TXT)
   in den Ordner gamedata/dos/ kopieren. Danach genügt ein Doppelklick auf das Programm.
 - Windows:  Traders.exe   (Doppelklick, oder  Traders.exe <Ordner-mit-den-Originaldateien>)
@@ -26,7 +26,7 @@ aus Ihrer eigenen Kopie der DOS-Fassung stammen.
 - Das Programm ist eine einzelne Datei und entpackt beim ersten Start seine Bibliotheken (SDL2) in einen Ordner des
   Benutzers (%TEMP%\.net); der erste Start dauert deshalb etwas länger.
 - Das Programm benötigt eine Grafikausgabe mit OpenGL (Fenster) und ein Audiogerät (Ausgabe über SDL 2). Es ändert nichts am
-  Originalordner; Spielstände legt es in einem eigenen Ordner ab (Abschnitt 4).
+  Originalordner; Spielstände legt es in einem eigenen Ordner ab (Abschnitt 5).
 
 
 2. Optionen (nach dem Ordner oder davor)
@@ -36,6 +36,8 @@ aus Ihrer eigenen Kopie der DOS-Fassung stammen.
   --ohne-roboter     überspringt die Roboterphase (Abweichung vom Original; Standard: Roboterphase wird gespielt)
   --original-roboter Roboterphase spielen (Standard; Gegenstück zu --ohne-roboter, die zuletzt genannte Option gilt)
   --original-ende    nach dem Spielende beendet sich das Programm wie das Original (Standard: zurück ins Hauptmenü)
+  --original-tasten  Tasten und Steuerungsarten wie im Original: Enter feuert nicht, das Steuerungsmenü bietet wieder alle
+                     sechs Arten an (Standard: Enter feuert, nur Tastatur; Abschnitt 3)
   --ohne-rechenzeit  ohne die Rechenzeit des Originals (nur für Vergleiche; Standard: Abläufe so schnell wie das
                      Original auf einem Rechner mit 3 Mio. Befehlen je Sekunde)
   --frames <n>       beendet das Programm nach n Bildern (nur für Messungen)
@@ -44,34 +46,56 @@ aus Ihrer eigenen Kopie der DOS-Fassung stammen.
 Beispiel:  Traders.exe D:\Spiele\Traders\DOS --scale 4 --aspect
 
 
-3. Bewusste Abweichungen vom Original
+3. Steuerung
+------------
+Zwei Spieler teilen sich eine Tastatur. Die Bezeichnungen gelten für eine deutsche Tastatur; auf jeder anderen zählt der Platz
+der Taste, nicht ihre Beschriftung.
+
+               Spieler 1 (rechte Tasten)                  Spieler 2 (linke Tasten)
+  hoch         Pfeil hoch                                 Q
+  runter       Pfeil runter                               A
+  links        Pfeil links                                Y
+  rechts       Pfeil rechts                               X
+  Feuer        Enter, Einfg oder Ziffernblock 0           Leertaste
+
+- Welcher Spieler welche Tasten hat, wechseln Sie im Steuerungsmenü vor dem Spiel mit F1 bis F4 (F1 = Spieler 1).
+- Spieler 3 und 4 beginnen mit den Tasten von Spieler 1 bzw. 2. Ab drei Menschen teilen sich deshalb zwei Spieler dieselben
+  Tasten: Jeder Tastendruck gilt dann für beide.
+- Joystick, Maus und Parallelport sind in dieser Version nicht angeschlossen und stehen nicht zur Wahl. Ein Spielstand mit einer
+  solchen Steuerung bekommt beim Laden die Tasten der Tabelle.
+- In den Menüs bestätigt Enter wie im Original. P hält das Spiel an und setzt es fort.
+
+
+4. Bewusste Abweichungen vom Original
 -------------------------------------
+- Enter ist auch Feuertaste der rechten Tasten (Original: nur Einfg und Ziffernblock 0), und das Steuerungsmenü bietet nur die
+  beiden Tastensteuerungen an (beides abschaltbar mit --original-tasten).
 - Die Code-Abfrage beim Start ("INSERT COIN!") wird nicht gezeigt.
 - Nach dem Spielende kehrt das Programm in das Hauptmenü zurück statt sich zu beenden (abschaltbar mit --original-ende).
 - Die Roboterphase kann mit --ohne-roboter übersprungen werden (Standard: sie wird gespielt).
-- F12 öffnet ein Fenster zum Melden von Fehlern und hält das Spiel so lange an (Abschnitt 5). Die Taste erreicht das Spiel nie.
+- F12 öffnet ein Fenster zum Melden von Fehlern und hält das Spiel so lange an (Abschnitt 6). Die Taste erreicht das Spiel nie.
 - Das Fenster ist in der Größe veränderbar und skaliert das 320x200-Bild; der Ton wird über das Audiogerät des Rechners
   ausgegeben (OPL2-Nachbildung statt AdLib-Karte).
 - Ladepausen (Bilder laden und entpacken) sind kürzer als im Original. Bewegungen und Spielablauf sollen dagegen genau so
   schnell sein wie das Original auf einem Rechner mit 3 Mio. Befehlen je Sekunde; gemessen weichen Bewegungen
   höchstens um 2 Bilder ab (fast überall um höchstens 1), außer im Roboterladen, in der Roboteraufstellung und bei
   der Endmusik der Endbilder (dort schwankt schon das Original je nach Zeitgeber um einige Bilder, der Port bleibt in
-  dieser Spanne). Was schneller wirkt als gewohnt, bitte melden (Abschnitt 5).
-- Der Ton soll dem Original gleichen; hörbare Abweichungen sind Fehler und sollen gemeldet werden (Abschnitt 5).
+  dieser Spanne). Was schneller wirkt als gewohnt, bitte melden (Abschnitt 6).
+- Der Ton soll dem Original gleichen; hörbare Abweichungen sind Fehler und sollen gemeldet werden (Abschnitt 6).
 - Alles andere soll dem Original entsprechen. Jede Abweichung, die Ihnen auffällt, ist ein Fehler.
 
 
-4. Spielstand
+5. Spielstand
 -------------
 Die Spielstanddatei heißt SAVEGAME.DAT und liegt im Ordner spielstaende/ neben dem Programm (der Ordner wird bei Bedarf
 angelegt). Ist er nicht beschreibbar (z. B. Paket in einem geschützten Ordner), speichert das Programm stattdessen im
 Benutzerordner: %LOCALAPPDATA%\TradersRedone\spielstaende. Beim Laden
 gilt die jüngere der beiden Dateien. Liegt in beiden keine, liest das Programm eine ältere SAVEGAME.DAT aus dem Ordner der
 Originaldateien (nur lesen, sie bleibt unverändert). Das Format entspricht dem Original. Sichern Sie die Datei, wenn Sie einen
-Fehler mit Spielstand melden (Abschnitt 5).
+Fehler mit Spielstand melden (Abschnitt 6).
 
 
-5. Fehler melden
+6. Fehler melden
 ----------------
 Am einfachsten direkt im Spiel, sobald etwas auffällt:
 - F12 drücken. Spiel und Ton halten sofort an, ein Fenster mit dem aktuellen Bild und einem Textfeld geht auf.
@@ -98,7 +122,7 @@ Vorlage "Testbefund v0.9" (Label v0.9-test) und diesen Angaben:
 Originaldateien und Bildschirmfotos dort bitte NICHT anhängen.
 
 
-6. Lizenzen
+7. Lizenzen
 -----------
 Alles im Ordner lizenzen/: THIRD_PARTY.md (ymfm, BSD-3-Clause), LIZENZEN.txt (Übersicht: MonoGame, SDL, NVorbis, .NET) und die
 Lizenztexte der Fremdkomponenten (Unterordner dotnet/ für .NET).

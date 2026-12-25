@@ -24,7 +24,7 @@ public static class DgroupLayout
     public const int RobotPartCount = 6;
 
     // ---- settings (initialised data, defaults in T.EXE) -------------------------------
-    public const int ControlDevice = 0x083C;   // byte[4]  signed  0..5 (computer/joy1/joy2/mouse/left keys/right keys)
+    public const int ControlDevice = 0x083C;   // byte[4]  signed  0..5 (joy1/joy2/mouse/left keys/right keys/LPT)
     public const int IsComputer = 0x0840;      // byte[4]  0 = human, 1 = computer
     public const int Level = 0x08EA;           // word     0..3, -1 = user defined
     public const int RobotCycle = 0x08EC;      // byte     1..4

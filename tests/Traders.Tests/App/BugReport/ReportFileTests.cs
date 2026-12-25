@@ -51,9 +51,9 @@ public sealed class ReportFileTests(ITestOutputHelper output) : IDisposable
         public void Update(bool active, params Keys[] pressed)
         {
             Time.Seconds += 1 / 64.0;
-            Control.Update(active, pressed, TimeSpan.FromSeconds(1 / 64.0), keys =>
+            Control.Update(active, UsKeyboard.Hold(pressed), TimeSpan.FromSeconds(1 / 64.0), keys =>
             {
-                Game.Add([.. keys]);
+                Game.Add([.. keys.Select(UsKeyboard.Label)]);
                 Loop.Update(TimeSpan.FromSeconds(1 / 64.0), []);
             });
         }
@@ -112,8 +112,8 @@ public sealed class ReportFileTests(ITestOutputHelper output) : IDisposable
         h.Update(Keys.F12);
         Assert.Null(h.Control.Window);
         Assert.All(h.Game, keys => Assert.DoesNotContain(Keys.F12, keys));
-        Assert.Empty(Traders.App.Input.HostKeyMap.Bytes(Keys.F12, true));
-        Assert.DoesNotContain(Keys.F12, Traders.App.Input.HostKeyMap.MappedKeys);
+        Assert.Empty(Traders.App.Input.HostKeyMap.Bytes(Traders.App.Input.KeyPosition.F12, true));
+        Assert.DoesNotContain(Traders.App.Input.KeyPosition.F12, Traders.App.Input.HostKeyMap.MappedKeys);
     }
 
     /// <summary>

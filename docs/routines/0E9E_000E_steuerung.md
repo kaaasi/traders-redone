@@ -75,6 +75,9 @@ LPT-Ports. Kein Zufall, keine Uhr, keine Grafik.
 Auswahlbyte), Aufrufe in Originalreihenfolge; `KeyboardOnlyDevices` für den Host ohne weitere Geräte (F3 = A). Die Zählschleife
 `01D5` und die Portzugriffe bleiben beim Host (Hardware). `[APPROX]`: Schritt 0 ergibt 0 Schritte statt Endlosschleife.
 
+**Host (#490, bewusste Abweichung, aus mit `--original-tasten`):** `src/Traders.App/Deviations/KeyboardControls.cs` gibt Menschen nur die Arten 3 und 4, weil andere
+Geräte nicht angeschlossen sind; Enter feuert zusätzlich bei Art 4 (`EnterFires.cs`, Befund `27C6_0043`). Der Kern bleibt bei allen sechs Arten.
+
 ## Prüfung
 
 Differenztests `tests/Traders.Tests/Input/ControlReaderDifferentialTests.cs` (RefEmu `LoadOnly`, direkte Aufrufe, Vergleich

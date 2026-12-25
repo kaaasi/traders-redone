@@ -47,7 +47,7 @@ danach BSS (beim Start null). C#-Gegenstück: `src/Traders.Core/State/` (`Dgroup
 | 9 | `4BC2` | B | u | [p] | `FatMikeFlag` | 0 | Merker aus Fat Mikes Mietrunde | W – `1F63:0711` |
 | 10 | `40F6` | W | s | [p] | `Unknown40F6` | 0,2,1,0 | ? (Module 11A3/135D) | ? |
 | 11 | `0840` | B | u | [p] | `IsComputer` | init. Daten 1,1,1,1 | 0 = Mensch, 1 = Computer | G – Hauptmenü `192D:0376`, Text HUMAN/COMPUTER |
-| 12 | `083C` | B | s | [p] | `ControlDevice` | init. Daten 4,3,0,1 | Steuerung 0 COMPUTER, 1 JOYSTICK 1, 2 JOYSTICK 2, 3 MOUSE, 4 LEFT KEYS, 5 RIGHT KEYS | G – `192D:1ACE` (0..5), Texte 283–288 |
+| 12 | `083C` | B | s | [p] | `ControlDevice` | init. Daten 4,3,0,1 | Steuerung 0/1 Joystick 1/2, 2 Maus, 3 linke Tasten, 4 rechte Tasten, 5 Parallelport (bei Computern ohne Bedeutung) | G – `192D:1ACE` (0..5), `0E9E:0035` |
 | 13 | `4BBE` | B | u | [p] | `Unknown4BBE` | – | ? (Modul 135D) | ? |
 | 14 | `4BA8` | B | u | [p] | `FieldCount` | 0 | Anzahl eigener Felder | G – `0609:10D2`, Landvermögen `0825:086F` |
 | 15 | `2EE7` | B | s | [p·4+k], k 0–3 | `FieldsByKind` | 0 | Felder je Art 0–3 | G – `0609:10D2` (Feldart ändern) |
