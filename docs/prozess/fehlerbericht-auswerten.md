@@ -15,7 +15,7 @@ private `kaaasi/traders-referenz` unter `fehlerberichte/<Ordnername>/`.
 | `zustand.json` | Bildnummer, Strahlrücklauf, Schritt von `main` (`programStep`) und der Wochenschleife (`weekStep`, `WeekLoop`), Zufall, Prüfsumme |
 | `datensegment.bin`, `.txt` | ganzes Datensegment des Kerns und sein Format (`docs/analyse/DATENLAYOUT.md`) |
 | `SAVEGAME.DAT` | nur im Menü einer laufenden Partie und bis zur Wochenbilanz: danach ist die Woche verändert, das Originalformat setzt aber an ihrem Anfang fort |
-| `tasten.txt` | Tasten, die das Spiel bekam (5 min), mit Bild und Strahlrücklauf |
+| `tasten.txt` | Tasten, die das Spiel bekam (5 min), mit Bild und Strahlrücklauf; Codes nach Tastenplatz, W, A, S, D setzt erst `LeftHandKeys` um (#501), beim Nachspielen ebenso |
 | `ton.txt`, `meldungen.txt` | Ton-Log (5 min, `docs/analyse/AUDIOTHREAD.md` §8.5), letzte Meldungen und Ausnahmen |
 
 Was das Programm selbst schreibt, enthält weder Benutzer- noch Rechnernamen (`Privacy`): `<Name>` steht für beide, `<Benutzerordner>` für das Benutzerprofil, `<Pfad>\x` für einen

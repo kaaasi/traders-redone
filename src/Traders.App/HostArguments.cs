@@ -9,7 +9,8 @@ namespace Traders.App;
 /// in the core unless <c>--ohne-roboter</c> is given, which skips it as a deviation (decision F1 = A of R11; until R11 skipping
 /// was the default, F3 = A of R7; <c>--original-roboter</c> stays as a synonym of the default, the last of the two counts), and
 /// goes back to the main menu after the end of a game unless <c>--original-ende</c> is given (decision F3 = B of R9).
-/// Enter fires and human players get key controls only unless <c>--original-tasten</c> is given (#490, <see cref="HostOptions.OriginalKeys"/>).
+/// Enter fires, W, A, S and D are the left keys and human players get key controls only unless <c>--original-tasten</c> is given (#490, #501,
+/// <see cref="HostOptions.OriginalKeys"/>).
 /// </summary>
 /// <param name="Directory">Directory of the original files as given (null: searched by the caller).</param>
 /// <param name="Options">Window options.</param>
@@ -70,7 +71,7 @@ public sealed record HostArguments(string? Directory, HostOptions Options, bool 
     /// <summary>Option that turns the menu switch off: the program ends after the end of a game as in the original.</summary>
     public const string OriginalEnd = "--original-ende";
 
-    /// <summary>Option for the keys and controls of the original (#490): Enter does not fire, all control types in the menu.</summary>
+    /// <summary>Option for the keys and controls of the original (#490, #501): Enter does not fire, Q, A, Z and X by place are the left keys, all control types in the menu.</summary>
     public const string OriginalKeys = "--original-tasten";
 
     /// <summary>Reads the arguments in order; a later directory replaces an earlier one, an unknown option counts as one.</summary>
@@ -103,7 +104,11 @@ public sealed record HostArguments(string? Directory, HostOptions Options, bool 
     {
         var program = new ProgramHost(directory, clock, menuHost, SkipRobotPhase, ReturnToMenu, originalRobots: !SkipRobotPhase);
         if (ComputingTime) program.UseComputingTime();
-        if (!Options.OriginalKeys) program.UseKeyboardControls();
+        if (!Options.OriginalKeys)
+        {
+            program.UseKeyboardControls();
+            program.UseLeftHandKeys();
+        }
         return program;
     }
 }

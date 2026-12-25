@@ -73,6 +73,9 @@ public sealed class GameSnapshot
     /// <summary>Notice of a halted program, or null.</summary>
     public string? Halt => _program.Halt;
 
+    /// <summary>True when W, A, S and D are the left keys (<see cref="Deviations.LeftHandKeys"/>).</summary>
+    public bool LeftHand => _program.LeftHand is not null;
+
     /// <summary>One line per player.</summary>
     public IReadOnlyList<string> Players
     {
@@ -80,13 +83,13 @@ public sealed class GameSnapshot
         {
             var d = State;
             return [.. Enumerable.Range(0, L.PlayerCount).Select(p => string.Create(CultureInfo.InvariantCulture,
-                $"Spieler {p + 1}: {(d.U8(L.IsComputer + p) == 1 ? "Computer" : "Mensch")}, Steuerung {Device(d.S8(L.ControlDevice + p))}, Bargeld {d.S32(L.Cash + 4 * p)}"))];
+                $"Spieler {p + 1}: {(d.U8(L.IsComputer + p) == 1 ? "Computer" : "Mensch")}, Steuerung {Device(d.S8(L.ControlDevice + p), !LeftHand)}, Bargeld {d.S32(L.Cash + 4 * p)}"))];
         }
     }
 
-    private static string Device(sbyte device) => device switch
+    private static string Device(sbyte device, bool original) => device switch
     {
-        0 => "Joystick 1", 1 => "Joystick 2", 2 => "Maus", 3 => "Tasten Q, A, Y, X, Leertaste", 4 => "Pfeiltasten", 5 => "Parallelport", _ => $"{device}",
+        0 => "Joystick 1", 1 => "Joystick 2", 2 => "Maus", 3 => original ? "Tasten Q, A, Y, X, Leertaste" : "Tasten W, A, S, D, Leertaste", 4 => "Pfeiltasten", 5 => "Parallelport", _ => $"{device}",
     };
 
     /// <summary>

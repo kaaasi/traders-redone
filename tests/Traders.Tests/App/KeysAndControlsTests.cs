@@ -18,7 +18,7 @@ namespace Traders.Tests.App;
 
 /// <summary>
 /// Keys and controls of the host (#490): keys by place, Enter as a fire key (<see cref="EnterFires"/>), key controls only for human players
-/// (<see cref="KeyboardControls"/>), and the switch <c>--original-tasten</c> that turns both deviations off. What the original does with the scancodes
+/// (<see cref="KeyboardControls"/>), W, A, S and D as the left keys (<see cref="LeftHandKeys"/>, #501), and the switch <c>--original-tasten</c> that turns these deviations off. What the original does with the scancodes
 /// is checked elsewhere (<see cref="HostInputDifferentialTests"/>, ControlReaderDifferentialTests, the frame tests of the host).
 /// </summary>
 public class KeysAndControlsTests(ITestOutputHelper output)
@@ -475,6 +475,11 @@ public class KeysAndControlsTests(ITestOutputHelper output)
     {
         for (int i = 0; i < 20; i++) Frame(program, keyboard.Update(held));
         for (int i = 0; i < 10; i++) Frame(program, keyboard.Update([P.Enter, .. held]));
+        OnIntoTheReport(program, keyboard, held);
+    }
+
+    private static void OnIntoTheReport(ProgramHost program, HostKeyboard keyboard, params P[] held)
+    {
         for (int i = 0; InMenu(program); i++)
         {
             Assert.True(i < 300);
@@ -499,7 +504,7 @@ public class KeysAndControlsTests(ITestOutputHelper output)
     /// <summary>
     /// Keys held from the menu into the game do nothing there – neither as the menu's key nor as the game's – until they are pressed anew; then they
     /// steer, and none hangs once it is up. Another key pressed meanwhile steers at once. Counter-checks, red: nothing let go at the border, the keys of the menu
-    /// still valid in the game, a key let go for good.
+    /// still valid in the game, a key let go for good, the presses counted behind the translation.
     /// </summary>
     [GameDataTheory]
     [InlineData(P.W, ControlBits.Up)]
@@ -516,7 +521,9 @@ public class KeysAndControlsTests(ITestOutputHelper output)
         Assert.Equal(otherSteers, BitsOfPlayer2(program, keyboard, key, other));
         Assert.Equal(ControlBits.None, BitsOfPlayer2(program, keyboard, key));
         Assert.Equal(ControlBits.None, BitsOfPlayer2(program, keyboard));
+        byte makes = program.Core.U8(MakeCount);
         Assert.Equal(steers, BitsOfPlayer2(program, keyboard, key));
+        Assert.Equal((byte)(makes + 1), program.Core.U8(MakeCount)); // "any key" of the end screens: every key counts, also one that does not steer
         Assert.Equal(ControlBits.None, BitsOfPlayer2(program, keyboard));
     }
 
@@ -562,11 +569,13 @@ public class KeysAndControlsTests(ITestOutputHelper output)
         Run(5, P.Enter);
         Run(200);
 
-        Run(10, P.Enter); // "continue?"
+        Run(10, P.Enter);
         Run(200);
-        Run(200, P.A);    // yes, and on into the controls menu
+        Run(10, P.Enter); // controls
+        Run(200);
+        Run(1, P.A);      // "continue?" – yes, and straight into the week
+        OnIntoTheReport(program, keyboard, P.A);
         Assert.Equal(2, program.Core.U8(MenuLayout.Choice));
-        ToTheReport(program, keyboard, P.A);
         Assert.Equal(ControlBits.None, BitsOfPlayer2(program, keyboard));
         Assert.Equal(ControlBits.Left, BitsOfPlayer2(program, keyboard, P.A));
 

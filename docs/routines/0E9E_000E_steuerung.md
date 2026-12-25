@@ -76,7 +76,8 @@ Auswahlbyte), Aufrufe in Originalreihenfolge; `KeyboardOnlyDevices` für den Hos
 `01D5` und die Portzugriffe bleiben beim Host (Hardware). `[APPROX]`: Schritt 0 ergibt 0 Schritte statt Endlosschleife.
 
 **Host (#490, bewusste Abweichung, aus mit `--original-tasten`):** `src/Traders.App/Deviations/KeyboardControls.cs` gibt Menschen nur die Arten 3 und 4, weil andere
-Geräte nicht angeschlossen sind; Enter feuert zusätzlich bei Art 4 (`EnterFires.cs`, Befund `27C6_0043`). Der Kern bleibt bei allen sechs Arten.
+Geräte nicht angeschlossen sind; Enter feuert zusätzlich bei Art 4 (`EnterFires.cs`, Befund `27C6_0043`). Art 3 reagiert auf die Plätze W, A, S, D
+(`LeftHandKeys.cs`, #501, Befund `27C6_0043` „W, A, S, D“). Der Kern bleibt bei allen sechs Arten.
 
 ## Prüfung
 
