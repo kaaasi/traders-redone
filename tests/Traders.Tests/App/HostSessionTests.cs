@@ -14,8 +14,8 @@ namespace Traders.Tests.App;
 /// compare with the RefEmu. Every frame of both is equal in picture, random state, week and sound commands, up to the key wait of
 /// the end screens and the return to the menu. What a game leaves in the data segment and what is set back:
 /// docs/routines/20B3_008E_ende.md, section "Weitere Partien" (<see cref="FreshStartData"/>).
-/// Counter-checks (local): no restore → the end screens hang; one range of <see cref="FreshStartData"/> left out (move delay with bits,
-/// ranking, shown time, seller cursor, robot shop animations) → red.
+/// Counter-checks (local): no restore or the ranking left out → the end screens hang; the seller cursor or the animations of the robot
+/// shop left out → red in the frame comparison, every other range at least in the count; the restore after exit A too → red.
 /// </summary>
 public class HostSessionTests(ITestOutputHelper output)
 {
@@ -143,6 +143,7 @@ public class HostSessionTests(ITestOutputHelper output)
     {
         var exe = ProgramSteps.InitialState(File.ReadAllBytes(TestGameData.Dos("T.EXE"))).Bytes;
         var listed = FreshStartData.Ranges.SelectMany(r => Enumerable.Range(r.Offset, r.Length)).ToList();
+        Assert.Equal(310, listed.Count); // the table of the finding; most of them take effect in few games only
         Assert.Equal(listed.Count, listed.Distinct().Count());
         Assert.Empty(listed.Intersect(SaveGame.Slots.SelectMany(x => Enumerable.Range(x.Offset, x.Width))));
         List<string> Different(Dgroup d) => [.. listed.Where(i => d.Bytes[i] != exe[i]).Select(i => $"{i:X4}")];

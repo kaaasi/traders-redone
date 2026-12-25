@@ -23,7 +23,7 @@ namespace Traders.App.Deviations;
 /// program. Settings, the fields of the save file, the random state, the sound and input flags and the table of the loaded pictures
 /// are not among them. How the list was found and what stays: docs/routines/20B3_008E_ende.md, section "Weitere Partien".
 /// </summary>
-// [APPROX] part of the deliberate deviation R9 F3 = B (the original has no game after the end of a game)
+// Part of the deliberate deviation marked in MenuAfterGameOver (R9 F3 = B): the original has no game after the end of a game.
 public static class FreshStartData
 {
     /// <summary>Offset, length in bytes and meaning; no offset twice, ascending.</summary>
