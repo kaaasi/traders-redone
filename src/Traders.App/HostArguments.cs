@@ -5,10 +5,11 @@ namespace Traders.App;
 
 /// <summary>
 /// The host's command line: <c>traders [path-to-gamedata/dos] [--scale n] [--aspect] [--frames n] [--ohne-roboter]
-/// [--original-roboter] [--original-ende] [--ohne-rechenzeit] [--version]</c>. The host plays the robot phase (call 18: purchase, battle field, lineup, battle)
+/// [--original-roboter] [--original-ende] [--original-tasten] [--ohne-rechenzeit] [--version]</c>. The host plays the robot phase (call 18: purchase, battle field, lineup, battle)
 /// in the core unless <c>--ohne-roboter</c> is given, which skips it as a deviation (decision F1 = A of R11; until R11 skipping
 /// was the default, F3 = A of R7; <c>--original-roboter</c> stays as a synonym of the default, the last of the two counts), and
 /// goes back to the main menu after the end of a game unless <c>--original-ende</c> is given (decision F3 = B of R9).
+/// Enter fires and human players get key controls only unless <c>--original-tasten</c> is given (#490, <see cref="HostOptions.OriginalKeys"/>).
 /// </summary>
 /// <param name="Directory">Directory of the original files as given (null: searched by the caller).</param>
 /// <param name="Options">Window options.</param>
@@ -48,6 +49,18 @@ public sealed record HostArguments(string? Directory, HostOptions Options, bool 
         }
     }
 
+    /// <summary>The commit the program was built from (the SDK puts it behind the version), "unbekannt" without a repository.</summary>
+    public static string CommitText
+    {
+        get
+        {
+            string version = System.Reflection.CustomAttributeExtensions
+                .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(HostArguments).Assembly)?.InformationalVersion ?? "";
+            int at = version.IndexOf('+');
+            return at < 0 ? "unbekannt" : version[(at + 1)..];
+        }
+    }
+
     /// <summary>Option that turns the robot switch on: call 18 is skipped (deviation, F1 = A of R11).</summary>
     public const string WithoutRobots = "--ohne-roboter";
 
@@ -56,6 +69,9 @@ public sealed record HostArguments(string? Directory, HostOptions Options, bool 
 
     /// <summary>Option that turns the menu switch off: the program ends after the end of a game as in the original.</summary>
     public const string OriginalEnd = "--original-ende";
+
+    /// <summary>Option for the keys and controls of the original (#490): Enter does not fire, all control types in the menu.</summary>
+    public const string OriginalKeys = "--original-tasten";
 
     /// <summary>Reads the arguments in order; a later directory replaces an earlier one, an unknown option counts as one.</summary>
     public static HostArguments Parse(IReadOnlyList<string> args)
@@ -72,6 +88,7 @@ public sealed record HostArguments(string? Directory, HostOptions Options, bool 
                 case OriginalRobots: skipRobotPhase = false; break;
                 case WithoutRobots: skipRobotPhase = true; break;
                 case OriginalEnd: returnToMenu = false; break;
+                case OriginalKeys: options = options with { OriginalKeys = true }; break;
                 case VersionOption: showVersion = true; break;
                 case WithoutComputingTime: computingTime = false; break;
                 case "--frames" when i + 1 < args.Count: options = options with { MaxFrames = long.Parse(args[++i]) }; break;
@@ -86,6 +103,7 @@ public sealed record HostArguments(string? Directory, HostOptions Options, bool 
     {
         var program = new ProgramHost(directory, clock, menuHost, SkipRobotPhase, ReturnToMenu, originalRobots: !SkipRobotPhase);
         if (ComputingTime) program.UseComputingTime();
+        if (!Options.OriginalKeys) program.UseKeyboardControls();
         return program;
     }
 }

@@ -9,10 +9,16 @@ OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
 - Ganze Partien vom Hauptmenü bis zum Endbild, mit Computergegnern, Roboterkampf, Musik und Effekten.
 - Läuft unter Windows ohne Installation: ZIP entpacken, eigene Originaldateien der DOS-Fassung nach `gamedata/dos/` legen, `Traders.exe`
   starten. Originaldateien sind nicht enthalten. Spielstände liegen in `spielstaende/`.
-- Fehler bitte mit der Issue-Vorlage „Testbefund v0.9“ melden; Einzelheiten in `LIESMICH.txt`.
+- Fehler melden direkt im Spiel: **F12** hält Spiel und Ton an und öffnet ein Fenster mit Bild und Textfeld. Strg+Enter legt einen Bericht mit Bildern, Spielzustand,
+  Tasten und Ton-Log in `fehlerberichte/` ab, Esc bricht ab; danach geht es genau an derselben Stelle weiter (#486). Berichte enthalten Bilder und Daten des Originals
+  und gehören nicht öffentlich ins Netz. Einzelheiten in `LIESMICH.txt`.
+- Steuerung für zwei Spieler an einer Tastatur: Spieler 1 mit Pfeiltasten und **Enter** (auch Einfg oder Ziffernblock 0), Spieler 2 mit Q, A, Y, X und Leertaste.
+  Tabelle in `LIESMICH.txt` (#490).
 
 **Geändert seit dem Rundenabschluss am 05.12.2026**
 
+- Tasten zählen nach ihrem Platz wie im Original, nicht nach der Beschriftung. Auf deutscher Tastatur lag „links“ von Spieler 2 vorher auf Z statt auf Y;
+  Tasten mit Umlauten und ß kamen gar nicht an, und das `+` neben Ü wirkte wie das des Ziffernblocks (#490).
 - Tempo: Bewegungen und Abläufe laufen so schnell wie im Original auf einem Rechner mit 3 Millionen Befehlen je Sekunde, vorher
   teils schneller (z. B. Fat Mike und Roboterkauf). Abweichung höchstens 2 Bilder; beim Laden und Aufstellen der Roboter und bei den
   Endbildern schwankt schon das Original (#429). `--ohne-rechenzeit` schaltet das für Vergleiche ab.
@@ -27,6 +33,9 @@ OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
 
 - Ladepausen sind kürzer (#426).
 - Die Code-Abfrage beim Start wird nicht gezeigt.
+- F12 (Fehlerbericht) gibt es im Original nicht; die Taste erreicht das Spiel nie.
+- Enter ist zusätzlich Feuertaste von Spieler 1, und das Steuerungsmenü bietet nur die beiden Tastensteuerungen an: Joystick, Maus und Parallelport sind nicht
+  angeschlossen. Spielstände mit solchen Steuerungen bekommen Tasten. `--original-tasten` stellt beides wie im Original ein (#490).
 - Nach dem Spielende geht es zurück ins Hauptmenü (`--original-ende` beendet das Programm stattdessen wie das Original).
 
 **Bekannte Einschränkungen**

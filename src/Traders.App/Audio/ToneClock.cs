@@ -60,7 +60,7 @@ public sealed class ToneClock(int sampleRate, int deviceSamples)
     public int Shifts { get; private set; }
 
     private bool _marked;
-    private double _step;
+    private double _step, _resumed = double.NegativeInfinity;
 
     /// <summary>
     /// The device has taken <paramref name="taken"/> samples at <paramref name="now"/> (s). After it ran dry it lies lower, and so does
@@ -74,11 +74,17 @@ public sealed class ToneClock(int sampleRate, int deviceSamples)
         foreach (var (at, p) in _course)
         {
             if (p < low) low = p;
-            if (at >= now - AheadSeconds && p < near) near = p;
+            if (at >= now - AheadSeconds && at >= _resumed && p < near) near = p;
         }
         Course = low;
         Ahead = place - near;
     }
+
+    /// <summary>
+    /// The game goes on at <paramref name="now"/> (s) after it was held (#486). The device takes its next period at another moment of the game's
+    /// time than before; that is no running ahead.
+    /// </summary>
+    public void Resume(double now) => _resumed = now;
 
     /// <summary>The game's clock stands at <paramref name="clocks"/> PIT clocks at <paramref name="now"/> (s).</summary>
     public void Mark(double now, long clocks)

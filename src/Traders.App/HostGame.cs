@@ -1,7 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Microsoft.Xna.Framework.Input;
 using Traders.App.Audio;
+using Traders.App.BugReport;
 using Traders.App.Input;
 using Traders.App.Rendering;
 using Traders.App.Timing;
@@ -20,13 +20,20 @@ public sealed record HostOptions
 
     /// <summary>Exit after this many frames (manual smoke test); null = run until the window is closed.</summary>
     public long? MaxFrames { get; init; }
+
+    /// <summary>The keys and controls of the original (<c>--original-tasten</c>, #490): Enter does not fire, all control types in the menu.</summary>
+    public bool OriginalKeys { get; init; }
+
+    /// <summary>The command line as given, for the bug report.</summary>
+    public string CommandLine { get; init; } = "";
 }
 
 /// <summary>
 /// Desktop host: counts timer ticks and frames from host time, turns key presses into scancode bytes for the key-state table
 /// and, with a <see cref="ProgramHost"/>, hands every frame with the held keys to the core's program machine (R4) and shows
 /// the page the scene drew. Without one (no original files) it shows a fixed mode-X page. Everything that does not need the window –
-/// clock, program, sound – is in <see cref="HostLoop"/>; here is only what MonoGame calls and gives.
+/// clock, program, sound – is in <see cref="HostLoop"/>, the bug report of F12 (#486) in <see cref="BugReportControl"/>; here is only
+/// what MonoGame calls and gives.
 /// </summary>
 public sealed class HostGame : Game
 {
@@ -37,7 +44,6 @@ public sealed class HostGame : Game
 
     private readonly GraphicsDeviceManager _graphics;
     private readonly HostOptions _options;
-    private readonly List<byte> _scancodes = [];
     private readonly uint[] _pixels = new uint[FramePresenter.Width * FramePresenter.Height];
     private SpriteBatch _batch = null!;
     private Texture2D _texture = null!;
@@ -45,13 +51,15 @@ public sealed class HostGame : Game
     public ModeXMemory Vram { get; }
     public byte[] Dac { get; }
     public ushort DisplayStart { get; set; }
-    public KeyStateTable Keys { get; } = new();
-    public KeyboardEdges Edges { get; } = new();
 
     private readonly ProgramHost? _program;
-    private readonly List<byte> _held = [];
+    private readonly HostKeyboard _keyboard;
     private bool _haltReported;
     private readonly HostLoop _loop;
+    private readonly RecentLines _messages = new(500, Console.Out, () => $"{DateTime.Now:HH:mm:ss.fff} ");
+    private readonly BugReportControl _report;
+    private string _soundDevice = "kein Tongerät";
+    private Texture2D? _reportTexture;
 
     public HostGame(HostOptions options, ProgramHost program) : this(options, program, program.Driver.Vram, program.Layers.Dac.Registers)
     {
@@ -64,11 +72,14 @@ public sealed class HostGame : Game
     private HostGame(HostOptions options, ProgramHost? program, ModeXMemory vram, byte[] dac)
     {
         _program = program;
-        _loop = new HostLoop(program, TimeProvider.System, () => SdlPcmOutput.TryOpen(SdlPcmOutput.DefaultSampleRate, Console.Out),
-            Console.Out, SoundLog.FromEnvironment(Console.Out));
         _options = options;
+        _keyboard = new HostKeyboard(options);
         Vram = vram;
         Dac = dac;
+        var recorder = new BugReportRecorder(() => Shown, _messages);
+        _loop = new HostLoop(program, TimeProvider.System, OpenSound, _messages, SoundLog.FromEnvironment(Console.Out)) { Recorder = recorder };
+        _report = new BugReportControl(_loop, program, recorder, Surroundings, ReportStore.ForPackage(), SdlPcmOutput.ClipboardText, () => DateTime.Now);
+        AppDomain.CurrentDomain.FirstChanceException += KeepException;
         _graphics = new GraphicsDeviceManager(this)
         {
             PreferredBackBufferWidth = FramePresenter.Width * options.Scale,
@@ -78,7 +89,27 @@ public sealed class HostGame : Game
         IsFixedTimeStep = false;
         Window.AllowUserResizing = true;
         Window.Title = $"Traders Redone {HostArguments.ShortVersionText}";
+        Window.TextInput += (_, e) => _report.Type(e.Character);
     }
+
+    private SdlPcmOutput? OpenSound()
+    {
+        var output = SdlPcmOutput.TryOpen(SdlPcmOutput.DefaultSampleRate, _messages);
+        if (output is not null) _soundDevice = $"SDL2 ({output.Driver}), {output.SampleRate} Hz mono, Gerätepuffer {output.DeviceSamples} Samples";
+        return output;
+    }
+
+    /// <summary>Every exception of the program, also one that is caught, for the bug report.</summary>
+    private void KeepException(object? sender, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs e) =>
+        _messages.Keep($"Ausnahme {e.Exception.GetType().FullName}: {e.Exception.Message.ReplaceLineEndings(" ")} {e.Exception.StackTrace?.ReplaceLineEndings(" ").Trim()}");
+
+    /// <summary>The picture on the screen: with the computing time the one of the retrace before while the original computes.</summary>
+    private ShownPicture Shown => _program is null ? new(Vram, DisplayStart, Dac) : new(_program.ShownVram, _program.ShownDisplayStart, _program.ShownDac);
+
+    private ReportSurroundings Surroundings() => new(HostArguments.VersionText, HostArguments.CommitText, _options.CommandLine,
+        $"{System.Runtime.InteropServices.RuntimeInformation.OSDescription} ({System.Runtime.InteropServices.RuntimeInformation.OSArchitecture})",
+        $"Fenster {GraphicsDevice.Viewport.Width} × {GraphicsDevice.Viewport.Height}, Bildschirm {GraphicsAdapter.DefaultAdapter.CurrentDisplayMode.Width} × {GraphicsAdapter.DefaultAdapter.CurrentDisplayMode.Height}{(_options.AspectCorrection ? ", 4:3" : "")}",
+        _soundDevice + (_loop.Audio?.State.Error is { } error ? $", Fehler: {error}" : ""), Privacy.Here());
 
     protected override void LoadContent()
     {
@@ -89,14 +120,7 @@ public sealed class HostGame : Game
 
     protected override void Update(GameTime gameTime)
     {
-        _scancodes.Clear();
-        if (IsActive) Edges.Update(Keyboard.GetState().GetPressedKeys(), _scancodes);
-        else Edges.ReleaseAll(_scancodes);
-        Keys.Receive(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_scancodes));
-        _held.Clear();
-        for (int sc = 0; sc < KeyStateTable.Size; sc++)
-            if (Keys.IsDown((byte)sc)) _held.Add((byte)sc);
-        _loop.Update(gameTime.ElapsedGameTime, _held);
+        _report.Update(IsActive, HeldKeys.Now(), gameTime.ElapsedGameTime, pressed => _loop.Update(gameTime.ElapsedGameTime, _keyboard.Update(pressed)));
         if (_program is not null)
         {
             if (_program.Machine.Status == Traders.Core.Phases.ProgramStatus.Ended) Exit();
@@ -106,7 +130,7 @@ public sealed class HostGame : Game
         if (_program?.Halt is { } notice && !_haltReported)
         {
             _haltReported = true;
-            Console.WriteLine($"Traders: {notice}");
+            _messages.WriteLine($"Traders: {notice}");
         }
         Window.Title = _program is null
             ? $"Traders Redone {HostArguments.ShortVersionText}"
@@ -127,21 +151,40 @@ public sealed class HostGame : Game
     /// <summary>Ends the audio thread before the base class shuts SDL down, also when the content was never unloaded.</summary>
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _loop.Dispose();
+        if (disposing)
+        {
+            _loop.Dispose();
+            AppDomain.CurrentDomain.FirstChanceException -= KeepException;
+        }
         base.Dispose(disposing);
     }
 
     protected override void Draw(GameTime gameTime)
     {
-        // the picture on the screen: with the computing time the one of the retrace before while the original computes
-        FramePresenter.Present(_program?.ShownVram ?? Vram, DisplayStart, _program?.ShownDac ?? Dac, _pixels);
+        var shown = Shown;
+        FramePresenter.Present(shown.Vram, shown.DisplayStart, shown.Dac, _pixels);
         _texture.SetData(_pixels);
         GraphicsDevice.Clear(Color.Black);
         _batch.Begin(samplerState: SamplerState.PointClamp);
         _batch.Draw(_texture, Viewport(GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height, _options.AspectCorrection),
             Color.White);
+        if (_report.Window is { } window) DrawReport(window);
         _batch.End();
         base.Draw(gameTime);
+    }
+
+    /// <summary>The bug report window over the held picture.</summary>
+    private void DrawReport(ReportWindow window)
+    {
+        int width = GraphicsDevice.Viewport.Width, height = GraphicsDevice.Viewport.Height, scale = ReportWindow.Scale(width, height);
+        var canvas = window.Draw(width, height);
+        if (_reportTexture is null || _reportTexture.Width != canvas.Width || _reportTexture.Height != canvas.Height)
+        {
+            _reportTexture?.Dispose();
+            _reportTexture = new Texture2D(GraphicsDevice, canvas.Width, canvas.Height, false, SurfaceFormat.Color);
+        }
+        _reportTexture.SetData(canvas.Pixels);
+        _batch.Draw(_reportTexture, new Rectangle(0, 0, canvas.Width * scale, canvas.Height * scale), Color.White);
     }
 
     /// <summary>

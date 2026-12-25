@@ -72,10 +72,34 @@ PIT-Tick 72,82 Hz für den Tonrückruf.
 `src/Traders.App` (Host, R3): `Input/KeyStateTable.cs` (`0043` als `Receive`, Tabellenteil von `00AC` als `Clear`, Abbild in
 ein DGROUP-Bytefeld mit `CopyTo`), `Timing/TimerTicks.cs` (`03E4`: Rückruf, beide Zähler, Weitergabe), `Timing/HostClock.cs`
 (Teiler aus `037A`; Host-Zeit → Ticks und Bilder ohne Rundungsdrift; Bildtakt 70 Hz wie der RefEmu, `[APPROX]`).
-Host-Ersatz ohne Original: `Input/HostKeyMap.cs` (Host-Taste → Set-1-Bytes mit `E0h`, US-Belegung nach Beschriftung statt
-Position, `[APPROX]`), `Input/KeyboardEdges.cs` (Reihenfolge gleichzeitiger Änderungen, keine Tastenwiederholung, `[APPROX]`),
+Host-Ersatz ohne Original: `Input/HostKeyMap.cs` (Tastenplatz → Set-1-Bytes mit `E0h`; siehe „Tasten nach Platz“),
+`Input/HostKeyboard.cs` (gehaltene Tasten → Scancodes des Spiels), `Input/KeyboardEdges.cs` (Reihenfolge gleichzeitiger Änderungen, keine Tastenwiederholung, `[APPROX]`),
 `HostGame.MaxStep` (Stillstand > 0,25 s wird nicht nachgeholt, `[APPROX]`). Nicht portiert: Vektor- und PIT-Verwaltung, DOS-Filter,
 `00D2` (Warteschleife; im Host Sache der Phasenmaschine), Joystick.
+
+## Tasten nach Platz, Enter als Feuer (#490)
+
+**Platz statt Beschriftung:** Das Original liest Scancodes, also Tastenplätze. MonoGame DesktopGL 3.8.6 kennt nur Beschriftungen:
+`SdlGamePlatform.SdlRunLoop` gibt `Event.Keysym.Sym` (Tastencode der eingestellten Belegung) an `KeyboardUtil.ToXna` und legt das Ergebnis in die
+Liste, die `Keyboard.GetState()` liefert; `Keysym.Scancode` liest die Schleife nicht (IL der Bibliothek). Auf deutscher Tastatur waren deshalb Y und Z vertauscht,
+Ü, Ö, Ä, ß und `´` fehlten (kein Eintrag in der Tabelle von `ToXna`), `+` kam als `4Eh` (Ziffernblock) und `<` nur deshalb als `56h`,
+weil `ToXna` das Zeichen `<` so benennt. Der Host liest die Plätze jetzt mit `SDL_GetKeyboardState` (`SdlPcmOutput.HeldKeys`, `KeyPosition` = `SDL_Scancode`).
+Nur das Meldefenster von F12 arbeitet weiter nach Beschriftung und mit `TextInput`.
+
+**Enter als Feuer** (bewusste Abweichung, `Deviations/EnterFires.cs`, aus mit `--original-tasten`): Enter und Ziffernblock-Enter halten zusätzlich zu `1Ch` auch
+`52h`. Alle Stellen im Original, die einen der Codes oder „beliebige Taste“ lesen (Suche nach den Adressen über das ganze Ladebild,
+Test `The_original_reads_Enter_and_fire_in_different_places`):
+
+| Gelesen | Stellen | Folge |
+|---|---|---|
+| `1Ch` (`DS:3D63`) | nur Menüs `192D`: Hauptmenü `0328`, Stufe `0554`, Einstellungen `0BD4`, Diskette `1146`, Info `1290`, Steuerung `1A90`; jede wartet danach an `0335`, `0561`, `0BE1`, `1153`, `1299`, `1A9D` auf das Loslassen | Die Menüs lesen `52h` nicht und rufen `0E9E` nicht auf |
+| `52h` (`DS:3D99`) | nur `0E9E:00AF` (Steuerungsart 4) | Die Spielphasen lesen `1Ch` nicht |
+| beliebige Taste, Make-Zähler `DS:115D` | nur `27C6:00D2`; aufgerufen von `20B3:0083` (Endbild) und `186C:0BED` (Ladebild, nicht im Port) | löscht den Zähler und wartet auf ≠ 0: zwei Makes wirken wie einer |
+| beliebige Taste, `DS:1158` und indiziert `3D47 + Code` | nur `21FD:07A5` (Code-Abfrage) | nicht im Port |
+
+Weil jedes Menü erst nach dem Loslassen weitergeht, ist die Taste, die das Steuerungsmenü bestätigt, beim ersten Abfragen der Steuerung oben. Ein eigenes Warten auf
+das Loslassen ist nicht nötig (Test: je 5 s gehalten, `Enter_held_in_the_menus_does_not_fire_in_the_game`). Umgekehrt bestätigt ein aus dem Spiel
+heraus gehaltenes Enter das Hauptmenü nach dem Partie-Ende; das war vorher schon so, wenn man das Endbild mit Enter verließ.
 
 ## Prüfung
 

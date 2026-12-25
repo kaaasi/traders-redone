@@ -1,4 +1,5 @@
 using Traders.App.Audio;
+using Traders.App.BugReport;
 using Traders.App.Sound;
 using Traders.App.Timing;
 
@@ -23,11 +24,48 @@ public sealed class HostLoop(ProgramHost? program, TimeProvider time, Func<IPcmO
     private readonly TimerTicks _timer = new();
     private long _tick;
     private bool _loaded, _errorReported;
+    private long? _updated, _released;
+    private TimeSpan _before; // time of the game between its last update and the hold
 
     public HostClock Clock { get; } = new();
 
     /// <summary>The audio thread, null without a sound device or before <see cref="Load"/>.</summary>
     public AudioThread? Audio { get; private set; }
+
+    /// <summary>Keeps pictures, keys and the sound log of the last time for a bug report (#486), or null.</summary>
+    public BugReportRecorder? Recorder { get; init; }
+
+    /// <summary>Where the game stands: last display frame, last retrace of the program, PIT clocks of the host.</summary>
+    public (long Frame, long Retrace, long Clocks) Place => (HostGame.TargetFrame(Clock), program?.LastFrame ?? -1, Clock.Clocks);
+
+    /// <summary>True between <see cref="Hold"/> and <see cref="Release"/>.</summary>
+    public bool Held { get; private set; }
+
+    /// <summary>
+    /// Holds the game (bug report, #486): clock, program and computing time stand, as nothing but <see cref="Update"/> moves them, and the
+    /// audio thread falls silent where it is.
+    /// </summary>
+    // [APPROX] bewusste Erweiterung, Nutzer 24.12.2026 (#486): the original has no such stop. The time held does not exist for the game.
+    public void Hold()
+    {
+        if (Held) return;
+        Held = true;
+        long now = time.GetTimestamp();
+        if (_released is { } released) _before += time.GetElapsedTime(released, now); // held again before an update
+        else _before = _updated is { } updated ? time.GetElapsedTime(updated, now) : TimeSpan.Zero;
+        _sound?.Hold(new SoundHold(true, now));
+        Audio?.Hurry();
+    }
+
+    /// <summary>Lets the game go on at the same place.</summary>
+    public void Release()
+    {
+        if (!Held) return;
+        Held = false;
+        _released = time.GetTimestamp();
+        _sound?.Hold(new SoundHold(false, _released.Value));
+        Audio?.Hurry();
+    }
 
     /// <summary>Once before the first update: opens the sound device, starts the audio thread and waits for the music's tables.</summary>
     public void Load()
@@ -49,14 +87,23 @@ public sealed class HostLoop(ProgramHost? program, TimeProvider time, Func<IPcmO
 
     /// <summary>
     /// One update of the host, <paramref name="elapsed"/> after the one before, with the keys held now (scancodes). At most
-    /// <see cref="HostGame.MaxStep"/> of it is taken over.
+    /// <see cref="HostGame.MaxStep"/> of it is taken over. While the game is held an update does nothing; the first one after it takes the
+    /// time from the last update to the hold and from the release to now, whatever <paramref name="elapsed"/> says.
     /// </summary>
     public void Update(TimeSpan elapsed, IReadOnlyCollection<byte> held)
     {
         if (!_loaded) throw new InvalidOperationException("the first update came before Load");
+        if (Held) return;
+        long now = time.GetTimestamp();
+        if (_released is { } released)
+        {
+            elapsed = _before + time.GetElapsedTime(released, now);
+            _released = null;
+        }
+        _updated = now;
         var (ticks, frames) = Clock.Advance(elapsed < HostGame.MaxStep ? elapsed : HostGame.MaxStep);
         // before the work: the time belongs to the start of the update, as elapsed does
-        _sound?.Mark(new HostTime(Clock.Clocks, time.GetTimestamp()));
+        _sound?.Mark(new HostTime(Clock.Clocks, now));
         // with the computing time the program ticks its sound with the reference's timer interrupts (ProgramHost.TicksSound)
         if (program?.TicksSound != true)
             for (int i = 0; i < ticks; i++)
@@ -76,7 +123,12 @@ public sealed class HostLoop(ProgramHost? program, TimeProvider time, Func<IPcmO
             _errorReported = true;
             log.WriteLine($"Ton: Fehler im Audiothread ({error}) – weiter ohne Ton");
         }
-        if (_sound is not null) soundLog?.Update(elapsed, state);
+        if (_sound is not null)
+        {
+            soundLog?.Update(elapsed, state);
+            Recorder?.Sound(elapsed, state);
+        }
+        Recorder?.Update(Place, elapsed, held);
     }
 
     /// <summary>Ends the audio thread and closes the sound device.</summary>

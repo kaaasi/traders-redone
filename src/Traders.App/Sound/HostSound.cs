@@ -79,6 +79,12 @@ public sealed class HostSound : ISoundHost
         if (_player is null && !_discard) _instructions.Enqueue(SoundInstruction.Mark(time));
     }
 
+    /// <summary>Tells the audio thread that the game stops or goes on (bug report, #486).</summary>
+    public void Hold(SoundHold hold)
+    {
+        if (_player is null && !_discard) _instructions.Enqueue(new SoundInstruction(0, default, null, null, hold));
+    }
+
     /// <summary>The effect machine that is heard.</summary>
     public EffectMachine Effects => Player.Effects;
 
