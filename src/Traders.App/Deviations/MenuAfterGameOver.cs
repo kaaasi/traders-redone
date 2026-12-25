@@ -8,7 +8,8 @@ namespace Traders.App.Deviations;
 /// The host's return to the main menu after the end of a game. In the original the week loop returns AL = 1 once the end check
 /// (call 19) has ended the game and main goes to its teardown (1777:0184 → 018C): the program ends. With this switch on (default)
 /// the host lets main go on at its loop start 1777:013B instead, as after exit A (AL = 0): music query, sound effect, menu
-/// music and the main menu run again on the data segment as the end of the game left it. The core itself stays faithful: its
+/// music and the main menu run again on the data segment as the end of the game left it, except for the bytes of
+/// <see cref="FreshStartData"/>, which get the values of T.EXE again (#505). The core itself stays faithful: its
 /// program machine ends at the teardown, and the host continues main with a new machine at the loop start (switch
 /// <c>--original-ende</c> turns this off).
 /// </summary>
@@ -22,7 +23,8 @@ public sealed class MenuAfterGameOver(
     OriginalRandom random,
     IReadOnlyDictionary<int, IProgramStepHandler> handlers,
     IReadOnlyDictionary<int, IWeekStepHandler> weekHandlers,
-    ProgramSound? sound = null)
+    ProgramSound? sound = null,
+    Dgroup? initial = null)
 {
     /// <summary>Returns to the main menu so far.</summary>
     public int Returns { get; private set; }
@@ -40,6 +42,7 @@ public sealed class MenuAfterGameOver(
     {
         if (machine.Status != ProgramStatus.Ended || !EndedByGameOver(events)) return null;
         Returns++;
+        if (initial is not null) FreshStartData.Restore(state, initial);
         return new ProgramMachine(state, random, handlers, weekHandlers, ProgramLoop.LoopStart, machine.LastFrame, sound);
     }
 }

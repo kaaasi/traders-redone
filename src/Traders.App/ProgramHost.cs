@@ -149,7 +149,7 @@ public sealed class ProgramHost
         var random = new OriginalRandom(clock);
         var steps = ProgramSteps.All(ProgramInitialisation.AdLib, Start, Menu, Sound);
         Machine = new ProgramMachine(Core, random, steps, Week.Handlers, sound: Sound);
-        MenuReturn = returnToMenu ? new MenuAfterGameOver(Core, random, steps, Week.Handlers, Sound) : null;
+        MenuReturn = returnToMenu ? new MenuAfterGameOver(Core, random, steps, Week.Handlers, Sound, ProgramSteps.InitialState(exe)) : null;
 
         Driver = new ModeXDriver();
         Logic.Charged = Driver.Charge;

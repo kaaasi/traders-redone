@@ -19,6 +19,8 @@ internal sealed class HostSession
 {
     private const int Hold = 6;
 
+    private const byte Backspace = 0x0E;
+
     /// <summary>Frames between two menu keys: a menu change with its fades is over.</summary>
     private const int Gap = 90;
 
@@ -32,7 +34,7 @@ internal sealed class HostSession
     public HostSession(bool robots = false, bool returnToMenu = true, bool computingTime = false)
     {
         var (clock, _, _) = ProgramStartDifferentialTests.OriginalInputs(ProgramStartDifferentialTests.ReferenceStart, ProgramStartDifferentialTests.NoExtraKeys);
-        Host = new ProgramHost(TestGameData.DosDir, new RecordedClock([clock]), _save, skipRobotPhase: !robots, returnToMenu, _sound, originalRobots: robots);
+        Host = new ProgramHost(TestGameData.DosDir, new RecordedClock(Enumerable.Repeat(clock, 1000)), _save, skipRobotPhase: !robots, returnToMenu, _sound, originalRobots: robots);
         if (computingTime) Host.UseComputingTime();
     }
 
@@ -138,6 +140,18 @@ internal sealed class HostSession
     /// <summary>The end screens while they run, else null (<see cref="ProgramHost.GameOver"/> stays true until the next end check).</summary>
     public EndingStep? Ending =>
         Host.GameOver && Host.Machine.WeekMachine is { NextStep: WeekSteps.EndCall } ? Host.Screens.Ending?.Current as EndingStep : null;
+
+    /// <summary>Holds Backspace over the week report of <paramref name="week"/> until the week loop returns to the main menu (exit A).</summary>
+    public void LeaveWithBackspace(int week)
+    {
+        for (long until = Next + 200_000; InWeek; )
+        {
+            Assert.True(Next < until, "the week loop did not return");
+            if (Host.Machine.WeekMachine is { NextStep: WeekSteps.ReportCall } w && w.Week == week) Frame(Backspace);
+            else Frame();
+        }
+        Assert.Null(Ending);
+    }
 
     /// <summary>Plays the running game to its end and past its key wait; returns the frames of the end screens up to the key wait.</summary>
     public int PlayToEnd(int endWeek, Func<long, byte?>? human = null)
