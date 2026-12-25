@@ -1,4 +1,5 @@
 using Traders.App.Deviations;
+using Traders.Core.Ai;
 using Traders.Core.Ending;
 using Traders.Core.Menus;
 using Traders.Core.Phases;
@@ -144,6 +145,38 @@ public class HostSessionTests(ITestOutputHelper output)
         fresh.Start(0x5EED0006, dialogLast: true, MenuKeys.Enter, MenuKeys.A);
         Assert.Equal(3, s.Core.S16(DgroupLayout.Week)); // the end counted its week once more (20B3:0071)
         AssertSameGame(fresh, s, endWeek: 4, human: false);
+    }
+
+    /// <summary>
+    /// A human becomes a computer before "continue": the human left the main kind −1, and the week planning reads the words in front of and
+    /// behind its tables, DS:2C4A and DS:2E6A (11A3:0599, 0B3B; finding Z-2 of the review of PR #506). The game runs like the same file
+    /// loaded into a fresh session. The remnants are set by hand: 84h is what a game with robot battle leaves; DS:2C4A matters only from
+    /// 34 planned rocket fields on (the largest share of good land is at least 34 percent), which no probe has reached.
+    /// </summary>
+    [GameDataFact]
+    public void Human_made_a_computer_before_continue_plans_like_in_a_fresh_session()
+    {
+        var s = new HostSession();
+        s.ToMenu(1);
+        s.Keys(MenuKeys.F1);
+        s.Start(0x12345678, dialogLast: false, MenuKeys.Enter, MenuKeys.Enter);
+        var keys = Human(true, s.Next)!;
+        s.PlayToEnd(endWeek: 0, f =>
+        {
+            s.Core.Set(WeekPlanningLayout.PlanFields + 6, (short)40);
+            s.Core.Set(RobotPurchaseLayout.PlanPrice + 14, (short)0x84);
+            return keys(f);
+        });
+        s.ToMenu(2);
+        s.Keys(MenuKeys.F8, MenuKeys.S, MenuKeys.Enter, MenuKeys.F1);
+        s.Start(0x5EED000C, dialogLast: true, MenuKeys.Enter, MenuKeys.A);
+
+        var fresh = new HostSession { SaveFile = s.SaveFile };
+        fresh.ToMenu(1);
+        fresh.Keys(MenuKeys.F8, MenuKeys.L, MenuKeys.Enter, MenuKeys.F1);
+        Assert.Equal((-1, 1), (fresh.Core.S16(WeekPlanningLayout.MainKind), fresh.Core.U8(DgroupLayout.IsComputer)));
+        fresh.Start(0x5EED000C, dialogLast: true, MenuKeys.Enter, MenuKeys.A);
+        AssertSameGame(fresh, s, endWeek: 1, human: false);
     }
 
     /// <summary>With the computing time (the program's default) the end screens of the second game take as many display frames.</summary>

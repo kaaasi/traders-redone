@@ -165,7 +165,7 @@ internal sealed class HostSession
     {
         for (long until = Next + 200_000; Ending is null; Frame(AtEndCheck(endWeek) ? [.. GameKeys(endWeek, human), .. held] : GameKeys(endWeek, human)))
         {
-            Assert.True(Next < until, "the game did not end");
+            Assert.True(Next < until, $"the game did not end (week {Host.Machine.WeekMachine?.Week}, call {Host.Machine.WeekMachine?.NextStep})");
             Assert.Null(Host.Halt);
         }
         var ending = Ending!;
