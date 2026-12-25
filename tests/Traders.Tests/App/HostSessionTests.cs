@@ -27,9 +27,15 @@ public class HostSessionTests(ITestOutputHelper output)
     /// <summary>Settings: more cash, higher target, larger lotto, real land.</summary>
     private static readonly byte[] Settings = [MenuKeys.F7, MenuKeys.F1, MenuKeys.F2, MenuKeys.F3, MenuKeys.F5, MenuKeys.Enter];
 
-    private static Func<long, byte?>? Human(bool human, long start) => !human ? null : f =>
+    private const byte Fire = 0x52;
+
+    /// <param name="human">false: no keys at all</param>
+    /// <param name="start">frame the game starts in</param>
+    /// <param name="fireHeld">frames from the start in which fire is held before the cycle begins</param>
+    private static Func<long, byte?>? Human(bool human, long start, int fireHeld = 0) => !human ? null : f =>
     {
-        long i = f - start;
+        long i = f - start - fireHeld;
+        if (i < 0) return Fire;
         return i % 35 >= 6 ? null : i / 35 % 40 == 39 ? (byte)0x01 : HumanCycle[i / 35 % HumanCycle.Length];
     };
 
@@ -83,6 +89,27 @@ public class HostSessionTests(ITestOutputHelper output)
         fresh.Start(0x5EED0002, dialogLast: false, MenuKeys.Enter);
         Assert.Equal((1, 1), (s.Core.U8(DgroupLayout.IsComputer), s.Core.U8(DgroupLayout.RobotBattle)));
         AssertSameGame(fresh, s, endWeek: 3, human: false);
+    }
+
+    /// <summary>
+    /// Player 1 holds fire over the end of the first game and again from the first frame of the second: the fire delay of the first
+    /// (DS:302E, about 100000 frames until fire is released) must not swallow the press in the second (finding Z-1 of the review of PR #506).
+    /// </summary>
+    [GameDataFact]
+    public void Fire_held_over_the_end_does_not_swallow_the_first_press_of_the_next_game()
+    {
+        var s = new HostSession();
+        s.ToMenu(1);
+        s.Keys(MenuKeys.F1);
+        s.Start(0x5EED000A, dialogLast: false, MenuKeys.Enter, MenuKeys.Enter);
+        s.PlayToEnd(endWeek: 0, Human(true, s.Next), Fire);
+        s.ToMenu(2);
+        s.Start(0x5EED000B, dialogLast: true, MenuKeys.Enter, MenuKeys.Enter, MenuKeys.N);
+        var fresh = new HostSession();
+        fresh.ToMenu(1);
+        fresh.Keys(MenuKeys.F1);
+        fresh.Start(0x5EED000B, dialogLast: false, MenuKeys.Enter, MenuKeys.Enter);
+        AssertSameGame(fresh, s, endWeek: 0, human: true, fireHeld: 400);
     }
 
     /// <summary>
@@ -199,11 +226,11 @@ public class HostSessionTests(ITestOutputHelper output)
     /// Plays the games just started in both sessions side by side to their ends and back to the menu: the same frames, and in every
     /// frame the same picture, week, step, random state and sound commands. The first frames show the fade-out of different menus.
     /// </summary>
-    private void AssertSameGame(HostSession first, HostSession later, int endWeek, bool human)
+    private void AssertSameGame(HostSession first, HostSession later, int endWeek, bool human, int fireHeld = 0)
     {
         const int menuFade = 60;
-        var firstKeys = Human(human, first.Next);
-        var laterKeys = Human(human, later.Next);
+        var firstKeys = Human(human, first.Next, fireHeld);
+        var laterKeys = Human(human, later.Next, fireHeld);
         int n = 0, sounds = 0, ending = 0;
         string Where() => $"frame {n}, week {first.Host.Machine.WeekMachine?.Week}, call {first.Host.Machine.WeekMachine?.NextStep}";
         for (; first.InWeek; n++)

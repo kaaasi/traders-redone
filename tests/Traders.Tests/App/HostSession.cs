@@ -131,11 +131,15 @@ internal sealed class HostSession
     /// </summary>
     public byte[] GameKeys(int endWeek, Func<long, byte?>? human = null)
     {
-        if (Host.Machine.WeekMachine is not { } week) return [];
+        if (Host.Machine.WeekMachine is null) return [];
         if (Ending is { } ending) return ending.Polls > 0 ? [MenuKeys.Enter] : [];
-        if (week.Week == endWeek && week.NextStep is >= WeekSteps.HarvestCall and <= WeekSteps.EndCall) return [MenuKeys.F10];
+        if (AtEndCheck(endWeek)) return [MenuKeys.F10];
         return human?.Invoke(Next) is { } key ? [key] : [];
     }
+
+    /// <summary>From the harvest to the end check of <paramref name="endWeek"/>.</summary>
+    private bool AtEndCheck(int endWeek) =>
+        Host.Machine.WeekMachine is { NextStep: >= WeekSteps.HarvestCall and <= WeekSteps.EndCall } week && week.Week == endWeek;
 
     /// <summary>The end screens while they run, else null (<see cref="ProgramHost.GameOver"/> stays true until the next end check).</summary>
     public EndingStep? Ending =>
@@ -153,10 +157,13 @@ internal sealed class HostSession
         Assert.Null(Ending);
     }
 
-    /// <summary>Plays the running game to its end and past its key wait; returns the frames of the end screens up to the key wait.</summary>
-    public int PlayToEnd(int endWeek, Func<long, byte?>? human = null)
+    /// <summary>
+    /// Plays the running game to its end and past its key wait; returns the frames of the end screens up to the key wait.
+    /// <paramref name="held"/>: keys held from the harvest of <paramref name="endWeek"/> to the end screens.
+    /// </summary>
+    public int PlayToEnd(int endWeek, Func<long, byte?>? human = null, params byte[] held)
     {
-        for (long until = Next + 200_000; Ending is null; Frame(GameKeys(endWeek, human)))
+        for (long until = Next + 200_000; Ending is null; Frame(AtEndCheck(endWeek) ? [.. GameKeys(endWeek, human), .. held] : GameKeys(endWeek, human)))
         {
             Assert.True(Next < until, "the game did not end");
             Assert.Null(Host.Halt);
