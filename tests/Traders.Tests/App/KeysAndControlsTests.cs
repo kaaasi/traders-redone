@@ -34,7 +34,7 @@ public class KeysAndControlsTests(ITestOutputHelper output)
     [Fact]
     public void Enter_fires_as_well_and_fire_ends_with_the_last_key()
     {
-        var k = new HostKeyboard(enterFires: true);
+        var k = new HostKeyboard(new HostOptions());
         Assert.Equal([Enter, Fire], k.Update([P.Enter]));
         Assert.Equal([Enter, Fire], k.Update([P.Enter, P.Insert]));
         Assert.Equal([Fire], k.Update([P.Insert]));
@@ -51,7 +51,7 @@ public class KeysAndControlsTests(ITestOutputHelper output)
         Assert.Contains(Fire, k.Update([P.Enter]));
         Assert.Empty(k.Update([]));
 
-        var original = new HostKeyboard(enterFires: false);
+        var original = new HostKeyboard(new HostOptions { OriginalKeys = true });
         Assert.Equal([Enter], original.Update([P.Enter]));
         Assert.Equal([Enter], original.Update([P.KeypadEnter]));
         Assert.Equal([Fire], original.Update([P.Insert]));
@@ -67,10 +67,29 @@ public class KeysAndControlsTests(ITestOutputHelper output)
     [Fact]
     public void Both_players_can_hold_their_keys_at_once()
     {
-        var k = new HostKeyboard(enterFires: true);
+        var k = new HostKeyboard(new HostOptions());
         Assert.Equal([0x10, 0x1C, 0x2C, 0x39, 0x48, 0x4B, 0x52], k.Update([P.Up, P.Left, P.Enter, P.Q, P.Z, P.Space, P.F12, P.LeftWindows]));
         Assert.Equal([0x10, 0x39], k.Update([P.Space, P.Q]));
         Assert.Empty(k.Update([])); // the window lost the keyboard
+    }
+
+    /// <summary>
+    /// The switch reaches the keyboard of the window (review F1): <see cref="HostGame"/> makes it from its options, and there is no other way to make one.
+    /// Counter-checks, red: Enter always fires, Enter never fires, the switch the other way round.
+    /// </summary>
+    [Theory]
+    [InlineData(new string[0], true)]
+    [InlineData(new[] { "--original-tasten" }, false)]
+    [InlineData(new[] { "dos", "--original-tasten", "--aspect" }, false)]
+    [InlineData(new[] { "--original-ende" }, true)]
+    public void Enter_fires_unless_the_switch_is_given(string[] args, bool fires)
+    {
+        var keyboard = new HostKeyboard(HostArguments.Parse(args).Options);
+        foreach (var enter in new[] { P.Enter, P.KeypadEnter })
+        {
+            Assert.Equal(fires ? [Enter, Fire] : [Enter], keyboard.Update([enter]));
+            Assert.Empty(keyboard.Update([]));
+        }
     }
 
     /// <summary>Counter-check: the option ignored, or the default the original's keys → red.</summary>
@@ -224,7 +243,7 @@ public class KeysAndControlsTests(ITestOutputHelper output)
     {
         ProgramHost before = Program(original: true), now = Program(original: false);
         var old = new OldKeyboard();
-        var keyboard = new HostKeyboard(enterFires: true);
+        var keyboard = new HostKeyboard(new HostOptions());
         var players = new TwoPlayers(1, Keys.Insert);
         long menu = -1;
         int enters = 0;
@@ -281,7 +300,7 @@ public class KeysAndControlsTests(ITestOutputHelper output)
             [Keys.Q] = (P.Q, 0x10), [Keys.A] = (P.A, 0x1E), [Keys.Z] = (P.Z, 0x2C), [Keys.X] = (P.X, 0x2D), [Keys.Space] = (P.Space, 0x39),
         };
         ProgramHost original = Program(original: true), now = Program(original: false);
-        var keyboard = new HostKeyboard(enterFires: true);
+        var keyboard = new HostKeyboard(new HostOptions());
         var menuKeys = new OldKeyboard();
         var players = new TwoPlayers(seed, Keys.Enter);
         long menu = -1;
@@ -320,7 +339,7 @@ public class KeysAndControlsTests(ITestOutputHelper output)
     public void Enter_held_in_the_menus_does_not_fire_in_the_game(P enter)
     {
         ProgramHost original = Program(original: true), now = Program(original: false);
-        HostKeyboard plain = new(enterFires: false), fires = new(enterFires: true);
+        HostKeyboard plain = new(new HostOptions { OriginalKeys = true }), fires = new(new HostOptions());
         void Run(int frames, params P[] held)
         {
             for (int i = 0; i < frames; i++)
@@ -514,7 +533,7 @@ public class KeysAndControlsTests(ITestOutputHelper output)
             loop.Load();
             var control = new BugReportControl(loop, null, recorder, () => new("0.9.0", "abc", "", "Linux", "Fenster", "Ton", Privacy.Here()),
                 new ReportStore([folder]), () => "Text", () => new DateTime(2026, 12, 24));
-            var keyboard = new HostKeyboard(enterFires: true);
+            var keyboard = new HostKeyboard(new HostOptions());
             IReadOnlyList<byte> game = [];
             void Update(params (P Place, Keys Label)[] held) => control.Update(true, new HeldKeys([.. held.Select(k => k.Place)], [.. held.Select(k => k.Label)]),
                 TimeSpan.FromSeconds(0.5), pressed => game = [.. keyboard.Update(pressed)]);

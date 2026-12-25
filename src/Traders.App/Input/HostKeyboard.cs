@@ -25,9 +25,10 @@ public readonly record struct HeldKeys(IReadOnlyCollection<KeyPosition> Position
 /// The keyboard of the game: turns the keys held in each update into scancode bytes (<see cref="KeyboardEdges"/>), these into the original's key
 /// state (<see cref="KeyStateTable"/>), and gives the scancodes held to the program.
 /// </summary>
-/// <param name="enterFires">Enter also is the fire key of the cursor keys (<see cref="EnterFires"/>); false: the keys of the original.</param>
-public sealed class HostKeyboard(bool enterFires)
+/// <param name="options">Enter also is the fire key of the cursor keys (<see cref="EnterFires"/>), unless <see cref="HostOptions.OriginalKeys"/> is set.</param>
+public sealed class HostKeyboard(HostOptions options)
 {
+    private readonly bool _enterFires = !options.OriginalKeys;
     private readonly KeyboardEdges _edges = new();
     private readonly List<byte> _bytes = [], _held = [];
 
@@ -39,7 +40,7 @@ public sealed class HostKeyboard(bool enterFires)
         _bytes.Clear();
         _edges.Update(pressed, _bytes);
         Table.Receive(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bytes));
-        bool fire = enterFires && EnterFires.Fires(_edges.Held);
+        bool fire = _enterFires && EnterFires.Fires(_edges.Held);
         _held.Clear();
         for (int sc = 0; sc < KeyStateTable.Size; sc++)
             if (Table.IsDown((byte)sc) || fire && sc == EnterFires.FireCode) _held.Add((byte)sc);

@@ -59,7 +59,7 @@ public sealed class ReportGameTests(ITestOutputHelper output) : IDisposable
     /// <summary>The program as <see cref="HostGame"/> runs it.</summary>
     private sealed class Host : IDisposable
     {
-        private readonly HostKeyboard _keyboard = new(enterFires: true);
+        private readonly HostKeyboard _keyboard = new(new HostOptions());
         private AudioThreadProbe.Simulation? _thread;
         private long _updates;
 

@@ -73,7 +73,7 @@ public sealed class HostGame : Game
     {
         _program = program;
         _options = options;
-        _keyboard = new HostKeyboard(enterFires: !options.OriginalKeys);
+        _keyboard = new HostKeyboard(options);
         Vram = vram;
         Dac = dac;
         var recorder = new BugReportRecorder(() => Shown, _messages);
