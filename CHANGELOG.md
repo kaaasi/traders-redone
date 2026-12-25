@@ -1,6 +1,6 @@
 # Zwischenstände
 
-## Version 0.9.0 – Testversion für Windows, aus Nutzersicht (Stand 24.12.2026, `main` `4ae775a`, **noch nicht veröffentlicht**)
+## Version 0.9.0 – Testversion für Windows, aus Nutzersicht (Stand 26.12.2026, `main` `8f95149`, **noch nicht veröffentlicht**)
 
 OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
 
@@ -53,7 +53,8 @@ OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
 
 **Prüfung und Freigabe**
 
-- Gesamtreview aller Änderungen seit dem 04.12.2026: „ja“, keine Programmfehler gefunden (`docs/reviews/2026-12-23-r12-gesamt-v09.md`).
+- Gesamtreview aller Änderungen vom 04.12. bis 23.12.2026 (`main` `4ae775a`): „ja“, keine Programmfehler gefunden (`docs/reviews/2026-12-23-r12-gesamt-v09.md`).
+- Alles danach (Fehlerbericht, Steuerung, Testbefunde, weitere Partien) hat je ein eigenes unabhängiges Review mit „ja“; reine Test- und Textkorrekturen hat die Leitstelle geprüft.
 - OFFEN: Freigabe durch den Nutzer.
 
 ## Runde 12 – v0.9 zum Nutzertest (03.–05.12.2026) · letzter Code `bc36bae`, Abschluss nach Gesamtreview „Ja“ · Version 0.9.0
