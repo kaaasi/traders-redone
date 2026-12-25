@@ -315,7 +315,7 @@ jobs:
           printf '%s' "$OUT" | grep -Eq '^Traders Redone [0-9]+\.[0-9]+\.[0-9]+$'
           # the package root holds nothing but the host, the Liesmich and the folders: no libraries beside the program
           [ "$(find "smoke/$NAME" -maxdepth 1 -type f | wc -l)" -eq 2 ]
-          # without original files the host shows colour bars; --frames ends it, SDL2 must be found among the extracted libraries
+          # without original files the host says what is missing (#503); --frames ends it, SDL2 must be found among the extracted libraries
           if command -v xvfb-run >/dev/null 2>&1; then
             SDL_AUDIODRIVER=dummy xvfb-run -a "smoke/$NAME/traders" --frames 30
           else

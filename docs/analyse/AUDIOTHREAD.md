@@ -97,6 +97,9 @@ Dritte Nachricht seit #486: **Anhalten** (`SoundHold`, Beginn und Ende mit Zeits
 zurück bis auf 5 ms, in denen der Ton ausgeblendet wird; beim Ende gibt er erst so viel Stille hin, wie das Gerät inzwischen gespielt hat, dann den Rest, eingeblendet. Jedes
 Sample wird genau einmal gespielt. Die Zeit dazwischen fehlt in der Zeit des Threads wie in der des Spiels.
 
+Vierte Nachricht seit #502: **Zustand der Menümusik** (`MenuMusicState`), nur bei einer Änderung. Sie behält ihren Platz zwischen den Anweisungen, ändert aber deren Verzug nicht.
+Dazu ein zweiter Musiktreiber mit eigenem OPL2 nur für das Menü (`TON.md` §9).
+
 - **Der Ton bleibt so weit hinter dem Spiel wie vorher,** auch nach vielen Meldungen: im Mittel auf rund 2 ms, in einer einzelnen Sekunde auf 15 ms, denn das Gerät läuft in anderer Phase
   weiter und der Ton folgt ihm mit höchstens 1 %. Diese neue Phase zählt nicht als Schub (`ToneClock.Resume`). Keine verspätete Anweisung, `Shift` unverändert (Simulation mit gleichmäßigem
   und Schub-Gerät, 25 Startwerte, Meldungen im Abstand von 1 bis 10 s Spielzeit; Wächter: `AudioThreadHoldTests`).

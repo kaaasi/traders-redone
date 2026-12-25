@@ -101,6 +101,34 @@ Weil jedes Menü erst nach dem Loslassen weitergeht, ist die Taste, die das Steu
 das Loslassen ist nicht nötig (Test: je 5 s gehalten, `Enter_held_in_the_menus_does_not_fire_in_the_game`). Umgekehrt bestätigt ein aus dem Spiel
 heraus gehaltenes Enter das Hauptmenü nach dem Partie-Ende; das war vorher schon so, wenn man das Endbild mit Enter verließ.
 
+## W, A, S, D (#501)
+
+Bewusste Abweichung (Nutzer 25.12.2026), `src/Traders.App/Deviations/LeftHandKeys.cs`, aus mit `--original-tasten`: Die Steuerungsart 3 („linke Tasten“) reagiert im
+Spiel auf die Plätze W hoch, S runter, A links, D rechts; Feuer bleibt die Leertaste. Der Kern liest weiter die Codes des Originals, der Host setzt die Plätze um.
+
+Alle Stellen im Original, die einen der sieben Codes lesen (Suche nach den Adressen über das ganze Ladebild, Test
+`The_original_reads_the_left_keys_in_the_menus_and_the_control_reader_only`):
+
+| Platz | Code | Menüs `192D` | Spiel (nur `0E9E:0035`) | Spiel jetzt |
+|---|---|---|---|---|
+| Q | `10h` | `0314`, `0321` Programmende | `00E1` hoch | – |
+| A | `1Eh` | `12ED` „fortsetzen?“ ja | `00F2` runter | links (`2Ch`) |
+| S | `1Fh` | `0BBF`, `0BCD` Ton; `1131`, `113F` Speichern | – | runter (`1Eh`) |
+| Z (deutsch Y) | `2Ch` | – | `00D2` links | – |
+| X | `2Dh` | – | `00C1` rechts | – |
+| W | `11h` | – | – | hoch (`10h`) |
+| D | `20h` | – | – | rechts (`2Dh`) |
+
+P (`21FD:0245`), O, L, N und V sind nicht betroffen.
+
+- **Umschaltpunkt:** Beginn und Ende der Wochenschleife (`ProgramStatus.InWeek` vor dem Bild). Menüs und `0E9E` laufen nie gleichzeitig; im Bild des Wechsels liest
+  keine Seite eine der Tasten (die Woche beginnt vor der ersten Abfrage, das Hauptmenü mit dem Ausblenden).
+- **Am Übergang gehaltene Tasten** aus der Tabelle gelten auf der anderen Seite als losgelassen, bis sie neu gedrückt werden. Sonst würde das A, das „fortsetzen?“
+  beantwortet (`192D:12ED` wartet nicht auf das Loslassen), die Figur nach links bewegen, und ein gehaltenes S schaltete nach dem Spiel den Ton aus. Alle anderen Tasten bleiben,
+  auch die Leertaste: Sie bedeuten auf beiden Seiten dasselbe.
+- Der Make-Zähler `DS:115D` („beliebige Taste“) zählt die gedrückten Tasten vor der Umsetzung: Der Wechsel ist kein neuer Druck, und Q, Y und X zählen dort weiter.
+- `tasten.txt` im Fehlerbericht enthält die Codes der Plätze; beim Nachspielen setzt der Host sie wieder um.
+
 ## Prüfung
 
 RefEmu-Proben `tests/Traders.Tests/App/OriginalInputProbeTests.cs` (nach dem Hochlauf ins Hauptmenü): Vektoren 8/9 zeigen auf

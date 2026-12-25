@@ -15,7 +15,7 @@ private `kaaasi/traders-referenz` unter `fehlerberichte/<Ordnername>/`.
 | `zustand.json` | Bildnummer, Strahlrücklauf, Schritt von `main` (`programStep`) und der Wochenschleife (`weekStep`, `WeekLoop`), Zufall, Prüfsumme |
 | `datensegment.bin`, `.txt` | ganzes Datensegment des Kerns und sein Format (`docs/analyse/DATENLAYOUT.md`) |
 | `SAVEGAME.DAT` | nur im Menü einer laufenden Partie und bis zur Wochenbilanz: danach ist die Woche verändert, das Originalformat setzt aber an ihrem Anfang fort |
-| `tasten.txt` | Tasten, die das Spiel bekam (5 min), mit Bild und Strahlrücklauf |
+| `tasten.txt` | Tasten, die das Spiel bekam (5 min), mit Bild und Strahlrücklauf; Codes nach Tastenplatz, W, A, S, D setzt erst `LeftHandKeys` um (#501), beim Nachspielen ebenso |
 | `ton.txt`, `meldungen.txt` | Ton-Log (5 min, `docs/analyse/AUDIOTHREAD.md` §8.5), letzte Meldungen und Ausnahmen |
 
 Was das Programm selbst schreibt, enthält weder Benutzer- noch Rechnernamen (`Privacy`): `<Name>` steht für beide, `<Benutzerordner>` für das Benutzerprofil, `<Pfad>\x` für einen
@@ -39,5 +39,5 @@ Liegt `UNVOLLSTAENDIG.txt` im Ordner, wurde das Schreiben abgebrochen.
 6. **Fixlauf** wie üblich: roter Regressionstest zuerst (`AGENTS.md` 2.6). Der Test liest den Bericht nicht (er liegt nicht unter `gamedata/`), sondern stellt
    den Zustand aus einzelnen Werten her.
 
-Probe des Fensters ohne Originaldaten: `FEHLERBERICHT_BILD=<ordner>` mit dem Test `Pictures_of_the_window_for_a_look` schreibt Bilder über Farbbalken;
+Probe des Fensters ohne Originaldaten: `FEHLERBERICHT_BILD=<ordner>` mit dem Test `Pictures_of_the_window_for_a_look` schreibt Bilder über Farbbalken (nur noch Testbild);
 `FEHLERBERICHT_MESSUNG=1` mit `Cost_of_the_recorder` misst den Ringspeicher.

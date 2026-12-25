@@ -294,3 +294,30 @@ Tick → hörbar über 200 s, gleichmäßiges Gerät, Updates 1/60 s (kleinster 
 | `port-stau` (erstes Update 0,25 s, alle 20 s 77 ms) | 89 / 144 / 343 ms | 41,1 / 45,3 / 99,1 ms | 63,4 / 63,6 / 64,2 ms |
 
 Die Bilder von `port` und `port-ohne` sind mit und ohne Audiothread bitgleich. Mit Schüben: AUDIOTHREAD.md §8.3.
+
+## 9. Menümusik läuft unter den Klicks weiter (#502)
+
+**Original** (RefEmu mit FXDRIVER, Test `OriginalMenuMusicTests`): Der Vorspann (Stück 0, ohne Wiederholen) spielt im unberührten Hauptmenü weiter. Schon der erste Klick beendet
+ihn: `21A7:0054` sieht `DS:10A5` = 1, fragt den Treiber (Fn 12h) und hält ihn an (Fn 03h), dann kommt der Effekt. Danach ruft niemand den Takt des Treibers mehr auf, `10A5` bleibt 0,
+und kein Menü startet ein Stück; Stück 1 kommt erst, wenn `main` nach einer Partie wieder bei `1777:013B` ist. **Warum:** Es gibt nur einen OPL2. Der Klick schreibt
+Pegel (`40h`–`55h`) von Operatoren, auf denen die Musik spielt, und `BDh`, in dem ihre Schlagzeugstimmen liegen.
+
+**Port** (bewusste Abweichung, Nutzer 25.12.2026; `Deviations/MenuMusic.cs`, `Audio/MenuMusicVoice.cs`; aus mit `--original-musik`): In Hauptmenü und Untermenüs läuft
+die Musik weiter, bis die Wochenschleife beginnt (neue, geladene oder fortgesetzte Partie).
+
+| Punkt | Festlegung | Grund |
+|---|---|---|
+| Zweiter OPL2 | Ein zweiter Musiktreiber mit eigenem OPL2 im Audiothread spielt jedes Menüstück ab dessen Start unhörbar mit und wird hörbar, sobald der Treiber des Originals schweigt. Treiber, Effektmaschine und OPL2 des Originals bekommen alles wie bisher | Auf einem Chip stören sich beide (oben). So bleiben Spielseite (`DS:10A5`, `DS:10D2`, Bildzeitachse) und alle OPL-Schreibungen des Originals bitgleich, auch im Menü |
+| Übergang | 10 ms Blende | Die Töne des ersten Chips klingen in dieser Zeit aus; kein eigener Knack |
+| Lautstärke | wie vorher, beide Chips addiert, begrenzt | Spitze Musik mit Klicks 17 711 von 32 767 |
+| Ende des Vorspanns (211 s) | Es folgt das Menüstück `TRADMENU` mit Wiederholen | So startet `main` es bei schweigendem Treiber selbst (`1777:013B`–`015C`); Stille widerspräche dem Wunsch, den Vorspann wiederholt auch das Original nie |
+| Ton aus (S in den Einstellungen) | Musik blendet aus und steht | „Aus“ heißt alles aus |
+| Ton wieder an | Musik geht an derselben Stelle weiter; lief keine, weil der Ton schon beim Betreten des Menüs aus war, beginnt das Menüstück | wie eine Pause; im Menü mit Ton spielt immer Musik |
+| Rückkehr nach Backspace oder Spielende | Das Original startet das Menüstück, der zweite Treiber übernimmt dessen angefangene Zeile (`DS:004A` des Treibers) und spielt gleichauf | sonst wäre der Übergang ein Versatz bis 0,16 s |
+| F12 | Das Anhalten wirkt auf die fertigen Samples beider Chips | Musik und Klicks gehen an derselben Stelle weiter |
+
+Die Spielseite meldet dem Audiothread nur drei Zustände (Spiel, Menü, Menü ohne Ton; `SoundInstruction.Menu`). Diese Nachricht zählt nicht zum Verzug der Anweisungen
+(`AUDIOTHREAD.md` §4.4). Kosten: unter 1 % eines Prozessorkerns, nur im Menü.
+
+**Belegt** (`MenuMusicTests`): Was im Menü zu den Klicks hinzukommt, ist Sample für Sample die Musik des unberührten Menüs, vom ersten Klick bis zum Partiebeginn durch alle Untermenüs;
+danach sind die Samples die von `--original-musik`. `AudioThreadProbeRuns` (54 Zeilen) ist bytegleich zu `main`.

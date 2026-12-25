@@ -105,6 +105,7 @@ public sealed class AudioThread : IDisposable
     private readonly IPcmOutput _output;
     private readonly TimeProvider _time;
     private readonly OplStream _stream;
+    private readonly MenuMusicVoice? _menu;
     private readonly ToneClock _clock;
     private readonly TimerTicks _timer = new();
     private readonly Queue<SoundInstruction> _waiting = new();
@@ -151,6 +152,7 @@ public sealed class AudioThread : IDisposable
         _fade = (int)(FadeSeconds * output.SampleRate);
         _fadeFrom = -_fade; // none
         player.Written += w => _stream.Write(w.Register, w.Value);
+        if (player.Menu is { } menu) _menu = new MenuMusicVoice(menu, output.SampleRate);
         _waits.Add(0, FirstWait);
         _state = Copy(0);
     }
@@ -381,12 +383,18 @@ public sealed class AudioThread : IDisposable
         while (_clock.Running && _clock.NextPlace < end)
         {
             int to = (int)(Math.Max(Rendered, (long)_clock.NextPlace) - from);
-            _stream.Render(samples[(int)(Rendered - from)..to]);
+            Render(samples, (int)(Rendered - from), to);
             Execute();
             _player.Tick(_clock.NextTick, _timer.Tick());
             _clock.Advance();
         }
-        _stream.Render(samples[(int)(Rendered - from)..]);
+        Render(samples, (int)(Rendered - from), samples.Length);
+    }
+
+    private void Render(Span<short> samples, int from, int to)
+    {
+        _stream.Render(samples[from..to]);
+        _menu?.Add(samples[from..to]);
     }
 
     /// <summary>The instructions due before the next tick.</summary>
@@ -396,6 +404,14 @@ public sealed class AudioThread : IDisposable
         while (_waiting.TryPeek(out var instruction))
         {
             long tick = instruction.Tick + _clock.Shift;
+            if (instruction.Menu is not null)
+            {
+                // news of the menu music (#502) keep their place among the instructions, but the delay of these does not see them
+                if (tick + _delay >= next) break;
+                _waiting.Dequeue();
+                _player.Execute(instruction with { Tick = next - 1 });
+                continue;
+            }
             long delay = Delay(_delay, Math.Max(0, tick - _lastTick), tick - _lateTick);
             if (tick + delay >= next) break;
             _waiting.Dequeue();
