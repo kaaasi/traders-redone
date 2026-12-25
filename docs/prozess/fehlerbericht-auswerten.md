@@ -18,6 +18,9 @@ private `kaaasi/traders-referenz` unter `fehlerberichte/<Ordnername>/`.
 | `tasten.txt` | Tasten, die das Spiel bekam (5 min), mit Bild und Strahlrücklauf |
 | `ton.txt`, `meldungen.txt` | Ton-Log (5 min, `docs/analyse/AUDIOTHREAD.md` §8.5), letzte Meldungen und Ausnahmen |
 
+Was das Programm selbst schreibt, enthält weder Benutzer- noch Rechnernamen (`Privacy`): `<Name>` steht für beide, `<Benutzerordner>` für das Benutzerprofil, `<Pfad>\x` für einen
+vollen Pfad mit dem letzten Teil `x`; `.\x` liegt im Programmordner. Den Text des Nutzers ändert es nicht.
+
 Liegt `UNVOLLSTAENDIG.txt` im Ordner, wurde das Schreiben abgebrochen.
 
 ## Ablauf

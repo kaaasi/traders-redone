@@ -37,6 +37,7 @@ public sealed class BugReportControl(HostLoop loop, ProgramHost? program, BugRep
         bool openKey = pressed.Positions.Contains(OpenKey);
         if (Window is { } window)
         {
+            if (active && !_wasActive) window.Return(pressed.Labels);
             switch (window.Update(pressed.Labels, elapsed))
             {
                 case ReportAction.Save: Save(window); break;

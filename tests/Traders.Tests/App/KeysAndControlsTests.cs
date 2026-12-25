@@ -497,7 +497,8 @@ public class KeysAndControlsTests(ITestOutputHelper output)
 
     /// <summary>
     /// The window of F12 works by label, the game by place (#486, #490). On a German keyboard Ctrl and the key labelled V paste, whatever its place, and the
-    /// typed characters come as text. Enter of Ctrl+Enter, still held when the window closes by itself, does not fire until it was released.
+    /// typed characters come as text. The Enter of Ctrl+Enter held on does not close the window; Enter closes it once pressed again, or another key does
+    /// while Enter is held. Either way it does not fire until it was released.
     /// Counter-checks, red: the window given the places, the keys not blocked after closing.
     /// </summary>
     [Fact]
@@ -537,19 +538,34 @@ public class KeysAndControlsTests(ITestOutputHelper output)
             Update(ctrl);
             Update(ctrl, enter);
             Assert.NotNull(control.Window.SavedTo);
-            for (int i = 0; control.Window is not null; i++)
-            {
-                Update(enter);
-                Assert.True(i < 20);
-            }
-            for (int i = 0; i < 5; i++)
-            {
-                Update(enter);
-                Assert.Empty(game);
-            }
+            for (int i = 0; i < 20; i++) Update(enter);
+            Assert.NotNull(control.Window);
             Update();
             Update(enter);
-            Assert.Equal([Enter, Fire], game);
+            Assert.Null(control.Window);
+            StaysOut();
+
+            Update();
+            Update(f12);
+            Update();
+            Update(ctrl, enter);
+            Update(enter);
+            Assert.NotNull(control.Window!.SavedTo);
+            Update(enter, (P.Escape, Keys.Escape));
+            Assert.Null(control.Window);
+            StaysOut();
+
+            void StaysOut()
+            {
+                for (int i = 0; i < 5; i++)
+                {
+                    Update(enter);
+                    Assert.Empty(game);
+                }
+                Update();
+                Update(enter);
+                Assert.Equal([Enter, Fire], game);
+            }
         }
         finally
         {

@@ -6,6 +6,7 @@ using Traders.App.Rendering;
 using Traders.App.Timing;
 using Traders.Tests.Audio;
 using Traders.Vga;
+using Xunit.Abstractions;
 
 namespace Traders.Tests.App.BugReport;
 
@@ -13,14 +14,14 @@ namespace Traders.Tests.App.BugReport;
 /// The bug report without the original files (#486): F12 and the keys, the recorder, the PNG writer, bericht.md, the folders and errors of
 /// writing. The pictures are the host's colour bars and random pixels.
 /// </summary>
-public sealed class ReportFileTests : IDisposable
+public sealed class ReportFileTests(ITestOutputHelper output) : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("traders-bericht-").FullName;
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     private static readonly ReportSurroundings Around = new("0.9.0", "abc123", "", "Windows 11", "Fenster 960 × 600", "kein Tongerät",
-        new Privacy(@"C:\Users\Erika Muster", "Erika Muster", "WERKBANK"));
+        new Privacy(@"D:\Spiele\Traders\", @"C:\Users\Erika Muster", "Erika Muster", "WERKBANK"));
 
     /// <summary>The host without its window and without a program.</summary>
     private sealed class Host : IDisposable
@@ -85,7 +86,7 @@ public sealed class ReportFileTests : IDisposable
         h.Update(Keys.Space);
         h.Update(false, Keys.Enter);
         h.Update(Keys.F12);
-        h.Update();
+        for (int i = 0; i < 40; i++) h.Update(); // longer than ReportWindow.ReturnTime
         Assert.NotNull(h.Control.Window);
         h.Update(Keys.Escape, Keys.LeftControl);
         Assert.Null(h.Control.Window);
@@ -113,6 +114,52 @@ public sealed class ReportFileTests : IDisposable
         Assert.All(h.Game, keys => Assert.DoesNotContain(Keys.F12, keys));
         Assert.Empty(Traders.App.Input.HostKeyMap.Bytes(Traders.App.Input.KeyPosition.F12, true));
         Assert.DoesNotContain(Traders.App.Input.KeyPosition.F12, Traders.App.Input.HostKeyMap.MappedKeys);
+    }
+
+    /// <summary>
+    /// A key held when the window gets the keyboard back is no press (review F2): Esc keeps the text, Ctrl+Enter does not save, Backspace takes nothing
+    /// away, and the folder stays in sight. Windows reports such a key only a moment later (<paramref name="later"/> updates), with its next repeat.
+    /// Pressed again they work. Counter-checks (local), red: the keys of the first update not kept; no time in which Esc and the like do not close.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(20)]
+    public void A_key_held_when_the_keyboard_comes_back_is_no_press(int later)
+    {
+        using var h = NewHost();
+        void Back(params Keys[] held)
+        {
+            for (int i = 0; i < 10; i++) h.Update(false, held);
+            for (int i = 0; i < later; i++) h.Update();
+            for (int i = 0; i < 100; i++) h.Update(held);
+        }
+        h.Update();
+        h.Update(Keys.F12);
+        h.Update();
+        var window = h.Control.Window!;
+        foreach (char c in "hallo") h.Control.Type(c);
+        Back(Keys.Escape);
+        Assert.Same(window, h.Control.Window);
+        Assert.Equal("hallo", window.Field.Text);
+        if (later == 0)
+        {
+            Back(Keys.LeftControl, Keys.Enter);
+            Back(Keys.Back);
+            Assert.Null(window.SavedTo);
+            Assert.Equal("hallo", window.Field.Text);
+        }
+        h.Update();
+        h.Update(Keys.Back);
+        Assert.Equal("hall", window.Field.Text);
+        h.Update(Keys.LeftControl, Keys.Enter);
+        Assert.NotNull(window.SavedTo);
+        Back(Keys.A);
+        Assert.Same(window, h.Control.Window);
+        Assert.True(h.Loop.Held);
+        h.Update();
+        h.Update(Keys.Escape);
+        Assert.Null(h.Control.Window);
     }
 
     /// <summary>
@@ -284,7 +331,7 @@ public sealed class ReportFileTests : IDisposable
         Assert.Equal(shown, PngReader.Colours(File.ReadAllBytes(Path.Combine(folder, "screenshot.png"))));
         // no names in what the program wrote itself
         string messages = Read(folder, "meldungen.txt");
-        Assert.Equal("Fehler in <Benutzerordner>\\Spiele\\x.dat auf \\\\<Name>\\c\n", messages);
+        Assert.Equal("Fehler in <Pfad>\\x.dat auf <Pfad>\\c\n", messages);
 
         h.Update();
         h.Update(Keys.A);
@@ -295,13 +342,88 @@ public sealed class ReportFileTests : IDisposable
         Assert.Contains("(kein Text eingegeben)", Read(Reports()[1], "bericht.md"));
     }
 
+    /// <summary>
+    /// What the program writes names neither the user nor the computer (review F3): paths are cut to their last part, inside the program's folder they are
+    /// given from there; the names go as a part of a folder's name and with a domain too. What is no path stays.
+    /// </summary>
     [Theory]
-    [InlineData(@"C:\Users\Erika Muster\Spiele --aspect", @"<Benutzerordner>\Spiele --aspect")]
-    [InlineData(@"D:\Users\Hans Test\x", @"D:\Users\<Name>\x")]
-    [InlineData("/home/hans/x", "/home/<Name>/x")]
-    [InlineData(@"\\werkbank\Freigabe\Erika Muster\x", @"\\<Name>\Freigabe\<Name>\x")]
-    [InlineData(@"E:\Spiele\Traders\DOS --scale 4", @"E:\Spiele\Traders\DOS --scale 4")]
-    public void Names_of_user_and_computer_are_taken_out(string text, string clean) => Assert.Equal(clean, Around.Privacy.Clean(text));
+    // folders of users, network, any other
+    [InlineData(@"C:\Users\Erika Muster\Spiele --aspect", @"<Pfad>\Spiele --aspect")]
+    [InlineData(@"C:\Users\Erika Muster", "<Benutzerordner>")]
+    [InlineData(@"D:\Users\Hans Test\x", @"<Pfad>\x")]
+    [InlineData("\"D:\\Users\\Hans Test\" --aspect", "\"<Pfad>\\<Name>\" --aspect")]
+    [InlineData(@"C:\Users\hans --scale 4", @"<Pfad>\<Name> --scale 4")]
+    [InlineData("/home/hans/x", "<Pfad>/x")]
+    [InlineData(@"\\werkbank\Freigabe\Erika Muster\x", @"<Pfad>\x")]
+    [InlineData(@"\\WERKBANK.fritz.box\Spiele\x", @"<Pfad>\x")]
+    [InlineData(@"\\werkbank.local\x", @"<Pfad>\x")]
+    [InlineData(@"\\werkbank.local", @"\\<Name>")]
+    [InlineData(@"E:\Spiele\Traders\DOS --scale 4", @"<Pfad>\DOS --scale 4")]
+    [InlineData(@"D:\Privat\Steuer 2026\Traders\x", @"<Pfad>\x")]
+    [InlineData("\"D:/Privat/Steuer 2026/Alte Spiele\" --aspect", "\"<Pfad>/Alte Spiele\" --aspect")]
+    [InlineData(@"\\?\C:\Privat\x", @"\\?\<Pfad>\x")]
+    [InlineData("file:///C:/Users/Erika%20Muster/x.dll", "file:///<Pfad>/x.dll")]
+    [InlineData("file:///home/hans/x.dll", "file://<Pfad>/x.dll")]
+    // names in other places
+    [InlineData(@"D:\Daten Erika Muster\x", @"<Pfad>\x")]
+    [InlineData(@"D:\Daten Erika Muster", @"<Pfad>\Daten <Name>")]
+    [InlineData(@"D:\Sicherung\werkbank_2026.zip", @"<Pfad>\<Name>_2026.zip")]
+    [InlineData(@"..\Daten-Erika Muster\DOS", @"..\Daten-<Name>\DOS")]
+    [InlineData("werkbank.fritz.box antwortet erika muster nicht", "<Name> antwortet <Name> nicht")]
+    // the program's folder
+    [InlineData(@"D:\Spiele\Traders\gamedata\dos --aspect", @".\gamedata\dos --aspect")]
+    [InlineData(@"d:/spiele/traders/gamedata/dos", "./gamedata/dos")]
+    [InlineData(@"D:\Spiele\Traders\Erika Muster\x", @".\<Name>\x")]
+    [InlineData(@"D:\Spiele\Traders 2\DOS", @"<Pfad>\DOS")]
+    // sentences
+    [InlineData(@"Could not find file 'C:\Users\Erika Muster\Erika's Spiele\x.dat'. at A.B(C d) in D:\a\src\X.cs:line 12",
+        @"Could not find file '<Pfad>\x.dat'. at A.B(C d) in <Pfad>\X.cs:line 12")]
+    [InlineData(@"Kein Zugriff auf C:\a\b.dat / Kein Platz auf D:\c\d.dat", @"Kein Zugriff auf <Pfad>\b.dat / Kein Platz auf <Pfad>\d.dat")]
+    [InlineData("Access to the path '/mnt/c d/e.dat' is denied. at A.B() in /_/src/X.cs:line 3", "Access to the path '<Pfad>/e.dat' is denied. at A.B() in <Pfad>/X.cs:line 3")]
+    [InlineData("Ton-Log 10 s: 4/3, E/A, 5 / 6, 44100 Hz; Traders.App.HostGame, https://github.com/kaaasi/x", "Ton-Log 10 s: 4/3, E/A, 5 / 6, 44100 Hz; Traders.App.HostGame, https://github.com/kaaasi/x")]
+    [InlineData("Erika Musterfrau", "Erika Musterfrau")]
+    public void Names_and_paths_are_taken_out(string text, string clean) => Assert.Equal(clean, Around.Privacy.Clean(text));
+
+    /// <summary>Names that are words of the program's own messages: a short one only as a folder of its own, the program's own not at all.</summary>
+    [Fact]
+    public void Names_that_are_words_leave_the_messages_readable()
+    {
+        var privacy = new Privacy("/", "/", "s", "Traders");
+        Assert.Equal("Ton-Log 10 s: Traders.App.HostGame", privacy.Clean("Ton-Log 10 s: Traders.App.HostGame"));
+        Assert.Equal(@"..\<Name>\x", privacy.Clean(@"..\s\x"));
+        Assert.Equal(@"<Pfad>\x \\<Name>", privacy.Clean(@"C:\Users\s\x \\Traders"));
+        Assert.Equal("<Name>, <Name>", new Privacy("", "", "Erika", "ERIKA-PC").Clean("erika-pc.lan, Erika"));
+        Assert.Equal("x", new Privacy("", "", "", "").Clean("x"));
+    }
+
+    /// <summary>
+    /// Paths of all kinds put together at random, in options and in sentences: no folder on the way, no user and no computer is left, the last
+    /// part and the words around stay. A line as long as a stack trace takes no time to speak of.
+    /// </summary>
+    [Fact]
+    public void No_folder_on_the_way_is_left_of_any_path()
+    {
+        var random = new Random(486);
+        string Pick(params string[] of) => of[random.Next(of.Length)];
+        for (int i = 0; i < 5000; i++)
+        {
+            string slash = Pick(@"\", "/"), path = Pick("C:", "x:", @"\\werkbank", @"\\WERKBANK.fritz.box", @"\\?\D:", @"C:\Users", "/home", "/geheim");
+            for (int n = random.Next(1, 5); n > 0; n--)
+                path += slash + Pick("Geheim", "Geheim 2026", "Erika Muster", "Daten Erika Muster", "geheim's & (alt)", "Geheim, neu", "geheim.d", "ERIKA MUSTER-2", "-geheim", "geheim --x");
+            path += slash + Pick("Ende", "Ende.dat");
+            string text = Pick("Anfang ", "Anfang '", "Anfang \"", "Anfang=", "Anfang (") + path + Pick("", "'", "\"", ")", ":line 3", ": weg", " --scale 4");
+            string clean = Around.Privacy.Clean(text);
+            Assert.False(clean.Contains("geheim", StringComparison.OrdinalIgnoreCase) || clean.Contains("erika", StringComparison.OrdinalIgnoreCase)
+                || clean.Contains("werkbank", StringComparison.OrdinalIgnoreCase), $"{text} -> {clean}");
+            Assert.StartsWith("Anfang", clean);
+            Assert.Contains("Ende", clean);
+        }
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        foreach (string part in new[] { "a ", "a/", @"C:\a ", @"C:\a\b in ", " / ", "a.", @"\", "at A.B(C d) in /x y/z.cs:line 5 " })
+            Around.Privacy.Clean(string.Concat(Enumerable.Repeat(part, 10_000 / part.Length)));
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 5);
+        output.WriteLine($"PROBE {watch.Elapsed.TotalMilliseconds:F0} ms");
+    }
 
     [Fact]
     public void Folder_names_of_the_phases_are_plain()

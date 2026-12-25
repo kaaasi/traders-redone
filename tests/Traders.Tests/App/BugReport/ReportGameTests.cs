@@ -276,6 +276,26 @@ public sealed class ReportGameTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
+    /// SAVEGAME.DAT only up to the week report: from call 4 on (the disasters) the week is changed, and the original would start it again (review F5).
+    /// The program is put at each call as a report of there is loaded. Counter-check (local), red: also in call 4.
+    /// </summary>
+    [GameDataFact]
+    public void The_save_game_comes_up_to_the_week_report_only()
+    {
+        using var host = new Host(_folder, computingTime: false, sound: false);
+        while (host.Program.Machine.WeekMachine is null) host.Update(Played(host.Played));
+        string folder = OpenAndSave(host);
+        foreach (int step in new[] { 1, 4, 5, 11, 30 })
+        {
+            File.WriteAllText(Path.Combine(folder, Report.StateFile), $"{{\"weekStep\":{step}}}");
+            var snapshot = GameSnapshot.Of(ReportedGame.Load(folder, new RecordedClock([])));
+            Assert.Equal(step, snapshot.WeekStep);
+            var (file, note) = snapshot.Save();
+            Assert.Equal((step == 1, step != 1), (file is not null, note.Contains("die Woche schon verändert")));
+        }
+    }
+
+    /// <summary>
     /// A program that has halted (call 18 left out, <see cref="ProgramHost.Halt"/>) and the end screens can be reported too: with the phase's name, the
     /// notice, all files, and no SAVEGAME.DAT.
     /// </summary>
