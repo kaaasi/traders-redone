@@ -10,8 +10,8 @@ public sealed partial class Privacy
 {
     public const string Folder = "<Benutzerordner>", Name = "<Name>", Path = "<Pfad>";
 
-    // stand for the three while the text is worked on: characters no name and no pattern has
-    private const char FolderMark = '\uE000', NameMark = '\uE001', PathMark = '\uE002';
+    // stand for the three and the program's folder while the text is worked on: characters no name and no pattern has
+    private const char FolderMark = '\uE000', NameMark = '\uE001', PathMark = '\uE002', ProgramMark = '\uE003';
 
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline;
 
@@ -49,23 +49,31 @@ public sealed partial class Privacy
 
     public string Clean(string text)
     {
-        if (_programFolder is not null) text = _programFolder.Replace(text, ".$1");
+        if (_programFolder is not null) text = _programFolder.Replace(text, ProgramMark + "$1");
         if (_userFolder is not null) text = _userFolder.Replace(text, $"{FolderMark}");
         // folders of other users or on other drives
         text = Users().Replace(text, "$1" + NameMark);
         text = Parents().Replace(text, m => $"{PathMark}{m.Value[^1]}");
         foreach (var name in _names) text = name.Replace(text, $"{NameMark}");
-        return text.Replace($"{FolderMark}", Folder).Replace($"{NameMark}", Name).Replace($"{PathMark}", Path);
+        return text.Replace($"{FolderMark}", Folder).Replace($"{NameMark}", Name).Replace($"{PathMark}", Path).Replace($"{ProgramMark}", ".");
     }
 
     [GeneratedRegex(@"([\\/](?:Users|Benutzer|home|Dokumente und Einstellungen|Documents and Settings)[\\/]+)(?:(?!\s+--)[^\\/""'<>|:*?\r\n])+", Options)]
     private static partial Regex Users();
 
+    // What a folder's name may consist of: spaces and apostrophes too, but the user's or the program's folder only right behind the name before it.
+    // After a space, also with a quote or bracket in between, that folder begins a path of its own (#497).
+    private const string NameChar = @"(?:[^\\/:*?""<>|\r\n\uE000\uE003]|(?<!\s['(]{0,2})[\uE000\uE003])";
+
+    // No name but the end of a quoted path and the text up to the next path (#497): an apostrophe that ends a word, and further on a slash that begins one,
+    // which may have a quote, a bracket or the dots of a relative path before it. One apostrophe alone may belong to the name ("Hans' Spiele").
+    private const string NextPath = @"(?>[^\\/:*?""<>|\r\n]*?(?<=\S)'(?=[\s.,;)]))[^\\/:*?""<>|\r\n]*?(?<=\s)['(]{0,2}\.{0,2}[\\/]";
+
     // a folder's name, which may have spaces in it but not at its ends, and what parts it from the next
-    private const string Part = @"(?:[^\s\\/:*?""<>|](?:[^\\/:*?""<>|\r\n]*[^\s\\/:*?""<>|])?[\\/]+)";
+    private const string Part = "(?:(?!" + NextPath + @")(?!\s)" + NameChar + "(?:" + NameChar + @"*(?!\s)" + NameChar + @")?[\\/]+)";
 
     /// <summary>All of a full path but its last part: from a drive, the user's folder, a network computer or a slash that begins a word.</summary>
     [GeneratedRegex(@"(?<![\p{L}\p{N}])[A-Z]:[\\/]+" + Part + @"*|\uE000[\\/]+" + Part + @"*|(?<![\\/:\p{L}\p{N}.])(?:\\\\|//)" + Part
-        + @"+|(?:(?<=file://)|(?<![\\/\p{L}\p{N}.~_\uE000-\uE002-]))[\\/]" + Part + "+", Options)]
+        + @"+|(?:(?<=file://)|(?<![\\/\p{L}\p{N}.~_\uE000-\uE003-]))[\\/]" + Part + "+", Options)]
     private static partial Regex Parents();
 }
