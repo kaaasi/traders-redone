@@ -9,7 +9,9 @@ OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
 - Ganze Partien vom Hauptmenü bis zum Endbild, mit Computergegnern, Roboterkampf, Musik und Effekten.
 - Läuft unter Windows ohne Installation: ZIP entpacken, eigene Originaldateien der DOS-Fassung nach `gamedata/dos/` legen, `Traders.exe`
   starten. Originaldateien sind nicht enthalten. Spielstände liegen in `spielstaende/`.
-- Fehler bitte mit der Issue-Vorlage „Testbefund v0.9“ melden; Einzelheiten in `LIESMICH.txt`.
+- Fehler melden direkt im Spiel: **F12** hält Spiel und Ton an und öffnet ein Fenster mit Bild und Textfeld. Strg+Enter legt einen Bericht mit Bildern, Spielzustand,
+  Tasten und Ton-Log in `fehlerberichte/` ab, Esc bricht ab; danach geht es genau an derselben Stelle weiter (#486). Berichte enthalten Bilder und Daten des Originals
+  und gehören nicht öffentlich ins Netz. Einzelheiten in `LIESMICH.txt`.
 
 **Geändert seit dem Rundenabschluss am 05.12.2026**
 
@@ -27,6 +29,7 @@ OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
 
 - Ladepausen sind kürzer (#426).
 - Die Code-Abfrage beim Start wird nicht gezeigt.
+- F12 (Fehlerbericht) gibt es im Original nicht; die Taste erreicht das Spiel nie.
 - Nach dem Spielende geht es zurück ins Hauptmenü (`--original-ende` beendet das Programm stattdessen wie das Original).
 
 **Bekannte Einschränkungen**

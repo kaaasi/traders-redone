@@ -84,6 +84,19 @@ public sealed class SdlPcmOutput : IPcmOutput
         }
     }
 
+    /// <summary>The text of the clipboard (SDL's, as the library is bound here; for the bug report's Ctrl+V), "" without one.</summary>
+    public static string ClipboardText()
+    {
+        try
+        {
+            return Sdl.ClipboardText();
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or TypeInitializationException)
+        {
+            return "";
+        }
+    }
+
     public int SampleRate { get; }
 
     /// <summary>Sample rate of the device as opened (SDL converts if it differs from <see cref="SampleRate"/>; not allowed to here).</summary>
@@ -115,6 +128,25 @@ public sealed class SdlPcmOutput : IPcmOutput
             _bytes[2 * i + 1] = (byte)(samples[i] >> 8);
         }
         if (Sdl.SDL_QueueAudio(_device, _bytes, (uint)n) != 0) throw new InvalidOperationException($"SDL_QueueAudio: {Sdl.Error()}");
+    }
+
+    /// <summary>
+    /// Locks SDL's audio thread out, empties the queue and fills it with what <paramref name="replacement"/> makes of the number of samples
+    /// that were in it. SDL's lock may be taken again by the same thread, as the queue's own functions do.
+    /// </summary>
+    public void Replace(Func<int, short[]> replacement)
+    {
+        Sdl.SDL_LockAudioDevice(_device);
+        try
+        {
+            var samples = replacement(QueuedSamples);
+            Sdl.SDL_ClearQueuedAudio(_device);
+            Submit(samples);
+        }
+        finally
+        {
+            Sdl.SDL_UnlockAudioDevice(_device);
+        }
     }
 
     public void Dispose()
@@ -179,7 +211,36 @@ public sealed class SdlPcmOutput : IPcmOutput
         public static extern uint SDL_GetQueuedAudioSize(uint device);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SDL_ClearQueuedAudio(uint device);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SDL_LockAudioDevice(uint device);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SDL_UnlockAudioDevice(uint device);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern void SDL_CloseAudioDevice(uint device);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr SDL_GetClipboardText();
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern void SDL_free(IntPtr memory);
+
+        public static string ClipboardText()
+        {
+            var text = SDL_GetClipboardText();
+            if (text == IntPtr.Zero) return "";
+            try
+            {
+                return Marshal.PtrToStringUTF8(text) ?? "";
+            }
+            finally
+            {
+                SDL_free(text);
+            }
+        }
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         private static extern IntPtr SDL_GetError();

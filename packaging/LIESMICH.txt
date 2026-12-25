@@ -17,6 +17,7 @@ aus Ihrer eigenen Kopie der DOS-Fassung stammen.
     lizenzen/                      Lizenztexte (LIZENZEN.txt, THIRD_PARTY.md, ein Text je Fremdkomponente, dotnet/)
     gamedata/dos/                  hierhin die Originaldateien (siehe HIER-ORIGINALDATEIEN.txt)
     spielstaende/                  Spielstand (SAVEGAME.DAT); liegt leer bei, das Programm schreibt hierhin
+    fehlerberichte/                entsteht mit dem ersten Fehlerbericht (F12, Abschnitt 5)
 - Originaldateien: den Inhalt des DOS-Ordners des Spiels (T.EXE, FXDRIVER.EXE, die *.PP- und *.CMF-Dateien und ENGLISCH.TXT)
   in den Ordner gamedata/dos/ kopieren. Danach genügt ein Doppelklick auf das Programm.
 - Windows:  Traders.exe   (Doppelklick, oder  Traders.exe <Ordner-mit-den-Originaldateien>)
@@ -48,6 +49,7 @@ Beispiel:  Traders.exe D:\Spiele\Traders\DOS --scale 4 --aspect
 - Die Code-Abfrage beim Start ("INSERT COIN!") wird nicht gezeigt.
 - Nach dem Spielende kehrt das Programm in das Hauptmenü zurück statt sich zu beenden (abschaltbar mit --original-ende).
 - Die Roboterphase kann mit --ohne-roboter übersprungen werden (Standard: sie wird gespielt).
+- F12 öffnet ein Fenster zum Melden von Fehlern und hält das Spiel so lange an (Abschnitt 5). Die Taste erreicht das Spiel nie.
 - Das Fenster ist in der Größe veränderbar und skaliert das 320x200-Bild; der Ton wird über das Audiogerät des Rechners
   ausgegeben (OPL2-Nachbildung statt AdLib-Karte).
 - Ladepausen (Bilder laden und entpacken) sind kürzer als im Original. Bewegungen und Spielablauf sollen dagegen genau so
@@ -71,14 +73,29 @@ Fehler mit Spielstand melden (Abschnitt 5).
 
 5. Fehler melden
 ----------------
-Bitte über ein Issue im Repository https://github.com/kaaasi/traders-redone/issues mit der Vorlage "Testbefund v0.9"
-(Label v0.9-test). Bitte angeben:
+Am einfachsten direkt im Spiel, sobald etwas auffällt:
+- F12 drücken. Spiel und Ton halten sofort an, ein Fenster mit dem aktuellen Bild und einem Textfeld geht auf.
+- Kurz beschreiben: Was ist passiert, was hätte das Original getan? (Umlaute, mehrere Zeilen und Einfügen mit Strg+V gehen;
+  der Text darf auch leer bleiben.)
+- Strg+Enter speichert, Esc bricht ab. Nach dem Speichern zeigt das Fenster den Ort des Berichts, bis Sie eine Taste drücken; so lange
+  steht das Spiel. Danach läuft es genau an derselben Stelle weiter.
+Jeder Bericht ist ein eigener Ordner in fehlerberichte/ neben dem Programm, z. B.
+fehlerberichte\2026-12-24_18-30-00_woche-5-handel. Ist dieser Ort nicht beschreibbar, liegt er in
+%LOCALAPPDATA%\TradersRedone\fehlerberichte; das Fenster zeigt den Ort an. Ein Bericht enthält Ihren Text, das Bild, die Bilder
+der letzten rund 10 Sekunden, den Spielzustand, die letzten Tasten und das Ton-Log, dazu Version, Startoptionen und
+Betriebssystem, aber keinen Benutzer- oder Rechnernamen: Beide ersetzt das Programm durch <Name>. Von Ordnern außerhalb des
+Programmordners steht nur der letzte Teil darin (<Pfad>\DOS). Ihr eigener Text bleibt, wie Sie ihn schreiben. Das Programm
+verschickt nichts.
+
+WICHTIG: Die Berichte enthalten Bilder und Daten des Originalspiels. Bitte NICHT öffentlich hochladen, auch nicht in ein Issue
+auf GitHub. Geben Sie den Ordner nur nicht öffentlich weiter.
+
+Ohne F12 (z. B. wenn das Programm nicht startet): Issue im Repository https://github.com/kaaasi/traders-redone/issues mit der
+Vorlage "Testbefund v0.9" (Label v0.9-test) und diesen Angaben:
 - Version (Traders.exe --version) und Betriebssystem
-- Woche und Phase (z. B. Woche 5, Handel)
-- Schritte bis zum Fehler
+- Woche und Phase (z. B. Woche 5, Handel), Schritte bis zum Fehler
 - Erwartet (nach dem Original) und tatsächlich beobachtet
-- wenn möglich SAVEGAME.DAT kurz vor dem Fehler, als Anhang
-Originaldateien oder Bildschirmfotos des Originalprogramms bitte NICHT anhängen.
+Originaldateien und Bildschirmfotos dort bitte NICHT anhängen.
 
 
 6. Lizenzen

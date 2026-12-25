@@ -16,19 +16,20 @@ if (arguments.ShowVersion)
 }
 
 NativeLibraries.Preload();
+var options = arguments.Options with { CommandLine = string.Join(' ', args.Select(a => a.Contains(' ') ? $"\"{a}\"" : a)) };
 
 string? dir = arguments.Directory ?? AssetLibrary.FindOriginalDos() ?? AssetLibrary.FindOriginalDos(Environment.CurrentDirectory);
 
 if (dir is not null)
 {
-    using var program = new HostGame(arguments.Options, arguments.CreateProgram(dir, Traders.App.Timing.BorlandClock.Host, SaveFileHost.ForPackage(dir)));
+    using var program = new HostGame(options, arguments.CreateProgram(dir, Traders.App.Timing.BorlandClock.Host, SaveFileHost.ForPackage(dir)));
     program.Run();
     return 0;
 }
 
 var vram = new ModeXMemory();
 var dac = DemoPicture.ColourBars(vram);
-using var game = new HostGame(arguments.Options, vram, dac);
+using var game = new HostGame(options, vram, dac);
 game.Run();
 return 0;
 

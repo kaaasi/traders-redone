@@ -12,4 +12,12 @@ public interface IPcmOutput : IDisposable
     int QueuedSamples { get; }
 
     void Submit(ReadOnlySpan<short> samples);
+
+    /// <summary>
+    /// Puts other samples in the place of all that are queued, with the device taking none in between (bug report, #486):
+    /// <paramref name="replacement"/> gets the number of samples queued. A device that cannot take them back plays them out (default).
+    /// </summary>
+    void Replace(Func<int, short[]> replacement)
+    {
+    }
 }
