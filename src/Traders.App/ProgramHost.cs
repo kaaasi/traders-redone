@@ -416,6 +416,40 @@ public sealed class ProgramHost
         KeyboardControls.Apply(Core, []);
     }
 
+    /// <summary>The keys W, A, S and D of the control "left keys" (<see cref="LeftHandKeys"/>, #501), null when off.</summary>
+    public LeftHandKeys? LeftHand { get; private set; }
+
+    /// <summary>
+    /// The control "left keys" is steered with W, A, S and D. Off by default as <see cref="UseKeyboardControls"/>; the window host turns it on; before the
+    /// first frame only.
+    /// </summary>
+    public void UseLeftHandKeys()
+    {
+        if (LastFrame >= 0) throw new InvalidOperationException("the keys must be chosen before the first frame");
+        LeftHand = new LeftHandKeys();
+    }
+
+    private HostSound? _menuMusic;
+
+    /// <summary>
+    /// The music goes on under the clicks of the menus (<see cref="MenuMusic"/>, #502). Off by default (the differential tests compare with the
+    /// original); the window host turns it on. Before the first frame only; nothing without the host's own sound.
+    /// </summary>
+    public void UseMenuMusic()
+    {
+        if (LastFrame >= 0) throw new InvalidOperationException("the menu music must be chosen before the first frame");
+        _menuMusic = SoundHost as HostSound;
+        _menuMusic?.UseMenuMusic();
+    }
+
+    /// <summary>Where the program is, for the menu music: between menu and week loop nothing changes, so a piece the program starts for the menu is not anticipated.</summary>
+    private void TellMenuMusic(HostSound sound)
+    {
+        if (Machine.Status is ProgramStatus.InWeek or ProgramStatus.Ended) sound.Menu(MenuMusicState.Off);
+        else if (Machine is { Status: ProgramStatus.Waiting, NextStep: ProgramLoop.MainMenu })
+            sound.Menu(Core.S16(DgroupLayout.Sound) == 0 ? MenuMusicState.Silent : MenuMusicState.On);
+    }
+
     /// <summary>
     /// True when the program ticks its sound host itself (computing time on with <see cref="HostSound"/>): the host's own timer
     /// then must not tick it (<see cref="HostSound.Tick"/>).
@@ -438,6 +472,8 @@ public sealed class ProgramHost
         // of planting, catastrophes, stations, harvest, trade and extra phase reach them during Advance, those of the
         // week report and the incidents before the first event of a later step in the same frame and after Advance
         // (PlayEarlier)
+        int makes = Makes(held);
+        if (LeftHand is { } left) held = left.Translate(held, Machine.Status == ProgramStatus.InWeek);
         Field.NextFrame(held);
         Disasters.NextFrame(held);
         Incidents.NextFrame();
@@ -452,11 +488,12 @@ public sealed class ProgramHost
         Combat.NextFrame(held);
         Ending.NextFrame(held);
         Report.NextFrame();
-        Machine.Advance(new PhaseTick(Machine.LastFrame + 1, held, Makes(held)));
+        Machine.Advance(new PhaseTick(Machine.LastFrame + 1, held, makes));
         var events = Machine.DrainEvents();
         Machine.DrainWeekEvents();
         Sound.Flush();
         if (MenuReturn?.Continue(Machine, events) is { } next) Machine = next;
+        if (_menuMusic is not null) TellMenuMusic(_menuMusic);
         var menuEvents = Menu.DrainEvents();
         if (KeyboardControlsOnly) KeyboardControls.Apply(Core, menuEvents);
         Scene.NextFrame();
@@ -468,7 +505,7 @@ public sealed class ProgramHost
 
     /// <summary>
     /// Makes for the keyboard handler's counter DS:115D: keys held in this frame that were not held in the frame before (the
-    /// host sees the keys once per frame).
+    /// host sees the keys once per frame). Keys as they are pressed: one that changes its meaning (<see cref="LeftHandKeys"/>) is no new one.
     /// </summary>
     // [APPROX] 27C6:0043 counts every make byte of IRQ 1; the host counts per frame, so two makes of one key within a frame
     // and the typematic repeats of a held key are not counted.

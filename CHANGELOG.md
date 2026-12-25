@@ -7,16 +7,19 @@ OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
 **Was die Version kann**
 
 - Ganze Partien vom Hauptmenü bis zum Endbild, mit Computergegnern, Roboterkampf, Musik und Effekten.
-- Läuft unter Windows ohne Installation: ZIP entpacken, eigene Originaldateien der DOS-Fassung nach `gamedata/dos/` legen, `Traders.exe`
-  starten. Originaldateien sind nicht enthalten. Spielstände liegen in `spielstaende/`.
+- Läuft unter Windows ohne Installation: ZIP entpacken, `Traders.exe` starten und den Ordner mit den eigenen Originaldateien der DOS-Fassung auf das Fenster
+  ziehen. Das Spiel startet sofort und merkt sich den Ordner. Oder die Dateien nach `gamedata/dos/` legen (#503). Originaldateien sind nicht enthalten. Spielstände liegen in `spielstaende/`.
 - Fehler melden direkt im Spiel: **F12** hält Spiel und Ton an und öffnet ein Fenster mit Bild und Textfeld. Strg+Enter legt einen Bericht mit Bildern, Spielzustand,
   Tasten und Ton-Log in `fehlerberichte/` ab, Esc bricht ab; danach geht es genau an derselben Stelle weiter (#486). Berichte enthalten Bilder und Daten des Originals
   und gehören nicht öffentlich ins Netz. Einzelheiten in `LIESMICH.txt`.
-- Steuerung für zwei Spieler an einer Tastatur: Spieler 1 mit Pfeiltasten und **Enter** (auch Einfg oder Ziffernblock 0), Spieler 2 mit Q, A, Y, X und Leertaste.
-  Tabelle in `LIESMICH.txt` (#490).
+- Steuerung für zwei Spieler an einer Tastatur: Spieler 1 mit Pfeiltasten und **Enter** (auch Einfg oder Ziffernblock 0), Spieler 2 mit **W, A, S, D** und Leertaste.
+  Tabelle in `LIESMICH.txt` (#490, #501).
 
 **Geändert seit dem Rundenabschluss am 05.12.2026**
 
+- Spieler 2 steuert mit W, A, S, D statt mit Q, A, Y, X (Testbefund, #501).
+- Die Musik im Hauptmenü läuft weiter, wenn man etwas umstellt, bis die Partie beginnt (Testbefund, #502).
+- Findet das Programm die Originaldateien nicht, sagt es, welche fehlen, wo es gesucht hat und was zu tun ist, statt ein Farbbild zu zeigen (Testbefund, #503).
 - Tasten zählen nach ihrem Platz wie im Original, nicht nach der Beschriftung. Auf deutscher Tastatur lag „links“ von Spieler 2 vorher auf Z statt auf Y;
   Tasten mit Umlauten und ß kamen gar nicht an, und das `+` neben Ü wirkte wie das des Ziffernblocks (#490).
 - Tempo: Bewegungen und Abläufe laufen so schnell wie im Original auf einem Rechner mit 3 Millionen Befehlen je Sekunde, vorher
@@ -35,7 +38,10 @@ OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
 - Die Code-Abfrage beim Start wird nicht gezeigt.
 - F12 (Fehlerbericht) gibt es im Original nicht; die Taste erreicht das Spiel nie.
 - Enter ist zusätzlich Feuertaste von Spieler 1, und das Steuerungsmenü bietet nur die beiden Tastensteuerungen an: Joystick, Maus und Parallelport sind nicht
-  angeschlossen. Spielstände mit solchen Steuerungen bekommen Tasten. `--original-tasten` stellt beides wie im Original ein (#490).
+  angeschlossen. Spielstände mit solchen Steuerungen bekommen Tasten. Die linken Tasten sind W, A, S, D statt Q, A, Y, X. `--original-tasten` stellt alles wie im Original ein (#490, #501).
+- Menümusik: Im Original beendet sie der erste Klick, weil Musik und Klicks sich einen Tonchip teilen. Hier spielt sie auf einem eigenen weiter; nach dem Vorspann folgt
+  das Menüstück und wiederholt sich. `--original-musik` schaltet das ab (#502).
+- Ohne Originaldateien kommt eine Meldung, die einen Ordner annimmt (#503).
 - Nach dem Spielende geht es zurück ins Hauptmenü (`--original-ende` beendet das Programm stattdessen wie das Original).
 
 **Bekannte Einschränkungen**

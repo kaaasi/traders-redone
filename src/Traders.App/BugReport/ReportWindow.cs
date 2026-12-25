@@ -218,7 +218,8 @@ public sealed class ReportWindow(uint[] picture, string place, Func<string> clip
         canvas.Frame(x, y, width, height, Border);
     }
 
-    private static List<string> Wrap(string text, int columns)
+    /// <summary><paramref name="text"/> in lines of at most so many characters, broken at spaces where there are any.</summary>
+    internal static List<string> Wrap(string text, int columns)
     {
         var field = new TextField { Columns = columns };
         field.Insert(text);

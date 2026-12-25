@@ -18,7 +18,7 @@ namespace Traders.Tests.App;
 
 /// <summary>
 /// Keys and controls of the host (#490): keys by place, Enter as a fire key (<see cref="EnterFires"/>), key controls only for human players
-/// (<see cref="KeyboardControls"/>), and the switch <c>--original-tasten</c> that turns both deviations off. What the original does with the scancodes
+/// (<see cref="KeyboardControls"/>), W, A, S and D as the left keys (<see cref="LeftHandKeys"/>, #501), and the switch <c>--original-tasten</c> that turns these deviations off. What the original does with the scancodes
 /// is checked elsewhere (<see cref="HostInputDifferentialTests"/>, ControlReaderDifferentialTests, the frame tests of the host).
 /// </summary>
 public class KeysAndControlsTests(ITestOutputHelper output)
@@ -221,20 +221,21 @@ public class KeysAndControlsTests(ITestOutputHelper output)
     };
 
     /// <summary>Two people at one keyboard: every 12 frames each key of both controls is held or not.</summary>
-    private sealed class TwoPlayers(int seed, Keys fire1)
+    /// <param name="one">One of so many keys is held.</param>
+    private sealed class TwoPlayers(int seed, Keys fire1, double one = 4)
     {
         private readonly Random _random = new(seed);
         private Keys[] _held = [];
         private int _frame;
 
         public Keys[] Next() => _frame++ % 12 == 0
-            ? _held = [.. new[] { Keys.Up, Keys.Down, Keys.Left, Keys.Right, fire1, Keys.Q, Keys.A, Keys.Z, Keys.X, Keys.Space }.Where(_ => _random.Next(4) == 0)]
+            ? _held = [.. new[] { Keys.Up, Keys.Down, Keys.Left, Keys.Right, fire1, Keys.Q, Keys.A, Keys.Z, Keys.X, Keys.Space }.Where(_ => _random.NextDouble() < 1 / one)]
             : _held;
     }
 
     /// <summary>
-    /// Without Enter in the game and on a US keyboard nothing has changed: a game of two people over three weeks, with the keyboard as it was, is bit
-    /// for bit the game with the keyboard as it is, menus included – but for the key byte of 52h while Enter is held in a menu, and the
+    /// Without Enter in the game and on a US keyboard nothing has changed but the places of player 2 (#501: W, S, A, D for Q, A, Z, X): a game of two people
+    /// over three weeks, with the keyboard as it was, is bit for bit the game with the keyboard as it is, menus included – but for the key byte of 52h while Enter is held in a menu, and the
     /// counter of the makes, which counts both codes. Both players move and fire. Counter-checks, red: one place of player 2 mapped elsewhere, Enter
     /// 52h without 1Ch, a control type of a computer player changed.
     /// </summary>
@@ -258,7 +259,7 @@ public class KeysAndControlsTests(ITestOutputHelper output)
             if (enter && !entered) enters++;
             entered = enter;
             Frame(before, old.Update(labels));
-            Frame(now, keyboard.Update(UsKeyboard.Hold(labels).Positions));
+            Frame(now, keyboard.Update(UsKeyboard.Hold(InMenu(before) ? labels : [.. labels.Select(LeftHand)]).Positions));
             string where = $"frame {before.LastFrame}, week {before.Core.S16(DgroupLayout.Week)}";
             string different = Differences(before, now, enter ? [DgroupLayout.KeyState + Fire, MakeCount] : [MakeCount]);
             if (different.Length > 0) Assert.Fail($"{where}: {different}");
@@ -269,6 +270,12 @@ public class KeysAndControlsTests(ITestOutputHelper output)
         AssertBothActed(acted);
         output.WriteLine($"{before.LastFrame} frames, {enters} times Enter");
     }
+
+    /// <summary>The key of player 2 that does since #501 what this one does in the original.</summary>
+    private static Keys LeftHand(Keys original) => original switch
+    {
+        Keys.Q => Keys.W, Keys.A => Keys.S, Keys.Z => Keys.A, Keys.X => Keys.D, _ => original,
+    };
 
     private static void Acted(ProgramHost program, HashSet<(int, sbyte)> acted)
     {
@@ -284,25 +291,29 @@ public class KeysAndControlsTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// A game of two people on a German keyboard, player 1 with the cursor keys and Enter, player 2 with the keys labelled Q, A, Y, X and Space, is the
+    /// A game of two people on any keyboard, player 1 with the cursor keys and Enter, player 2 with W, A, S, D (#501) and Space, is the
     /// game the original's scancodes give with Ins as the fire key – the byte of 1Ch (read by no phase) and the counter of the makes apart. The scancodes
-    /// of the other game are written out here. Counter-checks, red: Enter without 52h, Y and Z by label.
+    /// of the other game are written out here. The old keys of player 2, pressed at random on top (Q, and Y and X of a German keyboard), change nothing. In the
+    /// second game most of the keys are held most of the time. Counter-checks, red: Enter without 52h, A and S also as the key they are in the menus, an old
+    /// key still steering, up and down exchanged.
     /// </summary>
     [GameDataTheory]
-    [InlineData(P.Enter, 2)]
-    [InlineData(P.KeypadEnter, 7)]
-    public void A_game_of_two_people_with_Enter_as_fire(P enter, int seed)
+    [InlineData(P.Enter, 2, 4)]
+    [InlineData(P.KeypadEnter, 7, 1.5)]
+    public void A_game_of_two_people_with_Enter_as_fire(P enter, int seed, double one)
     {
-        // by label on the German keyboard: Y is at the place named Z
-        var german = new Dictionary<Keys, (P Place, byte Code)>
+        // by the label of the original's key on a US keyboard: the place that does the same now, the code the original reads
+        var keys = new Dictionary<Keys, (P Place, byte Code)>
         {
             [Keys.Up] = (P.Up, 0x48), [Keys.Down] = (P.Down, 0x50), [Keys.Left] = (P.Left, 0x4B), [Keys.Right] = (P.Right, 0x4D), [Keys.Enter] = (enter, Fire),
-            [Keys.Q] = (P.Q, 0x10), [Keys.A] = (P.A, 0x1E), [Keys.Z] = (P.Z, 0x2C), [Keys.X] = (P.X, 0x2D), [Keys.Space] = (P.Space, 0x39),
+            [Keys.Q] = (P.W, 0x10), [Keys.A] = (P.S, 0x1E), [Keys.Z] = (P.A, 0x2C), [Keys.X] = (P.D, 0x2D), [Keys.Space] = (P.Space, 0x39),
         };
         ProgramHost original = Program(original: true), now = Program(original: false);
         var keyboard = new HostKeyboard(new HostOptions());
         var menuKeys = new OldKeyboard();
-        var players = new TwoPlayers(seed, Keys.Enter);
+        var players = new TwoPlayers(seed, Keys.Enter, one);
+        var stray = new Random(seed);
+        P[] old = [P.Q, P.Z, P.X], strayed = [];
         long menu = -1;
         var acted = new HashSet<(int, sbyte)>();
         while (InMenu(original) || original.Core.S16(DgroupLayout.Week) < 2)
@@ -318,8 +329,9 @@ public class KeysAndControlsTests(ITestOutputHelper output)
             else
             {
                 var labels = players.Next();
-                Frame(original, [.. labels.Select(k => german[k].Code)]);
-                Frame(now, keyboard.Update(labels.Select(k => german[k].Place)));
+                Frame(original, [.. labels.Select(k => keys[k].Code)]);
+                if (stray.Next(9) == 0) strayed = [.. old.Where(_ => stray.Next(2) == 0)];
+                Frame(now, keyboard.Update(labels.Select(k => keys[k].Place).Concat(strayed)));
                 Acted(now, acted);
             }
             string different = Differences(original, now, [MakeCount, DgroupLayout.KeyState + Enter, .. InMenu(original) ? new[] { DgroupLayout.KeyState + Fire } : []]);
@@ -382,6 +394,196 @@ public class KeysAndControlsTests(ITestOutputHelper output)
         }
         Assert.True(fired);
         output.WriteLine($"{now.LastFrame} frames");
+    }
+
+    // ------------------------------------------------------------------ W, A, S, D (#501)
+
+    /// <summary>The places whose key means one thing in the menus and another in the game.</summary>
+    private static readonly P[] LeftHandPlaces = [P.W, P.A, P.S, P.D, P.Q, P.Z, P.X];
+
+    /// <summary>
+    /// Where T.EXE reads the codes of the seven places: 10h, 1Eh and 1Fh in the menus 192D (quit; "continue?"; sound and save), 10h, 1Eh, 2Ch and 2Dh in the
+    /// control reader 0E9E:0035; W (11h) and D (20h) nowhere. So no phase of the game reads one of them but through the control reader, and the change of
+    /// meaning belongs to the border between menus and week loop. Every direct operand of the program counts.
+    /// </summary>
+    // [ORIGINAL] 0E9E:00C1, 0E9E:00D2, 0E9E:00E1, 0E9E:00F2 – left keys; 192D:0314, 192D:12ED, 192D:0BBF, 192D:1131 – Q, A, S, S
+    [GameDataFact]
+    public void The_original_reads_the_left_keys_in_the_menus_and_the_control_reader_only()
+    {
+        var exe = File.ReadAllBytes(TestGameData.Dos("T.EXE"));
+        int header = BitConverter.ToUInt16(exe, 8) * 16;
+        string Compares(byte code)
+        {
+            byte[] pattern = [0x80, 0x3E, (byte)(0x47 + code), 0x3D]; // cmp byte [3D47 + code], 0
+            return string.Join(" ", Enumerable.Range(0, 0x28DC0).Where(i => exe.AsSpan(header + i, 4).SequenceEqual(pattern))
+                .Select(i => i / 16 is >= 0x192D and < 0x1C68 ? $"192D:{i - 0x192D0:X4}" : i / 16 is >= 0x0E9E and < 0x0EDE ? $"0E9E:{i - 0xE9E0:X4}" : $"{i:X5}"));
+        }
+        Assert.Equal("0E9E:00E1 192D:0314 192D:0321", Compares(0x10));
+        Assert.Equal("0E9E:00F2 192D:12ED", Compares(0x1E));
+        Assert.Equal("192D:0BBF 192D:0BCD 192D:1131 192D:113F", Compares(0x1F));
+        Assert.Equal("0E9E:00D2", Compares(0x2C));
+        Assert.Equal("0E9E:00C1", Compares(0x2D));
+        Assert.Equal("", Compares(0x11));
+        Assert.Equal("", Compares(0x20));
+    }
+
+    /// <summary>
+    /// Every combination of the ten keys of both players, and the three old keys on top of each: direction and fire of player 2 follow W, A, S, D and Space
+    /// (up before down, right before left, as 0E9E:0035 has it), player 1 is not touched. With the original's keys Q, A, Z, X steer. Counter-checks, red:
+    /// A left at 1Eh, Q or X still steering, W and S exchanged.
+    /// </summary>
+    [GameDataTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Every_combination_of_held_keys_steers_both_players(bool original)
+    {
+        var program = InTheReport(original, out var keyboard);
+        P[] right = [P.Right, P.Left, P.Up, P.Down, P.Insert], left = original ? [P.X, P.Z, P.Q, P.A, P.Space] : [P.D, P.A, P.W, P.S, P.Space];
+        P[] others = original ? [P.W, P.S, P.D] : [P.Q, P.Z, P.X];
+        static ControlBits Bits(int held)
+        {
+            var bits = (held & 1) != 0 ? ControlBits.Right : (held & 2) != 0 ? ControlBits.Left : 0;
+            bits |= (held & 4) != 0 ? ControlBits.Up : (held & 8) != 0 ? ControlBits.Down : 0;
+            return bits | (ControlBits)(held & 16);
+        }
+        for (int set = 0; set < 1024; set++)
+            foreach (var more in new[] { [], others })
+            {
+                int one = set & 31, two = set >> 5;
+                Frame(program, keyboard.Update([.. right.Where((_, i) => (one >> i & 1) != 0), .. left.Where((_, i) => (two >> i & 1) != 0), .. more]));
+                // the key table is what every reader of the game sees; the reader itself runs on a copy, so the report does not go on
+                var state = new Dgroup([.. program.Core.Bytes]);
+                ControlReader.ReadBits(state, KeyboardOnlyDevices.Instance);
+                Assert.Equal((Bits(one), Bits(two)), ((ControlBits)state.U8(ControlReader.Bits), (ControlBits)state.U8(ControlReader.Bits + 1)));
+                if (!InMenu(program) && program.Machine.WeekMachine!.NextStep == WeekSteps.ReportCall) continue;
+                program = InTheReport(original, out keyboard);
+            }
+    }
+
+    /// <summary>Two people in the week report of a new game, where the controls are read and wait for fire; no key held.</summary>
+    private static ProgramHost InTheReport(bool original, out HostKeyboard keyboard, params P[] held)
+    {
+        var program = Program(original);
+        keyboard = new HostKeyboard(new HostOptions { OriginalKeys = original });
+        ToControls(program, 0, 1);
+        ToTheReport(program, keyboard, held);
+        return program;
+    }
+
+    /// <summary>From the controls menu into the week report, <paramref name="held"/> all the way; no player does anything there.</summary>
+    private static void ToTheReport(ProgramHost program, HostKeyboard keyboard, params P[] held)
+    {
+        for (int i = 0; i < 20; i++) Frame(program, keyboard.Update(held));
+        for (int i = 0; i < 10; i++) Frame(program, keyboard.Update([P.Enter, .. held]));
+        OnIntoTheReport(program, keyboard, held);
+    }
+
+    private static void OnIntoTheReport(ProgramHost program, HostKeyboard keyboard, params P[] held)
+    {
+        for (int i = 0; InMenu(program); i++)
+        {
+            Assert.True(i < 300);
+            byte makes = program.Core.U8(MakeCount);
+            Frame(program, keyboard.Update(held));
+            Assert.Equal(makes, program.Core.U8(MakeCount)); // a key held on is no new press, at the border neither
+        }
+        for (int i = 0; i < 1500; i++)
+        {
+            for (int p = 0; p < 2; p++) Assert.Equal(0, program.Core.U8(ControlReader.Bits + p));
+            Frame(program, keyboard.Update(held));
+        }
+        Assert.Equal(WeekSteps.ReportCall, program.Machine.WeekMachine!.NextStep);
+    }
+
+    private static ControlBits BitsOfPlayer2(ProgramHost program, HostKeyboard keyboard, params P[] held)
+    {
+        for (int i = 0; i < 3; i++) Frame(program, keyboard.Update(held));
+        return (ControlBits)program.Core.U8(ControlReader.Bits + 1);
+    }
+
+    /// <summary>
+    /// Keys held from the menu into the game do nothing there – neither as the menu's key nor as the game's – until they are pressed anew; then they
+    /// steer, and none hangs once it is up. Another key pressed meanwhile steers at once. Counter-checks, red: nothing let go at the border, the keys of the menu
+    /// still valid in the game, a key let go for good, the presses counted behind the translation.
+    /// </summary>
+    [GameDataTheory]
+    [InlineData(P.W, ControlBits.Up)]
+    [InlineData(P.A, ControlBits.Left)]
+    [InlineData(P.S, ControlBits.Down)]
+    [InlineData(P.D, ControlBits.Right)]
+    [InlineData(P.Q, ControlBits.None)]
+    [InlineData(P.Z, ControlBits.None)]
+    [InlineData(P.X, ControlBits.None)]
+    public void A_key_held_from_the_menu_into_the_game_counts_when_it_is_pressed_anew(P key, ControlBits steers)
+    {
+        var program = InTheReport(false, out var keyboard, key);
+        var (other, otherSteers) = key is P.W or P.S ? (P.A, ControlBits.Left) : (P.S, ControlBits.Down);
+        Assert.Equal(otherSteers, BitsOfPlayer2(program, keyboard, key, other));
+        Assert.Equal(ControlBits.None, BitsOfPlayer2(program, keyboard, key));
+        Assert.Equal(ControlBits.None, BitsOfPlayer2(program, keyboard));
+        byte makes = program.Core.U8(MakeCount);
+        Assert.Equal(steers, BitsOfPlayer2(program, keyboard, key));
+        Assert.Equal((byte)(makes + 1), program.Core.U8(MakeCount)); // "any key" of the end screens: every key counts, also one that does not steer
+        Assert.Equal(ControlBits.None, BitsOfPlayer2(program, keyboard));
+    }
+
+    /// <summary>
+    /// Out of the game with Backspace and all seven keys held: the menu takes none of them (Q would quit, S turn the sound off) until they are pressed anew, then Q, A
+    /// and S are the menu's keys again. A, which answers "continue?", held on into the game does not steer. Counter-checks, red: nothing let go at the border,
+    /// the keys translated in the menu as well.
+    /// </summary>
+    [GameDataFact]
+    public void Keys_held_from_the_game_into_the_menu_count_when_they_are_pressed_anew()
+    {
+        var program = InTheReport(false, out var keyboard);
+        void Run(int frames, params P[] held)
+        {
+            for (int i = 0; i < frames; i++) Frame(program, keyboard.Update(held));
+        }
+        void ToTheMenu(params P[] held)
+        {
+            for (int i = 0; !InMenu(program); i++)
+            {
+                Assert.True(i < 2000);
+                Run(1, i % 20 < 10 ? [P.Backspace, .. held] : [P.Backspace, P.Insert, P.Space, .. held]); // the report ends when both have fired
+            }
+            Assert.Equal(ProgramLoop.MainMenu, program.Machine.NextStep);
+        }
+        short Sound() => program.Core.S16(DgroupLayout.Sound);
+
+        ToTheMenu(LeftHandPlaces);
+        Run(300, LeftHandPlaces);
+        Assert.Equal((ProgramStatus.Waiting, ProgramLoop.MainMenu), (program.Machine.Status, program.Machine.NextStep));
+        Run(5, [P.F7, .. LeftHandPlaces]);
+        Run(200, LeftHandPlaces);
+        Assert.Equal(1, Sound());
+        Run(5);
+        Run(100, P.W, P.D);
+        Assert.Equal(1, Sound());
+        Run(5, P.S);
+        Assert.Equal(0, Sound());
+        Run(5);
+        Run(5, P.S);
+        Assert.Equal(1, Sound());
+        Run(5);
+        Run(5, P.Enter);
+        Run(200);
+
+        Run(10, P.Enter);
+        Run(200);
+        Run(10, P.Enter); // controls
+        Run(200);
+        Run(1, P.A);      // "continue?" – yes, and straight into the week
+        OnIntoTheReport(program, keyboard, P.A);
+        Assert.Equal(2, program.Core.U8(MenuLayout.Choice));
+        Assert.Equal(ControlBits.None, BitsOfPlayer2(program, keyboard));
+        Assert.Equal(ControlBits.Left, BitsOfPlayer2(program, keyboard, P.A));
+
+        ToTheMenu();
+        Run(200);
+        Run(5, P.Q);
+        Run(20);
+        Assert.Equal(ProgramStatus.Ended, program.Machine.Status);
     }
 
     // ------------------------------------------------------------------ controls

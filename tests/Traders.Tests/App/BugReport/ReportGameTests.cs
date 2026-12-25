@@ -66,7 +66,12 @@ public sealed class ReportGameTests(ITestOutputHelper output) : IDisposable
         public Host(string folder, bool computingTime, bool sound, bool recorder = true)
         {
             Program = HostArguments.Parse(computingTime ? [] : [HostArguments.WithoutComputingTime]).CreateProgram(TestGameData.DosDir, new RecordedClock([0x1234]), new NoSaves());
-            if (sound) ((Traders.App.Sound.HostSound)Program.SoundHost).Written += Writes.Add;
+            if (sound)
+            {
+                var played = (Traders.App.Sound.HostSound)Program.SoundHost;
+                played.Written += Writes.Add;
+                played.Player.Menu!.Written += MenuWrites.Add;
+            }
             Recorder = new BugReportRecorder(() => new ShownPicture(Program.ShownVram, Program.ShownDisplayStart, Program.ShownDac), new RecentLines(100));
             var device = new Device();
             Loop = new HostLoop(Program, Time, () => sound ? device : null, TextWriter.Null, start: t => _thread = new(t, device.Advance, Time, 0.005, 0.002, 7))
@@ -84,6 +89,9 @@ public sealed class ReportGameTests(ITestOutputHelper output) : IDisposable
         public BugReportControl Control { get; }
         public AudioThreadProbe.ManualTime Time { get; } = new();
         public List<OplWrite> Writes { get; } = [];
+
+        /// <summary>Those of the music that goes on under the clicks of the menu (#502).</summary>
+        public List<OplWrite> MenuWrites { get; } = [];
 
         /// <summary>Updates of the game so far.</summary>
         public int Played { get; private set; }
@@ -195,6 +203,9 @@ public sealed class ReportGameTests(ITestOutputHelper output) : IDisposable
         var expected = plain.Writes.Where(w => w.Tick <= until).ToList();
         Assert.True(expected.Count > 1500);
         Assert.Equal(expected, host.Writes.Where(w => w.Tick <= until));
+        // the music of the menu stands and goes on with the game: 8 s to 14 s are clicks, with reports before, between and on them
+        Assert.True(plain.MenuWrites[^1].Tick > 13 * Traders.App.Timing.HostClock.TimerHz);
+        Assert.Equal(plain.MenuWrites, host.MenuWrites);
     }
 
     private static string OpenAndSave(Host host)
@@ -273,6 +284,8 @@ public sealed class ReportGameTests(ITestOutputHelper output) : IDisposable
         Assert.DoesNotContain("  58  ", keys);
         Assert.Contains("Ton-Log 10 s: ", File.ReadAllText(Path.Combine(_folder, seen[^1], Report.SoundFile)));
         Assert.Contains("Spieler 1: Computer, Steuerung Pfeiltasten, ", File.ReadAllText(Path.Combine(_folder, seen[^1], Report.TextFile)));
+        Assert.Contains("Spieler 2: Computer, Steuerung Tasten W, A, S, D, Leertaste, ", File.ReadAllText(Path.Combine(_folder, seen[^1], Report.TextFile))); // #501
+        Assert.Contains("1E (A) links", keys);
     }
 
     /// <summary>

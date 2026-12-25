@@ -13,7 +13,7 @@ namespace Traders.App.Deviations;
 // [APPROX] bewusste Abweichung, Nutzer 24.12.2026 (#490): the original offers all six types (192D:1ACE).
 public static class KeyboardControls
 {
-    /// <summary>Control types with keys: Q, A, Z, X and Space by place, and the cursor keys with Ins.</summary>
+    /// <summary>Control types with keys: the left keys (W, A, S, D by place, <see cref="LeftHandKeys"/>) with Space, and the cursor keys with Ins.</summary>
     public const sbyte LeftKeys = 3, RightKeys = 4;
 
     /// <summary>Drawing routine of the menu event that follows the choice of the next type for one player (192D:1ACE → 1B06).</summary>

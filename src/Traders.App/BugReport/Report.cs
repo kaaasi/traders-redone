@@ -175,6 +175,9 @@ public sealed class Report
     private string Keys()
     {
         var b = new StringBuilder("# Tasten, die das Spiel bekommen hat: Sekunden vor dem Bericht, Bild, Strahlrücklauf, Scancode (hex), gedrückt/losgelassen\n");
+        // the codes are those of the places, so a game played again from this file gets the same keys (LeftHandKeys translates them there too)
+        if (Game is { LeftHand: true })
+            b.Append("# Scancodes nach Tastenplatz. Linke Tasten im Spiel: 11 (W) hoch, 1F (S) runter, 1E (A) links, 20 (D) rechts, 39 (Leertaste) Feuer; der Kern liest dafür 10, 1E, 2C, 2D (#501).\n");
         foreach (var k in _keys)
             b.Append(CultureInfo.InvariantCulture, $"{(k.Clocks - _place.Clocks) / (double)HostClock.PitHz,9:F3} s  Bild {k.Frame,8}  Rücklauf {k.Retrace,8}  {k.Scancode:X2}  {(k.Down ? "gedrückt" : "losgelassen")}\n");
         if (_keys.Count == 0) b.Append("Keine Tasten.\n");

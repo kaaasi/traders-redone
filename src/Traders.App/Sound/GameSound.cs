@@ -32,6 +32,9 @@ public sealed class GameSound : ISoundHost
     private bool _started;
     private long _tick;
 
+    /// <summary>The last timer tick (0 before the first).</summary>
+    public long LastTick => _tick;
+
     /// <param name="effectImage">The effect machine's image (<see cref="EffectImage"/>).</param>
     /// <param name="files">The music's files, or null without music.</param>
     /// <param name="fileName">Name behind a far pointer of the game (segment, offset) for function 00h.</param>

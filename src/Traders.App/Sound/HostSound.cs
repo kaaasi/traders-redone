@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Traders.App.Deviations;
 using Traders.Audio.Effects;
 using Traders.Audio.Music;
 using Traders.Audio.Opl;
@@ -21,6 +22,9 @@ public sealed class HostSound : ISoundHost
     private readonly ConcurrentQueue<SoundInstruction> _instructions = new();
     private SoundPlayer? _player;
     private bool _discard;
+    private readonly byte[] _effects;
+    private readonly MusicFiles? _files;
+    private MenuMusicState? _menu;
 
     /// <param name="exe">T.EXE (the effect machine's image).</param>
     /// <param name="fxDriver">FXDRIVER.EXE, or null without the music driver.</param>
@@ -32,6 +36,27 @@ public sealed class HostSound : ISoundHost
         var files = MusicFiles.Read(fxDriver, openFile);
         Game = new GameSound(effects, files, fileName, _instructions);
         _player = new SoundPlayer(effects, files);
+        (_effects, _files) = (effects, files);
+    }
+
+    /// <summary>The music goes on under the clicks of the menus (<see cref="MenuMusic"/>, #502); before the first command and tick only.</summary>
+    public void UseMenuMusic()
+    {
+        if (_ticked || Executed.Count > 0 || _player is null) throw new InvalidOperationException("the menu music must be chosen before the first command");
+        _player = new SoundPlayer(_effects, _files, menuMusic: true);
+        _menu = MenuMusicState.On;
+    }
+
+    /// <summary>
+    /// Tells the player where the program is, once per change; nothing without <see cref="UseMenuMusic"/>. After the commands of the same frame, so that a piece the
+    /// menu starts itself comes first.
+    /// </summary>
+    public void Menu(MenuMusicState state)
+    {
+        if (_menu is not { } known || state == known) return;
+        _menu = state;
+        _instructions.Enqueue(new SoundInstruction(Game.LastTick, default, null, Menu: state));
+        Play();
     }
 
     /// <summary>The host for the original files in <paramref name="dosDirectory"/>; <paramref name="fileName"/> as above.</summary>
@@ -141,7 +166,7 @@ public sealed class HostSound : ISoundHost
         if (_player is null) return;
         while (_instructions.TryDequeue(out var instruction))
         {
-            Executed.Add(instruction.Command);
+            if (instruction.Menu is null) Executed.Add(instruction.Command);
             _player.Execute(instruction);
         }
     }
