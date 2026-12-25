@@ -16,7 +16,7 @@ namespace Traders.Tests.App;
 /// the end screens and the return to the menu. What a game leaves in the data segment and what is set back:
 /// docs/routines/20B3_008E_ende.md, section "Weitere Partien" (<see cref="FreshStartData"/>).
 /// Counter-checks (local): no restore or the ranking left out → the end screens hang; the seller cursor or the animations of the robot
-/// shop left out → red in the frame comparison, every other range at least in the count; the restore after exit A too → red.
+/// shop, the fire delay or DS:2C4A left out → red in the frame comparison, every other range at least in the count; the restore after exit A too → red.
 /// </summary>
 public class HostSessionTests(ITestOutputHelper output)
 {
@@ -151,7 +151,7 @@ public class HostSessionTests(ITestOutputHelper output)
     /// A human becomes a computer before "continue": the human left the main kind −1, and the week planning reads the words in front of and
     /// behind its tables, DS:2C4A and DS:2E6A (11A3:0599, 0B3B; finding Z-2 of the review of PR #506). The game runs like the same file
     /// loaded into a fresh session. The remnants are set by hand: 84h is what a game with robot battle leaves; DS:2C4A matters only from
-    /// 34 planned rocket fields on (the largest share of good land is at least 34 percent), which no probe has reached.
+    /// 33 planned rocket fields on (the largest share of good land is at least 33 percent), which no probe has reached.
     /// </summary>
     [GameDataFact]
     public void Human_made_a_computer_before_continue_plans_like_in_a_fresh_session()
@@ -203,7 +203,7 @@ public class HostSessionTests(ITestOutputHelper output)
     {
         var exe = ProgramSteps.InitialState(File.ReadAllBytes(TestGameData.Dos("T.EXE"))).Bytes;
         var listed = FreshStartData.Ranges.SelectMany(r => Enumerable.Range(r.Offset, r.Length)).ToList();
-        Assert.Equal(310, listed.Count); // the table of the finding; most of them take effect in few games only
+        Assert.Equal(330, listed.Count); // the table of the finding; most of them take effect in few games only
         Assert.Equal(listed.Count, listed.Distinct().Count());
         Assert.Empty(listed.Intersect(SaveGame.Slots.SelectMany(x => Enumerable.Range(x.Offset, x.Width))));
         List<string> Different(Dgroup d) => [.. listed.Where(i => d.Bytes[i] != exe[i]).Select(i => $"{i:X4}")];

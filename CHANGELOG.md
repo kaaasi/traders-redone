@@ -30,7 +30,7 @@ OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
 - Ton: Effekte kommen in den gemessenen Szenen im Rahmen der Messgenauigkeit nicht mehr später zum Bild als in DOSBox, vorher rund 0,1 s zu spät (#447, #465).
 - Ton läuft unabhängig vom Spielablauf: Musik und laufende Effekte spielen weiter, auch wenn das Spiel länger rechnet, eine Szene lädt oder das Fenster
   verschoben wird (#475). Gemessen und gehört auf zwei Windows-Rechnern, darunter ein langsamer: keine Aussetzer, kein Knacken (#465).
-- Mehrere Partien nacheinander: Auch die zweite und jede weitere Partie endet und läuft wie die erste. Vorher blieb das Rangbild über 20 Minuten stehen (#505).
+- Mehrere Partien nacheinander: Auch die zweite und jede weitere Partie endet und läuft wie die erste. Vorher blieb das Rangbild rund eine Stunde stehen (#505).
 - Auslieferung nur noch für Windows, kein Linux-Paket (#416).
 
 **Bewusst anders als im Original**
