@@ -19,6 +19,7 @@ OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
 
 - Spieler 2 steuert mit W, A, S, D statt mit Q, A, Y, X (Testbefund, #501).
 - Die Musik im Hauptmenü läuft weiter, wenn man etwas umstellt, bis die Partie beginnt (Testbefund, #502).
+- Im Roboterladen läuft die eigene Figur nur, solange links oder rechts gedrückt ist, und bleibt beim Loslassen stehen (Testbefund, #511).
 - Findet das Programm die Originaldateien nicht, sagt es, welche fehlen, wo es gesucht hat und was zu tun ist, statt ein Farbbild zu zeigen (Testbefund, #503).
 - Tasten zählen nach ihrem Platz wie im Original, nicht nach der Beschriftung. Auf deutscher Tastatur lag „links“ von Spieler 2 vorher auf Z statt auf Y;
   Tasten mit Umlauten und ß kamen gar nicht an, und das `+` neben Ü wirkte wie das des Ziffernblocks (#490).
@@ -42,6 +43,7 @@ OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
   angeschlossen. Spielstände mit solchen Steuerungen bekommen Tasten. Die linken Tasten sind W, A, S, D statt Q, A, Y, X. `--original-tasten` stellt alles wie im Original ein; Joystick, Maus und Parallelport bleiben trotzdem ohne Funktion (#490, #501).
 - Menümusik: Im Original beendet sie der erste Klick, weil Musik und Klicks sich einen Tonchip teilen. Hier spielt sie auf einem eigenen weiter; nach dem Vorspann folgt
   das Menüstück und wiederholt sich. `--original-musik` schaltet das ab (#502).
+- Roboterladen: Im Original läuft die Figur nach einem Tastendruck von selbst weiter. Hier läuft sie nur bei gehaltener Taste; `--original-laufen` schaltet das ab (#511).
 - Ohne Originaldateien kommt eine Meldung, die einen Ordner annimmt (#503).
 - Nach dem Spielende geht es zurück ins Hauptmenü (`--original-ende` beendet das Programm stattdessen wie das Original).
 

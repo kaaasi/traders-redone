@@ -348,6 +348,7 @@ public sealed class ProgramHost
     /// </summary>
     public void Frame(long frame, IReadOnlyCollection<byte> held)
     {
+        Walk?.See(held);
         if (Time is { } time)
         {
             // computing time (#429): display frames, a retrace only where the original's wait ends
@@ -429,6 +430,23 @@ public sealed class ProgramHost
         LeftHand = new LeftHandKeys();
     }
 
+    /// <summary>Humans walk in the robot shop only while a key is held (<see cref="WalkWhileHeld"/>, #511), null when off.</summary>
+    public WalkWhileHeld? Walk { get; private set; }
+
+    /// <summary>
+    /// Humans walk in the robot shop only while left or right is held. Off by default as <see cref="UseKeyboardControls"/>; the window host turns it on;
+    /// before the first frame only.
+    /// </summary>
+    public void UseWalkWhileHeld()
+    {
+        if (LastFrame >= 0) throw new InvalidOperationException("the walking must be chosen before the first frame");
+        Walk = new WalkWhileHeld();
+    }
+
+    /// <summary>The robot shop while call 18 is in it, else null.</summary>
+    private Core.Robots.Purchase.RobotShop? Shop =>
+        Machine.WeekMachine?.NextStep == WeekSteps.RobotCall && Robots is { Parts: [.., (RobotPhasePart.Purchase, _)] } robots ? robots.Purchase.Shop : null;
+
     private HostSound? _menuMusic;
 
     /// <summary>
@@ -473,6 +491,8 @@ public sealed class ProgramHost
         // week report and the incidents before the first event of a later step in the same frame and after Advance
         // (PlayEarlier)
         int makes = Makes(held);
+        var pressed = held;
+        if (Walk is { } walk && Shop is { } shop) held = walk.Keys(Core, shop, held, LeftHand is not null);
         if (LeftHand is { } left) held = left.Translate(held, Machine.Status == ProgramStatus.InWeek);
         Field.NextFrame(held);
         Disasters.NextFrame(held);
@@ -489,6 +509,7 @@ public sealed class ProgramHost
         Ending.NextFrame(held);
         Report.NextFrame();
         Machine.Advance(new PhaseTick(Machine.LastFrame + 1, held, makes));
+        Walk?.Done(pressed);
         var events = Machine.DrainEvents();
         Machine.DrainWeekEvents();
         Sound.Flush();

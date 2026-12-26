@@ -2,7 +2,7 @@ using Traders.App;
 using Traders.App.Deviations;
 using Traders.App.Startup;
 
-// Usage: traders [path-to-gamedata/dos] [--scale n] [--aspect] [--frames n] [--ohne-roboter] [--original-roboter] [--original-ende] [--original-tasten] [--original-musik] [--version]
+// Usage: traders [path-to-gamedata/dos] [--scale n] [--aspect] [--frames n] [--ohne-roboter] [--original-roboter] [--original-ende] [--original-tasten] [--original-musik] [--original-laufen] [--version]
 // (HostArguments). With the original files the host runs the program (start, main menu, new game, week loop of the core);
 // without them it says what is missing and starts once their folder is dropped on the window (#503). The host plays the robot phase (call 18: purchase, battle field, lineup, battle) unless
 // --ohne-roboter is given, which skips it (decision F1 = A of R11; --original-roboter is the default's synonym), and goes

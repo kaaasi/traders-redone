@@ -45,6 +45,8 @@ aus Ihrer eigenen Kopie der DOS-Fassung stammen.
                      sechs Arten an, die linken Tasten sind Q, A, Y, X (Standard: Enter feuert, nur Tastatur, W, A, S, D;
                      Abschnitt 3)
   --original-musik   im Menü beendet der erste Klick die Musik wie im Original (Standard: sie läuft weiter; Abschnitt 4)
+  --original-laufen  im Roboterladen läuft die Figur nach einem Tastendruck von selbst weiter wie im Original (Standard: sie
+                     läuft nur, solange die Taste gedrückt ist; Abschnitt 4)
   --ohne-rechenzeit  ohne die Rechenzeit des Originals (nur für Vergleiche; Standard: Abläufe so schnell wie das
                      Original auf einem Rechner mit 3 Mio. Befehlen je Sekunde)
   --frames <n>       beendet das Programm nach n Bildern (nur für Messungen)
@@ -81,6 +83,8 @@ der Taste, nicht ihre Beschriftung.
 - Die Musik im Hauptmenü läuft weiter, bis eine Partie beginnt (Original: Der erste Klick beendet sie; abschaltbar mit
   --original-musik). Nach dem Vorspann (rund dreieinhalb Minuten) folgt die Menümusik und wiederholt sich.
   S in den Einstellungen schaltet alles stumm; wieder eingeschaltet, geht die Musik an derselben Stelle weiter.
+- Im Roboterladen läuft Ihre Figur nur, solange links oder rechts gedrückt ist (Original: Nach einem Tastendruck läuft sie von
+  selbst weiter; abschaltbar mit --original-laufen). Die Figuren der Computerspieler laufen wie im Original.
 - Ohne Originaldateien zeigt das Fenster, was fehlt, und nimmt den Ordner per Ziehen an (Abschnitt 1).
 - Die Code-Abfrage beim Start ("INSERT COIN!") wird nicht gezeigt.
 - Nach dem Spielende kehrt das Programm in das Hauptmenü zurück statt sich zu beenden (abschaltbar mit --original-ende).

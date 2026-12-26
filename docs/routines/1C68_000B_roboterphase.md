@@ -115,7 +115,12 @@ wenn weder links noch rechts gehalten wird. Der Kern bleibt unverändert; `--ori
   beendet das Geräusch, sobald alle stehen.
 - **Verzögerung `3786`:** Maßgeblich ist die gehaltene Taste, nicht der Merker `44BE`/`43F0`, den `0E9E:0264` bei laufender Verzögerung löscht. Solange ein Spieler
   eine Richtung hält, ist alles wie im Original – auch, dass hoch neben einer Theke anhält und `3786` = 1000 setzt: Die Richtung zählt dann erst nach dem Loslassen wieder.
+- **Kurzer Druck:** Ein Durchgang dauert mindestens zwei Rückläufe (`21FD:051F`) und liest die Tasten einmal. Wird eine Richtung dazwischen gedrückt und
+  losgelassen, gibt der Host sie dem nächsten Durchgang mit (nur für einen Menschen im Laufzustand, der gerade keine Richtung hält): Jeder Druck bewegt mindestens einen Schritt.
 - **Computer** bekommen ihre Steuerbits von `16D6:06F6` und laufen unverändert; Zufall zieht hier niemand.
+- **Andere Phasen** haben das nicht (Durchsicht aller Leser von `37C3`, der Merker und `3308` am 26.12.2026): Anbau, Zusatzphase und Einkauf gehen je Druck ein Feld bzw. einen Laden weiter und
+  beenden nur diesen Schritt (`3022`), Aufstellung, Stationswahl und Kampf bewegen nur bei gesetztem Merker. In der Ernte schaltet Feuer absichtlich auf selbsttätig (`22A3:04DA`).
+- **Prüfung:** `tests/Traders.Tests/App/WalkWhileHeldTests.cs`; Maßstab ist das Programm mit `--original-laufen`.
 
 ## Prüfung
 
