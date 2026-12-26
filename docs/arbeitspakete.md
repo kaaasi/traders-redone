@@ -7,10 +7,10 @@ abschnitte ändert die Leitstelle. Abgeschlossene Runden stehen in [archiv/](arc
 
 ## Aktuelle Runde: Runde 13 – Plan offen
 
-Noch kein Plan. Ausgangslage: v0.9 (Runde 12, [archiv/runde-12.md](archiv/runde-12.md)) ist **noch nicht veröffentlicht**. Der Audiothread (#476)
+Noch kein Plan. Ausgangslage: v0.9 (Runde 12, [archiv/runde-12.md](archiv/runde-12.md)) ist seit 26.12.2026 als Vorabversion **veröffentlicht** (Tag `v0.9`, `54e431c`). Der Audiothread (#476)
 ist gemergt, die Windows-Nachmessung 4 (#465) ausgewertet, das Gesamtreview (`docs/reviews/2026-12-23-r12-gesamt-v09.md`) sagt „ja“. Danach
 kamen noch in Runde 12 der Fehlerbericht mit F12 (#486), die neue Steuerung (#490) und die ersten Testbefunde des Nutzers (#501–#503) dazu; #505 (zweite
-Partie einer Sitzung) ist behoben. OFFEN: Nachtest und Freigabe des Nutzers. Weitere Meldungen über F12-Berichte
+Partie einer Sitzung) ist behoben, ebenso der Nachtest (#511, #512). Weitere Meldungen über F12-Berichte
 ([Auswertung](prozess/fehlerbericht-auswerten.md)) oder die Issue-Vorlage
 „Testbefund v0.9“ (Label `v0.9-test`). Die Leitstelle R13 plant nach `docs/vorlagen/leitstelle-start.md`.
 
