@@ -103,6 +103,20 @@ Handler; ohne ihn hält der Schritt am Einsprung `0EDE:0009` (`IHaltingWeekStepH
 (`StepPending` mit Wert 1). Bindung: `WeekScreens.RobotPhase(battle)` als `robots` von `WeekScreens.Week` (Ausgaben
 `WeekScreenOutputs.RobotPurchase`, `RobotField`, `Lineup`, `RobotShared`; Ton der Kaufausgabe über `SoundRequests.RobotPurchase`).
 
+## Abweichung im Host: laufen nur bei gehaltener Taste (#511)
+
+Nach dem Disassembly löscht im Laufzustand (`43B2` = 0Bh) nichts den Schritt `443E`: `04A9` setzt ihn nur (rechts +2, links −2), erst hoch (`0515`)
+macht ihn 0. Im Original läuft der Zeiger nach einem Tastendruck also bis zum Rand oder bis zur Theke weiter. Der Host weicht davon ab
+(Nutzer 26.12.2026): `src/Traders.App/Deviations/WalkWhileHeld.cs` setzt vor jedem Rücklauf des Ladens den Schritt eines Menschen im Laufzustand auf 0,
+wenn weder links noch rechts gehalten wird. Der Kern bleibt unverändert; `--original-laufen` schaltet ab.
+
+- **Reihenfolge:** `00FC` liest die Tasten (`0E9E:000E`), dann je Spieler `04A9`, `0641`, danach `1824`. Der Host greift vor dem Durchgang mit denselben Tasten
+  ein, die der Durchgang liest. Gehalten setzt `04A9` den Schritt im selben Durchgang wieder; losgelassen steht der Zeiger schon in diesem Durchgang, und `1824`
+  beendet das Geräusch, sobald alle stehen.
+- **Verzögerung `3786`:** Maßgeblich ist die gehaltene Taste, nicht der Merker `44BE`/`43F0`, den `0E9E:0264` bei laufender Verzögerung löscht. Solange ein Spieler
+  eine Richtung hält, ist alles wie im Original – auch, dass hoch neben einer Theke anhält und `3786` = 1000 setzt: Die Richtung zählt dann erst nach dem Loslassen wieder.
+- **Computer** bekommen ihre Steuerbits von `16D6:06F6` und laufen unverändert; Zufall zieht hier niemand.
+
 ## Prüfung
 
 `tests/Traders.Tests/Robots/Purchase/RobotPurchaseRulesDifferentialTests.cs` (`RulesHarness`: Original über `LoadOnly`/`Call` auf
