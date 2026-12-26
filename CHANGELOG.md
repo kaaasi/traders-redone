@@ -1,8 +1,8 @@
 # Zwischenstände
 
-## Version 0.9.0 – Testversion für Windows, aus Nutzersicht (Stand 26.12.2026, `main` `8f95149`, **noch nicht veröffentlicht**)
+## Version 0.9.0 – Testversion für Windows, aus Nutzersicht (veröffentlicht 26.12.2026, Tag `v0.9`, `main` `54e431c`)
 
-OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
+[Release v0.9](https://github.com/kaaasi/traders-redone/releases/tag/v0.9), Vorabversion, nur für Windows. Freigabe durch den Nutzer am 26.12.2026.
 
 **Was die Version kann**
 
@@ -58,7 +58,6 @@ OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
 
 - Gesamtreview aller Änderungen vom 04.12. bis 24.12.2026 (`main` `4ae775a`): „ja“, keine Programmfehler gefunden (`docs/reviews/2026-12-23-r12-gesamt-v09.md`).
 - Alles danach (Fehlerbericht, Steuerung, Testbefunde, weitere Partien) hat je ein eigenes unabhängiges Review mit „ja“; kleine Korrekturen danach (Tests, Texte, Fehlerbericht, Rücksetzliste) hat die Leitstelle geprüft.
-- OFFEN: Freigabe durch den Nutzer.
 
 ## Runde 12 – v0.9 zum Nutzertest (03.–05.12.2026) · letzter Code `bc36bae`, Abschluss nach Gesamtreview „Ja“ · Version 0.9.0
 

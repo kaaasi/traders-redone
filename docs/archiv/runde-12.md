@@ -348,12 +348,12 @@ In #454, #458, #461 und #465 selbst steht keine Entscheidung; Datum und Inhalt s
 - Gesamtreview vor v0.9 (#482, ChatGPT/Codex, `docs/reviews/2026-12-23-r12-gesamt-v09.md`): alle Änderungen seit `bc36bae`, Head `4ae775a`, Empfehlung „ja“, keine Programmfehler.
   Zwei Testlücken (P3): Bildinhalt von elf Ersatzbildern im Kampftest zu #468, echter Ladeweg über F8 mit Ton. Der dritte Befund (Text in
   `AUDIOTHREAD.md` §8.5, N1 aus #481) ist mit diesem Nachtrag behoben.
-- OFFEN: Nachtest und Freigabe des Nutzers für das Release v0.9 (Tag `v0.9`), danach Datum und Stand hier und im `CHANGELOG.md`.
+- Release [v0.9](https://github.com/kaaasi/traders-redone/releases/tag/v0.9) am 26.12.2026 nach Freigabe des Nutzers veröffentlicht: Vorabversion, nur Windows, gebaut aus `54e431c`.
 - Offene Issues für Runde 13: `docs/arbeitspakete.md`, „Aktuelle Runde“.
 
-### Zweiter Nachtrag (24.–26.12.2026): Fehlerbericht, Steuerung, erste Testbefunde
+### Zweiter Nachtrag (24.–26.12.2026): Fehlerbericht, Steuerung, Testbefunde, Release
 
-Stand `main` `8f95149`. Der Nutzer hat vor der Freigabe eine Meldefunktion bestellt und am 25.12.2026 mit einem eigenen Build getestet.
+Stand `main` `54e431c`. Der Nutzer hat vor der Freigabe eine Meldefunktion bestellt und am 25. und 26.12.2026 mit eigenen Builds getestet.
 
 | PR | Inhalt | Review |
 |---|---|---|
@@ -365,6 +365,8 @@ Stand `main` `8f95149`. Der Nutzer hat vor der Freigabe eine Meldefunktion beste
 | #500 | Zwei fehlende Einzelbilder geklärt (#494): Zeitgeberphase des Originals (A066), kein Fehler; nur Tests | Delta durch Leitstelle |
 | #504 | Testbefunde: W, A, S, D (#501), Menümusik (#502), Start ohne Originaldateien (#503) | #507 `2026-12-25-testbefunde.md`, ja; T-2, T-3 (Text) mit diesem Nachtrag behoben |
 | #506 | Weitere Partien einer Sitzung (#505, P1): Rangbild blieb rund eine Stunde stehen | #508 `2026-12-25-zweite-partie.md`, ja; Z-1 bis Z-3 im PR behoben, Delta durch Leitstelle |
+| #509 | Doku-Abschluss, Restliste | #510 `2026-12-26-r12-abschluss.md`, ja; A-1 bis A-3 im PR behoben |
+| #513 | Nachtest: Laufen im Roboterladen nur bei gehaltener Taste (#511), Fehlerbericht als ZIP (#512) | #514 `2026-12-26-nachtest.md`, ja, keine Befunde |
 
 | Datum | Entscheidung des Nutzers | Fundstelle |
 |---|---|---|
@@ -372,5 +374,7 @@ Stand `main` `8f95149`. Der Nutzer hat vor der Freigabe eine Meldefunktion beste
 | 24.12.2026 | Tasten nach Platz, Enter als Feuer für Spieler 1; Joystick, Maus und Parallelport vorerst nicht anbieten | #490 |
 | 24.12.2026 | Spielanleitung als HTML im Referenz-Repo | `kaaasi/traders-referenz`, `anleitung/` |
 | 25.12.2026 | Spieler 2 mit W, A, S, D; Menümusik läuft bis zum Partiebeginn | #501, #502 |
+| 26.12.2026 | Im Roboterladen läuft die Figur nur bei gehaltener Taste; F12 legt eine ZIP ab | #511, #512 |
+| 26.12.2026 | Freigabe von v0.9 als öffentliche Vorabversion | Release `v0.9` |
 
 Die F12-Berichte des Nutzers liegen in `kaaasi/traders-referenz`, `fehlerberichte/`. Das Gesamtreview deckt den Stand bis `4ae775a` ab; die PRs oben sind einzeln geprüft.
