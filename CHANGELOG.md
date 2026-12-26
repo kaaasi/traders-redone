@@ -30,7 +30,7 @@ OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
 - Ton: Effekte kommen in den gemessenen Szenen im Rahmen der Messgenauigkeit nicht mehr später zum Bild als in DOSBox, vorher rund 0,1 s zu spät (#447, #465).
 - Ton läuft unabhängig vom Spielablauf: Musik und laufende Effekte spielen weiter, auch wenn das Spiel länger rechnet, eine Szene lädt oder das Fenster
   verschoben wird (#475). Gemessen und gehört auf zwei Windows-Rechnern, darunter ein langsamer: keine Aussetzer, kein Knacken (#465).
-- Mehrere Partien nacheinander: Auch die zweite und jede weitere Partie endet und läuft wie die erste. Vorher blieb das Rangbild rund eine Stunde stehen (#505).
+- Mehrere Partien nacheinander: Nach einem Spielende läuft und endet auch die zweite und jede weitere Partie wie die erste. Vorher blieb das Rangbild rund eine Stunde stehen (#505).
 - Auslieferung nur noch für Windows, kein Linux-Paket (#416).
 
 **Bewusst anders als im Original**
@@ -39,7 +39,7 @@ OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
 - Die Code-Abfrage beim Start wird nicht gezeigt.
 - F12 (Fehlerbericht) gibt es im Original nicht; die Taste erreicht das Spiel nie.
 - Enter ist zusätzlich Feuertaste von Spieler 1, und das Steuerungsmenü bietet nur die beiden Tastensteuerungen an: Joystick, Maus und Parallelport sind nicht
-  angeschlossen. Spielstände mit solchen Steuerungen bekommen Tasten. Die linken Tasten sind W, A, S, D statt Q, A, Y, X. `--original-tasten` stellt alles wie im Original ein (#490, #501).
+  angeschlossen. Spielstände mit solchen Steuerungen bekommen Tasten. Die linken Tasten sind W, A, S, D statt Q, A, Y, X. `--original-tasten` stellt alles wie im Original ein; Joystick, Maus und Parallelport bleiben trotzdem ohne Funktion (#490, #501).
 - Menümusik: Im Original beendet sie der erste Klick, weil Musik und Klicks sich einen Tonchip teilen. Hier spielt sie auf einem eigenen weiter; nach dem Vorspann folgt
   das Menüstück und wiederholt sich. `--original-musik` schaltet das ab (#502).
 - Ohne Originaldateien kommt eine Meldung, die einen Ordner annimmt (#503).
@@ -53,8 +53,8 @@ OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
 
 **Prüfung und Freigabe**
 
-- Gesamtreview aller Änderungen vom 04.12. bis 23.12.2026 (`main` `4ae775a`): „ja“, keine Programmfehler gefunden (`docs/reviews/2026-12-23-r12-gesamt-v09.md`).
-- Alles danach (Fehlerbericht, Steuerung, Testbefunde, weitere Partien) hat je ein eigenes unabhängiges Review mit „ja“; reine Test- und Textkorrekturen hat die Leitstelle geprüft.
+- Gesamtreview aller Änderungen vom 04.12. bis 24.12.2026 (`main` `4ae775a`): „ja“, keine Programmfehler gefunden (`docs/reviews/2026-12-23-r12-gesamt-v09.md`).
+- Alles danach (Fehlerbericht, Steuerung, Testbefunde, weitere Partien) hat je ein eigenes unabhängiges Review mit „ja“; kleine Korrekturen danach (Tests, Texte, Fehlerbericht, Rücksetzliste) hat die Leitstelle geprüft.
 - OFFEN: Freigabe durch den Nutzer.
 
 ## Runde 12 – v0.9 zum Nutzertest (03.–05.12.2026) · letzter Code `bc36bae`, Abschluss nach Gesamtreview „Ja“ · Version 0.9.0
