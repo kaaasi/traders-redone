@@ -13,7 +13,7 @@ public enum ReportAction
 
 /// <summary>
 /// The bug report window (#486) without the host's window: takes the keys held and the characters typed, holds the text and draws itself on
-/// a <see cref="Canvas"/> for a window of any size. Ctrl+Enter saves, Esc closes; after saving it shows the folder until a key is pressed.
+/// a <see cref="Canvas"/> for a window of any size. Ctrl+Enter saves, Esc closes; after saving it shows the ZIP file until a key is pressed.
 /// </summary>
 /// <param name="picture">The held picture (320 × 200, window pixels).</param>
 /// <param name="place">Week and phase for the title.</param>
@@ -47,7 +47,7 @@ public sealed class ReportWindow(uint[] picture, string place, Func<string> clip
     /// <summary>Why the report could not be saved; the text is still there.</summary>
     public string? Error { get; set; }
 
-    /// <summary>Folder of the saved report, null while the text is written.</summary>
+    /// <summary>ZIP file of the saved report, null while the text is written.</summary>
     public string? SavedTo { get; set; }
 
     /// <summary>A character typed (<c>Window.TextInput</c>); control characters come as keys.</summary>
@@ -143,7 +143,7 @@ public sealed class ReportWindow(uint[] picture, string place, Func<string> clip
         if (SavedTo is not null)
         {
             string path = SavedTo;
-            const string saved = "Bericht gespeichert:", next = "Weiter mit einer beliebigen Taste. Das Spiel läuft dann an derselben Stelle weiter.";
+            const string saved = "Bericht als ZIP-Datei gespeichert:", next = "Weiter mit einer beliebigen Taste. Das Spiel läuft dann an derselben Stelle weiter.";
             int inner = right - left, high = 2 * pad + 2 * row + Paragraph(path, 0, 0, inner, 0, draw: false) + Paragraph(next, 0, 0, inner, 0, draw: false);
             int y = Math.Max(0, (canvas.Height - high) / 2);
             Box(canvas, margin, y, canvas.Width - 2 * margin, high, Panel);

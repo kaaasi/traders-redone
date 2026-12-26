@@ -11,7 +11,7 @@ using Xunit.Abstractions;
 namespace Traders.Tests.App.BugReport;
 
 /// <summary>
-/// The bug report without the original files (#486): F12 and the keys, the recorder, the PNG writer, bericht.md, the folders and errors of
+/// The bug report without the original files (#486): F12 and the keys, the recorder, the PNG writer, bericht.md, the ZIP files and errors of
 /// writing. The pictures are the host's colour bars and random pixels.
 /// </summary>
 public sealed class ReportFileTests(ITestOutputHelper output) : IDisposable
@@ -118,7 +118,7 @@ public sealed class ReportFileTests(ITestOutputHelper output) : IDisposable
 
     /// <summary>
     /// A key held when the window gets the keyboard back is no press (review F2): Esc keeps the text, Ctrl+Enter does not save, Backspace takes nothing
-    /// away, and the folder stays in sight. Windows reports such a key only a moment later (<paramref name="later"/> updates), with its next repeat.
+    /// away, and the place of the report stays in sight. Windows reports such a key only a moment later (<paramref name="later"/> updates), with its next repeat.
     /// Pressed again they work. Counter-checks (local), red: the keys of the first update not kept; no time in which Esc and the like do not close.
     /// </summary>
     [Theory]
@@ -306,7 +306,7 @@ public sealed class ReportFileTests(ITestOutputHelper output) : IDisposable
     private static string Read(string folder, string file) => File.ReadAllText(Path.Combine(folder, file), new UTF8Encoding(false, true));
 
     private string[] Reports(string place = "fehlerberichte") =>
-        Directory.Exists(Path.Combine(_folder, place)) ? [.. Directory.GetDirectories(Path.Combine(_folder, place)).Order()] : [];
+        Directory.Exists(Path.Combine(_folder, place)) ? [.. Directory.GetFileSystemEntries(Path.Combine(_folder, place)).Where(p => Path.GetFileName(p) != "entpackt").Order(StringComparer.Ordinal)] : [];
 
     private static void Save(Host h, string text)
     {
@@ -329,9 +329,10 @@ public sealed class ReportFileTests(ITestOutputHelper output) : IDisposable
         h.Messages.WriteLine(@"Fehler in C:\Users\Erika Muster\Spiele\x.dat auf \\WERKBANK\c");
         for (int i = 0; i < 64; i++) h.Update();
         Save(h, text);
-        string folder = Assert.Single(Reports());
-        Assert.Equal(folder, h.Control.Window!.SavedTo);
-        Assert.Equal("2026-12-24_18-05-09_ohne-originaldateien", Path.GetFileName(folder));
+        string zip = Assert.Single(Reports());
+        Assert.Equal(zip, h.Control.Window!.SavedTo);
+        Assert.Equal("2026-12-24_18-05-09_ohne-originaldateien.zip", Path.GetFileName(zip));
+        string folder = UnpackedReport.Folder(zip);
         string report = Read(folder, "bericht.md");
         Assert.Contains("\n`````text\n" + text + "\n`````\n", report);
         Assert.Contains("![Bild im Moment des Tastendrucks](screenshot.png)", report);
@@ -366,8 +367,9 @@ public sealed class ReportFileTests(ITestOutputHelper output) : IDisposable
         Assert.Null(h.Control.Window);
         Save(h, "");
         Assert.Equal(2, Reports().Length);
-        Assert.EndsWith("_2", Reports()[1]);
-        Assert.Contains("(kein Text eingegeben)", Read(Reports()[1], "bericht.md"));
+        string second = Assert.Single(Reports(), r => r != zip);
+        Assert.EndsWith("_ohne-originaldateien_2.zip", second);
+        Assert.Contains("(kein Text eingegeben)", Read(UnpackedReport.Folder(second), "bericht.md"));
     }
 
     /// <summary>
@@ -538,7 +540,7 @@ public sealed class ReportFileTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
-    /// The first folder cannot be written (a file stands in its place), or the disk is full in the middle of a report: the second one takes
+    /// The first folder cannot be written (a file stands in its place), or the disk is full in the middle of the file: the second one takes
     /// it, and nothing half of the first stays.
     /// </summary>
     [Theory]
@@ -548,37 +550,38 @@ public sealed class ReportFileTests(ITestOutputHelper output) : IDisposable
     {
         string first = Path.Combine(_folder, "a"), second = Path.Combine(_folder, "b");
         if (!fullLater) File.WriteAllText(first, "");
-        int written = 0;
         using var h = NewHost((path, content) =>
         {
-            if (path.StartsWith(first, StringComparison.Ordinal) && ++written > 4) throw new IOException("Kein Platz");
-            File.WriteAllBytes(path, content);
+            bool full = path.StartsWith(first, StringComparison.Ordinal);
+            File.WriteAllBytes(path, full ? content[..(content.Length / 2)] : content);
+            if (full) throw new IOException("Kein Platz");
         }, first, second);
         Save(h, "Text");
         Assert.Null(h.Control.Window!.Error);
         Assert.StartsWith(second, h.Control.Window.SavedTo);
-        Assert.False(File.Exists(Path.Combine(h.Control.Window.SavedTo!, ReportStore.UnfinishedFile)));
+        Assert.Equal([h.Control.Window.SavedTo!], Reports("b"));
+        Assert.Contains("Text", Read(UnpackedReport.Folder(h.Control.Window.SavedTo!), "bericht.md"));
         if (fullLater) Assert.Empty(Reports("a"));
     }
 
     /// <summary>
-    /// No folder can be written: the window says so and keeps the text, saving again works once there is room. What cannot be cleared away
-    /// is marked as unfinished. Counter-checks (local), red: no mark; the error thrown on; the window closed.
+    /// The file cannot be written completely, however much of it is there, or cannot get its name: the window says so and keeps the text, no ZIP is there under a
+    /// name that looks finished, saving again works once there is room. Counter-checks (local), red: written under the name itself; the rest not removed;
+    /// the error thrown on; the window closed.
     /// </summary>
-    [Fact]
-    public void An_error_of_writing_keeps_the_text_and_marks_the_rest()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(0.5)]
+    [InlineData(1)]
+    public void An_error_of_writing_keeps_the_text_and_leaves_no_half_file(double part)
     {
         bool full = true;
-        var marked = new List<bool>();
         using var h = NewHost((path, content) =>
         {
-            if (!path.EndsWith(ReportStore.UnfinishedFile, StringComparison.Ordinal))
-            {
-                string top = Path.Combine(_folder, "fehlerberichte");
-                marked.Add(File.Exists(Path.Combine(top, Path.GetRelativePath(top, path).Split(Path.DirectorySeparatorChar)[0], ReportStore.UnfinishedFile)));
-            }
-            if (full && path.EndsWith(".png", StringComparison.Ordinal)) throw new UnauthorizedAccessException("Zugriff verweigert");
-            File.WriteAllBytes(path, content);
+            Assert.EndsWith(".zip" + ReportStore.Unfinished, path);
+            Assert.DoesNotContain(Reports(), r => r.EndsWith(".zip", StringComparison.Ordinal));
+            File.WriteAllBytes(path, full ? content[..(int)(content.Length * part)] : content);
+            if (full) throw new UnauthorizedAccessException("Zugriff verweigert");
         });
         Save(h, "wichtiger Text");
         var window = h.Control.Window!;
@@ -592,15 +595,80 @@ public sealed class ReportFileTests(ITestOutputHelper output) : IDisposable
         h.Update();
         h.Update(Keys.RightControl, Keys.Enter);
         Assert.Null(window.Error);
-        string folder = Assert.Single(Reports());
-        Assert.Contains("wichtiger Text", Read(folder, "bericht.md"));
-        Assert.All(marked, Assert.True);
-        Assert.False(File.Exists(Path.Combine(folder, ReportStore.UnfinishedFile)));
+        Assert.Contains("wichtiger Text", Read(UnpackedReport.Folder(Assert.Single(Reports())), "bericht.md"));
 
         // an error nobody thought of does not take the game along either
         using var broken = NewHost((_, _) => throw new InvalidOperationException("kaputt"));
         Save(broken, "x");
         Assert.Equal("InvalidOperationException: kaputt", broken.Control.Window!.Error);
+    }
+
+    /// <summary>
+    /// A name is taken by a ZIP, by a rest that could not be removed, and by a folder of the same name (unpacked beside it, or a report from before #512):
+    /// nothing there is touched, and the folder in the ZIP has the number too. Counter-check (local), red: only the ZIP looked at.
+    /// </summary>
+    [Fact]
+    public void A_name_that_is_taken_gets_a_number()
+    {
+        string At(string name) => Path.Combine(_folder, name);
+        File.WriteAllText(At("x.zip"), "a");
+        File.WriteAllText(At("x_2.zip" + ReportStore.Unfinished), "b");
+        Directory.CreateDirectory(At("x_3"));
+        var store = new ReportStore([_folder]);
+        var files = new[] { new ReportFile("bericht.md", null, "ä"u8.ToArray()) };
+        foreach (string name in new[] { "x_4", "x_5" })
+        {
+            var stored = store.Save("x", files);
+            Assert.Equal((At(name + ".zip"), null), (stored.File, stored.Error));
+            Assert.Equal("ä", Read(UnpackedReport.Folder(stored.File!), "bericht.md"));
+        }
+        Assert.Equal(["a", "b"], new[] { "x.zip", "x_2.zip" + ReportStore.Unfinished }.Select(f => File.ReadAllText(At(f))));
+        Assert.Empty(Directory.GetFileSystemEntries(At("x_3")));
+        Assert.Equal(["entpackt", "x.zip", "x_2.zip" + ReportStore.Unfinished, "x_3", "x_4.zip", "x_5.zip"],
+            Directory.GetFileSystemEntries(_folder).Select(p => Path.GetFileName(p)).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// The ZIP as Windows and other programs read it: names with "/" in one folder, plain letters, sizes in the headers in front of the files (no
+    /// descriptors behind them), nothing encrypted, methods stored or deflated, bericht.md in UTF-8 without a mark, every content byte for byte. Counter-checks
+    /// (local), red: names with a backslash; no folder.
+    /// </summary>
+    [Fact]
+    public void The_zip_is_a_plain_one()
+    {
+        var random = new Random(512);
+        var noise = new byte[70_000];
+        random.NextBytes(noise);
+        ReportFile[] files =
+        [
+            new("bericht.md", null, "# Übergröße „ß“ 漢\n"u8.ToArray()), new("leer.txt", "", []), new("datensegment.bin", "", new byte[65536]), new("verlauf/01_vor-00250ms_bild-7.png", null, noise),
+        ];
+        var zip = new ReportStore([_folder]).Save("2026-12-26_08-45-48_woche-0-roboter", files);
+        byte[] bytes = File.ReadAllBytes(zip.File!);
+        using (var archive = new System.IO.Compression.ZipArchive(new MemoryStream(bytes)))
+        {
+            Assert.Equal(files.Select(f => "2026-12-26_08-45-48_woche-0-roboter/" + f.Name), archive.Entries.Select(e => e.FullName));
+            foreach (var (file, entry) in files.Zip(archive.Entries))
+            {
+                using var content = new MemoryStream();
+                using (var stream = entry.Open()) stream.CopyTo(content);
+                Assert.Equal(file.Content, content.ToArray());
+            }
+        }
+        // local headers, one behind the other
+        int at = 0;
+        foreach (var file in files)
+        {
+            Assert.Equal(0x04034B50u, BitConverter.ToUInt32(bytes, at));
+            ushort flags = BitConverter.ToUInt16(bytes, at + 6), method = BitConverter.ToUInt16(bytes, at + 8);
+            Assert.Equal(0, flags & 0x2049); // encrypted, sizes behind the data, headers hidden
+            Assert.True(method is 0 or 8, $"method {method}");
+            Assert.Equal(file.Content.Length, BitConverter.ToInt32(bytes, at + 22));
+            int name = BitConverter.ToUInt16(bytes, at + 26), extra = BitConverter.ToUInt16(bytes, at + 28);
+            Assert.Equal("2026-12-26_08-45-48_woche-0-roboter/" + file.Name, Encoding.ASCII.GetString(bytes, at + 30, name));
+            at += 30 + name + extra + BitConverter.ToInt32(bytes, at + 18);
+        }
+        Assert.Equal(0x02014B50u, BitConverter.ToUInt32(bytes, at)); // the directory follows
     }
 
     [Fact]

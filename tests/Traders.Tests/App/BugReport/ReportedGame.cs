@@ -15,7 +15,7 @@ namespace Traders.Tests.App.BugReport;
 /// </summary>
 internal static class ReportedGame
 {
-    /// <summary>The data segment of the report in <paramref name="folder"/>.</summary>
+    /// <summary>The data segment of the report in <paramref name="folder"/> (unpacked, #512).</summary>
     public static byte[] DataSegment(string folder) => File.ReadAllBytes(Path.Combine(folder, Report.SegmentFile));
 
     /// <summary>A host that goes on with the report in <paramref name="folder"/>; its next frame is <see cref="ProgramHost.LastFrame"/> + 1.</summary>

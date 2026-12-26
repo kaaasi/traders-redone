@@ -194,11 +194,11 @@ public class ReportWindowTests
     }
 
     [Fact]
-    public void The_folder_is_shown_until_a_key()
+    public void The_file_is_shown_until_a_key()
     {
         var w = Window();
         Assert.Equal(ReportAction.Save, w.Update([Keys.LeftControl, Keys.Enter], Step));
-        w.SavedTo = "/x/fehlerberichte/y";
+        w.SavedTo = "/x/fehlerberichte/y.zip";
         w.Type('a');
         Assert.Equal("", w.Field.Text);
         Assert.Equal(ReportAction.None, w.Update([Keys.LeftControl, Keys.Enter], Step)); // still held from saving
@@ -273,8 +273,8 @@ public class ReportWindowTests
             var failed = w.Draw(width, height);
             Assert.True(Find(failed, "Nicht gespeichert") is not null, $"{where}: no error");
             Assert.True(Find(failed, "Zeile 0") is not null, $"{where}: text gone with the error");
-            w.SavedTo = @"C:\Spiele\Traders\fehlerberichte\2026-12-24_18-30-00_woche-5-handel";
-            Assert.True(Find(w.Draw(width, height), "Bericht gespeichert:") is not null, $"{where}: folder not shown");
+            w.SavedTo = @"C:\Spiele\Traders\fehlerberichte\2026-12-24_18-30-00_woche-5-handel.zip";
+            Assert.True(Find(w.Draw(width, height), "Bericht als ZIP-Datei gespeichert:") is not null, $"{where}: file not named");
         }
         // sizes nobody can use must not fail either
         foreach (var (width, height) in new[] { (1, 1), (30, 20), (120, 40), (40, 600) })
@@ -313,7 +313,7 @@ public class ReportWindowTests
         Write("eingabe-1920x1080", w, 1920, 1080);
         w.Error = "Es steht nicht genug Speicherplatz auf dem Datenträger zur Verfügung.";
         Write("fehler-960x600", w, 960, 600);
-        w.SavedTo = @"C:\Spiele\Traders Redone\fehlerberichte\2026-12-24_18-30-00_woche-5-handel";
+        w.SavedTo = @"C:\Spiele\Traders Redone\fehlerberichte\2026-12-24_18-30-00_woche-5-handel.zip";
         Write("gespeichert-960x600", w, 960, 600);
 
         void Write(string name, ReportWindow window, int width, int height)

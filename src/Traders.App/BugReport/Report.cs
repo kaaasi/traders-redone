@@ -65,7 +65,7 @@ public sealed class Report
     /// <summary>"Woche 5, Handel" or the phase alone outside a week.</summary>
     public string Place => Game is null ? "ohne Originaldateien" : Game.WeekStep is null ? Game.Phase.Name : $"Woche {Game.Week}, {Game.Phase.Name}";
 
-    /// <summary>Name of the report's folder: only characters every file system takes.</summary>
+    /// <summary>Name of the report's ZIP file and of the folder in it: only characters every file system takes.</summary>
     public string FolderName => string.Create(CultureInfo.InvariantCulture, $"{_time:yyyy-MM-dd_HH-mm-ss}_")
         + (Game is null ? "ohne-originaldateien" : Game.WeekStep is null ? Game.Phase.Slug : string.Create(CultureInfo.InvariantCulture, $"woche-{Game.Week}-{Game.Phase.Slug}"));
 

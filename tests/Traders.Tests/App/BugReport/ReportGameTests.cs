@@ -193,7 +193,7 @@ public sealed class ReportGameTests(ITestOutputHelper output) : IDisposable
             Assert.True(plain.Program.LastFrame == host.Program.LastFrame && plain.Program.Time?.VideoFrame == host.Program.Time?.VideoFrame, $"{where}: frames differ");
             if (!plain.Shown().AsSpan().SequenceEqual(host.Shown())) Assert.Fail($"{where}: the pictures differ");
         }
-        Assert.Equal(reports.Values.Count(r => r.Save), Directory.GetDirectories(_folder).Length);
+        Assert.Equal(reports.Values.Count(r => r.Save), Directory.GetFiles(_folder, "*.zip").Length);
         Assert.Equal(ProgramStatus.InWeek, host.Program.Machine.Status);
         output.WriteLine($"week {host.Program.Machine.WeekMachine!.Week}, call {host.Program.Machine.WeekMachine.NextStep}, {host.Writes.Count} OPL writes");
         if (!sound) return;
@@ -213,9 +213,9 @@ public sealed class ReportGameTests(ITestOutputHelper output) : IDisposable
         host.Update(Keys.F12);
         host.Update();
         host.Update(Keys.LeftControl, Keys.Enter);
-        string folder = host.Control.Window!.SavedTo!;
-        Assert.NotNull(folder);
-        return folder;
+        string file = host.Control.Window!.SavedTo!;
+        Assert.NotNull(file);
+        return UnpackedReport.Folder(file);
     }
 
     private static void CloseWindow(Host host)
@@ -277,14 +277,14 @@ public sealed class ReportGameTests(ITestOutputHelper output) : IDisposable
         while (host.Program.Machine.WeekMachine.NextStep < WeekSteps.StationsCall) host.Update(host.Played % 64 < 6 ? [Keys.Enter] : []);
         host.Update();
         Check("woche-0-stationen", save: false);
-        string keys = File.ReadAllText(Path.Combine(_folder, seen[^1], Report.KeyFile));
+        string keys = File.ReadAllText(Path.Combine(_folder, "entpackt", seen[^1], Report.KeyFile));
         Assert.Contains("  1C  gedrückt\n", keys);
         Assert.Contains("  52  gedrückt\n", keys); // Enter as fire (#490)
         Assert.Contains("  40  losgelassen\n", keys); // F6 in the menu
         Assert.DoesNotContain("  58  ", keys);
-        Assert.Contains("Ton-Log 10 s: ", File.ReadAllText(Path.Combine(_folder, seen[^1], Report.SoundFile)));
-        Assert.Contains("Spieler 1: Computer, Steuerung Pfeiltasten, ", File.ReadAllText(Path.Combine(_folder, seen[^1], Report.TextFile)));
-        Assert.Contains("Spieler 2: Computer, Steuerung Tasten W, A, S, D, Leertaste, ", File.ReadAllText(Path.Combine(_folder, seen[^1], Report.TextFile))); // #501
+        Assert.Contains("Ton-Log 10 s: ", File.ReadAllText(Path.Combine(_folder, "entpackt", seen[^1], Report.SoundFile)));
+        Assert.Contains("Spieler 1: Computer, Steuerung Pfeiltasten, ", File.ReadAllText(Path.Combine(_folder, "entpackt", seen[^1], Report.TextFile)));
+        Assert.Contains("Spieler 2: Computer, Steuerung Tasten W, A, S, D, Leertaste, ", File.ReadAllText(Path.Combine(_folder, "entpackt", seen[^1], Report.TextFile))); // #501
         Assert.Contains("1E (A) links", keys);
     }
 

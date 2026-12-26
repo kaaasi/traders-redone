@@ -38,5 +38,6 @@ refemu-*.png
 # Call graph output of tools/callgraph.py (contains original texts; local only, F1)
 docs/analyse/callgraph/
 
-# Bug reports written by the game (F12): pictures and memory of the original, never in this repo (#486)
+# Bug reports written by the game (F12, ZIP files; a rest of one ends in .unvollstaendig): pictures and memory of the original, never in this repo (#486)
 [Ff]ehlerberichte/
+*.zip.unvollstaendig
