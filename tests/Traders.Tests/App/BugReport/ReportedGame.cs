@@ -15,7 +15,7 @@ namespace Traders.Tests.App.BugReport;
 /// </summary>
 internal static class ReportedGame
 {
-    /// <summary>The data segment of the report in <paramref name="folder"/>.</summary>
+    /// <summary>The data segment of the report in <paramref name="folder"/> (unpacked, #512).</summary>
     public static byte[] DataSegment(string folder) => File.ReadAllBytes(Path.Combine(folder, Report.SegmentFile));
 
     /// <summary>A host that goes on with the report in <paramref name="folder"/>; its next frame is <see cref="ProgramHost.LastFrame"/> + 1.</summary>
@@ -30,6 +30,13 @@ internal static class ReportedGame
         // the program start sets up texts, fonts and pages; then the menu of this other game is left
         while (host.Machine.NextStep < ProgramLoop.MainMenu) host.Frame(host.LastFrame + 1, []);
         DataSegment(folder).CopyTo(host.Core.Bytes, 0);
+        GoOn(host, clock, step);
+        return host;
+    }
+
+    /// <summary>Puts the program into the week loop, at the start of call <paramref name="step"/> with the data segment as it is.</summary>
+    public static void GoOn(ProgramHost host, IClockInput clock, int step)
+    {
         var random = new OriginalRandom(clock);
         var machine = new ProgramMachine(host.Core, random, ProgramSteps.All(ProgramInitialisation.AdLib, host.Start, host.Menu, host.Sound),
             host.Week.Handlers, ProgramLoop.WeekLoopStep, host.LastFrame, host.Sound);
@@ -37,7 +44,6 @@ internal static class ReportedGame
         Set(machine, nameof(ProgramMachine.Status), ProgramStatus.InWeek);
         Set(machine, nameof(ProgramMachine.WeekMachine), new PhaseMachine(host.Core, random, host.Week.Handlers, step, host.LastFrame));
         Set(host, nameof(ProgramHost.Machine), machine);
-        return host;
     }
 
     private static void Set(object target, string property, object value) =>

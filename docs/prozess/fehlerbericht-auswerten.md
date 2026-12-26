@@ -1,7 +1,8 @@
 # Fehlerbericht auswerten (F12, #486)
 
-F12 im Spiel legt einen Ordner `fehlerberichte/<Datum>_<Uhrzeit>_woche-<n>-<phase>/` an (`src/Traders.App/BugReport/`). Das ist eine
-bewusste Erweiterung (Nutzer 24.12.2026), nicht Verhalten des Originals.
+F12 im Spiel legt je Meldung eine ZIP-Datei `fehlerberichte/<Datum>_<Uhrzeit>_woche-<n>-<phase>.zip` an (`src/Traders.App/BugReport/`, #512). Darin liegt
+ein Ordner gleichen Namens mit den Dateien unten; bis `6a50e10` legte F12 diesen Ordner selbst an. Das ist eine bewusste Erweiterung (Nutzer 24.12.2026),
+nicht Verhalten des Originals.
 
 **Berichte enthalten Bilder und Daten des Originals: nie in dieses Repo, kein Issue, keinen PR, keine Doku** (`AGENTS.md` 2.1). Sie gehören ins
 private `kaaasi/traders-referenz` unter `fehlerberichte/<Ordnername>/`.
@@ -21,13 +22,14 @@ private `kaaasi/traders-referenz` unter `fehlerberichte/<Ordnername>/`.
 Was das Programm selbst schreibt, enthält weder Benutzer- noch Rechnernamen (`Privacy`): `<Name>` steht für beide, `<Benutzerordner>` für das Benutzerprofil, `<Pfad>\x` für einen
 vollen Pfad mit dem letzten Teil `x`; `.\x` liegt im Programmordner. Den Text des Nutzers ändert es nicht.
 
-Liegt `UNVOLLSTAENDIG.txt` im Ordner, wurde das Schreiben abgebrochen.
+Eine Datei `….zip.unvollstaendig` ist ein abgebrochener Schreibversuch: Den Namen `….zip` bekommt der Bericht erst, wenn er ganz geschrieben ist. In Ordnern bis
+`6a50e10` zeigt das `UNVOLLSTAENDIG.txt`.
 
 ## Ablauf
 
-1. **Ablegen** (Leitstelle oder Nutzer): Ordner unverändert per PR (`daten/fehlerbericht-<datum>`) ins Referenz-Repo.
+1. **Ablegen** (Leitstelle oder Nutzer): ZIP entpacken und den Ordner darin unverändert, nicht die ZIP, per PR (`daten/fehlerbericht-<datum>`) ins Referenz-Repo.
 2. **Lesen:** `bericht.md`, `screenshot.png`, dann den Verlauf. Commit aus dem Bericht auschecken, wenn `main` weiter ist.
-3. **Zustand laden:** `ReportedGame.Load(<ordner>, uhr)` (`tests/Traders.Tests/App/BugReport/ReportedGame.cs`) setzt einen frischen Host mit dem
+3. **Zustand laden:** `ReportedGame.Load(<entpackter ordner>, uhr)` (`tests/Traders.Tests/App/BugReport/ReportedGame.cs`) setzt einen frischen Host mit dem
    Datensegment am gemeldeten Aufruf der Wochenschleife fort; Tasten je Bild wie beim normalen Host mitgeben. Bis zur Wochenbilanz ist die Fortsetzung
    bitgleich (Test `A_reported_game_goes_on_from_its_data_segment`). Später beginnt der laufende Aufruf von vorn, was er schon geändert hat, bleibt: Steckt der
    Fehler mitten in einer Phase, mit den Tasten und Bildnummern aus `tasten.txt` vom letzten Wochenanfang an nachspielen.

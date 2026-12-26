@@ -78,8 +78,8 @@ public sealed class BugReportControl(HostLoop loop, ProgramHost? program, BugRep
             stored = new StoredReport(null, $"{e.GetType().Name}: {e.Message}");
         }
         window.Error = stored.Error;
-        window.SavedTo = stored.Folder;
-        recorder.Messages.WriteLine(stored.Folder is null ? $"Fehlerbericht nicht gespeichert: {stored.Error}" : $"Fehlerbericht gespeichert: {stored.Folder}");
+        window.SavedTo = stored.File;
+        recorder.Messages.WriteLine(stored.File is null ? $"Fehlerbericht nicht gespeichert: {stored.Error}" : $"Fehlerbericht gespeichert: {stored.File}");
     }
 
     private void Close(IReadOnlyCollection<KeyPosition> pressed)

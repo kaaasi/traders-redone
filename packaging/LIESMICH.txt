@@ -45,6 +45,8 @@ aus Ihrer eigenen Kopie der DOS-Fassung stammen.
                      sechs Arten an, die linken Tasten sind Q, A, Y, X (Standard: Enter feuert, nur Tastatur, W, A, S, D;
                      Abschnitt 3)
   --original-musik   im Menü beendet der erste Klick die Musik wie im Original (Standard: sie läuft weiter; Abschnitt 4)
+  --original-laufen  im Roboterladen läuft die Figur nach einem Tastendruck von selbst weiter wie im Original (Standard: sie
+                     läuft nur, solange die Taste gedrückt ist; Abschnitt 4)
   --ohne-rechenzeit  ohne die Rechenzeit des Originals (nur für Vergleiche; Standard: Abläufe so schnell wie das
                      Original auf einem Rechner mit 3 Mio. Befehlen je Sekunde)
   --frames <n>       beendet das Programm nach n Bildern (nur für Messungen)
@@ -81,6 +83,8 @@ der Taste, nicht ihre Beschriftung.
 - Die Musik im Hauptmenü läuft weiter, bis eine Partie beginnt (Original: Der erste Klick beendet sie; abschaltbar mit
   --original-musik). Nach dem Vorspann (rund dreieinhalb Minuten) folgt die Menümusik und wiederholt sich.
   S in den Einstellungen schaltet alles stumm; wieder eingeschaltet, geht die Musik an derselben Stelle weiter.
+- Im Roboterladen läuft Ihre Figur nur, solange links oder rechts gedrückt ist (Original: Nach einem Tastendruck läuft sie von
+  selbst weiter; abschaltbar mit --original-laufen). Die Figuren der Computerspieler laufen wie im Original.
 - Ohne Originaldateien zeigt das Fenster, was fehlt, und nimmt den Ordner per Ziehen an (Abschnitt 1).
 - Die Code-Abfrage beim Start ("INSERT COIN!") wird nicht gezeigt.
 - Nach dem Spielende kehrt das Programm in das Hauptmenü zurück statt sich zu beenden (abschaltbar mit --original-ende).
@@ -115,8 +119,8 @@ Am einfachsten direkt im Spiel, sobald etwas auffällt:
   der Text darf auch leer bleiben.)
 - Strg+Enter speichert, Esc bricht ab. Nach dem Speichern zeigt das Fenster den Ort des Berichts, bis Sie eine Taste drücken; so lange
   steht das Spiel. Danach läuft es genau an derselben Stelle weiter.
-Jeder Bericht ist ein eigener Ordner in fehlerberichte/ neben dem Programm, z. B.
-fehlerberichte\2026-12-24_18-30-00_woche-5-handel. Ist dieser Ort nicht beschreibbar, liegt er in
+Jeder Bericht ist eine ZIP-Datei in fehlerberichte/ neben dem Programm, z. B.
+fehlerberichte\2026-12-24_18-30-00_woche-5-handel.zip. Ist dieser Ort nicht beschreibbar, liegt sie in
 %LOCALAPPDATA%\TradersRedone\fehlerberichte; das Fenster zeigt den Ort an. Ein Bericht enthält Ihren Text, das Bild, die Bilder
 der letzten rund 10 Sekunden, den Spielzustand, die letzten Tasten und das Ton-Log, dazu Version, Startoptionen und
 Betriebssystem, aber keinen Benutzer- oder Rechnernamen: Beide ersetzt das Programm durch <Name>. Von Ordnern außerhalb des
@@ -124,7 +128,7 @@ Programmordners steht nur der letzte Teil darin (<Pfad>\DOS). Ihr eigener Text b
 verschickt nichts.
 
 WICHTIG: Die Berichte enthalten Bilder und Daten des Originalspiels. Bitte NICHT öffentlich hochladen, auch nicht in ein Issue
-auf GitHub. Geben Sie den Ordner nur nicht öffentlich weiter.
+auf GitHub. Geben Sie die ZIP-Datei nur nicht öffentlich weiter.
 
 Ohne F12 (z. B. wenn das Programm nicht startet): Issue im Repository https://github.com/kaaasi/traders-redone/issues mit der
 Vorlage "Testbefund v0.9" (Label v0.9-test) und diesen Angaben:

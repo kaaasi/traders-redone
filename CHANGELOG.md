@@ -10,7 +10,7 @@ OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
 - Läuft unter Windows ohne Installation: ZIP entpacken, `Traders.exe` starten und den Ordner mit den eigenen Originaldateien der DOS-Fassung auf das Fenster
   ziehen. Das Spiel startet sofort und merkt sich den Ordner. Oder die Dateien nach `gamedata/dos/` legen (#503). Originaldateien sind nicht enthalten. Spielstände liegen in `spielstaende/`.
 - Fehler melden direkt im Spiel: **F12** hält Spiel und Ton an und öffnet ein Fenster mit Bild und Textfeld. Strg+Enter legt einen Bericht mit Bildern, Spielzustand,
-  Tasten und Ton-Log in `fehlerberichte/` ab, Esc bricht ab; danach geht es genau an derselben Stelle weiter (#486). Berichte enthalten Bilder und Daten des Originals
+  Tasten und Ton-Log als ZIP-Datei in `fehlerberichte/` ab, Esc bricht ab; danach geht es genau an derselben Stelle weiter (#486, #512). Berichte enthalten Bilder und Daten des Originals
   und gehören nicht öffentlich ins Netz. Einzelheiten in `LIESMICH.txt`.
 - Steuerung für zwei Spieler an einer Tastatur: Spieler 1 mit Pfeiltasten und **Enter** (auch Einfg oder Ziffernblock 0), Spieler 2 mit **W, A, S, D** und Leertaste.
   Tabelle in `LIESMICH.txt` (#490, #501).
@@ -19,6 +19,8 @@ OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
 
 - Spieler 2 steuert mit W, A, S, D statt mit Q, A, Y, X (Testbefund, #501).
 - Die Musik im Hauptmenü läuft weiter, wenn man etwas umstellt, bis die Partie beginnt (Testbefund, #502).
+- F12 legt je Meldung eine ZIP-Datei an statt eines Ordners (Wunsch des Nutzers, #512).
+- Im Roboterladen läuft die eigene Figur nur, solange links oder rechts gedrückt ist, und bleibt beim Loslassen stehen (Testbefund, #511).
 - Findet das Programm die Originaldateien nicht, sagt es, welche fehlen, wo es gesucht hat und was zu tun ist, statt ein Farbbild zu zeigen (Testbefund, #503).
 - Tasten zählen nach ihrem Platz wie im Original, nicht nach der Beschriftung. Auf deutscher Tastatur lag „links“ von Spieler 2 vorher auf Z statt auf Y;
   Tasten mit Umlauten und ß kamen gar nicht an, und das `+` neben Ü wirkte wie das des Ziffernblocks (#490).
@@ -42,6 +44,7 @@ OFFEN: Datum und endgültiger Stand folgen mit der Freigabe durch den Nutzer.
   angeschlossen. Spielstände mit solchen Steuerungen bekommen Tasten. Die linken Tasten sind W, A, S, D statt Q, A, Y, X. `--original-tasten` stellt alles wie im Original ein; Joystick, Maus und Parallelport bleiben trotzdem ohne Funktion (#490, #501).
 - Menümusik: Im Original beendet sie der erste Klick, weil Musik und Klicks sich einen Tonchip teilen. Hier spielt sie auf einem eigenen weiter; nach dem Vorspann folgt
   das Menüstück und wiederholt sich. `--original-musik` schaltet das ab (#502).
+- Roboterladen: Im Original läuft die Figur nach einem Tastendruck von selbst weiter. Hier läuft sie nur bei gehaltener Taste; `--original-laufen` schaltet das ab (#511).
 - Ohne Originaldateien kommt eine Meldung, die einen Ordner annimmt (#503).
 - Nach dem Spielende geht es zurück ins Hauptmenü (`--original-ende` beendet das Programm stattdessen wie das Original).
 
