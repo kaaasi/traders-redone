@@ -309,7 +309,7 @@ die Musik weiter, bis die Wochenschleife beginnt (neue, geladene oder fortgesetz
 |---|---|---|
 | Zweiter OPL2 | Ein zweiter Musiktreiber mit eigenem OPL2 im Audiothread spielt jedes Menüstück ab dessen Start unhörbar mit und wird hörbar, sobald der Treiber des Originals schweigt. Treiber, Effektmaschine und OPL2 des Originals bekommen alles wie bisher | Auf einem Chip stören sich beide (oben). So bleiben Spielseite (`DS:10A5`, `DS:10D2`, Bildzeitachse) und alle OPL-Schreibungen des Originals bitgleich, auch im Menü |
 | Übergang | 10 ms Blende | Die Töne des ersten Chips klingen in dieser Zeit aus; kein eigener Knack |
-| Lautstärke | wie vorher, beide Chips addiert, begrenzt | Spitze Musik mit Klicks 17 711 von 32 767 |
+| Lautstärke | wie vorher, beide Chips addiert, begrenzt | Spitze Musik mit Klicks 26 451 von 32 767 (420 s Vorspann und Menüstück, vier Klicks je Sekunde; Review #507), nichts begrenzt |
 | Ende des Vorspanns (211 s) | Es folgt das Menüstück `TRADMENU` mit Wiederholen | So startet `main` es bei schweigendem Treiber selbst (`1777:013B`–`015C`); Stille widerspräche dem Wunsch, den Vorspann wiederholt auch das Original nie |
 | Ton aus (S in den Einstellungen) | Musik blendet aus und steht | „Aus“ heißt alles aus |
 | Ton wieder an | Musik geht an derselben Stelle weiter; lief keine, weil der Ton schon beim Betreten des Menüs aus war, beginnt das Menüstück | wie eine Pause; im Menü mit Ton spielt immer Musik |

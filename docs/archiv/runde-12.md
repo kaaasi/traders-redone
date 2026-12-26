@@ -348,5 +348,29 @@ In #454, #458, #461 und #465 selbst steht keine Entscheidung; Datum und Inhalt s
 - Gesamtreview vor v0.9 (#482, ChatGPT/Codex, `docs/reviews/2026-12-23-r12-gesamt-v09.md`): alle Änderungen seit `bc36bae`, Head `4ae775a`, Empfehlung „ja“, keine Programmfehler.
   Zwei Testlücken (P3): Bildinhalt von elf Ersatzbildern im Kampftest zu #468, echter Ladeweg über F8 mit Ton. Der dritte Befund (Text in
   `AUDIOTHREAD.md` §8.5, N1 aus #481) ist mit diesem Nachtrag behoben.
-- OFFEN: Freigabe des Nutzers für das Release v0.9 (Tag `v0.9`), danach Datum und Stand hier und im `CHANGELOG.md`.
+- OFFEN: Nachtest und Freigabe des Nutzers für das Release v0.9 (Tag `v0.9`), danach Datum und Stand hier und im `CHANGELOG.md`.
 - Offene Issues für Runde 13: `docs/arbeitspakete.md`, „Aktuelle Runde“.
+
+### Zweiter Nachtrag (24.–26.12.2026): Fehlerbericht, Steuerung, erste Testbefunde
+
+Stand `main` `8f95149`. Der Nutzer hat vor der Freigabe eine Meldefunktion bestellt und am 25.12.2026 mit einem eigenen Build getestet.
+
+| PR | Inhalt | Review |
+|---|---|---|
+| #484 | Testlücken aus dem Gesamtreview (#483), Programm unverändert | #488 `2026-12-24-testluecken.md`, ja; P3 → #489 |
+| #487 | Fehler im Spiel melden mit F12 (#486) | #493 `2026-12-24-fehlerbericht.md`, ja; fünf P3 im PR behoben; #496 Nachprüfung, ja; N1 → #497 |
+| #492 | Tasten nach Platz, Enter als Feuer, nur Tastatur (#490) | #495 `2026-12-24-tasten.md`, ja; #498 Nachprüfung, ja; N1 → #497 |
+| #491 | Bildvergleich meldet zusätzliche Portbilder (#489), nur Tests | Delta durch Leitstelle |
+| #499 | Text zwischen zwei Pfaden im Fehlerbericht (#497) | Delta durch Leitstelle |
+| #500 | Zwei fehlende Einzelbilder geklärt (#494): Zeitgeberphase des Originals (A066), kein Fehler; nur Tests | Delta durch Leitstelle |
+| #504 | Testbefunde: W, A, S, D (#501), Menümusik (#502), Start ohne Originaldateien (#503) | #507 `2026-12-25-testbefunde.md`, ja; T-2, T-3 (Text) mit diesem Nachtrag behoben |
+| #506 | Weitere Partien einer Sitzung (#505, P1): Rangbild blieb rund eine Stunde stehen | #508 `2026-12-25-zweite-partie.md`, ja; Z-1 bis Z-3 im PR behoben, Delta durch Leitstelle |
+
+| Datum | Entscheidung des Nutzers | Fundstelle |
+|---|---|---|
+| 24.12.2026 | Fehlermeldung mit F12 noch in v0.9 | #486 |
+| 24.12.2026 | Tasten nach Platz, Enter als Feuer für Spieler 1; Joystick, Maus und Parallelport vorerst nicht anbieten | #490 |
+| 24.12.2026 | Spielanleitung als HTML im Referenz-Repo | `kaaasi/traders-referenz`, `anleitung/` |
+| 25.12.2026 | Spieler 2 mit W, A, S, D; Menümusik läuft bis zum Partiebeginn | #501, #502 |
+
+Die F12-Berichte des Nutzers liegen in `kaaasi/traders-referenz`, `fehlerberichte/`. Das Gesamtreview deckt den Stand bis `4ae775a` ab; die PRs oben sind einzeln geprüft.

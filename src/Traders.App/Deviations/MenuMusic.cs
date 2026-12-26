@@ -26,7 +26,7 @@ public enum MenuMusicState
 /// computing time – and every OPL write of the original stay the same; nothing here reads or changes the core. The switch <c>--original-musik</c> turns this off.
 /// </summary>
 /// <remarks>
-/// Where a piece ends of itself – the intro does, after some two minutes – the menu's piece follows and repeats, as main itself starts it for a silent driver at 1777:013B–015C.
+/// Where a piece ends of itself – the intro does, after some three and a half minutes – the menu's piece follows and repeats, as main itself starts it for a silent driver at 1777:013B–015C.
 /// With the sound turned off the music stands, and goes on at the same place once it is turned on again; if none was started because the sound was off, the menu's
 /// piece begins then. Part of the player (<see cref="SoundPlayer"/>): instructions and ticks come from one thread.
 /// </remarks>
