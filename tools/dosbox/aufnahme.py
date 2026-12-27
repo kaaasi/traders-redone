@@ -29,6 +29,9 @@ import time
 from ctypes import wintypes
 from pathlib import Path
 
+if sys.platform != "win32":
+    raise SystemExit("aufnahme.py läuft nur unter Windows.")
+
 HIER = Path(__file__).resolve().parent
 sys.path.insert(0, str(HIER))
 import steuern  # noqa: E402
@@ -208,6 +211,7 @@ def port(a, rest: list[str]) -> None:
         if mit is None:
             user32.SetWindowPos(hwnd, None, ECKE[0], ECKE[1], 0, 0, 0x0001 | 0x0004)  # NOSIZE | NOZORDER
         lauf = EpochLauf(hwnd, t0, protokoll)
+        lauf.prozess = prozess
         lauf.log("PROZESS", f"Start Epoche {start_epoch:.3f}")
         x, y, w, h = client_rect(hwnd)
         if mit is None:
@@ -292,6 +296,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    if sys.platform != "win32":
-        raise SystemExit("aufnahme.py läuft nur unter Windows.")
     main()

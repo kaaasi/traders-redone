@@ -65,6 +65,8 @@ MITSCHNITT_TASTEN = {
 ENDUNG = {"WAV": ".wav", "DRO": ".dro", "VIDEO": ".avi"}
 
 # ---------------------------------------------------------------- Win32 über ctypes
+if sys.platform != "win32":  # vor ctypes.WinDLL: sonst endet der Import mit AttributeError (#411)
+    raise SystemExit("steuern.py und aufnahme.py laufen nur unter Windows (SendInput).")
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 
@@ -245,6 +247,7 @@ def folge_lesen(pfad: Path) -> list[list[str]]:
 
 class Lauf:
     def __init__(self, hwnd: int, t0: float, protokoll):
+        self.prozess = None  # das gesteuerte Programm; nach seinem Ende wird nichts mehr gesendet
         self.hwnd = hwnd
         self.t0 = t0
         self.protokoll = protokoll
@@ -252,12 +255,16 @@ class Lauf:
         self.gehalten: set[str] = set()
 
     def druecke(self, name: str) -> None:
-        self.fokus()
+        if not self.sendebereit(name):
+            return
         taste_senden(name, False)
         self.gehalten.add(name.upper())
         self.log("DRUECKE", name.upper())
 
     def loslassen(self, name: str) -> None:
+        # Nur selbst gedrückte Tasten; das geschieht auch ohne Fokus oder Programm, sonst bliebe die Taste in Windows hängen.
+        if name.upper() not in self.gehalten:
+            return
         taste_senden(name, True)
         self.gehalten.discard(name.upper())
         self.log("LOSLASSEN", name.upper())
@@ -271,15 +278,28 @@ class Lauf:
         self.protokoll.flush()
         print(zeile, flush=True)
 
-    def fokus(self) -> None:
+    def fokus(self) -> bool:
         for _ in range(20):
             if nach_vorn(self.hwnd):
-                return
+                return True
             time.sleep(0.1)
-        self.log("WARNUNG", "DOSBox-Fenster hat keinen Fokus")
+        self.log("WARNUNG", "Programmfenster hat keinen Fokus")
+        return False
 
-    def kombination(self, tasten: list[str], halten_ms: int = 80) -> None:
-        self.fokus()
+    def sendebereit(self, was: str) -> bool:
+        """Gesendet wird nur an das laufende Programm mit Fokus; sonst träfe die Taste ein fremdes Fenster (#411)."""
+        if self.prozess is not None and self.prozess.poll() is not None:
+            grund = "Programm beendet"
+        elif not self.fokus():
+            grund = "kein Fokus"
+        else:
+            return True
+        self.log("WARNUNG", f"nicht gesendet ({grund}): {was.upper()}")
+        return False
+
+    def kombination(self, tasten: list[str], halten_ms: int = 80) -> bool:
+        if not self.sendebereit("+".join(tasten)):
+            return False
         for t in tasten:
             taste_senden(t, False)
             time.sleep(0.02)
@@ -287,9 +307,12 @@ class Lauf:
         for t in reversed(tasten):
             taste_senden(t, True)
             time.sleep(0.02)
+        return True
 
     def taste(self, name: str, halten_ms: int, pause_ms: int) -> None:
-        self.fokus()
+        if not self.sendebereit(name):
+            time.sleep((halten_ms + pause_ms) / 1000)  # der Zeitablauf der Folge bleibt
+            return
         self.log("TASTE", f"{name.upper()} halten={halten_ms}")
         taste_senden(name, False)
         time.sleep(halten_ms / 1000)
@@ -299,7 +322,8 @@ class Lauf:
 
     def mitschnitt(self, art: str) -> None:
         art = art.upper()
-        self.kombination(MITSCHNITT_TASTEN[art])
+        if not self.kombination(MITSCHNITT_TASTEN[art]):
+            return  # nicht gesendet: der Mitschnitt bleibt, wie er war
         if art in self.mitschnitte:
             self.mitschnitte.remove(art)
             self.log("MITSCHNITT", f"{art} aus")
@@ -356,6 +380,7 @@ def main() -> int:
             prozess.kill()
             raise SystemExit("DOSBox-Fenster nicht gefunden")
         lauf = Lauf(hwnd, t0, protokoll)
+        lauf.prozess = prozess
         lauf.log("FENSTER", fenstertitel(hwnd))
         lauf.fokus()
 
@@ -405,8 +430,8 @@ def main() -> int:
                 elif art == "MITSCHNITT":
                     lauf.mitschnitt(s[1])
                 elif art == "BILD":
-                    lauf.kombination(["CTRL", "F5"])
-                    lauf.log("BILD")
+                    if lauf.kombination(["CTRL", "F5"]):
+                        lauf.log("BILD")
                 elif art == "START":
                     lauf.taste("SPACE", 100, 0)  # beendet PAUSE im Autoexec, TRADERS.BAT startet
                     lauf.log("START", "Zeitnullpunkt: ab hier zählen die Zeiten ab Spielstart")
