@@ -250,10 +250,9 @@ Delta-Prüfung Leitstelle (nur Plantext). Actions-Kontingent: Nutzer prüft (R12
 
 ## Nachtrag zur Runde (05.–24.12.2026): Arbeit bis zur Freigabe von v0.9
 
-Entwurf im Auftrag der Leitstelle, Stand `main` `4ae775a` (24.12.2026). **v0.9 ist nicht veröffentlicht:** Der Nutzer hat das Release am
-05.12.2026 angehalten (#416, „Warte mit dem Release noch.“); seither liefen Vergleiche mit DOSBox, Prüfungen unter Windows und die
-Fixläufe daraus. Sie standen nicht in `docs/arbeitspakete.md`, ihr Status steht in den PRs. „OFFEN:“ markiert, was vor der
-Veröffentlichung noch fehlt: die Freigabe des Nutzers.
+Entwurf im Auftrag der Leitstelle, Stand `main` `4ae775a` (24.12.2026). Der Nutzer hatte das Release am
+05.12.2026 angehalten (#416, „Warte mit dem Release noch.“) und am 26.12.2026 freigegeben; dazwischen liefen Vergleiche mit DOSBox, Prüfungen unter Windows und die
+Fixläufe daraus. Sie standen nicht in `docs/arbeitspakete.md`, ihr Status steht in den PRs.
 
 ### Bis 15.12.2026: Auslieferung, DOSBox-Vergleich, Rechenzeit
 

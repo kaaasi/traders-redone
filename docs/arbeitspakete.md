@@ -14,7 +14,7 @@ Partie einer Sitzung) ist behoben, ebenso der Nachtest (#511, #512). Weitere Mel
 ([Auswertung](prozess/fehlerbericht-auswerten.md)) oder die Issue-Vorlage
 „Testbefund v0.9“ (Label `v0.9-test`). Die Leitstelle R13 plant nach `docs/vorlagen/leitstelle-start.md`.
 
-**Offene Issues** (alle offenen laut API, 26.12.2026):
+**Offene Issues** (alle offenen laut API, 27.12.2026):
 
 | Issue | Prio | Worum es geht |
 |---|---|---|
@@ -22,6 +22,7 @@ Partie einer Sitzung) ist behoben, ebenso der Nachtest (#511, #512). Weitere Mel
 | #411 | P3 | Aufräumen vor v1.0: Heuristiken in `abdeckung.py` und `check-architecture.py`, Kommentarstellung, feste Echtzeitschwelle in `HostSoundSdlTests`, Kleinigkeiten in `tools/dosbox/`. |
 | #443 | P3 | Rechenzeit: Wortlaut von A089 und A090, zwei Testtoleranzen; Menü und Programmstart zählen keine Spiellogik. |
 | #451 | P2 | Werkzeuge der Windows-Prüfung: Aufrufe je Tabellenzeile festhalten (F1), Hängerregel in `ruckler.py` (F2), Fehlerpfade in `loopback.cs` (F4); F3 ist mit #466 erledigt. Neu (24.12.2026): Zeitanker in `aufnahme.py:89` mit Farbmarken gegen die Wanduhr eichen, vorher sind Absolutwerte nicht belastbar. Betrifft nur die Messung, nicht das Spiel. |
+| #517 | Testbefund | Roboterkampf abkürzen, wenn nur noch ein Roboter unterwegs ist (Wunsch des Nutzers zu v0.9). OFFEN: Entscheidung sofort beenden oder Zeitraffer. |
 
 ## Fahrplan
 
