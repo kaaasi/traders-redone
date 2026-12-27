@@ -1,4 +1,3 @@
-using System.Numerics;
 using Traders.App.BugReport;
 using Traders.Core.State;
 using Traders.Core.Trade;
@@ -67,15 +66,15 @@ public sealed class EndBattleKey
     // [ORIGINAL] 0EDE:0009 – the loop condition DS:3488, 37C7, 2C3E; modes DS:43B2 and shot states DS:2EA8 as 0EDE:00F1 reads them
     public static bool OnlyOneLeft(Dgroup d)
     {
+        if (d.U8(DgroupLayout.BattleFlags) != 0 || d.U8(DgroupLayout.RocketsInFlight) != 0) return false;
         byte alive = d.U8(DgroupLayout.BattleAlive);
-        if (BitOperations.PopCount(alive) != 1 || d.U8(DgroupLayout.BattleFlags) != 0 || d.U8(DgroupLayout.RocketsInFlight) != 0) return false;
-        bool inField = false;
+        bool alone = false;
         for (int p = 0; p < DgroupLayout.PlayerCount; p++)
         {
             if (d.S16(DgroupLayout.ShotState + 2 * p) != 0) return false;
-            if (d.U8(TradeLayout.PlayerBits + p) == alive) inField = d.U8(DgroupLayout.RobotPhaseMode + p) == InField;
+            if (d.U8(TradeLayout.PlayerBits + p) == alive) alone = d.U8(DgroupLayout.RobotPhaseMode + p) == InField; // his bit and no other
         }
-        return inField;
+        return alone;
     }
 
     private const int Pad = 3;

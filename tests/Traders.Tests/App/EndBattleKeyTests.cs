@@ -455,6 +455,122 @@ public class EndBattleKeyTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>
+    /// Plays the running game of a session to its end screens. In every battle player 1 is made human and enters the field with a strong robot, the computers leave
+    /// without shots, and K ends the battle ten frames after the hint has come. K is pressed again and again in the head of the battle too, where DS:3488 still has
+    /// the one bit of the battle before: no hint stands there, and the battle begins.
+    /// </summary>
+    /// <returns>Week, call, random state, sound commands and picture of every frame; the battles ended with K.</returns>
+    private static (List<(int, int, uint, int, int)> Frames, int Battles) PlayWithK(HostSession s, int endWeek)
+    {
+        var frames = new List<(int, int, uint, int, int)>();
+        int battles = 0, inBattle = 0, hint = 0, leftovers = 0;
+        (byte Computer, byte Control) seat = default;
+        bool loopEnded = false;
+        s.Host.Played = e => loopEnded |= e is FieldEvent { Kind: FieldEventKind.LastFrame };
+        var d = s.Core;
+        for (long until = s.Next + 200_000; s.Ending is null;)
+        {
+            Assert.True(s.Next < until, $"the game did not end (week {s.Host.Machine.WeekMachine?.Week}, call {s.Host.Machine.WeekMachine?.NextStep})");
+            bool offered = s.Host.BattleEnd!.Offered;
+            var keys = s.GameKeys(endWeek); // F10 is read by the end check right behind the battle
+            if (s.Host.Machine.WeekMachine is not { NextStep: WeekSteps.RobotCall } || s.Host.Robots!.Parts is not [.., (RobotPhasePart.Battle, _)])
+            {
+                Assert.False(offered);
+                Assert.Equal(0, d.U8(L.BattleEscKey));
+                Assert.True(inBattle == 0 || hint >= 10, "the battle ended without K");
+                inBattle = hint = 0;
+            }
+            else
+            {
+                if (inBattle++ == 0)
+                {
+                    seat = (d.U8(L.IsComputer), d.U8(ControlReader.ControlType));
+                    d.Set(L.IsComputer, (byte)0);
+                    d.Set(ControlReader.ControlType, KeyboardControls.RightKeys);
+                    d.Set(L.RobotFights, (byte)1);
+                    for (int i = 0; i < 6; i++) d.Set(L.RobotParts + i, (byte)59);
+                    for (int p = 0; p < 4; p++) d.Set(L.Robot376C + 4 * p, 0u);
+                    if (battles > 0 && d.U8(L.BattleAlive) == 1) leftovers++;
+                    loopEnded = false;
+                }
+                Assert.True(inBattle < 400, "K does not end the battle");
+                if (loopEnded)
+                {
+                    // a computer again behind the loop: the planning of the computers comes in the frame in which call 18 returns
+                    d.Set(L.IsComputer, seat.Computer);
+                    d.Set(ControlReader.ControlType, seat.Control);
+                }
+                else if (offered)
+                {
+                    Assert.Equal(InField, d.U8(L.RobotPhaseMode));
+                    if (++hint == 10)
+                    {
+                        keys = [.. keys, K];
+                        battles++;
+                    }
+                }
+                else if (d.U8(L.RobotPhaseMode) != InField && inBattle % 6 < 3) keys = [.. keys, Fire, K]; // the head and the first pass
+            }
+            s.Frame(keys);
+            var hash = new HashCode();
+            hash.AddBytes(System.Runtime.InteropServices.MemoryMarshal.AsBytes(s.Picture().AsSpan()));
+            var week = s.Host.Machine.WeekMachine;
+            frames.Add((week?.Week ?? -1, week?.NextStep ?? -1, d.U32(L.RandomSeed), s.GameSoundCount, hash.ToHashCode()));
+        }
+        Assert.Equal(battles - 1, leftovers);
+        return (frames, battles);
+    }
+
+    /// <summary>
+    /// A whole session (AGENTS.md §5): the same game twice, every battle ended with K, each to its end and back to the menu; then the game saved after the first
+    /// one is loaded and goes on. The second game is frame by frame the first one, its end screens take as long, and the loaded one runs like the
+    /// same file in a fresh session. Counter-checks (local), red: nothing set back after a battle; the mode DS:43B2 not looked at.
+    /// </summary>
+    [GameDataFact]
+    public void A_session_of_games_with_battles_ended_by_K()
+    {
+        const int menuFade = 60;
+        static HostSession Session(byte[]? file = null)
+        {
+            var session = new HostSession(robots: true) { SaveFile = file };
+            session.Host.UseEndBattleKey();
+            session.ToMenu(1);
+            return session;
+        }
+        void Same((List<(int, int, uint, int, int)> Frames, int Battles) a, (List<(int, int, uint, int, int)> Frames, int Battles) b, string what)
+        {
+            output.WriteLine($"{what}: {a.Frames.Count} frames, {a.Battles} battles");
+            for (int i = menuFade; i < Math.Min(a.Frames.Count, b.Frames.Count); i++) Assert.True(a.Frames[i] == b.Frames[i], $"{what}, frame {i}: {a.Frames[i]} and {b.Frames[i]}");
+            Assert.Equal((a.Frames.Count, a.Battles), (b.Frames.Count, b.Battles));
+        }
+
+        var s = Session();
+        s.Keys(MenuKeys.F6, MenuKeys.F1, MenuKeys.Enter); // level 4, robot battle every week (nobody can pay for a robot in week 0)
+        s.Start(0x5EED0517, dialogLast: false, MenuKeys.Enter);
+        var first = PlayWithK(s, endWeek: 2);
+        int end = s.PlayToEnd(endWeek: 2);
+        s.ToMenu(2);
+        s.Keys(MenuKeys.F8, MenuKeys.S, MenuKeys.Enter);
+        Assert.NotNull(s.SaveFile);
+        s.Start(0x5EED0517, dialogLast: true, MenuKeys.Enter, MenuKeys.N);
+        var second = PlayWithK(s, endWeek: 2);
+        Assert.Equal(2, first.Battles);
+        Same(first, second, "second game");
+        Assert.Equal(end, s.PlayToEnd(endWeek: 2));
+
+        s.ToMenu(3);
+        s.Keys(MenuKeys.F8, MenuKeys.L, MenuKeys.Enter);
+        s.Start(0x5EED0518, dialogLast: true, MenuKeys.Enter, MenuKeys.A);
+        var loaded = PlayWithK(s, endWeek: 4);
+        var fresh = Session(s.SaveFile);
+        fresh.Keys(MenuKeys.F8, MenuKeys.L, MenuKeys.Enter);
+        fresh.Start(0x5EED0518, dialogLast: true, MenuKeys.Enter, MenuKeys.A);
+        Same(PlayWithK(fresh, endWeek: 4), loaded, "loaded game");
+        Assert.Equal(2, loaded.Battles);
+        Assert.Equal(fresh.PlayToEnd(endWeek: 4), s.PlayToEnd(endWeek: 4));
+    }
+
     /// <summary>The hint is whole in every window from 320 × 200 on, at the bottom in the middle, and the font has all its characters.</summary>
     [Fact]
     public void The_hint_fits_into_the_window()

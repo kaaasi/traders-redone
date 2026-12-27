@@ -124,6 +124,27 @@ leere Seite über das gezeichnete Feld (Woche 1, Bild 474 von Aufruf 18, ganzes 
 Seitenzustand (`WeekScreens.PageState`) der Ausgabe zu Beginn des Teils „Feld“ – wie die Aufrufe 4, 9 und 11 (`[APPROX]` von
 `WeekScreens.MirrorPages`, Hosteingabe). Tests mit dem Datensegment des Originals (`OutputPages` = null) bleiben unverändert.
 
+## Abweichung im Host: K beendet den Kampf beim letzten Roboter (#517)
+
+Im Original wartet jeder, bis der letzte Roboter zurück ist oder jemand Esc drückt; ein Hinweis darauf fehlt. Bewusste Abweichung (Nutzer
+27.12.2026): `src/Traders.App/Deviations/EndBattleKey.cs`, Kern und Szenen unverändert, abschaltbar mit `--original-kampf`.
+
+- **Bedingung** für Hinweis und Taste, nach jedem Rücklauf aus dem Kern gelesen: Aufruf 18, Teil Kampf, Schleife noch nicht beendet; `3488` hat
+  genau ein Bit, dessen Spieler `43B2` = 10h; `37C7` = 0, `2C3E` = 0, alle vier `2EA8` = 0. Ein Roboter am Start zählt noch als im Kampf.
+- **Wirkung:** Ein neuer Druck auf K (25h), solange der Hinweis steht, lässt den Host dem Kern Esc (`3D48`) melden, bis die Schleife geendet
+  hat (Anforderung des Schlussbilds `21FD:0665`). Ein Bild genügt nicht: Die Schleife liest `3D48` einmal je Durchlauf, also höchstens jeden
+  zweiten Rücklauf. Während der beiden Rückläufe des Schlussbilds sieht der Kern schon kein Esc mehr, die Endprüfung danach also auch nicht. Das
+  Esc zählt nicht in `115D`.
+- **Reste:** `3488` behält sein Bit nach einem Abbruch bis hinter den Kopf des nächsten Kampfs. Dort hält `43B2` den Hinweis fern: Die
+  Aufstellung hinterlässt 6 (fertig), `0388` setzt 0Fh.
+- Ein einzelner Roboter im Feld kann keine Rakete abschießen (kein Ziel, `0A37`); `2C3E` ≠ 0 mit einem Bit in `3488` gibt es nur, wenn der
+  Beschossene inzwischen ausgestiegen ist.
+- **Prüfung:** `BattleFrameDifferentialTests.K_ends_the_battle_where_Esc_ends_it_in_the_original` – K im Port über die Abweichung, Esc im RefEmu im
+  selben Bild, Bild für Bild bis zur Rückkehr von `0535:06CE` gleich (DS ohne Tastentabelle, `10D2`, Bild); die Beute (`3D22`, `4BDA`, als
+  Orakelzustand gesetzt) steht danach in `3CF4` und `3CD2`. Fälle: letzter ein Mensch, letzter ein Computer, Druck auf jedem der beiden
+  Rückläufe eines Durchlaufs. `EndBattleKeyTests` – Bedingung, Tasten, Pause, F12, zwei Partien mit Rückkehr ins Menü und Laden; Maßstab ist das
+  Programm mit `--original-kampf`.
+
 ## Prüfung
 
 - `BattleDifferentialTests` (Zustand des Kampfbeginns der Standardpartie, Zyklus 2, Woche 2, im RefEmu; je Fall eigener
