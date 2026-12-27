@@ -1,3 +1,4 @@
+using Traders.App.Deviations;
 using Traders.Core;
 using Traders.Core.Field;
 using Traders.Core.Input;
@@ -62,10 +63,13 @@ internal static class BattleFrameHarness
     /// A battle: game and week (the original at the entry of 0EDE:0009), seats made human with their control type, bytes set at
     /// the entry (both sides), the human pilots, oracle states given to both sides at the end of a frame, Esc from a frame on,
     /// the picture comparison, a counter-test and code addresses of the original whose entries are counted (diagnostics).
+    /// <c>EndKey</c> (#517): the port gets K for that many frames from <c>EscAt</c> on, through the host's <see cref="EndBattleKey"/>, where the original
+    /// gets Esc; the key table DS:3D47 is then not compared. <c>AtEnd</c> gets the original's data segment at the entry and at the return.
     /// </summary>
     public sealed record Case(H.Game Game, int Week, (int Seat, byte Control)[] Humans, (int Offset, byte[] Bytes)[] Set,
         IPilot[] Pilots, (int Frame, int Offset, byte[] Bytes)[]? Inject = null, int? EscAt = null, bool Picture = true,
-        Mutation Mutate = Mutation.None, string[]? Watch = null);
+        Mutation Mutate = Mutation.None, string[]? Watch = null, int EndKey = 0,
+        Action<Dgroup, Dgroup>? AtEnd = null);
 
     /// <summary>
     /// What a run saw: retraces and busy-loop frames, random calls in all and by call site of the original with the first frame
@@ -162,11 +166,13 @@ internal static class BattleFrameHarness
         }
 
         var core = new Dgroup(o.DataSegment()[..L.Size]);
+        var entry = new Dgroup(o.DataSegment()[..L.Size]);
         var random = new OriginalRandom(new RecordedClock([]), core.U32(L.RandomSeed));
         void Compare(string where)
         {
             var expected = o.DataSegment()[..L.Size];
             foreach (var (offset, length, _) in H.Owned) Array.Copy(core.Bytes, offset, expected, offset, length);
+            if (c.EndKey > 0) Array.Copy(core.Bytes, L.KeyState, expected, L.KeyState, KeyTableLength);
             if (!expected.AsSpan().SequenceEqual(core.Bytes))
             {
                 var diffs = Enumerable.Range(0, expected.Length).Where(i => expected[i] != core.Bytes[i]).ToList();
@@ -179,7 +185,8 @@ internal static class BattleFrameHarness
         }
 
         var picture = c.Picture ? new Picture(o, core) : null;
-        var host = new Host(picture, c.Mutate == Mutation.NoPause);
+        var end = c.EndKey > 0 ? new EndBattleKey() : null;
+        var host = new Host(picture, c.Mutate == Mutation.NoPause, end);
         var step = new BattleStep(host);
         var machine = new PhaseMachine(core, random, new Dictionary<int, IWeekStepHandler> { [WeekSteps.RobotCall] = step },
             nextStep: WeekSteps.RobotCall);
@@ -195,6 +202,7 @@ internal static class BattleFrameHarness
                 if (frame > 0) picture.Scene.NextFrame(held);
             }
             machine.Advance(new PhaseTick(frame, held));
+            end?.Done(core, machine.Status == PhaseStatus.Waiting);
             if (core.U8(L.BattleAlive) != 0) lastNonZero["3488"] = frame;
             if (core.U8(L.BattleFlags) != 0) lastNonZero["37C7"] = frame;
             if (core.U8(L.RocketsInFlight) != 0) lastNonZero["2C3E"] = frame;
@@ -225,7 +233,14 @@ internal static class BattleFrameHarness
                         o.WriteByte((ushort)(offset + i), bytes[i]);
                         core.Set(offset + i, bytes[i]);
                     }
-            held = [.. keys];
+            if (end is not null)
+            {
+                keys.Remove(0x01);
+                if (c.EscAt is int from && battleFrame >= from && battleFrame < from + c.EndKey) keys.Add(EndBattleKey.Key);
+                end.See(keys);
+                held = [.. end.Keys(keys)];
+            }
+            else held = [.. keys];
             frame++;
             waits = RunOriginal();
             Advance();
@@ -235,6 +250,7 @@ internal static class BattleFrameHarness
         Assert.Equal(PhaseStatus.Blocked, machine.Status); // call 19 has no handler here
         Compare($"return of 0535:06CE after {retraces + 1} retraces");
         Assert.True(step.Retraces == retraces + 1 && step.Polls == polls, "frames at the end");
+        c.AtEnd?.Invoke(entry, new Dgroup(o.DataSegment()[..L.Size]));
         if (picture is not null)
         {
             Assert.False(picture.Scene.Presenting, "the scene still presents");
@@ -247,13 +263,17 @@ internal static class BattleFrameHarness
     }
 
     /// <summary>Host of the port's battle: the scene's requests, the controls, and the pause 21FD:0245 (or none, counter-test).</summary>
-    private sealed class Host(Picture? picture, bool noPause) : ICombatHost
+    private sealed class Host(Picture? picture, bool noPause, EndBattleKey? end) : ICombatHost
     {
         private readonly CombatHost _inner = new(e => picture?.Scene.Apply(e), e => picture?.Scene.Apply(e), e => picture?.Scene.Apply(e));
 
         public void Emit(CombatEvent e) => _inner.Emit(e);
 
-        public void Emit(FieldEvent e) => _inner.Emit(e);
+        public void Emit(FieldEvent e)
+        {
+            if (e.Kind == FieldEventKind.LastFrame) end?.LoopEnded(); // as ProgramHost
+            _inner.Emit(e);
+        }
 
         public void Emit(LineupEvent e) => _inner.Emit(e);
 

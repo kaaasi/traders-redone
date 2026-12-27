@@ -215,6 +215,7 @@ public sealed class HostGame : Game
                 Color.White);
         }
         if (_report.Window is { } window) DrawReport(window);
+        else if (_program?.BattleEnd is { Offered: true }) DrawHint();
         _batch.End();
         base.Draw(gameTime);
     }
@@ -224,6 +225,16 @@ public sealed class HostGame : Game
     {
         int width = GraphicsDevice.Viewport.Width, height = GraphicsDevice.Viewport.Height;
         DrawCanvas(window.Draw(width, height), ReportWindow.Scale(width, height), ref _reportTexture);
+    }
+
+    private Canvas? _hint;
+    private Texture2D? _hintTexture;
+
+    /// <summary>The hint of <see cref="EndBattleKey"/> over the picture; the picture itself, and so a bug report, is without it (#517).</summary>
+    private void DrawHint()
+    {
+        var (x, y, scale) = EndBattleKey.Place(GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height);
+        DrawCanvas(_hint ??= EndBattleKey.Draw(), scale, ref _hintTexture, x, y);
     }
 
     private (int Width, int Height, int Scale) _messageSize;
@@ -241,7 +252,7 @@ public sealed class HostGame : Game
         DrawCanvas(_messageCanvas, _messageSize.Scale, ref _messageTexture);
     }
 
-    private void DrawCanvas(Canvas canvas, int scale, ref Texture2D? texture)
+    private void DrawCanvas(Canvas canvas, int scale, ref Texture2D? texture, int x = 0, int y = 0)
     {
         if (texture is null || texture.Width != canvas.Width || texture.Height != canvas.Height)
         {
@@ -249,7 +260,7 @@ public sealed class HostGame : Game
             texture = new Texture2D(GraphicsDevice, canvas.Width, canvas.Height, false, SurfaceFormat.Color);
         }
         texture.SetData(canvas.Pixels);
-        _batch.Draw(texture, new Rectangle(0, 0, canvas.Width * scale, canvas.Height * scale), Color.White);
+        _batch.Draw(texture, new Rectangle(x, y, canvas.Width * scale, canvas.Height * scale), Color.White);
     }
 
     /// <summary>
