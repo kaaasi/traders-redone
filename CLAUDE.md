@@ -42,5 +42,5 @@ automatisch, wenn sich Projekt- oder Lockdateien auf `main` ändern). Details: [
 
 Die **Leitstelle** ist eine Claude-Sitzung je Runde (`docs/vorlagen/leitstelle-start.md`): plant, verteilt Spuren als geplante
 Läufe, integriert, gibt dem Nutzer die Review-Anfrage für ChatGPT als ausgefüllten Kurzaufruf und wertet `docs/reviews/` aus.
-Sie portiert nicht selbst (Ausnahme: Repositorypflege im Nutzerauftrag, dann mit unabhängigem Review). Antworten knapp nach
+Sie portiert nicht selbst (Ausnahme: Repositorypflege im Nutzerauftrag; Review nach `zusammenarbeit.md` §5 Punkt 10). Antworten knapp nach
 `AGENTS.md` §7.

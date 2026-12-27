@@ -13,6 +13,9 @@ A059: Lage der Warteschleifen zum Bildwechsel). Angelegt von der Leitstelle R12 
   Branch `werkzeug/dosbox-aufnahme`, per PR; Python nur mit Standardbibliothek (Tasten per `ctypes`/`SendInput` mit Scancodes).
 - Nur im Arbeitsordner der Sitzung arbeiten (z. B. `C:\traders-aufnahme\`); keine Systemeinstellungen ändern, nichts außerhalb
   löschen. DOSBox-Fenster braucht den Fokus; der Nutzer arbeitet währenddessen nicht am Rechner.
+- **Vor jeder Zeitmessung eichen** (Erfahrung R12, #451): Der Zeitanker des Videos lag auf dem NUC je Lauf um 33 bis 189 ms daneben. Mit
+  Farbmarken gegen die Wanduhr eichen und den Versatz je Lauf ins Protokoll schreiben; ohne Eichung nur Unterschiede innerhalb eines
+  Laufs auswerten, keine Absolutwerte.
 - Unklare Stelle → anhalten und im PR fragen (Label `spur-wartet`), nicht raten.
 
 ## Umgebung

@@ -26,7 +26,8 @@ Portierung von **Traders – The Intergalactic Trading Game** (Linel, DOS 1991/9
 3. **Ein Branch – ein Agent.** Wer an einem Branch arbeitet, öffnet sofort einen Draft-PR und trägt sich als Bearbeiter ein.
    Fremde Branches nur nach dokumentierter Übergabe weiterführen.
 4. **Keine Freigabe der eigenen Arbeit;** dafür gibt es ein unabhängiges Review (anderer Agent oder frische Sitzung ohne
-   Implementierungskontext).
+   Implementierungskontext). Ausnahme für
+   reine Doku- und kleine Teständerungen: `docs/prozess/zusammenarbeit.md` §5 Punkt 10 (Nutzer 28.12.2026).
 5. **Nur die eigenen Dateien ändern** (Dateigrenzen der Spur in `docs/arbeitspakete.md`). Gemeinsame Dateien
    (`TradersRedone.slnx`, `Directory.Build.props`, `global.json`, `README.md`, `STATUS.md`, `src/Traders.Core/State/GameState.cs`,
    `src/Traders.RefEmu/OriginalProgram.cs`) höchstens minimal und mit Begründung im PR.
@@ -106,6 +107,8 @@ Datenlayout `docs/analyse/DATENLAYOUT.md`), RefEmu-Lauf, Videobilder (`fetch-ref
   RNG-Zustand nach der Routine immer mitprüfen.
 - **Mehrrundenprobe:** Wer Phasenfolge, Geld, Vorräte, Wochenbilanz oder KI berührt, liefert einen Test über mindestens vier
   Spielrunden (Mensch und Computer), der den Zustand je Runde gegen den RefEmu vergleicht, sobald dieser die Phase erreicht.
+- **Sitzungsprobe** (Erfahrung R12, #505): Wer Programmstart, Menü, Partieende, Laden oder Zustand außerhalb des Datensegments berührt,
+  prüft eine ganze Sitzung: zwei Partien nacheinander bis zum Ende, Rückkehr ins Menü, Laden. Die zweite Partie muss enden wie die erste.
 - In PR, Übergabe und Review **Belegtes, Vermutetes, nicht Ausgeführtes und tatsächlich Bestandenes** deutlich trennen.
 
 ## 6. Git und Pull Requests

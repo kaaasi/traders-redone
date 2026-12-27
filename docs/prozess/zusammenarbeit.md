@@ -9,7 +9,7 @@ voraus. Sonderfälle: [anhang.md](anhang.md). Vorbild ist der Ablauf in `kaaasi/
 | Rolle | Aufgaben | Darf nicht |
 |---|---|---|
 | **Nutzer** (Projektinhaber) | Ziele, Go für Rundenpläne, Entscheidungen, Ernennung der Leitstelle, letzte Entscheidung | – |
-| **Leitstelle** (vom Nutzer ernannt) | Runden planen, Spuren schneiden und als geplante Läufe starten, Merge-Prüfung, Review-Anfragen, `STATUS.md`/`CHANGELOG.md`/Plan pflegen | selbst portieren; eigene Änderungen (auch Integrations-Commits) ohne unabhängiges Review mergen |
+| **Leitstelle** (vom Nutzer ernannt) | Runden planen, Spuren schneiden und als geplante Läufe starten, Merge-Prüfung, Review-Anfragen, `STATUS.md`/`CHANGELOG.md`/Plan pflegen | selbst portieren; eigene Änderungen (auch Integrations-Commits) ohne unabhängiges Review mergen (Ausnahme: §5 Punkt 10) |
 | **Implementierer** | eine Spur auf **einem** Branch `paket/<spur>` mit **einem** PR | eigenen PR freigeben oder mergen; fremde Branches ohne Übergabe ändern |
 | **Reviewer** (anderer Agent oder frische Sitzung ohne Implementierungskontext) | unabhängiges Review mit festen SHAs, Datei in `docs/reviews/` | Code oder den geprüften PR ändern (außer Label `review-ja`/`review-nein`) |
 
@@ -52,6 +52,13 @@ gepushte Stand; der Nachfolger schreibt zuerst einen Übernahmekommentar („üb
   nicht die Spur, sondern ein eigener Fixlauf `fix/<thema>` mit eigenem PR, Issue und Erstreview. Die Leitstelle trägt ihn als
   Nachtrag in den Plan ein (Ziel, Dateigrenzen, Modell) und legt ihn nach dem Kurzsatz des Nutzers im Chat an („Lege den Fixlauf für
   #<nr> an“); die Spur arbeitet ohne die betroffene Probe weiter (Skip mit Verweis auf das Issue).
+- **Vor einem Fixlauf wegen abweichender Bilder oder Zeiten** (Erfahrung R12, #468, #494): zuerst prüfen, ob das Original je nach
+  Interruptphase selbst so schwankt (A066). Liegt der Port in dieser Spanne, ist es kein Fehler: Issue mit Beleg schließen.
+- **Halt nach zwei Fixläufen zum selben Thema** (Erfahrung R12, Ton #447 bis #475): Bleibt danach ein Befund mit derselben Ursache, legt
+  die Leitstelle keinen dritten an, sondern klärt die Ursache und legt dem Nutzer vor: Umbau, Restbefund annehmen oder weiter
+  nachbessern, je mit Aufwand und Empfehlung.
+- **Nacharbeit nach dem Rundenabschluss** (Erfahrung R12): Ab dem dritten Fixlauf bekommt sie einen kurzen Plan in
+  `docs/arbeitspakete.md` (Ziel, Ende, offene Punkte, Status je PR) und wird geführt wie eine Runde.
 - **Geplante Läufe (Aufgaben) legt allein die Leitstelle an** (oder der Nutzer) – Spuren, Fixläufe und Reviews nie, auch nicht
   als Fortsetzung oder Nachprüfung (Nutzer 12.11.2026). Sie melden Bedarf mit Label `spur-wartet` und fertigem Prompt in der
   Übergabe. Hintergrundagenten nur mit Auftrag des Nutzers bzw. der Leitstelle.
@@ -78,7 +85,8 @@ gepushte Stand; der Nachfolger schreibt zuerst einen Übernahmekommentar („üb
      `git show --first-parent`): Delta (`compare`/`--stat`), CI auf dem Head, Testtabelle des Fixlaufs; Vermerk im Merge-Kommentar
      („Delta geprüft durch Leitstelle, nur P2/P3“ bzw. „… nur Merge von main“). Damit gilt §6 Nr. 1 für den neuen Head.
   5. **P3** bekommt keinen eigenen Lauf: Issue mit Label `P3`, gesammelt an den letzten Lauf der Runde. Ein ohnehin laufender
-     Fixlauf darf P3 mitnehmen.
+     Fixlauf darf P3 mitnehmen. **Vor einem Release** (Erfahrung R12) werden nur P3 behoben, die man im Spiel sieht, hört oder beim
+     Bedienen merkt; die übrigen bleiben gesammelt. Der Nutzer kann mehr verlangen (für v0.9: alle).
   6. **Gesamtreview** am Rundenende (ChatGPT): risikoorientiert ([anhang.md](anhang.md) C).
   7. **Befund nur mit Beleg:** Wer eine Lesart von `T.EXE`, einen Originalwert oder „fehlt im Port“ behauptet, nennt einen
      **ausführbaren Beleg** (roter Test oder RefEmu-Probe: Befehl, Eingangszustand, Ergebnis; bei „fehlt“ zusätzlich die erfolglose
@@ -98,6 +106,11 @@ gepushte Stand; der Nachfolger schreibt zuerst einen Übernahmekommentar („üb
      Reviews ohne Netz (ChatGPT/Codex) setzen kein Label; dann wartet die Leitstelle auf den Review-PR (`review/*`) und setzt das
      Label beim Auswerten.
   9. **Länge:** Review-Bericht höchstens 120 Zeilen (Urteil, Befunde mit Beleg, Prüftabelle); PR-Beschreibungen ebenso knapp.
+  10. **Ohne Review-Lauf** (Nutzer 28.12.2026): Die Leitstelle prüft selbst und vermerkt das im Merge-Kommentar („geprüft durch
+      Leitstelle, kein Review-Lauf“ mit Grund), wenn ein PR **nur** Doku ändert (`*.md`, ohne `docs/routines/`) oder **nur** wenige Tests
+      bzw. Testtexte, ohne Erwartungswerte, Toleranzen oder Test-Infrastruktur zu ändern, und diese Tests nicht von ihr selbst stammen.
+      Regeln (`AGENTS.md`, `CLAUDE.md`, `docs/prozess/`, `docs/vorlagen/`) ändert sie so nur im Auftrag des Nutzers. Alles
+      andere, besonders Spielkern, Ton, Werkzeuge der Prüfung und CI, braucht ein unabhängiges Review. Im Zweifel Review-Lauf.
 
   **Modellwahl** (Nutzer 17.11.2026): je Lauf das Modell mit dem geringsten Tokenverbrauch für ein brauchbares Ergebnis.
   Claude Haiku für rein Mechanisches (Merge von `main`, erzeugten Block neu schreiben, Konflikte nur in Doku, Tippfehler); Claude
@@ -125,7 +138,7 @@ GitHub Free erzwingt nichts davon ([anhang.md](anhang.md) B); die Liste ist verb
    `TRADERS_REFERENZ_TOKEN`; in der CI steht der Lauf mit Originaldaten verteilt auf `tests (1)` … `tests (4)`, die Summen und die
    Zählprüfung stehen in der Zusammenfassung von `linux`); bei Integrations-PRs alle drei Läufe einmal. Ein Review „nur Codelesen“, an unverifiziertem Stand
    oder „Originaldaten nicht geprüft“ zählt nicht.
-5. [ ] **Review-Freigabe** als Datei in `docs/reviews/`; offene P0/P1/P2 behoben oder vom Nutzer ausdrücklich zurückgestellt.
+5. [ ] **Review-Freigabe** als Datei in `docs/reviews/` (Ausnahme: §5 Punkt 10); offene P0/P1/P2 behoben oder vom Nutzer ausdrücklich zurückgestellt.
 6. [ ] Kein Draft; Pflichtangaben vollständig; Restlücken in `docs/arbeitspakete.md` übertragen.
 7. [ ] Merge **mit SHA-Bindung** (`PUT /repos/kaaasi/traders-redone/pulls/<nr>/merge` mit `sha=<freigegebener Head>`,
    `merge_method=merge`). In der Weboberfläche: Head-SHA unmittelbar vor dem Klick vergleichen.
