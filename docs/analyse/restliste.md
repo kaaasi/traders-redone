@@ -4,7 +4,7 @@ Alle `[APPROX]`-Zeilen in `src/` mit stabiler ID und einer Klasse je Zeile. Grun
 Abdeckungsüberblicks ([abdeckung-grafik/](abdeckung-grafik/README.md)): Klasse E = blau, K und D = gelb.
 Übernommen aus `kaaasi/eishockey-manager-redone` (`docs/analyse/restliste-v1.md`, Werkzeug
 `tools/reverse-engineering/markerliste.py`) und an dieses Repo angepasst. Erste Einordnung 26.11.2026 (Stand `main` `08c086a`),
-zuletzt nachgeführt 26.12.2026 (Stand `main` `8f95149`).
+zuletzt nachgeführt 26.12.2026 (Stand `main` `54e431c`).
 
 ## Erzeugung
 
