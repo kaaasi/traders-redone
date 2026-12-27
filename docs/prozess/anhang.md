@@ -8,20 +8,23 @@ Nur bei Bedarf lesen. Ergänzt [zusammenarbeit.md](zusammenarbeit.md) und die Vo
 1. Der Nutzer ernennt ausdrücklich einen anderen Agenten (Eintrag in `zusammenarbeit.md` §1 per PR, sobald möglich).
 2. Die neue Leitstelle liest `AGENTS.md`, `zusammenarbeit.md`, diesen Anhang, `docs/arbeitspakete.md` (aktuelle Runde), die offenen
    PRs mit Übergabekommentaren und die letzten Reviews – mehr ist nicht nötig.
-3. Gleiche Regeln: Merge-Prüfung, Review durch eine andere Sitzung. **Hat sie selbst umgesetzt, gibt sie nicht selbst frei.**
+3. Gleiche Regeln: Merge-Prüfung, Review durch eine andere Sitzung. **Hat sie selbst umgesetzt, gibt sie nicht selbst frei** (Ausnahme: `zusammenarbeit.md` §5 Punkt 10).
 4. Kann der Agent nicht mergen, bereitet er die Merge-Prüfung als PR-Kommentar vor; der Nutzer merged (§6 Nr. 7 beachten).
 
 Es gibt **keine automatische Integration**, nur weil ein Kontingent erschöpft ist.
 
 ## B. GitHub Free: was gilt, was nicht
 
-| Funktion | Lage im privaten Repo | Folge |
+`traders-redone` ist öffentlich, `traders-referenz` privat (Stand 28.12.2026). Alles in Issues, PRs und CI-Logs von `traders-redone` kann
+jeder lesen.
+
+| Funktion | Lage in `traders-redone` | Folge |
 |---|---|---|
-| Branch-Schutz, Rulesets, Pflicht-Checks, Pflicht-Reviews | nicht verfügbar | Prozessregeln (§6), keine technische Sperre |
-| Merge per REST mit `sha` | verfügbar | einzige serverseitige Bindung an den geprüften Head |
+| Branch-Schutz, Rulesets, Pflicht-Checks, Pflicht-Reviews | für öffentliche Repos verfügbar, für `main` nicht eingerichtet | Prozessregeln (§6), keine technische Sperre; Einrichten entscheidet der Nutzer |
+| Merge per REST mit `sha` | verfügbar | derzeit einzige serverseitige Bindung an den geprüften Head |
 | Draft-PRs | verfügbar | Sperre für Branches; CI baut Drafts nicht |
 | Issues, Labels | verfügbar | Befunde als Issues (§5) |
-| GitHub Actions | 2.000 Minuten/Monat (Windows zählt doppelt), 500 MB Artefakte | Windows und Downloads nur per Hand; Artefakte 7 Tage; bezahlte Actions-Nutzung im Konto deaktiviert lassen (Ausgabenlimit 0) |
+| GitHub Actions | Standard-Runner in öffentlichen Repos ohne Minutenkontingent; im privaten Repo 2.000 Minuten/Monat | Grenze ist die Laufzeit: je Job unter 40 min halten, sonst neu aufteilen (Erfahrung R12, #435). Windows und Downloads nur per Hand; Artefakte 7 Tage; bezahlte Actions-Nutzung im Konto deaktiviert lassen (Ausgabenlimit 0) |
 
 ## C. Gesamtreview am Rundenende (risikoorientiert)
 
@@ -77,6 +80,11 @@ Ist das nicht erbracht, gilt der Stand als „unverifiziert“: Läufe daran sin
 - **Warten über Labels:** je Label eine Abfrage (`gh api 'repos/kaaasi/traders-redone/issues?labels=<label>&state=open'`; mehrere
   Labels in einer Abfrage sind UND-verknüpft), bei Reviews durch ChatGPT/Codex zusätzlich offene PRs mit Head `review/*`;
   Intervall 60 s, Schleife im Hintergrund, Obergrenze rund zwei Stunden.
+- **Kette vorab anlegen** (Erfahrung R12): Ist der Nutzer länger weg oder ist es Nacht, legt die Leitstelle vorher die ganze Kette an (Spur, Erstreview,
+  Fixlauf, Nachprüfung), jeder Lauf mit Startbedingung und Höchstwartezeit. `create_trigger` kann auf eine Freigabe des Nutzers warten
+  und dann stehen bleiben; nach dem Anlegen mit `list_triggers` prüfen.
+- **Nachschau mit Ersatztermin** (Erfahrung R12): Eine Nachschau kann viele Stunden zu spät kommen (#515: rund 19 h). Hängt ein Merge oder
+  der nächste Lauf daran, immer einen zweiten Termin anlegen; er tut nichts, wenn alles erledigt ist.
 - **Ende eines Laufs:** Läufe melden ihr Ende nicht. Vor jeder Statusauskunft `list_triggers` (`last_run.status`) prüfen, nicht nur
   den PR; ein Draft-PR heißt nicht „läuft noch“.
 

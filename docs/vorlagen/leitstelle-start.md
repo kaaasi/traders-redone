@@ -39,8 +39,11 @@
    das Review wie jede andere Änderung.
 6. **Nach jedem Merge:** `STATUS.md` (Meilensteine, Routinen – Erzeugung nach `tools/abdeckung.py`, sobald vorhanden),
    `CHANGELOG.md`, Status in `docs/arbeitspakete.md`. Eigene Doku-Änderungen (Status, Nachträge, Entscheidungen) **gebündelt** in
-   einem Sammel-PR je halbem Tag mit einem Review (Haiku), nicht je Änderung ein PR (Erfahrung R9).
-7. **Rundenende:** Gesamtreview ausgewertet, Befunde als Issues, Runde nach `docs/archiv/runde-<n>.md`, nächste Runde vorschlagen.
+   einem Sammel-PR je halbem Tag, nicht je Änderung ein PR (Erfahrung R9); Review nach `zusammenarbeit.md` §5 Punkt 10.
+7. **Rundenende:** Ändert die Runde, was man sieht, hört oder bedient, kommen **vor** dem Gesamtreview eine Probe unter Windows (lokale
+   Sitzung, `tools/dosbox/README.md`) und ein Spieltest des Nutzers (Branch und Prüfliste nennen, darin zwei Partien nacheinander; Meldungen
+   per F12). Beides schon im Plan als Schritt vorsehen (Erfahrung R12: #447, #501, #502 fielen erst dort auf). Verzichten kann nur der
+   Nutzer. Danach Gesamtreview ausgewertet, Befunde als Issues, Runde nach `docs/archiv/runde-<n>.md`, nächste Runde vorschlagen.
 8. **Immer zum Schluss:** Übergabekommentar nach `docs/handoffs/VORLAGE.md` in jedem PR, an dem die Sitzung gearbeitet hat; ohne
    PR als `docs/handoffs/<datum>-<thema>.md`.
 9. **Sitzung je Runde:** höchstens eine Runde je Sitzung; die nächste beginnt in einem neuen Chat mit dem Kurzaufruf oben. Dem
