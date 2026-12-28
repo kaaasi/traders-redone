@@ -27,9 +27,14 @@ public sealed class HostSoundSdlTests : IDisposable
         if (File.Exists(_file)) File.Delete(_file);
     }
 
+    /// <summary>The samples in the driver's file so far; SDL may still be writing it (empty while it does not exist yet).</summary>
     private short[] Played()
     {
-        byte[] bytes = File.ReadAllBytes(_file);
+        if (!File.Exists(_file)) return [];
+        using var stream = new FileStream(_file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        var copy = new MemoryStream();
+        stream.CopyTo(copy);
+        byte[] bytes = copy.ToArray();
         var samples = new short[bytes.Length / 2];
         for (int i = 0; i < samples.Length; i++) samples[i] = (short)(bytes[2 * i] | bytes[2 * i + 1] << 8); // S16 little-endian
         return samples;
@@ -71,11 +76,9 @@ public sealed class HostSoundSdlTests : IDisposable
             Thread.Sleep(100); // the device's own buffer
         }
 
-        short[] played = Played();
-        int start = Array.FindIndex(played, s => s != 0); // silence until the first buffer arrives
-        Assert.True(start >= 0, "no sound reached the device");
-        Assert.True(played.Length - start >= sent.Count, $"{played.Length - start} of {sent.Count} samples played");
-        Assert.Equal(sent, played.Skip(start).Take(sent.Count));
+        // Every submitted sample is odd, so zeros are the device's silence: before the first buffer and, on a loaded computer,
+        // wherever the device ran empty between two Submit calls (#411). The rest is exactly what was submitted.
+        Assert.Equal(sent, Played().Where(s => s != 0));
     }
 
     private sealed class TonePlayer : ISoundPlayer
@@ -97,8 +100,11 @@ public sealed class HostSoundSdlTests : IDisposable
         }
     }
 
+    private static int Loud(short[] samples) => samples.Count(s => Math.Abs((int)s) > 1000);
+
     /// <summary>
     /// The audio thread (#475) plays through SDL: opened here, filled there, closed here. The tone of one instruction reaches the device.
+    /// The test waits for the tone itself instead of a fixed time (#411): under load the thread and the device start late.
     /// </summary>
     [Fact]
     public void The_audio_thread_plays_through_sdl()
@@ -111,12 +117,12 @@ public sealed class HostSoundSdlTests : IDisposable
             thread.Start();
             queue.Enqueue(SoundInstruction.Mark(new(0, TimeProvider.System.GetTimestamp())));
             queue.Enqueue(new(0, default, null));
-            WaitUntil(() => thread.State.Instructions == 1);
-            Thread.Sleep(600);
+            WaitUntil(() => thread.State.Instructions == 1, 30_000);
+            WaitUntil(() => Loud(Played()) > Rate / 10, 30_000);
             Assert.Null(thread.State.Error);
         }
         short[] played = Played();
-        int loud = played.Count(s => Math.Abs((int)s) > 1000);
+        int loud = Loud(played);
         Assert.True(loud > Rate / 10, $"{loud} loud samples of {played.Length}");
     }
 

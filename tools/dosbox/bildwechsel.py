@@ -83,7 +83,7 @@ def main() -> int:
     anzahl = nr + 1
 
     with open(ziel / f"{name}-bildwechsel.csv", "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator="\n")
         w.writerow(["bild", "zeit_s", "abstand_bilder", "geaenderte_zeilen", "erste_zeile", "letzte_zeile"])
         for b, d, z, e, l in wechsel:
             w.writerow([b, f"{b / rate:.4f}", d, z, e, l])
@@ -99,7 +99,7 @@ def main() -> int:
         else:
             abschnitte.append({"anfang": b, "ende": b, "abstand": d, "wechsel": 1, "zeilen_max": z})
     with open(ziel / f"{name}-abschnitte.csv", "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator="\n")
         w.writerow(["erstes_bild", "letztes_bild", "zeit_anfang_s", "zeit_ende_s", "abstand_bilder", "wechsel",
                     "geaenderte_zeilen_max"])
         for s in abschnitte:

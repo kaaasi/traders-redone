@@ -63,33 +63,129 @@ def project_references(directory):
     return refs
 
 
+def _blank_code(text, i, hole, blank_strings, out):
+    """Copies C# code from text[i] to `out` without comments; with `blank_strings` string and char literals become empty
+    (the code in interpolation holes stays). With `hole` it stops at the '}' that closes the hole. Returns the end index."""
+    depth = 0
+    while i < len(text):
+        two = text[i:i + 2]
+        if two == '//':
+            end = text.find('\n', i)
+            i = len(text) if end < 0 else end
+            continue
+        if two == '/*':
+            end = text.find('*/', i + 2)
+            i = len(text) if end < 0 else end + 2
+            continue
+        literal = _LITERAL_START.match(text, i)
+        if literal:
+            i = _literal(text, literal, blank_strings, out)
+            continue
+        c = text[i]
+        if hole and c == '}' and depth == 0:
+            return i
+        depth += {'{': 1, '}': -1}.get(c, 0)
+        out.append(c)
+        i += 1
+    return i
+
+
+# opening of a literal: raw ("""), verbatim (@"), interpolated ($", $@", @$"), regular (") and char (')
+_LITERAL_START = re.compile(r'(\$*)("{3,})|(\$@|@\$|@|\$)?"|\'(?:\\.|[^\'\\\n])+\'')
+
+
+def _literal(text, start, blank_strings, out):
+    """Handles the literal that begins with the match `start` of _LITERAL_START; returns the index behind it."""
+    opening = start.group(0)
+    if opening.startswith("'"):
+        out.append("' '" if blank_strings else opening)
+        return start.end()
+    dollars, quotes = start.group(1), start.group(2)
+    if quotes:  # raw string literal: ends with the same number of quotes; a hole needs as many braces as there are '$'
+        braces, verbatim, close = len(dollars), True, quotes
+    else:
+        prefix = start.group(3) or ''
+        braces, verbatim, close = prefix.count('$'), '@' in prefix, '"'
+    i = start.end()
+    out.append('""' if blank_strings else opening)
+    while i < len(text):
+        if text.startswith(close, i):
+            if verbatim and not quotes and text.startswith('""', i):
+                if not blank_strings:
+                    out.append('""')
+                i += 2
+                continue
+            if not blank_strings:
+                out.append(close)
+            return i + len(close)
+        if not verbatim and text[i] == '\\':
+            if not blank_strings:
+                out.append(text[i:i + 2])
+            i += 2
+            continue
+        if not verbatim and text[i] == '\n':
+            return i  # unterminated literal: the line ends it
+        if braces and text[i] == '{':
+            run = len(text[i:]) - len(text[i:].lstrip('{'))
+            opens_hole = run >= braces if quotes else run % 2 == 1
+            if not blank_strings:
+                out.append(text[i:i + run])
+            i += run
+            if opens_hole:
+                if blank_strings:
+                    out.append('(')
+                i = _blank_code(text, i, True, blank_strings, out)
+                if blank_strings:
+                    out.append(')')
+            continue
+        if not blank_strings:
+            out.append(text[i])
+        i += 1
+    return i
+
+
+def strip_comments(text):
+    """Comments removed; "//" and "/*" inside string and char literals are no comments (#411)."""
+    out = []
+    _blank_code(text, 0, False, False, out)
+    return ''.join(out)
+
+
+def strip_code(text):
+    """Comments removed, string and char literals emptied (their braces and quotes would confuse the method scanner); the
+    code in interpolation holes stays, in parentheses."""
+    out = []
+    _blank_code(text, 0, False, True, out)
+    return ''.join(out)
+
+
 # Host and randomness access that the deterministic core must not contain (comments are excluded by the caller; this check
 # supplements review, it is not a C# semantic analyzer).
 _CORE_HOST_ACCESS = re.compile(
     r'\b(?:DateTime(?:Offset)?\.(?:Now|UtcNow|Today)|TimeProvider\.System|Random\.Shared|new\s+(?:System\.)?Random\s*\('
     r'|(?:System\.)?Random\s+\w+\s*=\s*new\s*\(|RandomNumberGenerator|File\.|Directory\.|Console\.|Thread\.Sleep|Task\.Delay'
     r'|Environment\.(?:TickCount|GetEnvironmentVariable)|Stopwatch|Guid\.NewGuid|new\s+(?:System\.IO\.)?(?:FileStream|StreamReader|StreamWriter)\b'
-    r'|using\s+static\s+System\.Console\b)')
+    # #411: static imports and aliases hide the type name at the call
+    r'|using\s+static\s+(?:global::)?System\.(?:Console|Environment|IO\.(?:File|Directory))\b'
+    r'|using\s+\w+\s*=\s*(?:global::)?System\.(?:Console|Environment|IO\.(?:File|Directory))\b'
+    r'|FileInfo\b|DirectoryInfo\b|Path\.GetTempFileName|Process\.Start|HttpClient\b|Task\.Run\b'
+    r'|Parallel\.(?:For|ForEach|ForAsync|ForEachAsync|Invoke)\b|Environment\.(?:ProcessId|Exit)\b)')
+
+# a Random declared without a value and created later by a target-typed new (`_r = new(5)`, #411)
+_RANDOM_NAME = re.compile(r'\b(?:System\.)?Random\??\s+(\w+)\s*[;=,)]')
 
 
 def core_host_access(source):
-    """True if the core source (comments removed here) touches the host clock, files, console, environment or its own randomness."""
-    return _CORE_HOST_ACCESS.search(re.sub(r'/\*.*?\*/|//[^\n]*', '', source, flags=re.S)) is not None
+    """True if the core source (comments and literal text removed here) touches the host clock, files, console, processes,
+    network, threads, environment or its own randomness."""
+    code = strip_code(source)
+    if _CORE_HOST_ACCESS.search(code):
+        return True
+    return any(re.search(rf'(?<![\w.])(?:this\s*\.\s*)?{name}\s*(?:\?\?)?=\s*new\s*\(', code)
+               for name in set(_RANDOM_NAME.findall(code)))
 
 
 errors.extend(reference_violations(project_references(root / 'src')))
-
-def strip_comments(text):
-    return re.sub(r'/\*.*?\*/|//[^\n]*', '', text, flags=re.S)
-
-
-def strip_code(text):
-    """Comments, string and char literals removed (their braces and quotes would confuse the method scanner)."""
-    text = strip_comments(text)
-    text = re.sub(r'@"(?:[^"]|"")*"', '""', text)
-    text = re.sub(r'\$?"(?:\\.|[^"\\\n])*"', '""', text)
-    return re.sub(r"'(?:\\.|[^'\\\n])+'", "' '", text)
-
 
 _KEYWORDS = {'if', 'for', 'foreach', 'while', 'switch', 'catch', 'using', 'lock', 'return', 'new', 'nameof', 'typeof',
              'sizeof', 'default', 'checked', 'unchecked', 'fixed', 'when', 'base', 'this', 'throw', 'await', 'stackalloc'}
@@ -455,7 +551,23 @@ for probe, mode in [(scene_violations('KeyTable.Write(_state, keys);', _writers)
                         ('var r = new Random(5);', CATCH), ('Random r = new();', CATCH), ('var b = RandomNumberGenerator.GetBytes(4);', CATCH),
                         ('var f = new FileStream(p, FileMode.Open);', CATCH), ('var r = new StreamReader(p);', CATCH), ('var w = new StreamWriter(p);', CATCH),
                         ('using static System.Console;', CATCH), ('var v = Environment.GetEnvironmentVariable("X");', CATCH),
-                        ('// DateTimeOffset.UtcNow Random r = new();\nvar o = new OriginalRandom(3); OriginalRandom q = new(); TimeProvider.Foo();', CLEAN)]],
+                        # #411: one probe per further pattern
+                        ('using static System.IO.File;', CATCH), ('using static System.IO.Directory;', CATCH),
+                        ('using static System.Environment;', CATCH), ('using C = System.Console;', CATCH),
+                        ('using F = global::System.IO.File;', CATCH), ('private Random _r; void F() { _r = new(5); }', CATCH),
+                        ('Random? _r; void F() => this._r ??= new(5);', CATCH), ('var i = new FileInfo(p);', CATCH),
+                        ('var i = new DirectoryInfo(p);', CATCH), ('var p = Path.GetTempFileName();', CATCH),
+                        ('Process.Start("x");', CATCH), ('var c = new HttpClient();', CATCH), ('Task.Run(Work);', CATCH),
+                        ('Parallel.For(0, 4, F);', CATCH), ('Parallel.ForEach(x, F);', CATCH), ('int p = Environment.ProcessId;', CATCH),
+                        ('Environment.Exit(1);', CATCH),
+                        ('var p = Path.Combine(a, b); Environment.ExitCode = 1; private Random _r; OriginalRandom o; o = new(3);', CLEAN),
+                        # #411: "//" and "/*" inside a literal are no comments; code in an interpolation hole stays code
+                        ('var s = "//"; var t = DateTime.Now;', CATCH), ('var s = "/*"; var t = DateTime.Now; var e = "*/";', CATCH),
+                        ('var s = @"C:\\"; var u = "//"; var t = DateTime.Now;', CATCH), ('var c = \'"\'; var t = DateTime.Now; // "', CATCH),
+                        ('var s = $"{(a ? "//" : "")}"; var t = DateTime.Now;', CATCH), ('var s = $"at {DateTime.Now:t}";', CATCH),
+                        ('var s = """a " // b"""; var t = DateTime.Now;', CATCH),
+                        ('var s = "DateTime.Now // x"; var v = $"{{DateTime.Now}}"; var r = @"a "" Console.Write";', CLEAN),
+                        ('// DateTimeOffset.UtcNow Random r = new();\\nvar o = new OriginalRandom(3); OriginalRandom q = new(); TimeProvider.Foo();', CLEAN)]],
                     *[(reference_violations({**_layers, 'Traders.App': _layers['Traders.App'] | {'Traders.RefEmu'}}), CATCH)],
                     (reference_violations({**_layers, 'Traders.App': _hint_refs('<Project><ItemGroup><Reference Include="X"><HintPath>..\\Traders.RefEmu\\bin\\Traders.RefEmu.dll</HintPath></Reference></ItemGroup></Project>')}), CATCH),
                     (sorted(_hint_refs('<Project><ItemGroup><Reference Include="Other"><HintPath>lib/Other.dll</HintPath></Reference></ItemGroup></Project>')), CLEAN),
@@ -498,7 +610,7 @@ for path in (root / 'src').rglob('*.cs'):
     rel = path.relative_to(root)
     if 'obj' in path.parts or 'bin' in path.parts or rel.parts[1] in ('Traders.Core', 'Traders.App'):
         continue
-    source = re.sub(r'/\*.*?\*/|//[^\n]*', '', path.read_text(), flags=re.S)
+    source = strip_code(path.read_text())
     if re.search(r'\bOriginalRandom\b|\bRandomSeed\b', source):
         errors.append(f'{rel}: Zufall außerhalb des Kerns (OriginalRandom/RandomSeed)')
 print('\n'.join(errors) if errors else 'Architekturgrenzen geprüft')

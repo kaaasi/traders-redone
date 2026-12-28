@@ -5,6 +5,7 @@
   py -3 aufnahme.py port   --name <n> --folge <f> --paket <Paketordner> [--bereich x,y,b,h] [--] [Argumente für Traders.exe]
   py -3 aufnahme.py dosbox --name <n> --folge <f> --dosbox <DOSBox.exe> --original <original/dos>
   gemeinsam: --ausgabe <ordner> --ffmpeg <ffmpeg.exe> --loopback <loopback.exe> [--grab ddagrab|gdigrab] [--rate 120]
+             [--ohne-eichung]
 
 Folge: wie steuern.py, zusätzlich gilt eine Zeile mit Vorsatz `DOSBOX:` nur für DOSBox, mit `PORT:` nur für den Port
 (z. B. die Code-Abfrage „INSERT COIN!“, die der Port auslässt). Im Port wirken START (neuer Zeitnullpunkt) und ENDE;
@@ -14,6 +15,10 @@ Ausgabe je Lauf in <ausgabe>: <name>.mkv (verlustfrei, Zeitstempel in µs Wanduh
 <name>-loopback.wav (+ .json mit Epoche des ersten Samples; DOSBox-eigene Mitschnitte heißen <name>.wav usw.), <name>-protokoll.tsv (Tasten mit ms und Epoche), <name>-ffmpeg.log,
 beim Port zusätzlich <name>-port.txt (stdout und stderr von Traders.exe, z. B. die Zeilen von TRADERS_TON_LOG; unter Windows
 erbt die WinExe ohne eigene Umleitung keine Ausgabe, #465).
+Eichung des Zeitankers (eichung.py, #451): Vor dem Programmstart (DOSBox: vor der ersten Taste) wechselt der
+Aufnahmebereich achtmal die Farbe. <name>-marken.csv und <name>-eichung.json halten das Ergebnis fest, das Protokoll nennt
+den Anker und die geeichte Epoche des ersten Videobilds; bildfolge.py zieht den Anker ab. Beim Port nur mit --bereich (ohne
+läuft das Programm schon, wenn die Aufnahme beginnt).
 Das Fenster wird an die Ecke ECKE gelegt; der Port läuft am besten mit --scale 2 (640×400 wie DOSBox normal2x).
 """
 from __future__ import annotations
@@ -31,6 +36,7 @@ from pathlib import Path
 
 HIER = Path(__file__).resolve().parent
 sys.path.insert(0, str(HIER))
+import eichung  # noqa: E402
 import steuern  # noqa: E402
 
 ECKE = (40, 40)                                          # Fensterposition (Bildschirmkoordinaten, Client-Ecke ungefähr)
@@ -72,7 +78,7 @@ def folge_fuer(folge: Path, ziel: str) -> Path:
 
 
 class Mitschnitt:
-    def __init__(self, a, x: int, y: int, w: int, h: int):
+    def __init__(self, a, x: int, y: int, w: int, h: int, eichen: bool):
         a.ausgabe.mkdir(parents=True, exist_ok=True)
         self.stop = a.ausgabe / f"{a.name}.stop"
         self.stop.unlink(missing_ok=True)
@@ -96,6 +102,31 @@ class Mitschnitt:
              "-c:v", "libx264rgb", "-preset", "ultrafast", "-qp", "0", str(self.video)],
             stdin=subprocess.PIPE, stderr=self.log, stdout=self.log, creationflags=hoch)
         time.sleep(1.0)  # ffmpeg und WASAPI anlaufen lassen
+        self.ffmpeg, self.marken, self.fehler = a.ffmpeg, [], "ohne Eichung"
+        self.eichdatei = a.ausgabe / f"{a.name}-eichung.json"
+        self.eichdatei.unlink(missing_ok=True)  # nie den Anker eines früheren Laufs übrig lassen
+        if eichen and not a.ohne_eichung:
+            time.sleep(3.0)  # erst wenn ffmpeg sicher aufnimmt
+            try:
+                self.marken = eichung.marken_zeigen(x, y, w, h)
+                eichung.marken_schreiben(a.ausgabe / f"{a.name}-marken.csv", self.marken)
+            except Exception as e:  # der Lauf selbst geht auch ohne Eichung weiter
+                self.fehler = f"Marken nicht gezeigt: {e}"
+
+    def eichen(self) -> str:
+        """Anker aus Marken und Video; schreibt <name>-eichung.json und liefert die Zeile fürs Protokoll."""
+        if not self.marken:
+            return f"WARNUNG: {self.fehler}; Videozeiten ungeeicht (Ton erscheint um die ffmpeg-Anlaufzeit zu früh)"
+        try:
+            bilder = eichung.video_punkte(self.video, self.ffmpeg)
+            anker, einzeln = eichung.anker(self.marken, bilder)
+        except (OSError, ValueError, subprocess.CalledProcessError) as e:
+            return f"WARNUNG: Eichung fehlgeschlagen: {e}; Videozeiten ungeeicht"
+        erstes = bilder[0][0] - anker / 1000
+        self.eichdatei.write_text(json.dumps({"anker_ms": round(anker, 1), "marken_ms": [round(d, 1) for d in einzeln],
+                                              "erstes_bild_epoche": round(erstes, 3)}), encoding="utf-8")
+        return (f"Video minus Wanduhr {anker:.1f} ms ({len(einzeln)} Marken, {min(einzeln):.0f}–{max(einzeln):.0f}); "
+                f"erstes Videobild geeicht Epoche {erstes:.3f}")
 
     def ende(self) -> None:
         try:
@@ -103,7 +134,8 @@ class Mitschnitt:
         except subprocess.TimeoutExpired:
             self.bild.kill()
         self.stop.write_text("")
-        self.ton.wait(60)
+        if self.ton.wait(60) != 0:
+            print("WARNUNG: loopback.exe endete mit Fehler (siehe <name>-loopback.wav.json)", flush=True)
         self.stop.unlink()
         self.log.close()
 
@@ -193,7 +225,7 @@ def port(a, rest: list[str]) -> None:
         mit = None
         if a.bereich:
             # Mitschnitt vor dem Programmstart, damit Ladebild und Blende drin sind; das Fenster bleibt, wo Windows es hinlegt
-            mit = Mitschnitt(a, *a.bereich)
+            mit = Mitschnitt(a, *a.bereich, eichen=True)
         t0 = time.perf_counter()
         start_epoch = time.time()
         port_log = port_ausgabe(a.ausgabe, a.name)
@@ -208,10 +240,12 @@ def port(a, rest: list[str]) -> None:
         if mit is None:
             user32.SetWindowPos(hwnd, None, ECKE[0], ECKE[1], 0, 0, 0x0001 | 0x0004)  # NOSIZE | NOZORDER
         lauf = EpochLauf(hwnd, t0, protokoll)
+        lauf.prozess = prozess
         lauf.log("PROZESS", f"Start Epoche {start_epoch:.3f}")
         x, y, w, h = client_rect(hwnd)
         if mit is None:
-            mit = Mitschnitt(a, x, y, w, h)
+            mit = Mitschnitt(a, x, y, w, h, eichen=False)
+            mit.fehler = "Port ohne --bereich"
         elif [x, y, w, h] != a.bereich:
             lauf.log("WARNUNG", f"Fenster liegt nicht im Bereich {a.bereich}")
         lauf.log("FENSTER", f"{steuern.fenstertitel(hwnd)} client={x},{y},{w}x{h}")
@@ -223,6 +257,7 @@ def port(a, rest: list[str]) -> None:
                 lauf.loslassen(t)
             mit.ende()
             lauf.log("MITSCHNITT", "Ende")
+            lauf.log("EICHUNG", mit.eichen())
             if prozess.poll() is None:
                 lauf.log("ENDE", "Fenster schließen (WM_CLOSE)")
                 user32.PostMessageW(hwnd, steuern.WM_CLOSE, 0, 0)
@@ -249,7 +284,7 @@ def dosbox(a) -> None:
         if hwnd is not None and not mit:
             time.sleep(0.5)
             x, y, w, h = client_rect(hwnd)
-            mit.append(Mitschnitt(a, x, y, 640, 400))
+            mit.append(Mitschnitt(a, x, y, 640, 400, eichen=True))
             (a.ausgabe / f"{a.name}-fenster.json").write_text(json.dumps({"client": [x, y, w, h], "epoch": time.time()}))
         return hwnd
 
@@ -262,6 +297,10 @@ def dosbox(a) -> None:
     finally:
         if mit:
             mit[0].ende()
+            zeile = mit[0].eichen()
+            with open(a.ausgabe / f"{a.name}-protokoll.tsv", "a", encoding="utf-8", newline="\n") as protokoll:
+                protokoll.write(f"# Eichung: {zeile}\n")
+            print(zeile, flush=True)
         folge.unlink()
 
 
@@ -279,6 +318,7 @@ def main() -> None:
     ap.add_argument("--grab", choices=["ddagrab", "gdigrab"], default="ddagrab")
     ap.add_argument("--bereich", type=lambda t: [int(v) for v in t.split(",")],
                     help="Port: x,y,b,h des Fensterinneren (ohne Verschieben); Mitschnitt beginnt vor dem Programmstart")
+    ap.add_argument("--ohne-eichung", action="store_true", help="keine Farbmarken vor dem Programmstart")
     ap.add_argument("--rate", type=int, default=120, help="höchste Aufnahmerate (Bilder/s), am besten = Monitor")
     a, rest = ap.parse_known_args()
     if rest[:1] == ["--"]:
