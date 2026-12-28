@@ -2,14 +2,16 @@
 """Dauer und Ruckler einer Bewegung aus einer Bildfolge (bildfolge.py) – Windows-Abschlussprüfung v0.9 (#429).
 
   py -3 ruckler.py <bildfolge.csv> <von_s> <bis_s> [--bezug <zmbv-bildfolge.csv> <von_s> <bis_s>] [--pause 20]
+  py -3 ruckler.py --selbsttest
 
 Zeiten in s ab dem ersten Bild des jeweiligen Videos. Verfahren:
 1. Wechsel im Fenster, die weniger als 0,75 Spielbilder (70,086 Hz) auseinanderliegen, gelten als ein Schritt (der Bildschirm
    zeigt gelegentlich einen halb fertigen Schritt eine Auffrischung lang).
 2. Phasen: getrennt an Pausen über --pause Spielbildern; gezählt werden Phasen mit mindestens 15 Schritten.
 3. Hänger (Bild zu lange stehen): Abstand ≥ Median der 9 umgebenden Abstände + 1,6 Spielbilder (ein ganzes Bild mehr als die
-   Nachbarn; 0,6 Bild Spielraum für das 120-Hz-Raster der Aufnahme), außer der Abstand ist ein ganzes Vielfaches des Medians
-   (± 0,6; Muster wie 5/5/10 im Original). Grenze: ein Bild, das genau einen ganzen Schritt zu lange steht, fällt so nicht auf.
+   Nachbarn; 0,6 Bild Spielraum für das 120-Hz-Raster der Aufnahme). Ausgenommen ist nur das Muster 5/5/10 des Originals: das
+   Doppelte (± 0,6) eines Medians ab 4,4 Bildern. Verdopplungen bei 2er-, 3er- und 4er-Schritten zählen (#451 F2). Grenze: bei
+   Schritten ab 5 Bildern fällt ein Bild, das genau einen ganzen Schritt zu lange steht, nicht auf.
 4. Mit --bezug (ZMBV-Bildfolge von DOSBox, jedes gerechnete Bild): Bilder über den Inhalt (Hash) zugeordnet.
    fehlend = Bezugsbilder, die mindestens ein ganzes Spielbild stehen und auf dem Bildschirm nie erscheinen;
    verspätet = gezeigte Bezugsbilder, deren Zeitlage (Bildschirmzeit − Bezugszeit) um mehr als 1,6 Spielbilder über dem
@@ -24,6 +26,7 @@ import statistics
 import sys
 
 HZ = 70.086
+MUSTER_AB = 4.4  # ab diesem Median kann ein doppelter Abstand zum Muster 5/5/10 gehören (5 ± 0,6 aus dem 120-Hz-Raster)
 
 
 def wechsel(pfad: str, von: float, bis: float) -> list[tuple[float, str]]:
@@ -50,10 +53,20 @@ def haenger(abst: list[float]) -> list[int]:
         if len(nachbarn) < 4:
             continue
         m = statistics.median(nachbarn)
-        vielfaches = m >= 1.5 and f / m >= 1.7 and abs(f - round(f / m) * m) <= 0.6   # 5/5/10-Muster des Originals
-        if f >= m + 1.6 and not vielfaches:
+        muster = m >= MUSTER_AB and abs(f - 2 * m) <= 0.6   # 5/5/10 des Originals
+        if f >= m + 1.6 and not muster:
             treffer.append(i)
     return treffer
+
+
+def selbsttest() -> int:
+    """Die drei Beispiele aus Review #450 F2 geben je einen Treffer, das Muster 5/5/10 keinen."""
+    faelle = [(f"{m}er-Schritte mit {f}", [m] * 10 + [f] + [m] * 10, [10]) for m, f in ((2.0, 4.0), (3.0, 6.0), (2.0, 4.6))]
+    faelle += [("5/5/10", [5.0, 5.0, 10.0] * 8, []), ("5/5/10 im Raster", [5.25, 4.67, 9.93] * 8, []),
+               ("5er-Schritte mit 15", [5.0] * 10 + [15.0] + [5.0] * 10, [10])]
+    fehler = [f"{n}: {haenger(a)} statt {soll}" for n, a, soll in faelle if haenger(a) != soll]
+    print("\n".join(fehler) if fehler else f"Selbsttest ruckler.haenger: {len(faelle)} Fälle ok")
+    return 1 if fehler else 0
 
 
 def phasen(st: list[tuple[float, str]], pause: float) -> list[list[tuple[float, str]]]:
@@ -69,6 +82,8 @@ def phasen(st: list[tuple[float, str]], pause: float) -> list[list[tuple[float, 
 
 
 def main() -> int:
+    if sys.argv[1:] == ["--selbsttest"]:
+        return selbsttest()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("csv")
     ap.add_argument("von", type=float)
