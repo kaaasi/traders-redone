@@ -248,8 +248,30 @@ internal sealed class FatMikeRecorder(FatMikeHarness h) : IContestHost, IPlantin
     public List<string> Calls { get; } = [];
     public int ControlReads { get; private set; }
 
-    public void Emit(FieldEvent e) =>
+    private int _clicksDue;
+
+    /// <summary>
+    /// Records the event. The key clicks of the notice typed inside 0609:0204, which the harness replaces, are checked here instead
+    /// (#262): (1, 16h) for every character of the two lines DS:37E0 in the original's memory except blanks.
+    /// </summary>
+    public void Emit(FieldEvent e)
+    {
+        if (_clicksDue > 0)
+        {
+            Assert.True(e is { Kind: FieldEventKind.Sound, Args: [1, 0x16] }, $"{_clicksDue} key clicks of 0609:0204 due, the port reports {e}");
+            _clicksDue--;
+            return;
+        }
+        if (e.Kind == FieldEventKind.DrawStatus) _clicksDue = Enumerable.Range(0, 2).Sum(NoticeClicks);
         Calls.Add((e.Kind == FieldEventKind.DrawBorder ? e with { Args = e.Args[..4] } : e).ToString());
+    }
+
+    private int NoticeClicks(int line)
+    {
+        ushort at = (ushort)(Planting.SecondRoundLines + 4 * line);
+        ushort offset = h.Program.ReadWord(at), segment = h.Program.ReadWord((ushort)(at + 2));
+        return offset == 0 && segment == 0 ? 0 : h.FarString(offset, segment).Count(c => c != (byte)' ');
+    }
 
     public void Emit(FatMikeEvent e) => Calls.Add(e.Kind switch
     {
