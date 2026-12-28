@@ -76,7 +76,7 @@ Kern → SoundCommand → GameSound                        SoundPlayer: FxMusicD
               └────────── Anweisungswarteschlange ──────────┘   (einzige gemeinsame Stelle)
 ```
 
-- **`GameSound`** (Spielteil) beantwortet, was das Spiel aus dem Ton zurückliest: Musikzustand (`ProgramSound`, `SoundStep`, `TypewriterClicks`) aus `MusicSchedule`,
+- **`GameSound`** (Spielteil) beantwortet, was das Spiel aus dem Ton zurückliest: Musikzustand (`ProgramSound`, `SoundStep`) aus `MusicSchedule`,
   Interruptlänge für `ComputingTime.TimerTick` aus `MusicSchedule` und einer stummen Effektmaschine. Die gibt es nur mit Rechenzeit, ihre Schreibungen werden
   sofort verworfen. `Defer`/`RunDeferred` bleiben hier; erst die *ausgeführte* Anweisung geht mit ihrem Tick hinaus. Er hält keinen `FxMusicDriver` (Test).
 - **`SoundPlayer`** (hörbar) hält Musiktreiber und Effektmaschine und kennt nur `SoundInstruction` und Ticks. Musik und Effekte bleiben in *einem* Thread, weil die

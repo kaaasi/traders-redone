@@ -1,3 +1,4 @@
+using Traders.Core.Events;
 using Traders.Core.Field;
 using Traders.Core.Input;
 using Traders.Core.Phases;
@@ -81,7 +82,10 @@ public sealed partial class StationPhase
     private short Rand(short n)
     {
         // [APPROX] random(0) (01C3 with pirate presence 1) re-seeds from time() 0000:3405 of the C runtime: 01BA's own 4 + 11
-        // + 8 to the return and time() with its DOS calls as measured in the RefEmu (427; it depends on the date)
+        // + 8 to the return and time() with its DOS calls as measured in the RefEmu on its date, 1 June 1991 (427). The count
+        // depends on the date: 0000:3477 adds up the days of the months before (34F2–34FC, 6 instructions per month, 0 to 11 of
+        // them) and tests for a leap year. Another month moves one wait by at most 36 instructions, below 0.1 % of a frame:
+        // no random number and no step of the game depends on it (user 15.12.2026, #443)
         if (Cost is not null) K(n == 0 ? ClockReseedCost : OriginalRandom.Cost(_random.Seed, n));
         return _random.Next(n);
     }
@@ -228,8 +232,9 @@ public sealed partial class StationPhase
 
     /// <summary>
     /// 0A69:0243(x, y, w, far text, colour, wait, final wait) – centred typed text: nothing for a null pointer, else per
-    /// character (0A69:01AD) 21FD:060D (flip), the key click, 21FD:0245 and 21FD:0185(wait); then 0185(final wait) if it is
-    /// &gt; 0. The length of the text is read from the text buffer of <see cref="Pixels"/>.
+    /// character (0A69:01AD) 21FD:060D (flip), the key click 21A7:0054(1, 16h) except for blanks (event
+    /// <see cref="StationCall.Sound"/>), 21FD:0245 and 21FD:0185(wait); then 0185(final wait) if it
+    /// is &gt; 0. The text is read from the text buffer of <see cref="Pixels"/>.
     /// </summary>
     // [ORIGINAL] 0A69:0243, 0A69:01AD
     private IEnumerable<FieldWait> TypedText(short x, short y, short w, short offset, short segment, short colour, short wait,
@@ -273,6 +278,28 @@ public sealed partial class StationPhase
     /// <summary>The characters of a typed text (far pointer), by default from the text buffer of <see cref="Pixels"/>.</summary>
     public Func<ushort, ushort, byte[]>? TextBytes { get; init; }
 
+    /// <summary>
+    /// The numbers 2295:0001 has written into the texts in this phase. The text buffer itself gets them from the output layers
+    /// (event <see cref="StationCall.NumberText"/>); which characters are blanks, and so click, must not depend on them (#262).
+    /// </summary>
+    private readonly NumberMemory _numbers = new();
+
+    private sealed class NumberMemory : ITextMemory
+    {
+        private readonly Dictionary<(ushort Segment, ushort Offset), byte> _written = [];
+
+        public byte Read(ushort segment, ushort offset) => _written[(segment, offset)];
+
+        public void Write(ushort segment, ushort offset, byte value) => _written[(segment, offset)] = value;
+
+        /// <summary>Puts the characters written into <paramref name="text"/>, read at the far address.</summary>
+        public void CopyTo(byte[] text, ushort offset, ushort segment)
+        {
+            for (int i = 0; i < text.Length; i++)
+                if (_written.TryGetValue((segment, Int16Math.U(offset + i)), out byte c)) text[i] = c;
+        }
+    }
+
     // [ORIGINAL] 0A69:0243 from its null test on (not null) and 0A69:01AD – strlen(text) passes of 060D, 21A7:0054 (not for a
     // blank), 21FD:0245, 21FD:0185(wait); 0185(final wait) if > 0. Instruction counts in TypewriterCost (0243 without 0288's
     // add, inc and test)
@@ -283,18 +310,17 @@ public sealed partial class StationPhase
             : TextBytes?.Invoke((ushort)offset, seg)
               ?? (Pixels ?? throw new InvalidOperationException("Typed texts need the text buffer: set StationPhase.Pixels."))
                   .Text((ushort)offset, seg);
+        _numbers.CopyTo(text, (ushort)offset, seg);
         Stub(TypewriterCost.LineStart(seg));
         for (int i = 0; i < text.Length; i++)
         {
             Stub(TypewriterCost.BeforeFlip(seg));
             foreach (var f in Planting.Flip(_d)) yield return f;
             Stub(TypewriterCost.AfterFlip);
-            if (text[i] != (byte)' ' && Cost is not null)
+            if (text[i] != (byte)' ')
             {
                 Stub(TypewriterCost.ClickBefore);
-                long n = SoundCost.Effect(_d);
-                StubInstructions += n;
-                Cost.ChargeSound(n);
+                Sound(1, 0x16);
                 Stub(TypewriterCost.ClickAfter);
             }
             Stub(TypewriterCost.PauseCall + Planting.PauseCheckCost + TypewriterCost.DelayCall);

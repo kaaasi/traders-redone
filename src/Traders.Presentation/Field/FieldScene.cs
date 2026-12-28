@@ -383,10 +383,12 @@ public sealed partial class FieldScene
     /// Plays a request of the core (cursor step, planting phase): the drawing routines of segment 0609 above with the
     /// event's arguments, <see cref="FieldEventKind.DrawCommand"/> as the 0A96:0030 call of 0609:1B72, and the requests of
     /// the output layers (pictures, pages, palettes, objects, list execution, waits; FieldScene.Output.cs). A presenting
-    /// routine still in progress is finished first. Sound is not the scene's.
+    /// routine still in progress is finished first. Sound is not the scene's; it leaves a presenting routine as it is (the key
+    /// clicks of the typed notice come while <see cref="NoticeSteps"/> runs, #262).
     /// </summary>
     public void Apply(FieldEvent e)
     {
+        if (e.Kind == FieldEventKind.Sound) return;
         Finish();
         var a = e.Args;
         if (ApplyOutput(e)) return;

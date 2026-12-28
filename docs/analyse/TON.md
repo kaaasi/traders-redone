@@ -64,6 +64,8 @@ und Musik; der Musiktakt kommt vom Aufrufer (Abstand 4, Phase 0…3 aus dem Zeit
 - `0054(a, b)`, 144 Aufrufstellen, `b` = Effektnummer (beobachtet 1…52h), **`a` wird nicht gelesen**: läuft Musik (`10A5`), erst
   `218B:0153` und `000D` – der Rückruf zeigt danach auf die Effekte. Ist der Ton an (`10A7`): `0910` = 1 → `0000:0750(b)`,
   sonst `2850:00CC(b)` (**P**).
+- **Tastenklick** `0054(1, 16h)` der Schreibmaschine `0A69:01AD`: in allen Phasen ein Tonereignis des Kerns, seit #262 auch in der
+  Meldung der zweiten Feldrunde und in den Stationen; `10A5` bucht damit überall der Kern (`KeyClickDifferentialTests`).
 - **P3 #39 R2:** Der Ruf nach `2850:00CC` steht bei `21A7:0085`; da `21A7` nur 80h Bytes lang ist, liegt die Stelle in der
   Segmentkarte schon in `21AF` (`21AF:0005`). `2850` wird also auf zwei Wegen erreicht: als Tick-Rückruf (`000D`) und direkt
   (`0054`). BESTAND §1.2 nennt nur den ersten; Nachtrag dort durch die Leitstelle (nicht in den Dateigrenzen dieser Spur).

@@ -258,8 +258,8 @@ public sealed class StationScene
 
     /// <summary>
     /// [ORIGINAL] 0A69:01AD as steps: per character DS:0140 = character, list emptied, the character as text at
-    /// x + i·[3CA8] (no shadow), 21FD:060D; the key click (21A7:0054(1, 16h)) except for blanks, 21FD:0245, 21FD:0185(wait);
-    /// finally 0185(final wait) if it is &gt; 0.
+    /// x + i·[3CA8] (no shadow), 21FD:060D, 21FD:0245, 21FD:0185(wait) (the key click is the core's, event
+    /// <see cref="StationCall.Sound"/>); finally 0185(final wait) if it is &gt; 0.
     /// </summary>
     private IEnumerable<int> TypewriterSteps(ushort x, ushort y, ushort offset, ushort segment, ushort colour, short wait,
         short finalWait)
@@ -271,7 +271,6 @@ public sealed class StationScene
             _gfx.AddText((ushort)(x + i * (short)U16(GraphicsLayers.FontAdvance)), y, GraphicsLayers.TypewriterChar,
                 _gfx.DataSegment, colour, 0xFFFF);
             foreach (int s in ListOnBothPagesSteps()) yield return s;
-            if (_gfx.Ds[GraphicsLayers.TypewriterChar] != (byte)' ') _gfx.Effects?.PlaySound(1, 0x16);
             foreach (int s in PauseSteps()) yield return s;
             foreach (int s in RetraceSteps(wait, (short)(wait >> 15))) yield return s;
         }

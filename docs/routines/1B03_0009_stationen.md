@@ -145,8 +145,12 @@ Textpuffer, Objekte `21AF`/`23CD`, Seiten `0B67`, `21FD:0185/026C/0329/037D/03EB
   getippte Texte je Zeichen Wechsel, Pause `0245`, `0185(wait)`, danach `0185(Endwartezeit)` wenn > 0 (Länge per `strlen` aus dem
   Textpuffer). Die Pause `0245` hält je Abfrage einmal (`FieldWait.Poll`), solange P gedrückt, losgelassen, erneut gedrückt ist.
   Die Szene spielt jede Warteroutine schrittweise (`StationScene.NextFrame` vor dem Takt des Kerns, wie `DisasterScene`) und
-  bekommt je Takt nur die Ereignisse dieses Bildes; sie hält bei denselben Rückläufen. Ton `21A7:0054` geht an
-  `StationScene.Sound`, der Tastenklick der Tipptexte an `GraphicsLayers.Effects`.
+  bekommt je Takt nur die Ereignisse dieses Bildes; sie hält bei denselben Rückläufen. Ton `21A7:0054` ist ein Ereignis des
+  Kerns (`StationCall.Sound`, im Programm über `SoundRequests` an die Tonsteuerung), seit #262 auch der Tastenklick der Tipptexte
+  (1, 16h): je Zeichen außer Leerzeichen einmal, nach dem Seitenwechsel und vor der Pause. Ob ein Zeichen leer ist, hängt an den
+  Zahlen, die `2295:0001` in die Texte schreibt; `StationPhase` führt sie dafür selbst mit (`IncidentText.FormatNumber`) und ist
+  nicht darauf angewiesen, dass die Szene sie schon in den Textpuffer geschrieben hat. Prüfung: `KeyClickDifferentialTests`
+  (Woche 0 und 1, Ton aus, PC-Lautsprecher, laufende Musik).
 - **Zeilentabelle von `0288` (Issue #264):** `0101` übergibt die Fernzeigertabelle der Zeilen (`DS:3AD0`, Texte 192…194, Teil
   der Texttabelle `DS:37CC`, gesetzt vom Textlader des Programmstarts). Das sind Spieldaten des Kerns: die Szene liest die
   Tabelle bei DS-Segment aus dem DS des Kerns, die Zeilentexte selbst aus dem Textpuffer. Vorher las sie die Tabelle aus dem

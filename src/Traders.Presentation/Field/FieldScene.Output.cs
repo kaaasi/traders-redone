@@ -60,7 +60,7 @@ public sealed partial class FieldScene
         Step();
     }
 
-    /// <summary>Plays a request of the output layers; false for the drawing requests and sound.</summary>
+    /// <summary>Plays a request of the output layers; false for the drawing requests.</summary>
     private bool ApplyOutput(FieldEvent e)
     {
         var a = e.Args;
@@ -86,7 +86,6 @@ public sealed partial class FieldScene
             case FieldEventKind.Delay: Present(RetraceSteps(a[0], a[1])); break;
             case FieldEventKind.LastFrame: Present(LastFrameSteps()); break;
             case FieldEventKind.DrawStatus: Present(StatusSteps()); break;
-            case FieldEventKind.Sound: break; // the sound driver's
             default: return false;
         }
         return true;
@@ -156,9 +155,8 @@ public sealed partial class FieldScene
 
     /// <summary>
     /// [ORIGINAL] 0609:0204 with DS:1582 = 1, up to its 0A96:001B: font 1 (21FD:05DB), 0A69:0288(0, 1Bh, 140h, DS:37E0, 2, 9, 5)
-    /// – per line 0243 at 1Bh + i·([34A4] + [34A4]/5), centred, per character 01AD: DS:0140, list emptied, text, 21FD:060D, the key
-    /// click 21A7:0054(1, 16h) except for blanks (<see cref="GraphicsLayers.Effects"/>), 21FD:0245, 21FD:0185(5) –, font 0 and
-    /// 21FD:0185(50).
+    /// – per line 0243 at 1Bh + i·([34A4] + [34A4]/5), centred, per character 01AD: DS:0140, list emptied, text, 21FD:060D, 21FD:0245,
+    /// 21FD:0185(5) (the key click is the core's, event <see cref="FieldEventKind.Sound"/>) –, font 0 and 21FD:0185(50).
     /// </summary>
     private IEnumerable<int> NoticeSteps()
     {
@@ -180,7 +178,6 @@ public sealed partial class FieldScene
                 _gfx.AddText(W(x + k * (short)LayerU16(GraphicsLayers.FontAdvance)), y, GraphicsLayers.TypewriterChar,
                     _gfx.DataSegment, 9, 0xFFFF);
                 foreach (int s in ListOnBothPagesSteps()) yield return s;
-                if (_gfx.Ds[GraphicsLayers.TypewriterChar] != (byte)' ') _gfx.Effects?.PlaySound(1, 0x16);
                 foreach (int s in PauseSteps()) yield return s;
                 foreach (int s in RetraceSteps(5, 0)) yield return s;
             }
