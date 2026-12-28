@@ -102,7 +102,7 @@ public sealed class Report
         var c = CultureInfo.InvariantCulture;
         var b = new StringBuilder();
         void Line(string line = "") => b.Append(line).Append('\n');
-        Line($"# Testbefund v0.9: {Place}");
+        Line($"# Testbefund: {Place}");
         Line();
         Line("> Enthält Bilder und Daten des Originalspiels: nicht öffentlich hochladen.");
         Line();
