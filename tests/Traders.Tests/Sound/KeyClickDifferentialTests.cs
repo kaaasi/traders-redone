@@ -222,8 +222,9 @@ public sealed class KeyClickDifferentialTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The stations phase from the week loop's call in weeks 0 and 1. Counter-checks (local): a click for blanks too, a click
-    /// after the pause check and the delay instead of before them, no event for the click → red.
+    /// The stations phase from the week loop's call in weeks 0 and 1. The scene is left out: which characters of a number text are
+    /// blank (2295:0001) the core knows itself. Counter-checks (local, both tests): no event for the click, a click for blanks
+    /// too, a click one retrace later → all red; the numbers not kept by the core → the stations red (call 40, 7 retraces early).
     /// </summary>
     // [DIFFERENTIAL] 0A69:01AD – key clicks of the typed texts in the stations phase
     // [DIFFERENTIAL] 21A7:0054 – calls of the stations phase by frame, with music playing, sound off and PC speaker
