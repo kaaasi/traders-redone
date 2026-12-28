@@ -155,7 +155,7 @@ Partie. Rücktaste (`0Eh`) bricht an der Wochenbilanz ins Hauptmenü ab. Tab kol
   gespeicherten Marken des NUC geprüft (189, 33 und 75 ms). Alle drei Läufe von `tools/pruefen.sh`.
 - **Nicht prüfbar in der Cloud:** Aufnahme und Tastensteuerung brauchen Windows. Im PR als „nicht ausgeführt“ nennen. Der Probelauf folgt noch in dieser Runde lokal unter
   Windows (F4 = B). Die Spur liefert dafür im README eine kurze Schrittfolge mit erwartetem Ergebnis. Der PR schreibt „Teil von #451“, nicht „Fixes #451“.
-- **Abhängigkeiten:** keine. **Status:** Go 28.12.2026, Lauf wird angelegt.
+- **Abhängigkeiten:** keine. **Status:** Teile 1–5 umgesetzt, PR #521 zum Review (28.12.2026); Probelauf unter Windows offen (F4 = B).
 
 ### Entscheidungen des Nutzers (Runde 13, 28.12.2026)
 
