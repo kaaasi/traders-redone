@@ -34,9 +34,6 @@ import time
 from ctypes import wintypes
 from pathlib import Path
 
-if sys.platform != "win32":
-    raise SystemExit("aufnahme.py läuft nur unter Windows.")
-
 HIER = Path(__file__).resolve().parent
 sys.path.insert(0, str(HIER))
 import eichung  # noqa: E402
@@ -335,4 +332,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    if sys.platform != "win32":
+        raise SystemExit("aufnahme.py läuft nur unter Windows.")
     main()
