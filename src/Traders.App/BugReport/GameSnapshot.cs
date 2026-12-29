@@ -39,15 +39,24 @@ public sealed class GameSnapshot
     /// <summary>Step of main (1–10, <see cref="ProgramLoop"/>).</summary>
     public int ProgramStep => _program.Machine.NextStep;
 
+    /// <summary>
+    /// True in the main menu, and from the loop start of main on: after the end of a game main stands there for one frame before
+    /// the menu (review of PR #530, B1).
+    /// </summary>
+    private bool InMenu => WeekStep is null && ProgramStep is >= ProgramLoop.LoopStart and <= ProgramLoop.MainMenu;
+
+    /// <summary>
+    /// True while the end screens of call 19 run, and for good once the program ended with the game (<c>--original-ende</c>). The core keeps
+    /// <see cref="ProgramHost.GameOver"/> until the next end check, so it alone would carry over into the menu and the next game (#529).
+    /// </summary>
+    public bool GameOver => _program.GameOver
+        && (WeekStep == WeekSteps.EndCall || _program.MenuReturn is null && _program.Machine.Status == ProgramStatus.Ended);
+
     /// <summary>Phase as the user knows it, and its short form for the folder's name.</summary>
     public (string Name, string Slug) Phase => _program.Machine.Status == ProgramStatus.Ended ? ("Programmende", "programmende")
-        : WeekStep is { } step ? _program.GameOver ? ("Endbild", "endbild") : OfWeek(step)
-        : ProgramStep switch
-        {
-            < ProgramLoop.MainMenu => ("Programmstart", "programmstart"),
-            ProgramLoop.MainMenu => ("Hauptmenü", "hauptmenue"),
-            _ => ("Neue Partie", "neue-partie"),
-        };
+        : WeekStep is { } step ? GameOver ? ("Endbild", "endbild") : OfWeek(step)
+        : InMenu ? ("Hauptmenü", "hauptmenue")
+        : ProgramStep < ProgramLoop.LoopStart ? ("Programmstart", "programmstart") : ("Neue Partie", "neue-partie");
 
     /// <summary>The phase a call of the week loop belongs to.</summary>
     public static (string Name, string Slug) OfWeek(int step) => step switch
@@ -99,7 +108,7 @@ public sealed class GameSnapshot
     public (byte[]? File, string Note) Save()
     {
         // on a copy: writing the file leaves the loop variables in the data segment, as in the original
-        if (WeekStep is <= WeekSteps.ReportCall || WeekStep is null && ProgramStep == ProgramLoop.MainMenu && GameOn)
+        if (WeekStep is <= WeekSteps.ReportCall || InMenu && GameOn)
             return (SaveGame.Write(State), "`SAVEGAME.DAT` liegt bei und setzt am Anfang der Woche fort. Den Zufall enthält das Originalformat nicht (`zustand.json`, `random`).");
         return (null, GameOn
             ? "`SAVEGAME.DAT` an dieser Stelle nicht möglich: Das Originalformat setzt immer am Anfang einer Woche fort, hier ist die Woche schon verändert. Der ganze Zustand steht in `datensegment.bin`."
@@ -135,7 +144,7 @@ public sealed class GameSnapshot
             }
             j.WriteNumber("week", Week);
             j.WriteString("random", $"{Random:X8}");
-            j.WriteBoolean("gameOver", _program.GameOver);
+            j.WriteBoolean("gameOver", GameOver);
             if (Halt is { } halt) j.WriteString("halt", halt);
             if (_program.Deviation is { } deviation) j.WriteString("deviation", deviation);
             j.WriteString("dataSegmentValue", $"{ProgramHost.DataSegmentValue:X4}");
