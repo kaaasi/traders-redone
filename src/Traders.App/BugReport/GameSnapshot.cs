@@ -39,9 +39,16 @@ public sealed class GameSnapshot
     /// <summary>Step of main (1–10, <see cref="ProgramLoop"/>).</summary>
     public int ProgramStep => _program.Machine.NextStep;
 
+    /// <summary>
+    /// True while the end screens of call 19 run, and for good once the program ended with the game (<c>--original-ende</c>). The core keeps
+    /// <see cref="ProgramHost.GameOver"/> until the next end check, so it alone would carry over into the menu and the next game (#529).
+    /// </summary>
+    public bool GameOver => _program.GameOver
+        && (WeekStep == WeekSteps.EndCall || _program.MenuReturn is null && _program.Machine.Status == ProgramStatus.Ended);
+
     /// <summary>Phase as the user knows it, and its short form for the folder's name.</summary>
     public (string Name, string Slug) Phase => _program.Machine.Status == ProgramStatus.Ended ? ("Programmende", "programmende")
-        : WeekStep is { } step ? _program.GameOver ? ("Endbild", "endbild") : OfWeek(step)
+        : WeekStep is { } step ? GameOver ? ("Endbild", "endbild") : OfWeek(step)
         : ProgramStep switch
         {
             < ProgramLoop.MainMenu => ("Programmstart", "programmstart"),
@@ -135,7 +142,7 @@ public sealed class GameSnapshot
             }
             j.WriteNumber("week", Week);
             j.WriteString("random", $"{Random:X8}");
-            j.WriteBoolean("gameOver", _program.GameOver);
+            j.WriteBoolean("gameOver", GameOver);
             if (Halt is { } halt) j.WriteString("halt", halt);
             if (_program.Deviation is { } deviation) j.WriteString("deviation", deviation);
             j.WriteString("dataSegmentValue", $"{ProgramHost.DataSegmentValue:X4}");
