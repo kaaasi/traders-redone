@@ -43,9 +43,6 @@ public sealed class StationScene
 
     public GraphicsLayers Layers => _gfx;
 
-    /// <summary>Sounds 21A7:0054(channel, sound) of the phase, for the sound layer (optional).</summary>
-    public Action<short, short>? Sound { get; set; }
-
     /// <summary>True while a routine still has waits for later frames.</summary>
     public bool Presenting => _pending is not null;
 
@@ -145,7 +142,7 @@ public sealed class StationScene
             case StationCall.FadeIn: Present(_gfx.FadeInSteps()); break;
             case StationCall.PaletteStep: Present(BlendSteps(W(a[0]), W(a[1]))); break;
             case StationCall.LoadPicture: LoadPicture(a[0]); break;
-            case StationCall.Sound: Sound?.Invoke(a[0], a[1]); break;
+            case StationCall.Sound: break; // the core's sound control (SoundRequests)
             default: throw new NotSupportedException($"Station call {e.Call} is not played.");
         }
     }

@@ -320,7 +320,8 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   (`BlendSteps`) und `0665` (4/9) wie die Feldszene. Schleifen, deren Durchlauf wartet (Meldungen in `0763`, `0DC0`, `0EA9`),
   zählen Schleifentest vor und Inkrement nach dem Durchlauf an ihrer Stelle (vorher im Ergebnis 3 Befehle ein Warten zu früh).
   `[APPROX]` A089 (K): `random(0)` (`01C3` bei Piratenstärke 1) mit `time()` der C-Bibliothek als im RefEmu gemessener Betrag
-  (427 für dessen Datum im Juni 1991; `0000:3477` zählt je Monat davor 6 Befehle, 0 bis 11 Monate). Ergebnis (Szenario `roboterkauf`, Wochen 0–3, 4 495 Warten): jedes Warten ohne Ladepause mit Arbeit und
+  (427 für dessen Datum im Juni 1991; je Monat 6 Befehle in `0000:34F2–34FC` und 5 in `0000:451F`, ein anderes
+  Datum verschiebt höchstens rund 75). Ergebnis (Szenario `roboterkauf`, Wochen 0–3, 4 495 Warten): jedes Warten ohne Ladepause mit Arbeit und
   Bildzahl des Originals; vorher das Sternfeld 2 statt 7 Bilder (241 622 Befehle zu wenig) und 700–1 100 Warten je Woche zu kurz.
 - **Einkauf ganz gezählt** (Spur `rechenzeit-phasen` Teil 2, PR #441): `Purchase`/`PurchaseRules` zählen über
   `IPurchaseOutput.Cost` Zweig für Zweig mit `[ORIGINAL]` das Segment `08CF` (`0004`, `0082`, `00CD`, `01BD`, `029A`, `039C`,

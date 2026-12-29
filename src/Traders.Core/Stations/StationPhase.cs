@@ -83,9 +83,10 @@ public sealed partial class StationPhase
     {
         // [APPROX] random(0) (01C3 with pirate presence 1) re-seeds from time() 0000:3405 of the C runtime: 01BA's own 4 + 11
         // + 8 to the return and time() with its DOS calls as measured in the RefEmu on its date, 1 June 1991 (427). The count
-        // depends on the date: 0000:3477 adds up the days of the months before (34F2–34FC, 6 instructions per month, 0 to 11 of
-        // them) and tests for a leap year. Another month moves one wait by at most 36 instructions, below 0.1 % of a frame:
-        // no random number and no step of the game depends on it (user 15.12.2026, #443)
+        // depends on the date: 0000:3477 adds up the days of the months before (34F2–34FC, 6 instructions per month) and, for
+        // daylight saving, 0000:451F looks the month up again (4545–4551, 5 per month, April and October more). Another date moves
+        // one wait by at most about 75 instructions, below 0.2 % of a frame (measured in the RefEmu, review PR #525): no random
+        // number and no step of the game depends on it (user 15.12.2026, #443)
         if (Cost is not null) K(n == 0 ? ClockReseedCost : OriginalRandom.Cost(_random.Seed, n));
         return _random.Next(n);
     }
