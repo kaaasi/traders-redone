@@ -140,7 +140,11 @@ public sealed class ProgramHost
                 RobotShared: Output<Core.Field.FieldEvent>(e => Lineup!.Apply(e)),
                 // the battle 0EDE:0009 (R11): its requests, the shared ones and the 0535 panels on the battle scene
                 Combat: Output<Core.Robots.Combat.CombatEvent>(e => Combat!.Apply(e)),
-                CombatShared: Output<Core.Field.FieldEvent>(e => Combat!.Apply(e)),
+                CombatShared: Output<Core.Field.FieldEvent>(e =>
+                {
+                    if (e.Kind == Traders.Core.Field.FieldEventKind.LastFrame) BattleEnd?.LoopEnded();
+                    Combat!.Apply(e);
+                }),
                 CombatPanels: Output<Core.Robots.Lineup.LineupEvent>(e => Combat!.Apply(e))));
         RobotSkip = skipRobotPhase ? new RobotPhaseSkip() : null;
         Robots = !skipRobotPhase && originalRobots ? Screens.RobotPhase(Screens.Battle()) : null;
@@ -345,6 +349,7 @@ public sealed class ProgramHost
     public void Frame(long frame, IReadOnlyCollection<byte> held)
     {
         Walk?.See(held);
+        BattleEnd?.See(held);
         if (Time is { } time)
         {
             // computing time (#429): display frames, a retrace only where the original's wait ends
@@ -443,6 +448,22 @@ public sealed class ProgramHost
     private Core.Robots.Purchase.RobotShop? Shop =>
         Machine.WeekMachine?.NextStep == WeekSteps.RobotCall && Robots is { Parts: [.., (RobotPhasePart.Purchase, _)] } robots ? robots.Purchase.Shop : null;
 
+    /// <summary>K ends the battle when only one robot is left in it (<see cref="EndBattleKey"/>, #517), null when off.</summary>
+    public EndBattleKey? BattleEnd { get; private set; }
+
+    /// <summary>
+    /// K ends the battle when only one robot is left in it. Off by default as <see cref="UseKeyboardControls"/>; the window host turns it on; before the
+    /// first frame only.
+    /// </summary>
+    public void UseEndBattleKey()
+    {
+        if (LastFrame >= 0) throw new InvalidOperationException("the key must be chosen before the first frame");
+        BattleEnd = new EndBattleKey();
+    }
+
+    /// <summary>True while call 18 is in the battle 0EDE:0009.</summary>
+    private bool InBattle => Machine.WeekMachine?.NextStep == WeekSteps.RobotCall && Robots is { Parts: [.., (RobotPhasePart.Battle, _)] };
+
     private HostSound? _menuMusic;
 
     /// <summary>
@@ -490,6 +511,7 @@ public sealed class ProgramHost
         var pressed = held;
         if (Walk is { } walk && Shop is { } shop) held = walk.Keys(Core, shop, held, LeftHand is not null);
         if (LeftHand is { } left) held = left.Translate(held, Machine.Status == ProgramStatus.InWeek);
+        if (BattleEnd is { } end) held = end.Keys(held); // last: this Esc is no key pressed (DS:115D)
         Field.NextFrame(held);
         Disasters.NextFrame(held);
         Incidents.NextFrame();
@@ -506,6 +528,7 @@ public sealed class ProgramHost
         Report.NextFrame();
         Machine.Advance(new PhaseTick(Machine.LastFrame + 1, held, makes));
         Walk?.Done(pressed);
+        BattleEnd?.Done(Core, InBattle);
         var events = Machine.DrainEvents();
         Machine.DrainWeekEvents();
         Sound.Flush();

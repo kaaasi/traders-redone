@@ -5,13 +5,14 @@ namespace Traders.App;
 
 /// <summary>
 /// The host's command line: <c>traders [path-to-gamedata/dos] [--scale n] [--aspect] [--frames n] [--ohne-roboter]
-/// [--original-roboter] [--original-ende] [--original-tasten] [--original-musik] [--original-laufen] [--ohne-rechenzeit] [--version]</c>. The host plays the robot phase (call 18: purchase, battle field, lineup, battle)
+/// [--original-roboter] [--original-ende] [--original-tasten] [--original-musik] [--original-laufen] [--original-kampf] [--ohne-rechenzeit] [--version]</c>. The host plays the robot phase (call 18: purchase, battle field, lineup, battle)
 /// in the core unless <c>--ohne-roboter</c> is given, which skips it as a deviation (decision F1 = A of R11; until R11 skipping
 /// was the default, F3 = A of R7; <c>--original-roboter</c> stays as a synonym of the default, the last of the two counts), and
 /// goes back to the main menu after the end of a game unless <c>--original-ende</c> is given (decision F3 = B of R9).
 /// Enter fires, W, A, S and D are the left keys and human players get key controls only unless <c>--original-tasten</c> is given (#490, #501,
 /// <see cref="HostOptions.OriginalKeys"/>), and the music goes on under the clicks of the menus unless <c>--original-musik</c> is given (#502).
 /// In the robot shop a human walks only while a key is held unless <c>--original-laufen</c> is given (#511).
+/// In the robot battle K ends it when only one robot is left unless <c>--original-kampf</c> is given (#517).
 /// </summary>
 /// <param name="Directory">Directory of the original files as given (null: searched by the caller).</param>
 /// <param name="Options">Window options.</param>
@@ -24,8 +25,9 @@ namespace Traders.App;
 /// </param>
 /// <param name="OriginalMusic">True with <c>--original-musik</c>: the first click ends the music of the menu as in the original (#502).</param>
 /// <param name="OriginalWalk">True with <c>--original-laufen</c>: in the robot shop a human walks on without a key as in the original (#511).</param>
+/// <param name="OriginalBattle">True with <c>--original-kampf</c>: no hint at the last robot of a battle, K does nothing (#517).</param>
 public sealed record HostArguments(string? Directory, HostOptions Options, bool SkipRobotPhase, bool ReturnToMenu = true,
-    bool ShowVersion = false, bool ComputingTime = true, bool OriginalMusic = false, bool OriginalWalk = false)
+    bool ShowVersion = false, bool ComputingTime = true, bool OriginalMusic = false, bool OriginalWalk = false, bool OriginalBattle = false)
 {
     /// <summary>Option that turns the computing time of the original off: one retrace per display frame (before #429).</summary>
     public const string WithoutComputingTime = "--ohne-rechenzeit";
@@ -83,11 +85,14 @@ public sealed record HostArguments(string? Directory, HostOptions Options, bool 
     /// <summary>Option for walking in the robot shop as in the original (#511): the pointer goes on after the key is let go.</summary>
     public const string OriginalWalkOption = "--original-laufen";
 
+    /// <summary>Option for the robot battle as in the original (#517): no hint at the last robot, only Esc ends the battle.</summary>
+    public const string OriginalBattleOption = "--original-kampf";
+
     /// <summary>Reads the arguments in order; a later directory replaces an earlier one, an unknown option counts as one.</summary>
     public static HostArguments Parse(IReadOnlyList<string> args)
     {
         string? dir = null;
-        bool skipRobotPhase = false, returnToMenu = true, showVersion = false, computingTime = true, originalMusic = false, originalWalk = false;
+        bool skipRobotPhase = false, returnToMenu = true, showVersion = false, computingTime = true, originalMusic = false, originalWalk = false, originalBattle = false;
         var options = new HostOptions();
         for (int i = 0; i < args.Count; i++)
         {
@@ -101,13 +106,14 @@ public sealed record HostArguments(string? Directory, HostOptions Options, bool 
                 case OriginalKeys: options = options with { OriginalKeys = true }; break;
                 case OriginalMusicOption: originalMusic = true; break;
                 case OriginalWalkOption: originalWalk = true; break;
+                case OriginalBattleOption: originalBattle = true; break;
                 case VersionOption: showVersion = true; break;
                 case WithoutComputingTime: computingTime = false; break;
                 case "--frames" when i + 1 < args.Count: options = options with { MaxFrames = long.Parse(args[++i]) }; break;
                 default: dir = args[i]; break;
             }
         }
-        return new HostArguments(dir, options, skipRobotPhase, returnToMenu, showVersion, computingTime, originalMusic, originalWalk);
+        return new HostArguments(dir, options, skipRobotPhase, returnToMenu, showVersion, computingTime, originalMusic, originalWalk, originalBattle);
     }
 
     /// <summary>The program run for the original files in <paramref name="directory"/> with the switches of these arguments.</summary>
@@ -122,6 +128,7 @@ public sealed record HostArguments(string? Directory, HostOptions Options, bool 
         }
         if (!OriginalMusic) program.UseMenuMusic();
         if (!OriginalWalk) program.UseWalkWhileHeld();
+        if (!OriginalBattle) program.UseEndBattleKey();
         return program;
     }
 }

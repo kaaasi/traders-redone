@@ -1,8 +1,8 @@
-TRADERS REDONE 0.9 - Testversion
-================================
+TRADERS REDONE 0.91 - Testversion
+=================================
 
 Traders Redone ist eine Neuumsetzung von "Traders - The Intergalactic Trading Game" (Linel, DOS 1991/92) in C#/.NET.
-Diese Version 0.9 ist zum Test gedacht: Sie soll sich in Regeln, Zufall, Abläufen, Bild und Ton wie das Original verhalten.
+Diese Version 0.91 ist zum Test gedacht: Sie soll sich in Regeln, Zufall, Abläufen, Bild und Ton wie das Original verhalten.
 Fehler bitte melden (siehe unten).
 
 WICHTIG: Dieses Paket enthält KEINE Originaldateien des Spiels (T.EXE, *.PP, *.CMF usw.). Sie werden benötigt und müssen
@@ -47,6 +47,8 @@ aus Ihrer eigenen Kopie der DOS-Fassung stammen.
   --original-musik   im Menü beendet der erste Klick die Musik wie im Original (Standard: sie läuft weiter; Abschnitt 4)
   --original-laufen  im Roboterladen läuft die Figur nach einem Tastendruck von selbst weiter wie im Original (Standard: sie
                      läuft nur, solange die Taste gedrückt ist; Abschnitt 4)
+  --original-kampf   im Roboterkampf erscheint kein Hinweis beim letzten Roboter, und K tut nichts; nur Esc bricht ab, wie im
+                     Original (Standard: K beendet den Kampf; Abschnitte 3 und 4)
   --ohne-rechenzeit  ohne die Rechenzeit des Originals (nur für Vergleiche; Standard: Abläufe so schnell wie das
                      Original auf einem Rechner mit 3 Mio. Befehlen je Sekunde)
   --frames <n>       beendet das Programm nach n Bildern (nur für Messungen)
@@ -73,6 +75,8 @@ der Taste, nicht ihre Beschriftung.
 - Joystick, Maus und Parallelport sind in dieser Version nicht angeschlossen und stehen nicht zur Wahl. Ein Spielstand mit einer
   solchen Steuerung bekommt beim Laden die Tasten der Tabelle.
 - In den Menüs behalten Q, A und S ihre Bedeutung aus dem Original (Beenden, altes Spiel fortsetzen, Ton bzw. Speichern).
+- K beendet den Roboterkampf, solange unten im Fenster "Last robot: K ends the battle" steht (Abschnitt 4). Esc beendet ihn wie im
+  Original jederzeit, für alle Spieler.
 - In den Menüs bestätigt Enter wie im Original. P hält das Spiel an und setzt es fort.
 
 
@@ -85,6 +89,10 @@ der Taste, nicht ihre Beschriftung.
   S in den Einstellungen schaltet alles stumm; wieder eingeschaltet, geht die Musik an derselben Stelle weiter.
 - Im Roboterladen läuft Ihre Figur nur, solange links oder rechts gedrückt ist (Original: Nach einem Tastendruck läuft sie von
   selbst weiter; abschaltbar mit --original-laufen). Die Figuren der Computerspieler laufen wie im Original.
+- Ist im Roboterkampf nur noch ein Roboter unterwegs und nichts mehr in der Luft, steht unten im Fenster "Last robot: K ends the
+  battle". K beendet den Kampf dann sofort, damit die anderen nicht warten müssen; was der Roboter erbeutet hat, bleibt seinem
+  Spieler (Original: kein Hinweis, nur Esc bricht ab; abschaltbar mit --original-kampf). Wer zurück an seinem Start ist, zählt noch
+  mit, bis er mit "hoch" aussteigt. Auch der Roboter eines Computers lässt sich so stoppen.
 - Ohne Originaldateien zeigt das Fenster, was fehlt, und nimmt den Ordner per Ziehen an (Abschnitt 1).
 - Die Code-Abfrage beim Start ("INSERT COIN!") wird nicht gezeigt.
 - Nach dem Spielende kehrt das Programm in das Hauptmenü zurück statt sich zu beenden (abschaltbar mit --original-ende).

@@ -1,5 +1,5 @@
-LIZENZHINWEISE ZU TRADERS REDONE 0.9
-====================================
+LIZENZHINWEISE ZU TRADERS REDONE 0.91
+=====================================
 
 Dieses Paket enthält neben dem eigenen Programm folgende Fremdkomponenten. Diese Datei (lizenzen/LIZENZEN.txt), lizenzen/THIRD_PARTY.md (vollständiger
 Lizenztext von ymfm) und die Lizenztexte der übrigen Komponenten liegen im Ordner lizenzen/ des Pakets; die Pfade unten

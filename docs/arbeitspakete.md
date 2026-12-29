@@ -109,7 +109,7 @@ Partie. Rücktaste (`0Eh`) bricht an der Wochenbilanz ins Hauptmenü ab. Tab kol
 - **Hinweis zur Wirkung:** Ist der Letzte ein Computer, der noch plündert, kann ein Mensch ihn mit K stoppen. Das erlaubt Esc im Original jederzeit auch.
 - **Test durch den Nutzer:** Die Änderung an `packaging/**` löst im PR den Paketbau aus; das Windows-ZIP liegt sieben Tage als Artefakt am Lauf (F5).
   Der Nutzer kann stattdessen den Branch aus seinem Klon bauen. Merge erst nach seinem Test.
-- **Abhängigkeiten:** keine. **Status:** Go 28.12.2026, Lauf wird angelegt.
+- **Abhängigkeiten:** keine. **Status:** alle Teile umgesetzt (28.12.2026, Claude), PR #520; offen: Erstreview, dann Test des Nutzers vor dem Merge.
 
 ### 1 `klick` – Tastenklicks im Kern (#262), Rechenzeit-P3 (#443)
 
@@ -155,7 +155,7 @@ Partie. Rücktaste (`0Eh`) bricht an der Wochenbilanz ins Hauptmenü ab. Tab kol
   gespeicherten Marken des NUC geprüft (189, 33 und 75 ms). Alle drei Läufe von `tools/pruefen.sh`.
 - **Nicht prüfbar in der Cloud:** Aufnahme und Tastensteuerung brauchen Windows. Im PR als „nicht ausgeführt“ nennen. Der Probelauf folgt noch in dieser Runde lokal unter
   Windows (F4 = B). Die Spur liefert dafür im README eine kurze Schrittfolge mit erwartetem Ergebnis. Der PR schreibt „Teil von #451“, nicht „Fixes #451“.
-- **Abhängigkeiten:** keine. **Status:** Go 28.12.2026, Lauf wird angelegt.
+- **Abhängigkeiten:** keine. **Status:** Teile 1–5 umgesetzt, PR #521 zum Review (28.12.2026); Probelauf unter Windows offen (F4 = B).
 
 ### Entscheidungen des Nutzers (Runde 13, 28.12.2026)
 

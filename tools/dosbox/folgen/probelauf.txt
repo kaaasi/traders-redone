@@ -1,0 +1,14 @@
+# Kurzer Probelauf der Messwerkzeuge unter Windows (#451, README „Probelauf unter Windows“): etwa 1 Minute, Menü auf und zu.
+# Zeilen mit DOSBOX:/PORT: gelten nur dort (aufnahme.py).
+DOSBOX: WARTE 2000        # DOSBox steht im PAUSE des Autoexec
+START                     # DOSBox: Leertaste, TRADERS.BAT startet; Port: nur Zeitnullpunkt
+DOSBOX: BIS 20000
+DOSBOX: TASTE 1 100 300   # Code-Abfrage „INSERT COIN!“ (im Port ausgelassen)
+DOSBOX: TASTE 1 100 300
+DOSBOX: TASTE 1 100 300
+DOSBOX: TASTE 1 100 300
+DOSBOX: BIS 30000
+PORT: BIS 5000
+TASTE F6 100 2000         # DIFFICULTY
+TASTE ENTER 100 2000      # zurück ins Hauptmenü
+ENDE

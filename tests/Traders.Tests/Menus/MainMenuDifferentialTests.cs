@@ -125,9 +125,9 @@ public sealed class MainMenuDifferentialTests
             },
         };
 
-    /// <summary>What a scenario must reach (guards the scripts; the values themselves are compared with the original).</summary>
     private static byte[] Rep(byte key, int n) => [.. Enumerable.Repeat(key, n)];
 
+    /// <summary>What a scenario must reach (guards the scripts; the values themselves are compared with the original).</summary>
     private static readonly Dictionary<string, (byte Al, byte Choice, int Calibrations)> Expected = new()
     {
         ["enter"] = (1, 1, 0),
