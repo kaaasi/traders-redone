@@ -93,19 +93,6 @@ public sealed partial class GraphicsLayers
     }
 }
 
-/// <summary>
-/// Effects of the typewriter text (0A69:01AD) outside the graphics layers: the key click (21A7:0054, sound driver)
-/// and the wait for the timer flag (21FD:0245). Each is reported exactly once where the original calls it.
-/// </summary>
-public interface ITypewriterEffects
-{
-    /// <summary>21A7:0054(a, b) – sound effect (here always (1, 16h)); whether it sounds is decided by the sound layer.</summary>
-    void PlaySound(ushort a, ushort b);
-
-    /// <summary>21FD:0245 with DS:3D60 ≠ 0: wait until the timer interrupt has toggled the flag (to 0, to ≠ 0, to 0).</summary>
-    void WaitTimerFlag();
-}
-
 public sealed partial class GraphicsLayers
 {
     /// <summary>DS:0140 – one-character string of the typewriter (0141 is expected to hold 0).</summary>
@@ -114,17 +101,12 @@ public sealed partial class GraphicsLayers
     /// <summary>DS:34A4 – line height of the current font (set by 21FD:05DB).</summary>
     public const int FontLineHeight = 0x34A4;
 
-    /// <summary>DS:3D60 – flag toggled by the timer interrupt (21FD:0245 waits only while it is set).</summary>
-    public const int TimerFlag = 0x3D60;
-
-    /// <summary>Receiver of the typewriter's sound and timer waits (optional).</summary>
-    public ITypewriterEffects? Effects { get; set; }
-
     /// <summary>
     /// [ORIGINAL] 0A69:01AD(x, y, far text, colour, wait, final wait): one character after another: DS:0140 = character,
     /// list emptied, the character as text at x + i·[3CA8] (no shadow), list drawn, pages flipped, list drawn again
-    /// (21FD:060D); a key click for every character except blanks, the timer wait (21FD:0245), then wait retraces. A
-    /// null pointer skips the characters. Finally final wait retraces if it is &gt; 0.
+    /// (21FD:060D), then wait retraces. A null pointer skips the characters. Finally final wait retraces if it is &gt; 0.
+    /// Drawing and waits only: the key click 21A7:0054(1, 16h) and the pause check 21FD:0245 (key P, DS:3D60) between the two
+    /// are the core's.
     /// </summary>
     public void Typewriter(ushort x, ushort y, ushort textOffset, ushort textSegment, ushort color, ushort wait, ushort finalWait)
     {
@@ -139,8 +121,6 @@ public sealed partial class GraphicsLayers
                 ExecuteList();      // 21FD:060D
                 FlipPages();
                 ExecuteList();
-                if (Ds[TypewriterChar] != (byte)' ') Effects?.PlaySound(1, 0x16);
-                if (Ds[TimerFlag] != 0) Effects?.WaitTimerFlag();
                 WaitRetraces((short)wait);
             }
         }

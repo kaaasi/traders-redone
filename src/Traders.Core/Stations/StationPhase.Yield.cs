@@ -1,3 +1,4 @@
+using Traders.Core.Events;
 using Traders.Core.Field;
 using Traders.Core.Rules;
 using L = Traders.Core.State.DgroupLayout;
@@ -194,8 +195,8 @@ public sealed partial class StationPhase
                 bonus = LongMath.Div(cash, 10 - rank); // 0000:4F89
             }
             K(10);
-            Emit(StationCall.NumberText, Int16Math.S(bonus), Int16Math.S(bonus >> 16), 5,
-                Int16Math.S(_d.S16(S.CashNumberText) + 2), _d.S16(S.CashNumberText + 2));
+            NumberText(Int16Math.S(bonus), Int16Math.S(bonus >> 16), 5, Int16Math.S(_d.S16(S.CashNumberText) + 2),
+                _d.S16(S.CashNumberText + 2));
             K(16);
             _d.Set(L.Cash + 4 * p, unchecked(cash + bonus));
             foreach (var w in Message(S.CashBonusText, 11)) yield return w;
@@ -205,7 +206,16 @@ public sealed partial class StationPhase
     }
 
     private void NumberText(short low, short high, short width, int text) =>
-        Emit(StationCall.NumberText, low, high, width, _d.S16(text), _d.S16(text + 2));
+        NumberText(low, high, width, _d.S16(text), _d.S16(text + 2));
+
+    /// <summary>2295:0001(low, high, width, text, segment): reported, and kept for the characters of the typed text.</summary>
+    // [ORIGINAL] 2295:0001 – IncidentText.FormatNumber
+    private void NumberText(short low, short high, short width, short offset, short segment)
+    {
+        uint number = (uint)(unchecked((ushort)low) | unchecked((ushort)high) << 16);
+        IncidentText.FormatNumber(_d, _numbers, number, width, unchecked((ushort)offset), unchecked((ushort)segment));
+        Emit(StationCall.NumberText, low, high, width, offset, segment);
+    }
 
     /// <summary>
     /// 1B03:10EA(lines, count) – typed message in the player's colour: lines from the far pointer table, four per box (after
