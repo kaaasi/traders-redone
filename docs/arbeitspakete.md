@@ -133,7 +133,7 @@ Partie. Rücktaste (`0Eh`) bricht an der Wochenbilanz ins Hauptmenü ab. Tab kol
   Klick. Mehrrundenprobe: Gesamtpartie mit Ton (`HostWholeGameFrameDifferentialTests`, mehr als vier Wochen) grün. Sitzungsprobe (`AGENTS.md` §5) grün, weil der Zustand von
   `TypewriterClicks` im Host entfällt. Gegenproben rot: Klick auch bei Leerzeichen, Klick ein Bild
   später, Klick doppelt (Szene und Kern). `PollShift = 12` rot. `grep PlaySound src/Traders.Presentation` leer. `tools/pruefen.sh --schnell` grün.
-- **Abhängigkeiten:** Merge nach Spur 0. **Status:** Go 28.12.2026, Lauf wird angelegt.
+- **Abhängigkeiten:** Merge nach Spur 0. **Status:** fertig 28.12.2026, PR #522 wartet auf Erstreview (Merge nach Spur 0).
 
 ### 2 `werkzeuge` – Prüfwerkzeuge (#411), Messwerkzeuge (#451)
 

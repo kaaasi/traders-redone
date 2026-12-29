@@ -35,7 +35,7 @@ dass die Synthese bitgleich zu ymfm rechnet (F1 = B). Ob das Ergebnis **klingt**
    | H1 | Vorspann `TRADINTR` | Programmstart (im Original durch Laden und Code-Abfrage, im Port gleich im Menü) | `FxMusicDriver`, Stück 0 |
    | H2 | Menümusik `TRADMENU` (Wiederholung) | erst nach dem Ende einer Partie im Hauptmenü (`1777:013B` startet sie nur, wenn keine Musik läuft; der Vorspann dauert über 2 min) | Stück 1, Merker 2 |
    | H3 | Erster Effekt beendet die Menümusik | Neue Partie starten | `21A7:0054` → `218B:0153` |
-   | H4 | Tastenklick beim Schreibmaschinentext | Wochenbericht, Feldhinweis, Stationen | Effekt 16h (`TypewriterClicks`, #262) |
+   | H4 | Tastenklick beim Schreibmaschinentext | Wochenbericht, Feldhinweis, Stationen | Effekt 16h (Tonereignis des Kerns, #262) |
    | H5 | Effekte der Woche | Anbau, Ernte, Wetter, Handel, Rakete, Piraten, Fat Mike, Einkauf | Effektmaschine `0000:06FE`–`15B1` |
    | H6 | Endmusik `TRAD_END` | F10 nach einer Woche bzw. Ziel erreicht | Stück 2, Merker 3 |
    | H7 | Ton aus im Menü | Ton im Menü abschalten, Woche spielen | `DS:10A7` = 0 → still |

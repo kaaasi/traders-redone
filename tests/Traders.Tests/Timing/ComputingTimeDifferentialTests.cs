@@ -22,11 +22,11 @@ public partial class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// <summary>
     /// The runs of one scenario, shared by all tests of this class (review P2-1, PR #434): the RefEmu run with its waits (and,
     /// for <see cref="SpanScenario"/>, the starts of shop and lineup to repeat), the port run driven by it, and the port's key
-    /// clicks. Both runs are deterministic (same files, same clock value, the same gates), so every test gets the same waits it
+    /// clicks in the stations phase and the second field round (#262). Both runs are deterministic (same files, same clock value, the same gates), so every test gets the same waits it
     /// got from its own runs before; the lists are read-only.
     /// </summary>
     private sealed record Runs(IReadOnlyList<Wait> Original, IReadOnlyList<PhaseStart> Starts, IReadOnlyList<Wait> Port,
-        int Clicks, int ClicksWithPoints, IReadOnlyList<(double T, string What)> Events, IReadOnlyList<Change> OriginalChanges,
+        int Clicks, int ClicksWithoutPoint, IReadOnlyList<(double T, string What)> Events, IReadOnlyList<Change> OriginalChanges,
         IReadOnlyList<Change> PortChanges, IReadOnlyList<(long Entry, long Exit, long WaitEnd)> Reveals,
         IReadOnlyList<(string Label, long Frame, long WaitEnd, bool Load, long NextWaitEnd, bool PageShownAfter)> PageCopies,
         IReadOnlyList<(string Label, long WaitEnd)> PaletteSteps,
@@ -87,7 +87,7 @@ public partial class ComputingTimeDifferentialTests(ITestOutputHelper output)
         var (original, run) = Original(s, starts, reveals, copies, steps, windows, lines, contents, pictureStarts);
         var shown = s is EndScenario ? new List<(string, int, long, int)>() : null;
         var port = Port(s, run, out var portRun, shown, portContents);
-        return new Runs(original.AsReadOnly(), (starts ?? []).AsReadOnly(), port.AsReadOnly(), Clicks, ClicksWithPoints,
+        return new Runs(original.AsReadOnly(), (starts ?? []).AsReadOnly(), port.AsReadOnly(), Clicks, ClicksWithoutPoint,
             run.Events.AsReadOnly(), Changes(run).AsReadOnly(), Changes(portRun).AsReadOnly(), reveals.AsReadOnly(),
             copies.AsReadOnly(), steps.AsReadOnly(), (windows ?? []).AsReadOnly(), (lines ?? []).AsReadOnly(), (shown ?? []).AsReadOnly(),
             contents ?? [], portContents ?? [], pictureStarts);
@@ -104,8 +104,11 @@ public partial class ComputingTimeDifferentialTests(ITestOutputHelper output)
 
     private static long LastDraws = -1;
 
-    /// <summary>Key clicks of the last <see cref="Port"/> run, and those with effect points of the core waiting (review P3-3).</summary>
-    private static int Clicks, ClicksWithPoints;
+    /// <summary>
+    /// Key clicks of the last <see cref="Port"/> run in the stations phase and the second field round, and those at which the
+    /// effects issued and the points in the work waiting for them were not as many (#262).
+    /// </summary>
+    private static int Clicks, ClicksWithoutPoint;
 
     /// <summary>
     /// A point of the original run to repeat with other timer phases (#432 A066): the shop (start of call 18, site in 1777)
@@ -279,18 +282,21 @@ public partial class ComputingTimeDifferentialTests(ITestOutputHelper output)
         List<(string Label, int Wait, long Work, int Offset)>? shownWrites = null, Dictionary<long, Content>? contents = null)
     {
         var waits = new List<Wait>();
-        Clicks = ClicksWithPoints = 0;
+        Clicks = ClicksWithoutPoint = 0;
         var gates = original.PassesAtKey.Where(k => DosboxProbe.Scenario(scenario)[k.Key] is DosboxProbe.Key).ToDictionary();
         run = DosboxProbe.Port(TestGameData.DosDir, Path.GetTempPath(), scenario, original.Clock, gates, (host, o) =>
         {
             KeepContents(o, contents);
             var time = host.Time ?? throw new InvalidOperationException("computing time off");
-            // review P3-3 (#432): a key click's effect would take the point of a core effect still waiting in the queue
+            // every effect takes the oldest point waiting (GameSound.Execute): a key click gets its own if there is one per effect
             var sound = (Traders.App.Sound.HostSound)host.SoundHost;
-            host.Clicks.Clicking += () =>
+            host.Played = e =>
             {
+                if (e is not (Traders.Core.Stations.StationEvent { Call: Traders.Core.Stations.StationCall.Sound, Args: [1, 0x16] }
+                    or Traders.Core.Field.FieldEvent { Kind: Traders.Core.Field.FieldEventKind.Sound, Args: [1, 0x16] })) return;
                 Clicks++;
-                if (sound.EffectPoints.Count > 0) ClicksWithPoints++;
+                int effects = host.Sound.Commands.Skip(host.Sound.Executed).Count(c => c.Kind == Traders.Core.Sound.SoundCommandKind.Effect);
+                if (effects == 0 || sound.EffectPoints.Count != effects) ClicksWithoutPoint++;
             };
             long hidden = 0;
             time.Waited = frames =>
@@ -385,7 +391,7 @@ public partial class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// 0825:09C9 (its palette steps 21FD:03EB in the frame of their retrace, the own instructions of the column loop), the
     /// screen (0825:0072, 0178 with the wealth routines, 02D7, 0364, 047D, 0560, 21FD:026C), the fade-in and the wait loop
     /// 21FD:0004 in mode 2 (with the marks 0825:0686): every wait takes the original's frames and has its work (up to
-    /// <see cref="PollShift"/> instructions between neighbouring waits) (#429 A063/A080, PR #432, rechenzeit-folge part 1);
+    /// <see cref="PollShift"/> instructions between neighbouring waits, red with 12) (#429 A063/A080, PR #432, rechenzeit-folge part 1);
     /// only the load pause (wait 0) may be shorter. The indicator 1F63:113E (mode 4) runs in the offers of Fat Mike
     /// (<see cref="Fat_Mike_takes_the_frames_of_the_original_retrace_by_retrace"/>). Counter-checks (local): without the wait
     /// loop's count (cost null in ReportStep) the frames stay equal – hence the work check –, and the work check fails; with
@@ -419,8 +425,11 @@ public partial class ComputingTimeDifferentialTests(ITestOutputHelper output)
         }
     }
 
-    /// <summary>Instructions that may move between neighbouring waits of the report's wait loop (RefEmu: 4 to 13).</summary>
-    private const long PollShift = 16;
+    /// <summary>
+    /// Instructions that may move between neighbouring waits of the report's wait loop: measured in the RefEmu 4, 7, 10 or 13
+    /// (steps of the poll loop 0D73:00E8, A090), so 13 at most.
+    /// </summary>
+    private const long PollShift = 13;
 
     /// <summary>
     /// The robot purchase (call 18) of the scenario roboterkauf in weeks 0 to 3 (FXDRIVER, the window host's computing time):
@@ -428,7 +437,8 @@ public partial class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// 006B and the own instructions of 1C68:000B, #429 A063) the counted work of the port equals the original's work without
     /// hardware interrupts, the set-up between fade-out and fade-in included (the purchase plan 16D6:000E, 1C68:0B75, 17FE and the
     /// palette, counted routine by routine since spur rechenzeit-phasen part 5); the battle field 1E7E:0004 (its work is checked
-    /// in <see cref="Lineup_counts_the_work_of_the_original"/>) takes the original's frames ±1.
+    /// in <see cref="Lineup_counts_the_work_of_the_original"/>) takes the original's frames; one more or less only behind a retrace
+    /// the timer phase hides, on the side it hides it (<see cref="HiddenByPhase"/>).
     /// The shop's frames per week lie within the original's span over the timer phase ±2
     /// (<see cref="Robot_phase_takes_frames_within_the_span_of_the_original_over_the_timer_phase"/>, A066): the timer interrupts
     /// run the effect machine's ticks with their exact instruction counts and the effects from their point in the work on, but
@@ -466,15 +476,16 @@ public partial class ComputingTimeDifferentialTests(ITestOutputHelper output)
             if (field >= 0)
             {
                 battles++;
-                Assert.True(Math.Abs(a[field].Frames - b[field].Frames) <= 1, $"{label}: battle field {a[field].Frames}/{b[field].Frames} frames");
+                // the field's work is exact (Lineup_counts_…): a frame more or less only behind a retrace hidden by the timer phase, on its side
+                Assert.True(a[field].Frames == b[field].Frames || HiddenByPhase(a[field], b[field]),
+                    $"{label}: battle field {a[field].Frames}/{b[field].Frames} frames, hidden {b[field].Hidden}, poll interrupts {a[field].PollInterrupts}");
             }
         }
         Assert.True(battles >= 2, $"only {battles} battle fields");
-        // review P3-3: a key click never finds an effect point of the core waiting, so it cannot take one (TypewriterClicks
-        // flushes the core's commands first, and every 21A7:0054 of the shop issues one effect)
-        var (clicks, withPoints) = (Run("roboterkauf").Clicks, Run("roboterkauf").ClicksWithPoints);
-        output.WriteLine($"key clicks {clicks}, with effect points waiting {withPoints}");
-        Assert.True(clicks > 0 && withPoints == 0, $"{withPoints} of {clicks} key clicks found effect points waiting");
+        // #262: every key click of the core has its own point in the work, as every other 21A7:0054
+        var (clicks, without) = (Run("roboterkauf").Clicks, Run("roboterkauf").ClicksWithoutPoint);
+        output.WriteLine($"key clicks {clicks}, without a point of their own {without}");
+        Assert.True(clicks > 0 && without == 0, $"{without} of {clicks} key clicks have no point of their own in the work");
     }
 
     /// <summary>

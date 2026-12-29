@@ -720,7 +720,7 @@ Bildgrenzen (A066) verschiebt einzelne Schritte an der Bildgrenze, nicht die Han
 **Arbeit je Warten in der ganzen Partie** (Probe `AuditAll`, temporär, nicht eingecheckt: jedes Warten aller Wochenaufrufe der
 Szenarien `roboterkauf`, `wochen`, `h2-h6-partie` RefEmu ohne Interrupts gegen Port): außer den Ladepausen hat jedes Warten die
 Arbeit des Originals, bis auf 7 Warten je Woche in der Wochenbilanz (Warteschleife `21FD:0004` Modus 2, höchstens 13 Befehle
-zwischen Nachbarn verschoben, Summe und Bilder gleich; A090, K – Nachfolger von A063, V). Menü und Spielstart sind nicht Teil der
+zwischen Nachbarn verschoben, Bilder gleich, Summe über den Aufruf hinaus gleich; A090, K – Nachfolger von A063, V). Menü und Spielstart sind nicht Teil der
 Probe.
 
 **Spielablauf** (Probe P-2, temporär, nicht eingecheckt: `DosboxProbe.Port` mit Rechenzeit gegen `--ohne-rechenzeit`, Menütasten

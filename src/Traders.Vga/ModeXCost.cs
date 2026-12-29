@@ -9,8 +9,10 @@ namespace Traders.Vga;
 /// </summary>
 // [APPROX] The drawing routines (driver 23CD, command list 0A96, helpers 0A69, numbers 2295, pages 0B67, flip and fades 21FD)
 // and the game logic of every week call charge the original's counts (#429, each with a differential test). Left: in the week
-// report the wait loop 21FD:0004 moves up to 13 instructions between neighbouring waits (7 per week, sum and frames equal), the
-// loads count nothing (load pauses, A064) and the timer interrupts are the host's model in its own phase (A066).
+// report the wait loop 21FD:0004 moves up to 13 instructions between neighbouring waits (7 per week, frames equal; the sum is
+// equal only beyond the call: the last shift is made up in the first wait after it), the menus and the program start charge
+// their drawing routines only, not their logic (#443), the loads count nothing (load pauses, A064) and the timer interrupts are
+// the host's model in its own phase (A066).
 public sealed partial class ModeXDriver
 {
     /// <summary>Instructions of the original counted so far (only grows).</summary>

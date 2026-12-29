@@ -248,16 +248,17 @@ public static class Planting
     /// 0609:0204, its frames: the status lines are drawn (event <see cref="FieldEventKind.DrawStatus"/>, the whole call is the
     /// scene's), then 21FD:060D flips the pages. In the second round (DS:1582 = 1) the free-field notice is typed first: font 1,
     /// 0A69:0288(0, 1Bh, 140h, DS:37E0, 2 lines, colour 9, wait 5) – per character of a non-null line 21FD:060D (a flip),
-    /// 21FD:0245 and 21FD:0185(5) –, font 0, 21FD:0185(50); then the area (10h, 6, 120h, 2Ch) instead of the lines.
+    /// the key click 21A7:0054(1, 16h) except for blanks (event <see cref="FieldEventKind.Sound"/>), 21FD:0245 and
+    /// 21FD:0185(5) –, font 0, 21FD:0185(50); then the area (10h, 6, 120h, 2Ch) instead of the lines.
     /// </summary>
-    // [ORIGINAL] 0609:0204 – frames only; the drawing, the key click 21A7:0054(1, 16h) and the fonts are the scene's
+    // [ORIGINAL] 0609:0204 – frames and the key clicks; the drawing and the fonts are the scene's
     public static IEnumerable<FieldWait> StatusFrames(Dgroup d, IFieldOutput output) => StatusFrames(d, output, null);
 
     /// <summary>The same, charging the own instructions of the original to <paramref name="c"/> (#429).</summary>
     // [ORIGINAL] 0609:0204 instruction count in the first round: 4 to the round test, 76 to the call of 21FD:060D (with the
     // calls of 0A96:001B, 0A69:004D twice and 0A69:011B twice), 2 for the return; 21FD:060D 5 before its flip and 3 after it.
     // In the second round (rechenzeit-folge, A083): 4 to the round test, mov, push, call 21FD:05DB (3, its own 21), pop (1),
-    // 16 with the call of 0A69:0288 (TypewriterCost; the key click 21A7:0054 is the scene's, counted here without a point),
+    // 16 with the call of 0A69:0288 (TypewriterCost; the key click 21A7:0054 with its point in the work),
     // add, xor, push, call 05DB (4), pop (1), xor, mov, push, push, call 21FD:0185 (5), pop, pop, call 0A96:001B (3), 8 + 1
     // with the call of 0609:1F04 (18), add, call 21FD:060D (2), jmp, pop bp, retf (3)
     public static IEnumerable<FieldWait> StatusFrames(Dgroup d, IFieldOutput output, LogicCost? c)
@@ -286,8 +287,13 @@ public static class Planting
                     c?.Charge(TypewriterCost.BeforeFlip(segment));
                     foreach (var w in Flip(d)) yield return w;
                     c?.Charge(TypewriterCost.AfterFlip);
-                    if (text[k] != (byte)' ' && c is not null)
-                        c.Charge(TypewriterCost.ClickBefore + Traders.Core.Sound.SoundCost.Effect(d) + TypewriterCost.ClickAfter);
+                    if (text[k] != (byte)' ')
+                    {
+                        c?.Charge(TypewriterCost.ClickBefore);
+                        c?.ChargeSound(SoundCost.Effect(d));
+                        Sound(output, 1, 0x16);
+                        c?.Charge(TypewriterCost.ClickAfter);
+                    }
                     c?.Charge(TypewriterCost.PauseCall + PauseCheckCost + TypewriterCost.DelayCall);
                     foreach (var w in Pause(d)) yield return w;
                     foreach (var w in Retraces(5, 0)) yield return w;

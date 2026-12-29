@@ -379,22 +379,9 @@ public class CommandListTests
         ExecuteTwice(run, "patterned frames");
     }
 
-    private sealed class Effects : ITypewriterEffects
-    {
-        public int Sounds { get; private set; }
-
-        public void PlaySound(ushort a, ushort b)
-        {
-            Assert.Equal((1, 0x16), (a, b));
-            Sounds++;
-        }
-
-        public void WaitTimerFlag() => Assert.Fail("DS:3D60 is 0 in these tests");
-    }
-
     /// <summary>
-    /// Typewriter text: sound off (DS:10A5 = DS:10A7 = 0) and timer flag DS:3D60 = 0, so the original's 21A7:0054 and
-    /// 21FD:0245 return at once; their calls are counted at the entry and must match the port's effects.
+    /// Typewriter text: sound off (DS:10A5 = DS:10A7 = 0) and key P not held (DS:3D60 = 0), so the original's 21A7:0054 and
+    /// 21FD:0245 return at once. The layers only draw and wait; the key clicks are the core's (KeyClickDifferentialTests).
     /// </summary>
     // [DIFFERENTIAL] 0A69:01AD
     // [DIFFERENTIAL] 0A69:0243
@@ -405,13 +392,9 @@ public class CommandListTests
         var run = Start(360);
         var h = run.H;
         ushort ds = h.Original.Dgroup;
-        int sounds = 0;
-        h.Original.Machine.AddCodeHook(h.Original.Segment(0x21A7), 0x0054, _ => sounds++);
-        var effects = new Effects();
-        h.Port.Effects = effects;
         h.WriteWordBoth(0x10A5, 0);
         h.WriteWordBoth(0x10A7, 0);
-        h.WriteBoth(GraphicsLayers.TimerFlag, [0]);
+        h.WriteBoth(0x3D60, [0]);
         h.WriteBoth(0x0141, [0]);
         h.WriteDwordBoth(GraphicsLayers.Page0, 0xA000_0000);
         h.WriteDwordBoth(GraphicsLayers.Page1, 0xA400_0000);
@@ -438,8 +421,6 @@ public class CommandListTests
         }
         run.Both(HelperSegment, 0x0288, [5, 100, 300, 0xC500, ds, 3, 7, 1], l => l.TypewriterLines(5, 100, 300, 0xC500, ds, 3, 7, 1), "0288");
         run.H.AssertScreenEqual("0288");
-        Assert.True(sounds > 0);
-        Assert.Equal(sounds, effects.Sounds);
     }
 
     // [DIFFERENTIAL] 0A96:0C3F

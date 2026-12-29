@@ -21,8 +21,8 @@ namespace Traders.Tests.App;
 /// RefEmu with the same clock and keys (as <see cref="HostExtraPhaseFrameDifferentialTests"/>: every host frame is one retrace of
 /// the original; the original jumps over its call 18 where the host's stand-in skips it). At every retrace the week, the random
 /// state DS:10D2, the data segment (outside <see cref="ProgramHostTests.Ignored"/>), the picture shown and the sound commands
-/// issued so far (<see cref="OriginalSoundRecorder"/>: int 64h, effect machine, timer callback; the key clicks of the scenes
-/// included) are equal. The game ends at the end check (call 19) by the target or by F10; the end screens run frame by frame
+/// issued so far (<see cref="OriginalSoundRecorder"/>: int 64h, effect machine, timer callback; the key clicks of the typed
+/// texts included) are equal. The game ends at the end check (call 19) by the target or by F10; the end screens run frame by frame
 /// up to their key wait 27C6:00D2 (no key pressed before it; there the host polls its first time, data segment, picture and
 /// sound compared once more), RETURN ends them, the week loop returns AL = 1. With <c>--original-ende</c> main goes to
 /// its teardown 1777:018C like the original (data segment, picture and every sound command up to the program's exit equal);
@@ -153,8 +153,8 @@ public class HostWholeGameFrameDifferentialTests
     }
 
     /// <summary>
-    /// Probe with player 1 human: as the first probe; the human's key clicks of the
-    /// scenes' typewriter texts are among the sound commands compared at every retrace.
+    /// Probe with player 1 human: as the first probe; the key clicks of the
+    /// stations phase's typed texts are among the sound commands compared at every retrace (#262).
     /// </summary>
     [GameDataFact]
     public void Whole_game_with_a_human_to_the_target_in_week_2_runs_frame_by_frame_with_its_sounds_to_the_teardown()
@@ -162,7 +162,7 @@ public class HostWholeGameFrameDifferentialTests
         var r = Play(EndBy.Target, endWeek: 2, returnToMenu: false, human: true);
         Assert.Equal(ProgramStatus.Ended, r.Host.Machine.Status);
         AssertWeeks(r, lastWeek: 2);
-        Assert.True(r.Clicks > 0, "no key click of the scenes");
+        Assert.True(r.Clicks > 0, "no key click in the stations phase");
     }
 
     /// <summary>
@@ -428,6 +428,7 @@ public class HostWholeGameFrameDifferentialTests
         }
         bool targetSet = false, f10Down = false, f10Up = false, ended = false, keyWait = false;
         int lastWeek = 0, lastStep = WeekSteps.ReportCall;
+        int clicks = 0; // key clicks 21A7:0054(1, 16h) of the stations phase
         for (int frame = 0; ; frame++)
         {
             Assert.True(frame < maxFrames, $"the game did not end within {maxFrames} frames");
@@ -597,7 +598,10 @@ public class HostWholeGameFrameDifferentialTests
             }
             var keys = m.Mem.ReadBlock(p.Dgroup, DgroupLayout.KeyState, 0x80);
             f++;
+            int issued = stub.Executed.Count;
             host.Frame(f, [.. Enumerable.Range(0, keys.Length).Where(sc => keys[sc] != 0).Select(sc => (byte)sc)]);
+            if (lastStep == WeekSteps.StationsCall)
+                clicks += stub.Executed.Skip(issued).Count(c => c is { Kind: SoundCommandKind.Effect, Bx: 0x16 });
         }
         Assert.True(ended);
         Assert.True(keyWait, "the original did not wait for a key at the end screens");
@@ -619,7 +623,7 @@ public class HostWholeGameFrameDifferentialTests
         var port = stub.Executed.Select(c => OriginalSoundRecorder.Comparable(c, 0)).ToList();
         Assert.True(original.SequenceEqual(port), $"sound commands at the exit: original {original.Count}, host {port.Count}; " +
             $"original tail {string.Join(", ", original.TakeLast(6))} | host tail {string.Join(", ", port.TakeLast(6))}");
-        return new Outcome(host, p, frames, host.Clicks.Count, original.Count, battles, moves, takeOvers);
+        return new Outcome(host, p, frames, clicks, original.Count, battles, moves, takeOvers);
     }
 
     /// <summary>The commands issued since <paramref name="done"/> are equal on both sides; returns the number compared.</summary>

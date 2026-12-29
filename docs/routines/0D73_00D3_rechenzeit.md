@@ -242,8 +242,8 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   und Bildzahl des Originals (vorher Sternvorführung 3 statt 1 Bild, jede Spaltenfahrt 6 statt 5).
 - **Zweite Feldrunde gezählt** (A083, Spur `rechenzeit-folge` Teil 4, PR #434): Der Feldwirt des Wettbewerbs
   (`ContestFieldHost`) bekommt den Zähler, damit zählt `0609:0080` wie der Anbau; `Planting.StatusFrames` zählt in der zweiten
-  Runde die getippte Meldung von `0609:0204` (`0A69:0288` mit `TypewriterCost`, `21FD:05DB`, `0609:1F04`; der Tastenklick ist
-  die Szene, ohne Stelle in der Arbeit). Ergebnis (Szenario `roboterkauf`, Woche 2): jedes Warten der Runde ab ihrer Ladepause
+  Runde die getippte Meldung von `0609:0204` (`0A69:0288` mit `TypewriterCost`, `21FD:05DB`, `0609:1F04`; der Tastenklick
+  seit #262 mit seiner Stelle in der Arbeit). Ergebnis (Szenario `roboterkauf`, Woche 2): jedes Warten der Runde ab ihrer Ladepause
   mit Arbeit und Bildzahl des Originals. Die eigene Logik des Wettbewerbs `1F63:0B03` davor zählt noch nicht.
 - **Endprüfung und Endbilder ganz gezählt** (Spur `rechenzeit-folge` Teil 4, PR #434): `EndCheck.Decide` zählt `20B3:0005` bis
   zur Entscheidung (mit `0825:06CB`), auch wo das Spiel weitergeht (`EndCheckStep`); `EndScreens` zählt über `IEndingHost.Cost`
@@ -320,7 +320,8 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   (`BlendSteps`) und `0665` (4/9) wie die Feldszene. Schleifen, deren Durchlauf wartet (Meldungen in `0763`, `0DC0`, `0EA9`),
   zählen Schleifentest vor und Inkrement nach dem Durchlauf an ihrer Stelle (vorher im Ergebnis 3 Befehle ein Warten zu früh).
   `[APPROX]` A089 (K): `random(0)` (`01C3` bei Piratenstärke 1) mit `time()` der C-Bibliothek als im RefEmu gemessener Betrag
-  (427; hängt am Datum). Ergebnis (Szenario `roboterkauf`, Wochen 0–3, 4 495 Warten): jedes Warten ohne Ladepause mit Arbeit und
+  (427 für dessen Datum im Juni 1991; je Monat 6 Befehle in `0000:34F2–34FC` und 5 in `0000:451F`, ein anderes
+  Datum verschiebt höchstens rund 75). Ergebnis (Szenario `roboterkauf`, Wochen 0–3, 4 495 Warten): jedes Warten ohne Ladepause mit Arbeit und
   Bildzahl des Originals; vorher das Sternfeld 2 statt 7 Bilder (241 622 Befehle zu wenig) und 700–1 100 Warten je Woche zu kurz.
 - **Einkauf ganz gezählt** (Spur `rechenzeit-phasen` Teil 2, PR #441): `Purchase`/`PurchaseRules` zählen über
   `IPurchaseOutput.Cost` Zweig für Zweig mit `[ORIGINAL]` das Segment `08CF` (`0004`, `0082`, `00CD`, `01BD`, `029A`, `039C`,
@@ -375,10 +376,11 @@ Keine; die Wirkung ist allein die Zeit (Bilder).
   102 751 / 102 755.
 - **Stand nach Spur `rechenzeit-phasen`** (PR #441, Teil 7): jedes Warten aller Wochenaufrufe in `roboterkauf`, `wochen` und
   `h2-h6-partie` hat außer den Ladepausen die Arbeit des Originals, bis auf 7 Warten je Woche in der Wochenbilanz (unten); A063
-  (V) ist durch A090 (K) ersetzt. Bewegungen: [DOSBOX-VERGLEICH.md](../analyse/DOSBOX-VERGLEICH.md) §7.12 (größte Drift 2).
+  (V) ist durch A090 (K) ersetzt. Menü und Programmstart gehören nicht dazu: dort zählen nur die Zeichenroutinen (#443). Bewegungen: [DOSBOX-VERGLEICH.md](../analyse/DOSBOX-VERGLEICH.md) §7.12 (größte Drift 2).
 - **Früher noch nicht gezählt** (A063, Klasse V, Stand PR #439 Fortsetzung 3, Messung `roboterkauf` Wochen 0–3, Arbeit je Warten ohne
   Interrupts; Aufrufe 9, 11, 24 und 29 seit PR #441 gezählt, oben): in der Wochenbilanz (Aufruf 3) liegen
-  7 Warten je Woche um höchstens 10 Befehle verschoben (Summe gleich, `Report_wait_…`). Die [APPROX]-Mittel von Ladenaufbau,
+  7 Warten je Woche um höchstens 13 Befehle verschoben (Summe über den Aufruf hinaus gleich: innerhalb von Aufruf 3 bleiben −13,
+  das erste Warten danach gleicht sie aus; `Report_wait_…`). Die [APPROX]-Mittel von Ladenaufbau,
   Kampffeld, Kampfvorbereitung und Stärketafeln sind seit Teil 5 gezählt (oben). Der Port ist nie langsamer; die
   Bilder der Bewegungen liegen nach `DOSBOX-VERGLEICH.md` §7.11 überall innerhalb des Maßstabs.
 
