@@ -45,6 +45,14 @@ public sealed class ReportSessionTests
         Check("Woche 0, Endbild", "woche-0-endbild", gameOver: true);
         s.PlayToEnd(endWeek: 0);
 
+        // the frame between the end screens and the menu: main stands at its loop start, which belongs to the menu and not to the program start
+        Assert.Equal(ProgramLoop.LoopStart, s.Host.Machine.NextStep);
+        Check("Hauptmenü", "hauptmenue", gameOver: false);
+        byte[]? save = GameSnapshot.Of(s.Host).Save().File;
+        Assert.NotNull(save);
+        s.Frame();
+        Assert.Equal(ProgramLoop.MainMenu, s.Host.Machine.NextStep);
+        Assert.Equal(GameSnapshot.Of(s.Host).Save().File, save);
         s.ToMenu(2);
         Check("Hauptmenü", "hauptmenue", gameOver: false);
         if (load)
@@ -76,5 +84,20 @@ public sealed class ReportSessionTests
         using var state = JsonDocument.Parse(json);
         Assert.True(state.RootElement.GetProperty("gameOver").GetBoolean());
         Assert.Equal("programmende", GameSnapshot.Of(s.Host).Phase.Slug);
+    }
+
+    /// <summary>A program left in the menu after the end of a game ended with the menu, not with the game.</summary>
+    [GameDataFact]
+    public void The_program_left_in_the_menu_after_a_game_is_not_reported_as_game_over()
+    {
+        var s = new HostSession();
+        s.ToMenu(1);
+        s.Start(0x12345678, dialogLast: false, MenuKeys.Enter);
+        s.PlayToEnd(endWeek: 0);
+        s.ToMenu(2);
+        s.Keys(MenuKeys.Q);
+        Assert.Equal((ProgramStatus.Ended, true), (s.Host.Machine.Status, s.Host.GameOver));
+        var snapshot = GameSnapshot.Of(s.Host);
+        Assert.Equal((false, "programmende"), (snapshot.GameOver, snapshot.Phase.Slug));
     }
 }
