@@ -1,4 +1,5 @@
 #:property PublishAot=false
+#:property RestorePackagesWithLockFile=false
 #:property BuiltInComInteropSupport=true
 // WASAPI loopback recorder (default render device, shared mode, no admin rights).
 // Usage: loopback <out.wav> <stop-file> [max-seconds]. Ends when the stop file appears, after max-seconds (default 3600,

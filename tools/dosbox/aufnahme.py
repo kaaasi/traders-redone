@@ -62,6 +62,18 @@ def port_ausgabe(ausgabe: Path, name: str):
     return open(ausgabe / f"{name}-port.txt", "wb")
 
 
+def ton_warnung(rc: int, wav: Path) -> str | None:
+    """Warning if loopback.exe did not end because of the stop file (#526): after its maximum duration the rest of the sound is missing."""
+    try:
+        ende = json.loads(Path(f"{wav}.json").read_text(encoding="utf-8-sig"))["ended_by"]
+    except (OSError, ValueError, KeyError, TypeError):
+        ende = "unbekannt"
+    if rc == 0 and ende == "stop":
+        return None
+    grund = "Höchstdauer erreicht, der Ton danach fehlt" if ende == "timeout" else f"ended_by {ende}, Exitcode {rc}"
+    return f"Ton unvollständig oder fehlerhaft: {grund} (siehe {Path(wav).name}.json)"
+
+
 def folge_fuer(folge: Path, ziel: str) -> Path:
     """Kopie der Folge nur mit den Zeilen für `ziel` (dosbox|port), Vorsätze entfernt."""
     zeilen = []
@@ -128,16 +140,17 @@ class Mitschnitt:
         return (f"Video minus Wanduhr {anker:.1f} ms ({len(einzeln)} Marken, {min(einzeln):.0f}–{max(einzeln):.0f}); "
                 f"erstes Videobild geeicht Epoche {erstes:.3f}")
 
-    def ende(self) -> None:
+    def ende(self) -> str | None:
+        """Ends video and sound; returns the warning about the sound, if any."""
         try:
             self.bild.communicate(b"q", timeout=120)
         except subprocess.TimeoutExpired:
             self.bild.kill()
         self.stop.write_text("")
-        if self.ton.wait(60) != 0:
-            print("WARNUNG: loopback.exe endete mit Fehler (siehe <name>-loopback.wav.json)", flush=True)
+        warnung = ton_warnung(self.ton.wait(60), self.wav)
         self.stop.unlink()
         self.log.close()
+        return warnung
 
 
 def fenster(pid: int, titel: str):
@@ -255,7 +268,8 @@ def port(a, rest: list[str]) -> None:
         finally:
             for t in sorted(lauf.gehalten):
                 lauf.loslassen(t)
-            mit.ende()
+            if warnung := mit.ende():
+                lauf.log("WARNUNG", warnung)
             lauf.log("MITSCHNITT", "Ende")
             lauf.log("EICHUNG", mit.eichen())
             if prozess.poll() is None:
@@ -296,9 +310,12 @@ def dosbox(a) -> None:
         steuern.main()
     finally:
         if mit:
-            mit[0].ende()
+            warnung = mit[0].ende()
             zeile = mit[0].eichen()
             with open(a.ausgabe / f"{a.name}-protokoll.tsv", "a", encoding="utf-8", newline="\n") as protokoll:
+                if warnung:
+                    protokoll.write(f"# WARNUNG: {warnung}\n")
+                    print(f"WARNUNG: {warnung}", flush=True)
                 protokoll.write(f"# Eichung: {zeile}\n")
             print(zeile, flush=True)
         folge.unlink()

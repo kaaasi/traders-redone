@@ -559,7 +559,9 @@ for probe, mode in [(scene_violations('KeyTable.Write(_state, keys);', _writers)
                         ('var i = new DirectoryInfo(p);', CATCH), ('var p = Path.GetTempFileName();', CATCH),
                         ('Process.Start("x");', CATCH), ('var c = new HttpClient();', CATCH), ('Task.Run(Work);', CATCH),
                         ('Parallel.For(0, 4, F);', CATCH), ('Parallel.ForEach(x, F);', CATCH), ('int p = Environment.ProcessId;', CATCH),
-                        ('Environment.Exit(1);', CATCH),
+                        ('Environment.Exit(1);', CATCH), ('Parallel.ForAsync(0, 4, F);', CATCH), ('Parallel.Invoke(F);', CATCH),
+                        # #526: an escaped quote does not end the literal; a block comment is no code
+                        ('var s = "\\""; var t = DateTime.Now; // "', CATCH), ('/* DateTime.Now */', CLEAN),
                         ('var p = Path.Combine(a, b); Environment.ExitCode = 1; private Random _r; OriginalRandom o; o = new(3);', CLEAN),
                         # #411: "//" and "/*" inside a literal are no comments; code in an interpolation hole stays code
                         ('var s = "//"; var t = DateTime.Now;', CATCH), ('var s = "/*"; var t = DateTime.Now; var e = "*/";', CATCH),
@@ -567,7 +569,7 @@ for probe, mode in [(scene_violations('KeyTable.Write(_state, keys);', _writers)
                         ('var s = $"{(a ? "//" : "")}"; var t = DateTime.Now;', CATCH), ('var s = $"at {DateTime.Now:t}";', CATCH),
                         ('var s = """a " // b"""; var t = DateTime.Now;', CATCH),
                         ('var s = "DateTime.Now // x"; var v = $"{{DateTime.Now}}"; var r = @"a "" Console.Write";', CLEAN),
-                        ('// DateTimeOffset.UtcNow Random r = new();\\nvar o = new OriginalRandom(3); OriginalRandom q = new(); TimeProvider.Foo();', CLEAN)]],
+                        ('// DateTimeOffset.UtcNow Random r = new();\nvar o = new OriginalRandom(3); OriginalRandom q = new(); TimeProvider.Foo();', CLEAN)]],
                     *[(reference_violations({**_layers, 'Traders.App': _layers['Traders.App'] | {'Traders.RefEmu'}}), CATCH)],
                     (reference_violations({**_layers, 'Traders.App': _hint_refs('<Project><ItemGroup><Reference Include="X"><HintPath>..\\Traders.RefEmu\\bin\\Traders.RefEmu.dll</HintPath></Reference></ItemGroup></Project>')}), CATCH),
                     (sorted(_hint_refs('<Project><ItemGroup><Reference Include="Other"><HintPath>lib/Other.dll</HintPath></Reference></ItemGroup></Project>')), CLEAN),

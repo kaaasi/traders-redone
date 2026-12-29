@@ -1,4 +1,5 @@
-"""Tests for tools/dosbox/ton_pruefen.py (window bounds in the JSON, #451 F3) and aufnahme.py (port output file, #465)."""
+"""Tests for tools/dosbox/ton_pruefen.py (window bounds in the JSON, #451 F3), aufnahme.py (port output file, #465; end of the sound,
+#526), the README's test run and the build of loopback.cs (#526)."""
 import contextlib
 import importlib.util
 import io
@@ -81,6 +82,48 @@ class AufnahmePortAusgabe(unittest.TestCase):
     def test_port_start_redirects_stdout(self):
         source = Path(DOSBOX, "aufnahme.py").read_text(encoding="utf-8")
         self.assertIn("stdout=port_log, stderr=subprocess.STDOUT", source)
+
+
+class AufnahmeTonEnde(unittest.TestCase):
+    """#526 F4. Both callers of Mitschnitt.ende write the warning into the protocol."""
+
+    def test_only_the_stop_file_ends_the_sound_without_a_warning(self):
+        aufnahme = load_aufnahme()
+        with tempfile.TemporaryDirectory() as d:
+            wav = Path(d) / "x.wav"
+            for ended_by, rc, expected in (("stop", 0, None), ("timeout", 0, "Höchstdauer"), ("error", 1, "ended_by error"),
+                                           (None, 0, "unbekannt")):
+                json_file = Path(f"{wav}.json")
+                json_file.unlink(missing_ok=True)
+                if ended_by:
+                    json_file.write_text(json.dumps({"ended_by": ended_by}), encoding="utf-8")
+                warning = aufnahme.ton_warnung(rc, wav)
+                if expected is None:
+                    self.assertIsNone(warning)
+                else:
+                    self.assertIn(expected, warning)
+
+    def test_end_of_the_recording_reports_a_timeout(self):
+        aufnahme = load_aufnahme()
+        with tempfile.TemporaryDirectory() as d:
+            m = object.__new__(aufnahme.Mitschnitt)
+            m.bild, m.log, m.ton = mock.MagicMock(), mock.MagicMock(), mock.MagicMock()
+            m.ton.wait.return_value = 0
+            m.stop, m.wav = Path(d) / "x.stop", Path(d) / "x.wav"
+            Path(f"{m.wav}.json").write_text('{"ended_by": "timeout"}', encoding="utf-8")
+            self.assertIn("Höchstdauer", m.ende())
+
+
+class Probelauf(unittest.TestCase):
+    def test_commands_use_single_backslashes(self):
+        readme = Path(DOSBOX, "README.md").read_text(encoding="utf-8")
+        table = readme.split("## Probelauf", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("\\bin\\loopback.exe", table)
+        self.assertNotIn("\\\\", table)
+
+    def test_build_of_loopback_leaves_no_untracked_lock_file(self):
+        source = Path(DOSBOX, "loopback.cs").read_text(encoding="utf-8")
+        self.assertIn("#:property RestorePackagesWithLockFile=false\n", source)
 
 
 if __name__ == "__main__":

@@ -60,8 +60,8 @@ FX_NEXT = re.compile(r"\s*[/,]\s*([0-9A-F]{4})\b(?!:)")
 # a bare number directly followed by a known quantity word ("1000 seeds", "/ 2000 runs") is a quantity, not an offset of the
 # list (R12P5-3, #402; only known words since #411, so "0149 draws the box" stays an offset). An explicit SSSS: prefix is
 # deliberate and stays an address.
-QUANTITY_TAIL = re.compile(r"\s+(?:seeds?|runs?|cases?|bytes?|bits?|words?|frames?|images?|steps?|ticks?|calls?|rounds?|weeks?|"
-                           r"games?|players?|robots?|pixels?|rows?|columns?|lines?|entry|entries|values?|samples?|iterations?|"
+QUANTITY_TAIL = re.compile(r"\s+(?:seeds?|runs?|cases?|bytes?|bits?|words?|frames?|images?|steps?|ticks?|rounds?|weeks?|"
+                           r"games?|players?|robots?|pixels?|rows?|columns?|lines?|values?|samples?|iterations?|"
                            r"times|ms)\b")
 
 
@@ -218,6 +218,9 @@ def parser_errors():
         ("// [ORIGINAL] 192D:0698 / 0149 and 06C2 / 1000 seeds", [(0x192D, 0x0698), (0x192D, 0x0149)]),
         # #411: any other word after the number keeps it in the list
         ("// [ORIGINAL] 192D:0698 / 0149 draws the box", [(0x192D, 0x0698), (0x192D, 0x0149)]),
+        # #526: "calls" and "entry" are verbs or descriptions, too
+        ("// [ORIGINAL] 192D:0698 / 0999 calls the driver", [(0x192D, 0x0698), (0x192D, 0x0999)]),
+        ("// [ORIGINAL] 192D:0698 / 0999 entry point", [(0x192D, 0x0698), (0x192D, 0x0999)]),
         ("// [ORIGINAL] 192D:0698 / 06C2 only on the second path", [(0x192D, 0x0698), (0x192D, 0x06C2)]),
         ("// [ORIGINAL] 0E31:0003 and [ORIGINAL] 0E31:0465 / 0149", [(0x0E31, 0x0003), (0x0E31, 0x0465), (0x0E31, 0x0149)]),
     ]

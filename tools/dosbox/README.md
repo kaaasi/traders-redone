@@ -195,7 +195,7 @@ Etwa 5 Minuten; `<a>` ist ein leerer Arbeitsordner, niemand bedient währenddess
 | 1 | `dotnet build tools/dosbox/loopback.cs -c Release -p:TreatWarningsAsErrors=true -o <a>\bin` | Build erfolgreich, keine Warnung |
 | 2 | `py -3 tools/dosbox/ruckler.py --selbsttest` und `py -3 tools/dosbox/eichung.py --selbsttest` | beide „ok“ |
 | 3 | `<a>\bin\loopback.exe <a>\t.wav <a>\t.stop 5` | endet nach 5 s von selbst; `t.wav` spielt ab; `t.wav.json` hat `"ended_by": "timeout"` |
-| 4 | `py -3 tools/dosbox/aufnahme.py port --name p0 --folge tools/dosbox/folgen/probelauf.txt --paket <paket> --ausgabe <a> --ffmpeg <ffmpeg.exe> --loopback <a>\\bin\\loopback.exe -- --scale 2` | Menü auf und zu; Protokoll: `EICHUNG WARNUNG: Port ohne --bereich …`, Exitcode 0 |
+| 4 | `py -3 tools/dosbox/aufnahme.py port --name p0 --folge tools/dosbox/folgen/probelauf.txt --paket <paket> --ausgabe <a> --ffmpeg <ffmpeg.exe> --loopback <a>\bin\loopback.exe -- --scale 2` | Menü auf und zu; Protokoll: `EICHUNG WARNUNG: Port ohne --bereich …`, Exitcode 0 |
 | 5 | wie 4 mit `--name p1 --bereich 640,340,640,400` vor `--` (Fenstermitte bei 1920×1080; sonst (Breite−640)/2,(Höhe−400)/2) | der Bereich blinkt achtmal magenta/grün, dann startet der Port; keine Zeile `WARNUNG` (sonst `--bereich` auf die `client=`-Werte setzen und wiederholen); `EICHUNG Video minus Wanduhr N ms (8 Marken, a–b)`, N zwischen 0 und 300, b − a ≤ 50; `p1-marken.csv`, `p1-eichung.json` |
 | 6 | `py -3 tools/dosbox/bildfolge.py <a>\p1.mkv --ffmpeg <ffmpeg.exe>` | „Zeiten geeicht: N ms abgezogen“ |
 | 7 | `py -3 tools/dosbox/bildfolge.py <a>\p1.mkv --ffmpeg <ffmpeg.exe> --roh --aus <a>\p1-roh.csv`, dann `py -3 tools/dosbox/eichung.py <a>\p1-marken.csv <a>\p1-roh.csv` | dasselbe N (± 1 ms) |
