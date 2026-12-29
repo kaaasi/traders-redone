@@ -75,8 +75,23 @@ public class BattleFrameDifferentialTests(ITestOutputHelper output)
                 Driver.Face(10), Driver.Hold(null, 2), .. Driver.Fire(3), Driver.Leave, Driver.Hold(null, 60)]),
              new Driver(3, 3, Driver.WaitUntil(d => (d.U8(L.BattleAlive) & 8) != 0), Driver.Leave)],
             EscAt: 2500, Watch: [FlashSet, BackToStart]),
+        // seat 0 drives alone in the field with loot (oracle state: four wares, money), the computers have left
+        "last human" => new(H.Cycle2, 2, [(0, 4)], Robot(0, 0),
+            [new Driver(0, 4, [Driver.Enter, Driver.Hold(null, 40), Driver.DriveUntil((_, y) => y >= 5), Driver.Hold(null, 10_000)])],
+            Inject: [.. Loot(0, 200)]),
+        // the human leaves at once; computer 2, which has left too, is put back into the field with loot: the last one is a computer
+        "last computer" => new(H.Cycle2, 2, [(0, 4)], [.. Robot(0, 0), .. Robot(2, 0)], [new Driver(0, 4, Driver.WaitUntil(d => (d.U8(L.BattleAlive) & 1) != 0), Driver.Leave)],
+            Inject: [(200, L.BattleAlive, [4]), (200, L.RobotPhaseMode + 2, [0x10]), .. Loot(2, 200)]),
         _ => throw new ArgumentOutOfRangeException(nameof(plan)),
     };
+
+    private static readonly short[] LootWares = [3, 0, 2, 998];
+
+    private const short LootMoney = 777;
+
+    /// <summary>The loot of a robot as 0EDE:1C2D credits it: DS:3D22 (four wares) and DS:4BDA (money), set at the end of a frame.</summary>
+    private static (int, int, byte[])[] Loot(int p, int frame) =>
+        [(frame, L.Robot3D22 + 8 * p, [.. LootWares.SelectMany(BitConverter.GetBytes)]), (frame, L.Robot4BDA + 2 * p, BitConverter.GetBytes(LootMoney))];
 
     private void Log(string plan, B.Result r)
     {
@@ -148,6 +163,35 @@ public class BattleFrameDifferentialTests(ITestOutputHelper output)
         Assert.Equal("37C7", r.EndedBy);
         Assert.Equal(1, r.Watched[FlashSet]);
         Assert.Equal(1, r.Watched[BackToStart]);
+    }
+
+    /// <summary>
+    /// #517: K through the host's <see cref="Traders.App.Deviations.EndBattleKey"/> in the port, Esc in the original, from the same frame on, with one loaded
+    /// robot left in the field: frame by frame the same to the return of 0535:06CE – cash DS:3CD2, stock DS:3CF4, random state and the
+    /// rest of the data segment, picture –, and the loot is credited. The press lasts one frame and falls on either retrace of a pass. Counter-checks
+    /// (local), red: Esc for one frame only; the mode DS:43B2 or the shots not looked at (EndBattleKeyTests).
+    /// </summary>
+    // [DIFFERENTIAL] 0EDE:0009
+    // [DIFFERENTIAL] 0EDE:1C2D
+    [GameDataTheory]
+    [InlineData("last human", 0, 300)]
+    [InlineData("last human", 0, 301)]
+    [InlineData("last computer", 2, 210)]
+    [InlineData("last computer", 2, 211)]
+    public void K_ends_the_battle_where_Esc_ends_it_in_the_original(string plan, int seat, int frame)
+    {
+        bool compared = false;
+        var r = B.Run(Case(plan) with { EscAt = frame, EndKey = 1, AtEnd = (first, last) =>
+        {
+            compared = true;
+            for (int w = 0; w < 4; w++)
+                Assert.Equal(Math.Min(999, first.S16(L.Stock + 8 * seat + 2 * w) + LootWares[w]), last.S16(L.Stock + 8 * seat + 2 * w));
+            Assert.Equal(first.U32(L.Cash + 4 * seat) + (uint)LootMoney, last.U32(L.Cash + 4 * seat));
+        } });
+        Log(plan, r);
+        Assert.True(compared);
+        Assert.Equal("3D48", r.EndedBy);
+        Assert.InRange(r.Retraces, frame + 2, frame + 6);
     }
 
     /// <summary>
