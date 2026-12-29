@@ -85,14 +85,14 @@ class AufnahmePortAusgabe(unittest.TestCase):
 
 
 class AufnahmeTonEnde(unittest.TestCase):
-    """#526 F4. Both callers of Mitschnitt.ende write the warning into the protocol."""
+    """#526 F4, and B2 of the review of PR #530."""
 
     def test_only_the_stop_file_ends_the_sound_without_a_warning(self):
         aufnahme = load_aufnahme()
         with tempfile.TemporaryDirectory() as d:
             wav = Path(d) / "x.wav"
             for ended_by, rc, expected in (("stop", 0, None), ("timeout", 0, "Höchstdauer"), ("error", 1, "ended_by error"),
-                                           (None, 0, "unbekannt")):
+                                           ("stop", 1, "Exitcode 1"), (None, 0, "unbekannt")):
                 json_file = Path(f"{wav}.json")
                 json_file.unlink(missing_ok=True)
                 if ended_by:
@@ -112,6 +112,48 @@ class AufnahmeTonEnde(unittest.TestCase):
             m.stop, m.wav = Path(d) / "x.stop", Path(d) / "x.wav"
             Path(f"{m.wav}.json").write_text('{"ended_by": "timeout"}', encoding="utf-8")
             self.assertIn("Höchstdauer", m.ende())
+
+    @staticmethod
+    def protocol(target, warning):
+        """Protocol of aufnahme.port or aufnahme.dosbox with recording, window and program replaced; the recording ends with `warning`."""
+        aufnahme = load_aufnahme()
+        steuern, recording = mock.MagicMock(), mock.MagicMock()
+        aufnahme.steuern = steuern
+        recording.ende.return_value, recording.eichen.return_value = warning, "calibrated"
+        steuern.folge_lesen.return_value, steuern.sha256.return_value, steuern.fenstertitel.return_value = [], "0", "Traders"
+        with tempfile.TemporaryDirectory() as d:
+            sequence = Path(d) / "f.txt"
+            sequence.write_text("", encoding="utf-8")
+            a = types.SimpleNamespace(folge=sequence, ausgabe=Path(d), name="x", paket=Path(d), bereich=None, grab="ddagrab", rate=120,
+                                      dosbox="d", original="o")
+            file = Path(d) / "x-protokoll.tsv"
+
+            def dosbox_run():
+                file.write_text("run\n", encoding="utf-8")
+                steuern.fenster_von(1)  # opens the window: the recording starts
+
+            def run_log(hwnd, t0, protocol):
+                run = mock.MagicMock(gehalten=set())
+                run.log.side_effect = lambda event, detail="": protocol.write(f"{event}\t{detail}\n")
+                return run
+
+            steuern.main.side_effect = dosbox_run
+            with (mock.patch.object(aufnahme, "Mitschnitt", return_value=recording), mock.patch.object(aufnahme, "EpochLauf", run_log),
+                  mock.patch.object(aufnahme, "client_rect", return_value=(0, 0, 640, 400)), mock.patch.object(aufnahme, "fenster", return_value=1),
+                  mock.patch.object(aufnahme.subprocess, "Popen"), mock.patch.object(aufnahme.time, "sleep"),
+                  mock.patch.dict(os.environ), mock.patch.object(sys, "argv", ["aufnahme.py"]), contextlib.redirect_stdout(io.StringIO())):
+                if target == "port":
+                    aufnahme.port(a, [])
+                else:
+                    aufnahme.dosbox(a)
+            recording.ende.assert_called_once_with()
+            return file.read_text(encoding="utf-8")
+
+    def test_both_callers_write_the_warning_into_the_protocol(self):
+        for target, line in (("port", "WARNUNG\tsound cut\n"), ("dosbox", "# WARNUNG: sound cut\n")):
+            with self.subTest(target=target):
+                self.assertIn(line, self.protocol(target, "sound cut"))
+                self.assertNotIn("WARNUNG", self.protocol(target, None))
 
 
 class Probelauf(unittest.TestCase):
