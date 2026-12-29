@@ -1,8 +1,8 @@
-TRADERS REDONE 0.9 - Testversion
-================================
+TRADERS REDONE 0.91 - Testversion
+=================================
 
 Traders Redone ist eine Neuumsetzung von "Traders - The Intergalactic Trading Game" (Linel, DOS 1991/92) in C#/.NET.
-Diese Version 0.9 ist zum Test gedacht: Sie soll sich in Regeln, Zufall, Abläufen, Bild und Ton wie das Original verhalten.
+Diese Version 0.91 ist zum Test gedacht: Sie soll sich in Regeln, Zufall, Abläufen, Bild und Ton wie das Original verhalten.
 Fehler bitte melden (siehe unten).
 
 WICHTIG: Dieses Paket enthält KEINE Originaldateien des Spiels (T.EXE, *.PP, *.CMF usw.). Sie werden benötigt und müssen

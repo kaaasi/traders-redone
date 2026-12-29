@@ -1,5 +1,10 @@
 # Zwischenstände
 
+## Version 0.91.0 – Testversion, Stand Runde 13 (Nummer vom Nutzer, 28.12.2026; kein Release, kein Tag)
+
+- Roboterkampf abkürzen (Wunsch des Nutzers, #517): Ist nur noch ein Roboter unterwegs und fliegt nichts mehr, steht unten „Last robot: K ends the battle“. **K**
+  beendet den Kampf sofort, die Beute bleibt erhalten. `--original-kampf` schaltet das ab.
+
 ## Version 0.9.0 – Testversion für Windows, aus Nutzersicht (veröffentlicht 26.12.2026, Tag `v0.9`, `main` `54e431c`)
 
 [Release v0.9](https://github.com/kaaasi/traders-redone/releases/tag/v0.9), Vorabversion, nur für Windows. Freigabe durch den Nutzer am 26.12.2026.
