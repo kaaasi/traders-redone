@@ -4,6 +4,9 @@
 
 - Roboterkampf abkürzen (Wunsch des Nutzers, #517): Ist nur noch ein Roboter unterwegs und fliegt nichts mehr, steht unten „Last robot: K ends the battle“. **K**
   beendet den Kampf sofort, die Beute bleibt erhalten. `--original-kampf` schaltet das ab.
+- Fehlerbericht (F12): nennt nach dem Ende einer Partie auch in der nächsten die richtige Phase (#529). Die beim Nutzer getestete ZIP-Datei enthält das noch nicht.
+- Intern: Die Tastenklicks beim Bauen und an den Stationen löst jetzt der Spielkern aus wie im Original, hörbar ändert sich nichts (#262, #443). Prüf- und Messwerkzeuge
+  verbessert (#411, #451, #526).
 
 ## Version 0.9.0 – Testversion für Windows, aus Nutzersicht (veröffentlicht 26.12.2026, Tag `v0.9`, `main` `54e431c`)
 

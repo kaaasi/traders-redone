@@ -109,7 +109,7 @@ Partie. Rücktaste (`0Eh`) bricht an der Wochenbilanz ins Hauptmenü ab. Tab kol
 - **Hinweis zur Wirkung:** Ist der Letzte ein Computer, der noch plündert, kann ein Mensch ihn mit K stoppen. Das erlaubt Esc im Original jederzeit auch.
 - **Test durch den Nutzer:** Die Änderung an `packaging/**` löst im PR den Paketbau aus; das Windows-ZIP liegt sieben Tage als Artefakt am Lauf (F5).
   Der Nutzer kann stattdessen den Branch aus seinem Klon bauen. Merge erst nach seinem Test.
-- **Abhängigkeiten:** keine. **Status:** alle Teile umgesetzt (28.12.2026, Claude), PR #520; offen: Erstreview, dann Test des Nutzers vor dem Merge.
+- **Abhängigkeiten:** keine. **Status:** fertig, gemergt 29.12.2026 (#520, Review #523 ja ohne Befunde).
 
 ### 1 `klick` – Tastenklicks im Kern (#262), Rechenzeit-P3 (#443)
 
@@ -133,7 +133,7 @@ Partie. Rücktaste (`0Eh`) bricht an der Wochenbilanz ins Hauptmenü ab. Tab kol
   Klick. Mehrrundenprobe: Gesamtpartie mit Ton (`HostWholeGameFrameDifferentialTests`, mehr als vier Wochen) grün. Sitzungsprobe (`AGENTS.md` §5) grün, weil der Zustand von
   `TypewriterClicks` im Host entfällt. Gegenproben rot: Klick auch bei Leerzeichen, Klick ein Bild
   später, Klick doppelt (Szene und Kern). `PollShift = 12` rot. `grep PlaySound src/Traders.Presentation` leer. `tools/pruefen.sh --schnell` grün.
-- **Abhängigkeiten:** Merge nach Spur 0. **Status:** fertig 28.12.2026, PR #522 wartet auf Erstreview (Merge nach Spur 0).
+- **Abhängigkeiten:** Merge nach Spur 0. **Status:** fertig, gemergt 29.12.2026 (#522, Review #525 ja; K-1 und K-2 behoben).
 
 ### 2 `werkzeuge` – Prüfwerkzeuge (#411), Messwerkzeuge (#451)
 
@@ -155,7 +155,17 @@ Partie. Rücktaste (`0Eh`) bricht an der Wochenbilanz ins Hauptmenü ab. Tab kol
   gespeicherten Marken des NUC geprüft (189, 33 und 75 ms). Alle drei Läufe von `tools/pruefen.sh`.
 - **Nicht prüfbar in der Cloud:** Aufnahme und Tastensteuerung brauchen Windows. Im PR als „nicht ausgeführt“ nennen. Der Probelauf folgt noch in dieser Runde lokal unter
   Windows (F4 = B). Die Spur liefert dafür im README eine kurze Schrittfolge mit erwartetem Ergebnis. Der PR schreibt „Teil von #451“, nicht „Fixes #451“.
-- **Abhängigkeiten:** keine. **Status:** Teile 1–5 umgesetzt, PR #521 zum Review (28.12.2026); Probelauf unter Windows offen (F4 = B).
+- **Abhängigkeiten:** keine. **Status:** fertig, gemergt 28.12.2026 (#521, Review #524 ja); Probelauf unter Windows bestanden 29.12.2026, #451 geschlossen.
+
+### Nachtrag (Runde 13, 29./30.12.2026)
+
+- **Version 0.91.0** für die Testversion der Runde (Nutzer 28.12.2026; #527, Review #528 ja). Kein Release, kein Tag.
+- **Spieltest und Probelauf** (Rundenende 1 und 2) hat auf Wunsch des Nutzers eine lokale Claude-Sitzung auf seinem Windows-PC ausgeführt (29.12.2026): alle elf Punkte des
+  Spieltests und alle acht Schritte des Probelaufs ok. Bericht in #527, Belege im Referenz-Repo `windows-abschluss/v0.91/`. Klang wie v0.9, Optik des Hinweises und Taste K
+  hat der Nutzer abgenommen. Nicht geprüft: Pause und Rakete, während der Hinweis steht.
+- **Fixlauf `p3-runde-13`** (#530, Review #531 ja, B1 und B2 behoben): Der F12-Bericht nannte nach dem Ende einer Partie in der nächsten „Endbild“ (#529, Fund des
+  Spieltests); dazu vier P3 der Werkzeuge (#526). Unter Windows nicht erneut ausgeführt.
+- **Offen:** Gesamtreview. Offene Issues: keine.
 
 ### Entscheidungen des Nutzers (Runde 13, 28.12.2026)
 
