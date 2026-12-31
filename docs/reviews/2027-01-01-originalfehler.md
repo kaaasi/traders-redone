@@ -60,7 +60,7 @@ die Partie sofort, als wäre das Ziel erreicht. Hergeleitet aus dem Code, nicht 
   `0560` stets folgt; die Korrektur ändert also keinen Fall, in dem das Original weiterläuft.
 - 13 Routinen mit je 40 512 eigenen Eingaben (ganzer 32-Bit-Bereich, Umlaufstellen, ±2³¹): Datensegment und Ergebnis gleich, ebenso die
   Befehlszahl der 10 gezählten Routinen.
-- Ganze Partien Bild für Bild gegen den RefEmu, zufällige Beträge in jeder Phase (85 bis 110 Änderungen je Partie), bis zur Endprüfung der
+- Ganze Partien Bild für Bild gegen den RefEmu, zufällige Beträge in jeder Phase (85 bis 115 Änderungen je Partie), bis zur Endprüfung der
   Woche 4, mit und ohne Mensch: 8 von 9 Startwerten durchgehend gleich. Startwert 4 brach im **Testaufbau** ab: `random(0)` in
   `WeekIncidents.Blight` (Rang 3, ohne Bezug zu Geld) braucht einen zweiten Uhrwert, die Probe gibt nur einen vor. Kein Befund.
 - 16 Partien nur im Port über sechs ganze Wochen plus Endbilder mit Rechenzeit und Roboterkampf: kein Abbruch, kein Halt, keine endlose Phase.
