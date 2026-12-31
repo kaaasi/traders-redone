@@ -100,6 +100,10 @@ public class ReportCostTests(ITestOutputHelper output)
     {
         var p = OriginalProgram.LoadOnly(TestGameData.DosDir);
         p.Machine.Out8(0x21, 0xFF);
+        // debts and a scale beyond 16 bits (#541): the corrected values, the original's instructions; only the credit's division has none
+        bool wideCredit = false;
+        int tables = 0;
+        p.CorrectMoney(h => wideCredit |= h == (0x0825, 0x095F));
         var initial = p.DataSegment();
         var stubs = Stub(p, Outputs);
         var r = new Random(0x0825);
@@ -114,7 +118,13 @@ public class ReportCostTests(ITestOutputHelper output)
                 if (port != original) wrong.Add($"{name} case {n}: original {original}, port {port}");
             }
             Check("0072", ReportCost.Frame(d), Run(p, stubs, 0x0825, 0x0072));
-            Check("0178", ReportCost.Table(new Dgroup(p.DataSegment())), Run(p, stubs, 0x0825, 0x0178));
+            wideCredit = false;
+            var table = (Port: ReportCost.Table(new Dgroup(p.DataSegment())), Original: Run(p, stubs, 0x0825, 0x0178));
+            if (!wideCredit)
+            {
+                Check("0178", table.Port, table.Original);
+                tables++;
+            }
             d = new Dgroup(p.DataSegment());
             Check("02D7", ReportCost.Scale(d), Run(p, stubs, 0x0825, 0x02D7));
             // 0364, 047D and 0560 with the scale of the case (02D7 just set its own; the random one again unless 0)
@@ -126,6 +136,7 @@ public class ReportCostTests(ITestOutputHelper output)
         }
         foreach (var w in wrong.Take(30)) output.WriteLine(w);
         Assert.True(wrong.Count == 0, $"{wrong.Count} counts differ: {string.Join("; ", wrong.Take(10))}");
+        Assert.True(tables > 450, $"{tables} counts of 0178 compared");
     }
 
     // [DIFFERENTIAL] 0825:09C9 – own instruction count (VGA and other cards)

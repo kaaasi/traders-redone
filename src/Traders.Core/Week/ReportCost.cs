@@ -145,11 +145,11 @@ public static class ReportCost
             richest = d.S32(DgroupLayout.CurrentWealth + 4 * p);
         }
         n += LongMath.DivCost(richest, ReportLayout.ScaleDivisor);
-        int scale = LongMath.Div(richest, ReportLayout.ScaleDivisor) + 1;
+        short scale = Int16Math.S(LongMath.Div(richest, ReportLayout.ScaleDivisor) + 1); // the original's word decides its branches
         if (scale > 10)
         {
             n += 8;
-            scale = scale / 10 * 10 + 10;
+            scale = Int16Math.S(Int16Math.S(Int16Math.Div(scale, 10) * 10) + 10);
         }
         if (scale > 100) n += 8;
         return n;
