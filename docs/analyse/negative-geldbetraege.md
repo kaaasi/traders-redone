@@ -48,7 +48,7 @@ Alle Abzüge vom Bargeld:
 | Beute, beim Sieger `0EDE:1C2D` | Summe in einem 16-Bit-Wort (`DS:4BDA`): ab 32 768 wird sie als negativer Betrag ausgezahlt | im Original **ja, selten**; seit #541 nein |
 
 Im normalen Spiel blieb also nur ein Weg, den #541 geschlossen hat (Beute mit 32 Bit): Ein Roboter erbeutet in einem Kampf mindestens 32 768 Geld und hat selbst weniger Bargeld, als ihm
-dann abgezogen wird. Das setzt sehr reiche Gegner (hohes Ziel, 40 000 oder 50 000) und viele Treffer voraus. Hergeleitet aus dem Code; der
+dann abgezogen wird. Weil die Beute aller Gegner zusammenzählt, reichen drei Gegner mit je 15 000 und 18 Treffer, also auch das Vorgabeziel (Review #539, OF-2). Hergeleitet aus dem Code; der
 Überlauf selbst ist gegen das Original belegt (`MoneyLootTests.Loot_at_the_limits_of_16_bits_is_paid_in_full`), in einer gespielten Partie nicht beobachtet.
 Sonst kommt negatives Bargeld nur aus einem veränderten Spielstand. Der Überlauf ist seit #541 behoben.
 

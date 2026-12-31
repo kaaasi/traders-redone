@@ -43,7 +43,7 @@ Port bis 500 Millionen je Spieler: Darüber verlässt die Summe der vier Bargeld
 | Preis im Wettbewerb (Woche · 50) | `1F63:0B03` | Wort ohne Vorzeichen | Woche 1311 | keine |
 | Fat Mike | `1F63` | – | rechnet nicht mit Bargeld | keine |
 | Roboterkauf: Budget, Preise | `1C68:01A8`, `0A28`, `16D6` | 32 Bit bzw. Wort | nie: höchstens 2.000 (Computer 2.720), Preise aus kleinen Tabellen | keine |
-| Maßstab der Bilanz | `0825:02D7`, `0364`, `0560` | Wort | Vermögen 3.924.000 | 32 Bit (§3) |
+| Maßstab der Bilanz | `0825:02D7`, `0364`, `0560` | Wort | Vermögen 3.924.000; Maßstab 0 (Abbruch) auch bei 7.864.200 | 32 Bit (§3) |
 | Vermögen, Verlauf, Ziel | `DS:2F06`, `411C`, `08F4` | 32 Bit | nie | keine |
 
 Die gekürzten Preise bleiben im Datensegment Wörter, weil Laden, Vermögen und Anzeige sie von dort lesen; 32.767 ist dort ein fester Höchstpreis statt eines
