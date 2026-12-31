@@ -47,7 +47,8 @@ namespace Traders.Tests.Phases;
 /// twice DS:57F2 in the RefEmu, from which both sides start (1DEF:00DB). The human presses a key every half second in the
 /// RefEmu (R5 key pattern); the port gets the key table the original holds at the end of each retrace, a time() value the
 /// original reads (random(0)), at the call site of call 11 the driver's current font and at the call site of call 24 the
-/// stack frame of 1DEF:000C (its far pointers into the frame are stored in DS). Expected values come only from the RefEmu.
+/// stack frame of 1DEF:000C (its far pointers into the frame are stored in DS). Expected values come only from the RefEmu, which
+/// runs the original with the one correction of #537 in the trade (<see cref="CorrectedOriginal"/>).
 /// </summary>
 public class MultiWeekRound7DifferentialTests
 {
@@ -151,7 +152,7 @@ public class MultiWeekRound7DifferentialTests
     private void Run(bool robots)
     {
         int weeks = robots ? RobotSchedule.Length : Weeks;
-        var p = OriginalProgram.StartGame(TestGameData.DosDir);
+        var p = OriginalProgram.StartGame(TestGameData.DosDir).CorrectSideChoice();
         Assert.True(p.RunToWeekStart(0, 5), "week 0 did not start within 5 s after the menu");
         p.WriteByte((ushort)(ControlReader.IsComputer + 0), 0);
         p.WriteByte((ushort)(ControlReader.ControlType + 0), 4);

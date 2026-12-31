@@ -24,6 +24,8 @@ Gemeinsame Dateien (`CHANGELOG.md`, `STATUS.md`, Restliste) nur mit den eigenen 
 
 **Status `nur-tasten`:** fertig (Claude), PR #540, Erstreview offen.
 
+**Status `originalfehler`** (Claude, 31.12.2026): beide Teile fertig, PR #539, wartet auf Erstreview. Befund: [negative-geldbetraege.md](analyse/negative-geldbetraege.md).
+
 **Offene Issues:** #534 (Testlücke, P3) – in Runde 14 mit dem Ordnen der Testdateien.
 
 ## Fahrplan

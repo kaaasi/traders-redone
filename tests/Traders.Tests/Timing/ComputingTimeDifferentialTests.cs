@@ -132,6 +132,7 @@ public partial class ComputingTimeDifferentialTests(ITestOutputHelper output)
         var run = DosboxProbe.RefEmu(TestGameData.DosDir, Path.GetTempPath(), scenario, (p, o) =>
         {
             KeepContents(o, contents);
+            p.CorrectSideChoice(); // the comparison program: the original with the one correction of #537
             var m = p.Machine;
             long exitFrame = -1;
             bool load = false, plan = false;
@@ -1320,7 +1321,7 @@ public partial class ComputingTimeDifferentialTests(ITestOutputHelper output)
     /// </summary>
     private static List<long> Replay(PhaseStart start, long shift, int stop, IReadOnlyList<(int Wait, byte Scancode)>? keys = null)
     {
-        var p = Traders.RefEmu.OriginalProgram.Resume(TestGameData.DosDir, start.Snapshot);
+        var p = Traders.RefEmu.OriginalProgram.Resume(TestGameData.DosDir, start.Snapshot).CorrectSideChoice();
         var m = p.Machine;
         NextTimerIrq.SetValue(m, m.Now + shift);
         var frames = new List<long>();

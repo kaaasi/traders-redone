@@ -208,11 +208,7 @@ internal sealed class TradeHarness
 
         public void Prepare(Dgroup d, OriginalRandom random) => Add(Format("Ai.Prepare"));
         public void EnterTrade(Dgroup d, OriginalRandom random) => Add(Format("Ai.EnterTrade"));
-        public short ChooseRole(Dgroup d, OriginalRandom random, short stackWord)
-        {
-            Add(Format("Ai.ChooseRole"));
-            return stackWord; // the retf in the original leaves the stack word as it is
-        }
+        public void ChooseRole(Dgroup d, OriginalRandom random) => Add(Format("Ai.ChooseRole"));
         public void StartBidding(Dgroup d, OriginalRandom random) => Add(Format("Ai.StartBidding"));
         public void Bid(Dgroup d, OriginalRandom random) => Add(Format("Ai.Bid"));
         public void AfterSale(Dgroup d, OriginalRandom random) => Add(Format("Ai.AfterSale"));

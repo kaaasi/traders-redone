@@ -21,7 +21,7 @@ public sealed class TradeComputer(Phases.LogicCost? cost = null) : ITradeAi
     public void EnterTrade(Dgroup d, OriginalRandom random) => TradeAi.Demand(d, cost);
 
     // 0B9F:011B call 141D:0397
-    public short ChooseRole(Dgroup d, OriginalRandom random, short stackWord) => TradeAi.ChooseSide(d, random, stackWord, cost);
+    public void ChooseRole(Dgroup d, OriginalRandom random) => TradeAi.ChooseSide(d, random, cost);
 
     // 0C29:0075 call 141D:0464
     public void StartBidding(Dgroup d, OriginalRandom random) => TradeAi.PlanBids(d, cost);

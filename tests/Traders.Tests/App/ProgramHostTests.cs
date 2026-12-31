@@ -380,7 +380,7 @@ public class ProgramHostTests
     internal static (OriginalProgram Program, HashSet<int> Loaded) StartOriginal()
     {
         var start = ProgramStartDifferentialTests.ReferenceStart;
-        var p = OriginalProgram.Start(Dir, ProgramStartDifferentialTests.Options(start));
+        var p = OriginalProgram.Start(Dir, ProgramStartDifferentialTests.Options(start)).CorrectSideChoice();
         int passes = 0;
         ushort menu = p.Segment(0x192D);
         foreach (ushort site in new ushort[] { 0x0345, 0x1AAD })

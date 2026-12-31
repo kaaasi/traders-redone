@@ -70,27 +70,42 @@ public sealed class WeekReportSceneDifferentialTests
     public void Week_report_scene_matches_original(string scenario) => WeekReportSceneHarness.AssertSame(Table[scenario], scenario);
 
     /// <summary>
-    /// R12P2-3 (#371): a richest wealth of about −239…−120 gives scale DS:1584 = 0; the original then ends in the divide error
-    /// (0000:5027, via 0825:0364/0560) and the port's scene throws <see cref="DivideByZeroException"/>. The faulting cash values are
-    /// found by running the original, never the port.
+    /// #537 (before: R12P2-3, #371): a richest wealth of −239 … −120 gives scale DS:1584 = 0; the original then ends in the divide
+    /// error (0000:5027, via 0825:0560). The port draws the report with scale 1, equal to the original with that scale put in.
+    /// The faulting cash values are found by running the original, never the port.
     /// </summary>
     [GameDataFact]
-    public void Scale_zero_ends_in_the_divide_error_in_both()
+    public void Scale_zero_ends_in_the_divide_error_in_the_original_and_is_drawn_by_the_port()
     {
         int faults = 0;
         foreach (int cash in new[] { -480, -440, -300 }) // −480 and −440 reach scale 0 (found in the original), −300 does not
         {
-            var script = new WeekReportSceneHarness.Script(0, new KeyScript(),
-                [.. Enumerable.Range(0, DgroupLayout.PlayerCount).SelectMany(p => Dword(DgroupLayout.Cash + 4 * p, cash))]);
+            var script = AllCash(0, cash, cash, cash, cash);
             bool originalFaulted = false;
             try { WeekReportSceneHarness.RunOriginal(script, -1, out _); }
             // this harness has a DOS stub vector: the original stops in the stub (E000:xxxx) instead of returning
             catch (Exception e) when (e.Message.Contains("did not return", StringComparison.Ordinal) && e.Message.Contains(" E000:", StringComparison.Ordinal)
                                       || e.Message.Contains("Divide error", StringComparison.Ordinal)) { originalFaulted = true; }
-            if (!originalFaulted) continue;
-            faults++;
-            Assert.Throws<DivideByZeroException>(() => WeekReportSceneHarness.RunPort(script, -1, out _));
+            if (originalFaulted) faults++;
+            WeekReportSceneHarness.AssertSame(script, $"cash {cash}", corrected: originalFaulted);
         }
         Assert.True(faults > 0, "no cash value reached scale 0 in the original");
     }
+
+    private static WeekReportSceneHarness.Script AllCash(int week, params int[] cash) => new(week, new KeyScript(),
+        [.. Enumerable.Range(0, DgroupLayout.PlayerCount).SelectMany(p => Dword(DgroupLayout.Cash + 4 * p, cash[p]))]);
+
+    /// <summary>
+    /// #537: negative cash, wealth and history in the table and the graph (amounts as 2^32 − n, lines far below the graph and out of
+    /// the picture): pictures equal to the unchanged original's.
+    /// </summary>
+    [GameDataTheory]
+    [InlineData(-1, -1, -1, -1)]
+    [InlineData(-700, 900, -2500, 2000)]
+    [InlineData(-7430, 300, 500, 700)]
+    [InlineData(-40_000, 1000, -65_536, 1500)]
+    [InlineData(-40_000, -90_000, -1_000_000, -60_000)]
+    [InlineData(-2_000_000_000, 5000, int.MinValue, 300)]
+    public void Negative_cash_is_drawn_like_the_original(int a, int b, int c, int d) =>
+        WeekReportSceneHarness.AssertSame(AllCash(1, a, b, c, d), $"cash {a}, {b}, {c}, {d}");
 }

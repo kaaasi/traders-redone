@@ -28,7 +28,8 @@ namespace Traders.Tests.App;
 /// its teardown 1777:018C like the original (data segment, picture and every sound command up to the program's exit equal);
 /// with the default the host goes back to the main menu where the original tears down (host deviation R9 F3 = B; the sound
 /// commands of the teardown are the original's, the main menu follows).
-/// Expected values come only from the RefEmu.
+/// Expected values come only from the RefEmu, which runs the original with the one correction of #537 in the trade
+/// (<see cref="CorrectedOriginal"/>).
 /// </summary>
 public class HostWholeGameFrameDifferentialTests
 {
@@ -286,11 +287,115 @@ public class HostWholeGameFrameDifferentialTests
         Assert.Equal(0, Frames(lastWeek, WeekSteps.TradeCall)); // the week of the end has no trade
     }
 
-    private Outcome Play(EndBy endBy, int endWeek, bool returnToMenu, bool human, int maxFrames = MaxFrames, RobotGame? robots = null)
+    /// <summary>
+    /// Negative cash set on both sides in a game (#537): once per week in the first frame of the harvest (before the end check, the
+    /// planning, the trade) and of the purchase, and in the purchase's last frames (before the weekly prices and the report of the
+    /// next week). The target is out of reach until the end week, because the original's end check compares the wealth without
+    /// sign: any negative wealth would end the game.
+    /// </summary>
+    private sealed class NegativeMoney
+    {
+        private static readonly int[][] AtHarvest =
+            [[-1, -7430, -2500, 600], [-2480, -2532, -1, -2450], [-40_000, -65_536, 900, -7400], [-3, -20, -500, -7457]];
+
+        private static readonly int[][] AtPurchase = [[-1, 60, -700, 2000], [-2_000_000, -5, 0, -40_000], [300, -1, -90, -7000]];
+
+        public const uint OutOfReach = 0xFFFFFFFF;
+
+        private readonly HashSet<(int Week, int Step)> _set = [];
+        private byte? _free;
+
+        /// <summary>Places of the original where a divisor 0 was put right (<see cref="CorrectedOriginal.CorrectZeroDivisors"/>).</summary>
+        public HashSet<ushort> Hits { get; } = [];
+
+        /// <summary>Frames in which a player's cash was negative, by player.</summary>
+        public int[] NegativeFrames { get; } = new int[4];
+
+        /// <summary>The values to set after the retrace of <paramref name="step"/>, as (offset, bytes) for both sides.</summary>
+        public void Apply(Dgroup d, int week, int step, Action<int, byte> set)
+        {
+            void Dword(int at, int v)
+            {
+                for (int i = 0; i < 4; i++) set(at + i, (byte)(v >> 8 * i));
+            }
+            void Cash(int[] cash)
+            {
+                for (int pl = 0; pl < 4; pl++) Dword(DgroupLayout.Cash + 4 * pl, cash[pl]);
+            }
+            for (int pl = 0; pl < 4; pl++)
+                if (d.S32(DgroupLayout.Cash + 4 * pl) < 0) NegativeFrames[pl]++;
+            if (_free is { } free && step == WeekSteps.ReportCall)
+            {
+                set(DgroupLayout.FieldTotal, free);
+                _free = null;
+            }
+            if (step == WeekSteps.HarvestCall && _set.Add((week, step))) Cash(AtHarvest[week]);
+            if (step != WeekSteps.PurchaseCall) return;
+            if (_set.Add((week, step))) Cash(AtPurchase[week]);
+            if (d.S16(Traders.Core.Rules.Countdown.Remaining) > 1) return;
+            switch (week)
+            {
+                case 0:
+                    Cash(ForWealth(d, -180)); // scale 0 of the report of week 1
+                    break;
+                case 1:
+                    // 42 of the 48 fields owned while the prices of week 2 are made: shop oil −890 · 2 mod 85 = −80, divisor 0
+                    _free ??= d.U8(DgroupLayout.FieldTotal);
+                    set(DgroupLayout.FieldTotal, 6);
+                    Cash([-1, -889, 0, 0]);
+                    break;
+                default:
+                    Cash([-40_000, -1_000_000, 1500, int.MinValue + 5]);
+                    break;
+            }
+        }
+
+        /// <summary>Cash with which every player has about the given wealth after the weekly prices (input search, no expected value).</summary>
+        private static int[] ForWealth(Dgroup d, int wealth)
+        {
+            int[] cash = [-1000, -1000, -1000, -1000];
+            for (int round = 0; round < 20; round++)
+            {
+                var c = new Dgroup((byte[])d.Bytes.Clone());
+                c.Set(DgroupLayout.Week, (short)(c.S16(DgroupLayout.Week) + 1));
+                for (int pl = 0; pl < 4; pl++) c.Set(DgroupLayout.Cash + 4 * pl, cash[pl]);
+                Traders.Core.Rules.WeeklyPrices.Apply(c);
+                for (int pl = 0; pl < 4; pl++)
+                {
+                    c.Set(DgroupLayout.ActivePlayer, (sbyte)pl);
+                    cash[pl] += wealth - Traders.Core.Rules.Wealth.Total(c);
+                }
+            }
+            return cash;
+        }
+    }
+
+    /// <summary>
+    /// #537: a game in debt. Probe 1777:01F8 with player 1 human and three computers – weeks 0 to 2 in full and week 3 to its end check
+    /// with negative cash for all four in turn (<see cref="NegativeMoney"/>: −1, small, large and extreme amounts, and those that
+    /// give the divisor 0 in 1777:02DC, 0B9F:06A0, 141D:0029 and 0825:02D7, where the unchanged original ends in the divide error):
+    /// every frame's data segment, random state, picture and sound commands equal the original's with the defined results put in
+    /// (<see cref="CorrectedOriginal.CorrectZeroDivisors"/>), and the game runs through to the end screens and the teardown.
+    /// </summary>
+    [GameDataFact]
+    public void Whole_game_with_negative_cash_runs_frame_by_frame_to_the_teardown()
+    {
+        var money = new NegativeMoney();
+        var r = Play(EndBy.Target, endWeek: 3, returnToMenu: false, human: true, money: money);
+        Assert.Equal(ProgramStatus.Ended, r.Host.Machine.Status);
+        AssertWeeks(r, lastWeek: 3);
+        _out.WriteLine($"divisor 0 in {string.Join(", ", money.Hits.Select(h => h.ToString("X4")))}; frames with negative cash {string.Join(", ", money.NegativeFrames)}");
+        Assert.Equal([0x0825, 0x0B9F, 0x141D, 0x1777], money.Hits.Order().Select(h => (int)h));
+        Assert.All(money.NegativeFrames, n => Assert.True(n > 1000, $"{n} frames with negative cash"));
+    }
+
+    private Outcome Play(EndBy endBy, int endWeek, bool returnToMenu, bool human, int maxFrames = MaxFrames, RobotGame? robots = null,
+        NegativeMoney? money = null)
     {
         var start = ProgramStartDifferentialTests.ReferenceStart;
         var (clock, _, _) = ProgramStartDifferentialTests.OriginalInputs(start, ProgramStartDifferentialTests.NoExtraKeys);
-        var p = OriginalProgram.Start(Dir, ProgramStartDifferentialTests.Options(start));
+        var p = OriginalProgram.Start(Dir, ProgramStartDifferentialTests.Options(start)).CorrectSideChoice();
+        if (money is not null) p.CorrectZeroDivisors(h => money.Hits.Add(h));
         var sound = new OriginalSoundRecorder(p);
         bool settings = endBy == EndBy.Regular || robots is not null;
         // a menu plan in retraces (settings or robot battle) replaces the plan by passes: it starts the game itself
@@ -500,6 +605,15 @@ public class HostWholeGameFrameDifferentialTests
             Assert.True(m.Cpu.Cs == retrace && m.Cpu.IP == RetraceEnd, $"{where}: retrace wait did not end");
             // the end: the target after the end check of the week before (nothing reads it before the next week report), or F10
             // from the harvest of the end week until the end screens run
+            if (money is not null && !host.GameOver)
+            {
+                if (!targetSet)
+                {
+                    p.WriteDword(DgroupLayout.Target, NegativeMoney.OutOfReach);
+                    host.Core.Set(DgroupLayout.Target, NegativeMoney.OutOfReach);
+                }
+                money.Apply(host.Core, lastWeek, lastStep, SetBoth);
+            }
             if (endBy == EndBy.Target && !targetSet && lastWeek == endWeek - 1 && lastStep > EndCheckStep.Call)
             {
                 m.Mem.Write16(p.Dgroup, DgroupLayout.Target, 0);

@@ -44,7 +44,8 @@ Laufzeitdivision (`0000:4FA3`): Beträge, Vorzeichen danach – rundet gegen nul
 ## Seiteneffekte in Reihenfolge
 Kein Zufall (`DS:10D2` unverändert), keine Uhr, keine Grafik, Eingabe oder Ton (RefEmu-Protokoll leer; Probe P2,
 BESTAND B1). Einziger Fehlerfall: Öl-Divisor 0 bei Ladenvorrat −80…−83 (nur mit negativem Bargeld erreichbar); dann ist
-`4B98` schon geschrieben, die übrigen Preise nicht.
+`4B98` schon geschrieben, die übrigen Preise nicht. Der Port setzt dann den niedrigsten Ölpreis 1 wie bei den Nachbarwerten −76…−79 und
+rechnet weiter (`[APPROX]`, korrigierter Fehler des Originals, Nutzer 31.12.2026, #537).
 
 ## C#-Umsetzung
 `src/Traders.Core/Rules/WeeklyPrices.cs` (`Apply(Dgroup)`), Laufzeitarithmetik `src/Traders.Core/Rules/LongMath.cs`.
@@ -55,4 +56,4 @@ Ausgabefelder: `37AA`, `4B98`, `43F4`, `48A0`, `34A2`, `40CC`, `3746`.
 `tests/Traders.Tests/Rules/WeeklyRulesDifferentialTests.cs`: Probe P2 (Öl 20, Raketen 292, Lotto 63, Land 550), jede
 Lotto-Einstellung einschließlich ungültiger, 18 Grenzfälle je Einstellung 0–2 (32-Bit-Überlauf der Summe, negatives
 Bargeld, Preise über 16 Bit, Divisor 1/−1/−32767, `MinValue % −1`, negative Woche), 400 zufällige Zustände, Division durch
-null in beiden. Verglichen wird das ganze Datensegment einschließlich `DS:10D2` und das leere Ereignisprotokoll.
+null (Port gegen das Original mit Quotient 0); negativer Bereich in `NegativeMoneyDifferentialTests`. Verglichen wird das ganze Datensegment einschließlich `DS:10D2` und das leere Ereignisprotokoll.

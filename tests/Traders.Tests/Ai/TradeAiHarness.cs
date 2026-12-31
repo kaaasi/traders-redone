@@ -21,19 +21,17 @@ internal enum TradeAiEntry : ushort
 /// <summary>
 /// Calls one entry of 141D with a prepared data segment in the original (T.EXE loaded with <see cref="OriginalProgram.LoadOnly"/>)
 /// and runs <see cref="TradeAi"/> on the same bytes; compares the whole data segment (including the random state DS:10D2) and
-/// the number and arguments of the random() draws. For 141D:0397 the uninitialised local [bp-2] is set to the given stale word
-/// after the frame is built (141D:039C) and its final word read at 141D:0460 and compared with the port's return value. Records which of <see cref="Branches"/> the original passed. Expected values come only
-/// from the original run.
+/// the number and arguments of the random() draws. For 141D:0397 the word the original finds under its unset local [bp-2] is set
+/// to the given stale word after the frame is built (141D:039C); the comparison program is the original with the correction of
+/// #537 (<see cref="CorrectedOriginal"/>, applied after the stale word), or the unchanged one (<c>corrected</c> false). Records
+/// which of <see cref="Branches"/> the original passed. Expected values come only from the original run.
 /// </summary>
 internal sealed class TradeAiHarness
 {
     public const ushort Seg = 0x141D;
 
     /// <summary>141D:039C: first instruction after `dec sp; dec sp` of 0397, the local [bp-2] is in place.</summary>
-    public const ushort ChooseSideFrameReady = 0x039C;
-
-    /// <summary>141D:0460: `mov sp,bp` at the end of 0397; [bp-2] holds the final word of the local (R7H-1, #192).</summary>
-    public const ushort ChooseSideEnd = 0x0460;
+    public const ushort ChooseSideFrameReady = CorrectedOriginal.FrameReady;
 
     /// <summary>Instructions in 141D that mark one path each (offset, meaning).</summary>
     public static readonly (ushort Offset, string Path)[] Branches =
@@ -66,16 +64,16 @@ internal sealed class TradeAiHarness
     private readonly byte[] _initial;
     private readonly List<short> _draws = [];
     private short _stale;
-    private short? _finalLocal;
 
-    public TradeAiHarness()
+    /// <param name="corrected">False: the unchanged original, which stores the stale word (the fault corrected in the port, #537).</param>
+    public TradeAiHarness(bool corrected = true)
     {
         _initial = _program.DataSegment();
         var m = _program.Machine;
         m.AddCodeHook(_program.Segment(0x21FD), 0x01BA, _ => _draws.Add((short)_program.StackArgument(0)));
         ushort seg = _program.Segment(Seg);
         m.AddCodeHook(seg, ChooseSideFrameReady, _ => m.Mem.Write16(m.Cpu.Ss, (ushort)(m.Cpu.Bp - 2), unchecked((ushort)_stale)));
-        m.AddCodeHook(seg, ChooseSideEnd, _ => _finalLocal = (short)m.Mem.Read16(m.Cpu.Ss, (ushort)(m.Cpu.Bp - 2)));
+        if (corrected) _program.CorrectSideChoice(); // after the stale word: hooks of one address run in the order they were added
         foreach (var (offset, _) in Branches) m.AddCodeHook(seg, offset, _ => Hits.Add(offset));
     }
 
@@ -90,32 +88,24 @@ internal sealed class TradeAiHarness
 
     /// <summary>
     /// Runs original and port on <paramref name="input"/>; <paramref name="argument"/> is the price of 0CCA, <paramref name="stale"/>
-    /// the stack word under 0397's local. Asserts identical results and returns the port's state.
+    /// the stack word the original finds under 0397's local (no input of the port). Asserts identical results and returns the port's state.
     /// </summary>
     public Dgroup AssertSame(TradeAiEntry entry, Dgroup input, string label, short argument = 0, short stale = 0)
     {
         var m = _program.Machine;
-        var full = (byte[])_initial.Clone();
-        input.Bytes.AsSpan(0, DgroupLayout.Size).CopyTo(full);
-        m.Mem.WriteBlock(Memory.Linear(_program.Dgroup, 0), full);
-        m.Cpu.Ss = 0x9000;
-        m.Cpu.Sp = 0xFFF0;
         int events = m.Log.Events.Count;
-        _draws.Clear();
-        _stale = stale;
-        _finalLocal = null;
+        byte[] original;
         try
         {
-            if (entry == TradeAiEntry.Bought) _program.Call(Seg, (ushort)entry, unchecked((ushort)argument));
-            else _program.Call(Seg, (ushort)entry);
+            original = Call(entry, input, argument, stale);
         }
         catch (EmulationException e)
         {
             Assert.Fail($"{label}: original faulted: {e.Message}");
+            throw;
         }
-        var original = _program.DataSegment();
 
-        var ported = Run(entry, input, argument, stale, out long calls, out short? returned);
+        var ported = Run(entry, input, argument, out long calls);
 
         Assert.True(m.Log.Events.Count == events, $"{label}: original used a host service");
         Assert.Equal(_initial[DgroupLayout.Size..], original[DgroupLayout.Size..]);
@@ -126,9 +116,6 @@ internal sealed class TradeAiHarness
             .ToList();
         Assert.True(diff.Count == 0, $"{label} ({entry}): " + string.Join(", ", diff));
         Assert.True(_draws.Count == calls, $"{label}: original drew {_draws.Count} times, port {calls}");
-        // R7H-1 (#192): the word 0397 leaves in its local [bp-2] (read at 141D:0460) is what ChooseSide returns.
-        if (entry == TradeAiEntry.ChooseSide) Assert.True(_finalLocal is not null, $"{label}: original did not pass 141D:0460");
-        Assert.True(_finalLocal == returned, $"{label} ({entry}): final local original {_finalLocal:X4}, port returned {returned:X4}");
         short expected = entry == TradeAiEntry.ChooseSide ? (short)3 : (short)400;
         Assert.All(_draws, n => Assert.Equal(expected, n));
         Runs[entry] = Runs.GetValueOrDefault(entry) + 1;
@@ -137,21 +124,38 @@ internal sealed class TradeAiHarness
         return ported;
     }
 
-    /// <summary>Runs the port of <paramref name="entry"/> on a copy of <paramref name="input"/>; DS:10D2 carries the random state.</summary>
-    public static Dgroup Run(TradeAiEntry entry, Dgroup input, short argument, short stale, out long draws) =>
-        Run(entry, input, argument, stale, out draws, out _);
+    /// <summary>The data segment as loaded from T.EXE.</summary>
+    public Dgroup Initial() => new(_initial[..DgroupLayout.Size]);
 
-    /// <summary>As above; <paramref name="returned"/> is the value of <see cref="TradeAi.ChooseSide"/> (null for the other entries).</summary>
-    public static Dgroup Run(TradeAiEntry entry, Dgroup input, short argument, short stale, out long draws, out short? returned)
+    /// <summary>The data segment after the original alone ran on <paramref name="input"/>; an <see cref="EmulationException"/> if it faults.</summary>
+    public Dgroup RunOriginal(TradeAiEntry entry, Dgroup input, short argument = 0, short stale = 0) =>
+        new(Call(entry, input, argument, stale)[..DgroupLayout.Size]);
+
+    private byte[] Call(TradeAiEntry entry, Dgroup input, short argument, short stale)
     {
-        returned = null;
+        var m = _program.Machine;
+        var full = (byte[])_initial.Clone();
+        input.Bytes.AsSpan(0, DgroupLayout.Size).CopyTo(full);
+        m.Mem.WriteBlock(Memory.Linear(_program.Dgroup, 0), full);
+        m.Cpu.Ss = 0x9000;
+        m.Cpu.Sp = 0xFFF0;
+        _draws.Clear();
+        _stale = stale;
+        if (entry == TradeAiEntry.Bought) _program.Call(Seg, (ushort)entry, unchecked((ushort)argument));
+        else _program.Call(Seg, (ushort)entry);
+        return _program.DataSegment();
+    }
+
+    /// <summary>Runs the port of <paramref name="entry"/> on a copy of <paramref name="input"/>; DS:10D2 carries the random state.</summary>
+    public static Dgroup Run(TradeAiEntry entry, Dgroup input, short argument, out long draws)
+    {
         var d = new Dgroup((byte[])input.Bytes.Clone());
         var random = new OriginalRandom(new RecordedClock([]), d.U32(DgroupLayout.RandomSeed));
         switch (entry)
         {
             case TradeAiEntry.Budgets: TradeAi.Budgets(d); break;
             case TradeAiEntry.Demand: TradeAi.Demand(d); break;
-            case TradeAiEntry.ChooseSide: returned = TradeAi.ChooseSide(d, random, stale); break;
+            case TradeAiEntry.ChooseSide: TradeAi.ChooseSide(d, random); break;
             case TradeAiEntry.PlanBids: TradeAi.PlanBids(d); break;
             case TradeAiEntry.Act: TradeAi.Act(d, random); break;
             case TradeAiEntry.Bought: TradeAi.Bought(d, argument); break;
