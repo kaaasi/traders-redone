@@ -34,14 +34,15 @@ public partial class ComputingTimeDifferentialTests
         // from the effect to the picture in the port, 153 in the original). While it sounds, two of eight ticks of the effect
         // machine are long (289 and 515 instructions instead of 170; port and RefEmu alike), and the one of 515 cuts the step 20
         // registers earlier. The repetitions sound it too: from the first wait end after the load (frame 93077) with the first
-        // tick seven later, which puts the long tick on this frame
-        new(93093, true, 93076, "fade-in of the contest, week 5, effect 3 still sounding", Effect: 3, Ticks: 7),
+        // tick fifteen later, which puts the long tick on this frame (seven later, one round of eight ticks before, until the trade's
+        // correction of #537 moved the original's course)
+        new(93093, true, 93076, "fade-in of the contest, week 5, effect 3 still sounding", Effect: 3, Ticks: 15),
         // a long tick of the sound cuts the original's own step earlier than one ordinary interrupt does
         new(27737, false, 27727, "trade, week 1"),
         new(38149, false, 38139, "robot phase, week 2"),
         new(52550, false, 52540, "robot phase, week 3"),
         new(72675, false, 72665, "trade, week 4"),
-        new(144780, false, 144770, "robot phase, week 8"),
+        new(144781, false, 144771, "robot phase, week 8"),
         // the first step after a new page: the picture before has other pixels and other registers
         new(64050, false, 64040, "planting, week 4"),
         new(68213, false, 68203, "robot phase, week 4"),
