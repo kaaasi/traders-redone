@@ -10,6 +10,18 @@ abschnitte ändert die Leitstelle. Abgeschlossene Runden stehen in [archiv/](arc
 Runde 13 ist abgeschlossen ([archiv/runde-13.md](archiv/runde-13.md)). Als Nächstes Runde 14 = Aufräumen vor v1.0 (F6 = A), Plan durch eine neue Leitstelle, sobald der Nutzer
 den Test von v0.9/v0.91 für abgeschlossen hält. Bis dahin gemeldete Fehler (F12) gehen vor.
 
+### Nachtrag vor Runde 14 (Auftrag des Nutzers im Chat, 31.12.2026)
+
+Zwei unabhängige Spuren (Claude Opus 5.6), je eigener PR und Erstreview. Auftrag und Abnahme stehen im Issue.
+
+| Spur | Issue | Dateien |
+|---|---|---|
+| `nur-tasten` | #536 | `src/Traders.Core/Input/`, `src/Traders.Core/Menus/`, Geräte-Parameter in den Hosts der Phasen, `src/Traders.App/` (Steuerung, Schalter), `src/Traders.Presentation/Menus/`, Tests dazu, `packaging/LIESMICH.txt` |
+| `originalfehler` | #537 | `src/Traders.Core/Trade/`, `src/Traders.Core/Ai/TradeAi.cs`, `src/Traders.Core/Rules/`, `src/Traders.Core/Week/` und weitere geldabhängige Rechnungen, Tests dazu |
+
+Beide ändern `TradeHost.cs`/`TradeRules.cs` höchstens an verschiedenen Stellen; die zweite Spur holt `main` nach dem Merge der ersten.
+Gemeinsame Dateien (`CHANGELOG.md`, `STATUS.md`, Restliste) nur mit den eigenen Zeilen.
+
 **Offene Issues:** #534 (Testlücke, P3) – in Runde 14 mit dem Ordnen der Testdateien.
 
 ## Fahrplan
