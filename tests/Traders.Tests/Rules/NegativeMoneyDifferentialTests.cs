@@ -229,6 +229,24 @@ public class NegativeMoneyDifferentialTests(ITestOutputHelper output)
 
     public static TheoryData<string> Counted => new(Routines.Values.Where(r => r.Cost is not null).Select(r => r.Name));
 
+    /// <summary>
+    /// The one way into debt in a game (docs/analyse/negative-geldbetraege.md): the loot of a robot battle is summed in a 16-bit word
+    /// (DS:4BDA), so 32768 or more is paid out as a negative amount. Original and port alike.
+    /// </summary>
+    // [DIFFERENTIAL] 0EDE:1C2D – loot around the sign of its word
+    [GameDataFact]
+    public void Loot_above_32767_is_paid_out_as_a_loss_like_in_the_original()
+    {
+        lock (Lock)
+            foreach (int loot in new[] { 0, 9_000, 32_767, 32_768, 40_000, 65_535 })
+            {
+                var d = Input(5_000, 0, 0);
+                d.Set(L.Robot4BDA, unchecked((short)loot));
+                var after = Unchanged.Value.AssertSame(d, 0x0EDE, 0x1C2D, x => Traders.Core.Robots.Combat.Battle.Payout(x), $"loot {loot}");
+                Assert.Equal(loot < 32_768 ? 5_000 + loot : 5_000 + loot - 65_536, after.S32(L.Cash));
+            }
+    }
+
     /// <summary>The defined results, where the original has none: what they mean in the game.</summary>
     [GameDataFact]
     public void Defined_results_are_sensible_in_the_game()

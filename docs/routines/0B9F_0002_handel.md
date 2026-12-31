@@ -88,19 +88,11 @@ KI `141D` (Spur `handelski`, Vertrag `ITradeAi`): `0008` (einmal), `021A` (je Sp
 `0CCA(Preis)` (nach dem Kauf, `37AA` = Käufer). Keine liefert einen Wert, der verwendet wird. Im Spiel: `TradeComputer`
 (Adapter auf `Traders.Core.Ai.TradeAi`).
 
-### Stapelwort unter der lokalen Variable von `141D:0397` (Fortsetzung 2)
+### Stapelwort unter der lokalen Variable von `141D:0397`
 
-`0397` liest in einem Zweig seine nicht gesetzte lokale Variable (Befund `141D_0008_handelski.md`); sie liegt bei SP−8 von
-`00FE`. Im RefEmu über die Wochen 0–3 der Vorgabepartie an `141D:039C` gemessen, wer das Wort zuletzt schrieb (19 200 Aufrufe):
-`0E9E:037A` (dessen `[bp-2]` endet als Aktionswort von Spieler 3: FFFFh bei Computer, sonst 0, 1, 2, 3, Ah oder FFFFh), das
-Endwort des vorigen `0397`, und `0C29:0F68` (`push si` nach einem Rollenwechsel; die Rücksprungadresse von `21A7:0054` davor
-wird immer überschrieben). SI ändert zwischen `main` und `00FE` niemand (`1777:01F8`, `0B9F:0002`, `0C29:0001`…`015C` benutzen
-SI nicht): es ist der Argumentzähler von `main` `1777:000C` (`mov si,1`, `inc si` je Argument), ohne Argumente 1 – gemessen
-SI = 1 in allen vier Wochen. Der Port führt das Wort in `TradeRules.ChooseRoles` in dieser Reihenfolge mit
-(`MainArgumentCount` = 1). **Nicht nachgebildet (`[APPROX]`):** ein Interrupt zwischen `037A` und `039C` kann das Wort mit
-Flags, CS oder dem gesicherten AX überschreiben (8 der 19 200 Aufrufe, Werte 0001, 0002, 0046, 241D, FF02; keiner im Zweig, der
-das Wort verwendet) – das hängt vom Zeitpunkt des Interrupts ab. Der Gleichschritt-Test verfolgt das Wort im Original und bricht
-mit „not comparable“ ab, falls `0397` ein solches Wort verwendet.
+`0397` liest im Original in einem Zweig seine nicht gesetzte lokale Variable bei SP−8 von `00FE` (Messung in Woche 0–3: das Wort stammt von
+`0E9E:037A`, vom vorigen `0397`, von `push si` in `0C29:0F68` oder selten von einem Interrupt). Der Port führt es seit #537 nicht mehr mit:
+Der Computer tut dort nichts (korrigierter Fehler des Originals, Befund [141D_0008_handelski.md](141D_0008_handelski.md)).
 
 ## Zustand
 
@@ -184,6 +176,5 @@ ersetzt; Gegenprobe mit doppelt verarbeitetem Bild.
 Seit Fortsetzung 2 läuft der Gleichschritt mit der echten KI `141D` gegen `TradeComputer` (Woche 0 vier Computer; Woche 2
 Spieler 0 und 3 Mensch mit Tasten; dazu Woche 2 mit ersetzter KI) und vergleicht je Bild auch das Bild der `TradeScene`
 (vier Ebenen, DAC, Bildstart) sowie die Befehlslisten des Ablaufs (`0A96:06A8` aus `0C29:0046`…`01B7`, Zähler `15BE` und
-Einträge ab `15C0`). Belegt im Test: `0397` verwendet das Stapelwort aus allen drei Quellen (`0397`, `0F68` = 1, `037A`).
-Gegenproben: Stapelwort immer −1, SI = 0, Marken / Countdown-Schritt / Zahlen eines Spielers nicht gezeichnet → rot.
-`TradeAiHarness`/`TradeAiGame` prüfen den Rückgabewert von `ChooseSide` gegen `[bp-2]` bei `141D:0460` (R7H-1, #192).
+Einträge ab `15C0`). Das Original läuft dabei mit der einen Korrektur von #537 (`CorrectedOriginal`).
+Gegenproben: unverändertes Original, Marken / Countdown-Schritt / Zahlen eines Spielers nicht gezeichnet → rot.

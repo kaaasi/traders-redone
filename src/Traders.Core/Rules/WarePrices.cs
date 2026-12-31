@@ -40,7 +40,7 @@ public static class WarePrices
     }
 
     /// <summary>Minimum price of the wares 0..2: lowest cash / divisor (LDIV, low word).</summary>
-    // [APPROX] 0B9F:06A0 – corrected fault of the original, user 31.12.2026 (#537): a lowest cash of −7457 … −7400 gives the divisor
+    // [APPROX] 0B9F:06A0 – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#537): a lowest cash of −7457 … −7400 gives the divisor
     // 0 and the original ends in the divide error. Here a player that deep in debt demands no minimum (0): the prices stay as they
     // are, as for every smaller debt.
     private static short Minimum(int minCash, short divisor) => divisor == 0 ? (short)0 : Int16Math.S(LongMath.Div(minCash, divisor));
