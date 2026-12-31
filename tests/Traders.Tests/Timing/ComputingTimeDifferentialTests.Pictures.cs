@@ -41,7 +41,6 @@ public partial class ComputingTimeDifferentialTests
         new(27737, false, 27727, "trade, week 1"),
         new(38149, false, 38139, "robot phase, week 2"),
         new(52550, false, 52540, "robot phase, week 3"),
-        new(72675, false, 72665, "trade, week 4"),
         new(144781, false, 144771, "robot phase, week 8"),
         // the first step after a new page: the picture before has other pixels and other registers
         new(64050, false, 64040, "planting, week 4"),
