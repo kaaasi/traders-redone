@@ -19,12 +19,18 @@ public sealed class GameSnapshot
     {
         _program = program;
         DataSegment = [.. program.Core.Bytes];
+        RobotLoot = [.. Enumerable.Range(0, L.PlayerCount).Select(program.Core.RobotLoot)];
     }
 
     public static GameSnapshot Of(ProgramHost program) => new(program);
 
     /// <summary>The core's data segment.</summary>
     public byte[] DataSegment { get; }
+
+    /// <summary>
+    /// Money taken by each robot since the start of the last battle (32 bit, #541); the data segment holds only its low word, DS:4BDA.
+    /// </summary>
+    public int[] RobotLoot { get; }
 
     private Dgroup State => new([.. DataSegment]);
 
@@ -145,6 +151,9 @@ public sealed class GameSnapshot
             j.WriteNumber("week", Week);
             j.WriteString("random", $"{Random:X8}");
             j.WriteBoolean("gameOver", GameOver);
+            j.WriteStartArray("robotLoot");
+            foreach (int loot in RobotLoot) j.WriteNumberValue(loot);
+            j.WriteEndArray();
             if (Halt is { } halt) j.WriteString("halt", halt);
             if (_program.Deviation is { } deviation) j.WriteString("deviation", deviation);
             j.WriteString("dataSegmentValue", $"{ProgramHost.DataSegmentValue:X4}");

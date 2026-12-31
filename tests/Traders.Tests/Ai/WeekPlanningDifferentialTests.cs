@@ -62,7 +62,7 @@ public class WeekPlanningDifferentialTests
     [GameDataFact]
     public void Single_calls_match_the_original_on_varied_game_states()
     {
-        var h = new WeekPlanningHarness();
+        var h = new WeekPlanningHarness(p => p.CorrectMoney());
         int runs = 0;
         foreach (var s in Run.Value.States)
         {

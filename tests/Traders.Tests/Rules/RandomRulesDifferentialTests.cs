@@ -142,6 +142,7 @@ public class RandomRulesDifferentialTests
             [10_000, 20_000, 30_000, 40_000], [9_999, 0, 50, 7], [-7_000, 0, 0, 0], [-7_420, 0, 0, 0], [-7_500, 0, 0, 0], [int.MinValue, 0, 0, 0],
             [int.MaxValue, int.MaxValue, int.MaxValue, int.MaxValue],
         };
+        var wide = new RulesHarness(p => p.CorrectMoney()); // the divisor of a debt of millions with 32 bits (#541)
         foreach (var cash in cashSets)
             foreach (short week in new short[] { 0, 1, 7, 40, 595, 600, short.MaxValue, -1, short.MinValue })
             {
@@ -157,7 +158,7 @@ public class RandomRulesDifferentialTests
                     faults++;
                     continue;
                 }
-                Harness.AssertSame(d, 0x0B9F, 0x06A0, WarePrices.RaiseToMinimum, $"cash {string.Join(",", cash)} week {week}");
+                (cash[0] == int.MinValue ? wide : Harness).AssertSame(d, 0x0B9F, 0x06A0, WarePrices.RaiseToMinimum, $"cash {string.Join(",", cash)} week {week}");
             }
         Assert.Equal(9, faults);   // the cash set with lowest cash -7420, every week
     }

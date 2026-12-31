@@ -5,6 +5,9 @@
 - Handel: Ein Computergegner wird nicht mehr durch einen zufälligen Rest im Speicher zum Käufer oder Verkäufer (Fehler des Originals, #537).
 - Negative Geldbeträge bringen das Spiel nicht mehr zum Absturz: Ölpreis, Mindestpreise im Handel, Budget der Computer und Maßstab der Wochenbilanz
   rechnen auch dann weiter, wenn das Original durch null teilt (#537).
+- Geldbeträge über 32.767 und unter 0 stimmen jetzt überall (Fehler des Originals, #541): Der Sieger im Roboterkampf bekommt die ganze Beute, ein negatives Vermögen
+  beendet die Partie nicht mehr, Schulden erscheinen mit Minuszeichen (sehr hohe gekürzt, z. B. `-1234K`), und Preise, Vermögen, Computergegner und Wochenbilanz
+  rechnen auch mit Millionen richtig.
 
 ## Version 0.91.0 – Testversion, Stand Runde 13 (Nummer vom Nutzer, 28.12.2026; kein Release, kein Tag)
 

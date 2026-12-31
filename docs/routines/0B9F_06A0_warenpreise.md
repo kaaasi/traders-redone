@@ -26,7 +26,8 @@
 ```
 Alle Produkte und Differenzen in `078A` 16-bittig. `t` = 0 (kleinstes Bargeld −7400 … −7457) endet im Original im
 Divisionsfehler. Im Port hebt dann kein Mindestpreis die Preise an (m = 0) wie bei jeder kleineren Schuld (`[APPROX]`, korrigierter Fehler
-des Originals, Nutzer 31.12.2026, #537).
+des Originals, Nutzer 31.12.2026, #537). Der Teiler `t` hat im Port 32 Bit; im Original läuft er ab rund 1,9 Mio. Schulden um (`[APPROX]`,
+korrigierter Fehler des Originals, Nutzer 31.12.2026, #541, [geldbetraege-32-bit.md](../analyse/geldbetraege-32-bit.md)).
 
 ## Seiteneffekte in Reihenfolge
 Keine Ziehung, keine Uhr, keine Ausgabe.

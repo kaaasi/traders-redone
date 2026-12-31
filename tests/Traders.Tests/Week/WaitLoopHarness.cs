@@ -40,6 +40,7 @@ internal sealed class WaitLoopHarness
 
     public WaitLoopHarness()
     {
+        _program.CorrectMoney(); // the report's scale of debts and of millions (#541); otherwise the unchanged original
         _initial = _program.DataSegment();
         var m = _program.Machine;
         var exe = m.Files.Load("T.EXE") ?? throw new FileNotFoundException("T.EXE");

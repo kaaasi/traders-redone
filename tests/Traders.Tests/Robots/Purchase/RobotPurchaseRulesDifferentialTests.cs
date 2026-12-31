@@ -12,7 +12,8 @@ namespace Traders.Tests.Robots.Purchase;
 /// </summary>
 public class RobotPurchaseRulesDifferentialTests
 {
-    private static readonly RulesHarness Harness = new();
+    /// <summary>The original; where an input makes an amount wrap, with the correction of #541 (<see cref="CorrectedOriginal.CorrectMoney"/>).</summary>
+    private static readonly RulesHarness Harness = new(p => p.CorrectMoney());
 
     // ------------------------------------------------------------------ inputs
 

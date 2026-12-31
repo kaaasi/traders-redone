@@ -16,7 +16,8 @@ werfen bei Teiler 0 weiterhin.
 | `141D:0029` Budget | Bargeld −2532 … −2450 | 0 | wer Schulden hat, hat nichts zu bieten |
 | `0825:02D7` Maßstab (Abbruch erst in `0825:0560`) | Vermögen des Ersten −239 … −120 | 1 | kleinster Maßstab, wie bei −119 … 119 |
 
-Dieselben Teiler ergeben sich nach einem 16-Bit-Umlauf noch einmal bei etwa −3,8 Mio. (`06A0`) und −5,4 Mio. (`0029`); auch das ist abgedeckt.
+Dieselben Teiler ergeben sich im Original nach einem 16-Bit-Umlauf noch einmal bei etwa −3,8 Mio. (`06A0`) und −5,4 Mio. (`0029`); seit #541 haben sie im Port
+32 Bit und laufen nicht mehr um ([geldbetraege-32-bit.md](geldbetraege-32-bit.md)).
 Die Rechenzeit zählt die ausgelassene Division nicht (`WarePrices.RaiseToMinimumCost`, `TradeAi.Budgets`).
 
 ## 2. Geprüft und unauffällig
@@ -30,10 +31,8 @@ Die Rechenzeit zählt die ausgelassene Division nicht (`WarePrices.RaiseToMinimu
   und Einkauf über ihren Countdown.
 - **Feldzugriffe:** Kein Index wird aus einem Geldbetrag gebildet. Linien der Bilanz weit außerhalb des Bildes zeichnet der Port wie das Original.
 
-Zwei Folgen von Schulden sind Verhalten des Originals und bleiben:
-
-- Die Endprüfung `20B3:0005` vergleicht das Vermögen ohne Vorzeichen. Ein negatives **Vermögen** beendet die Partie sofort, als wäre das Ziel erreicht.
-- Zahlen werden ohne Vorzeichen ausgegeben und auf fünf Stellen gekürzt: −1 erscheint als `$42949`.
+Zwei Folgen von Schulden im Original hat #541 korrigiert: Die Endprüfung `20B3:0005` verglich das Vermögen ohne Vorzeichen, und Zahlen wurden ohne Vorzeichen
+ausgegeben (−1 als `$42949`).
 
 ## 3. Kann ein Spieler ins Minus geraten?
 
@@ -46,12 +45,12 @@ Alle Abzüge vom Bargeld:
 | Edelstein verkaufen `08CF:069F` | Wert negativ nur, wenn die Summe des Bargelds aller schon negativ ist | nein |
 | Geldverlust `17CB:001E` | höchstens die Hälfte des Bargelds | nein |
 | Beute im Roboterkampf `0EDE:141A`, beim Opfer | 4 bis 20 % des Bargelds je Treffer | nein |
-| Beute, beim Sieger `0EDE:1C2D` | Summe in einem 16-Bit-Wort (`DS:4BDA`): ab 32 768 wird sie als negativer Betrag ausgezahlt | **ja, selten** |
+| Beute, beim Sieger `0EDE:1C2D` | Summe in einem 16-Bit-Wort (`DS:4BDA`): ab 32 768 wird sie als negativer Betrag ausgezahlt | im Original **ja, selten**; seit #541 nein |
 
-Im normalen Spiel bleibt also nur ein Weg: Ein Roboter erbeutet in einem Kampf mindestens 32 768 Geld und hat selbst weniger Bargeld, als ihm
+Im normalen Spiel blieb also nur ein Weg, den #541 geschlossen hat (Beute mit 32 Bit): Ein Roboter erbeutet in einem Kampf mindestens 32 768 Geld und hat selbst weniger Bargeld, als ihm
 dann abgezogen wird. Das setzt sehr reiche Gegner (hohes Ziel, 40 000 oder 50 000) und viele Treffer voraus. Hergeleitet aus dem Code; der
-Überlauf selbst ist gegen das Original belegt (`Loot_above_32767_is_paid_out_as_a_loss_like_in_the_original`), in einer gespielten Partie nicht beobachtet.
-Sonst kommt negatives Bargeld nur aus einem veränderten Spielstand. Der Überlauf ist nicht Teil von #537 und unverändert.
+Überlauf selbst ist gegen das Original belegt (`MoneyLootTests.Loot_at_the_limits_of_16_bits_is_paid_in_full`), in einer gespielten Partie nicht beobachtet.
+Sonst kommt negatives Bargeld nur aus einem veränderten Spielstand. Der Überlauf ist seit #541 behoben.
 
 ## 4. Prüfung
 
@@ -61,7 +60,6 @@ Vergleichsprogramm ist das unveränderte Original, wo es rechnet; wo es abbricht
 - `NegativeMoneyDifferentialTests`: 13 Routinen mit je 3051 Eingaben über den negativen Bereich (Datensegment, Ergebnis, Befehlszahl).
 - `WeekReportSceneDifferentialTests`: Bilder der Wochenbilanz mit Schulden bis −2³¹ und mit Maßstab 0.
 - `HostWholeGameFrameDifferentialTests.Whole_game_with_negative_cash_…`: Wochen 0 bis 3 mit einem Menschen und drei Computern, alle im Minus, Bild für
-  Bild gleich (Datensegment, Zufall, Bild, Ton) bis zum Programmende; alle vier Stellen kommen vor. Das Ziel ist bis zur letzten Woche unerreichbar
-  gesetzt, weil sonst die Endprüfung bei negativem Vermögen die Partie beendet.
+  Bild gleich (Datensegment, Zufall, Bild, Ton) bis zum Programmende; alle vier Stellen kommen vor. Seit #541 mit gewöhnlichem Ziel (50.000).
 - `NegativeMoneySessionTests`: je vier ganze Wochen mit Rechenzeit und Roboterkampf, in jeder Phase andere Schulden (−1 bis −2³¹); ohne Vergleich,
   die Partie muss durchlaufen und Bilder zeichnen.

@@ -366,11 +366,11 @@ public sealed class TradeScene
         uint cashValue = unchecked((uint)cash), stockValue = unchecked((uint)(int)stock);
         if (Picture == 0)
         {
-            _gfx.AddNumber(W(x + 0x0D), W(y + 0x90), cashValue, 5, colour, 0);
+            _gfx.AddPlainAmount(W(x + 0x0D), W(y + 0x90), cashValue, 5, colour, 0);
             _gfx.AddNumber(W(x + 0x29), W(y + 0x90), stockValue, 3, stockColour, 0);
             return;
         }
-        _gfx.AddNumber(W(x + 0x17), W(y + (role == 0 ? 0x4C : 0x15)), cashValue, 5, colour, 0);
+        _gfx.AddPlainAmount(W(x + 0x17), W(y + (role == 0 ? 0x4C : 0x15)), cashValue, 5, colour, 0);
         _gfx.AddNumber(W(x + 0x1A), W(y + (role == 0 ? 0x44 : 0x4A)), stockValue, 3, stockColour, 0);
     }
 

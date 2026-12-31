@@ -12,7 +12,8 @@ namespace Traders.Tests.Ending;
 /// 0825:06CB computes the wealth given by the case (the base wealth without cash is read from the original's 06CB first; DS:2F06
 /// is then left stale, R7P-2), the target DS:08F4 and the key state of scancode 44h. The end screens from 20B3:0053 on are replaced by the routine's own
 /// epilogue (pop bp, retf) and their entry is recorded. Compared: the decision (ends or AL = 0), the whole data segment –
-/// DS:2F06, the ranks, DS:37AA, DS:45D0 – and DS:10D2 (no random draw). Expected values come only from the RefEmu.
+/// DS:2F06, the ranks, DS:37AA, DS:45D0 – and DS:10D2 (no random draw). Expected values come only from the RefEmu; for debts it
+/// runs the original with the signed compare of #541 (<see cref="CorrectedOriginal.CorrectMoney"/>).
 /// </summary>
 public class EndCheckDifferentialTests
 {
@@ -35,7 +36,8 @@ public class EndCheckDifferentialTests
         { new uint[] { 0x0001_FFFE, 0x0001_0000, 0x0000_FFFF, 0x0002_0000 }, 0x0001_FFFF, false },
         // same high word, low word below and above: high word equal → low word decides
         { new uint[] { 0x0001_7FFF, 0x0001_8000, 0, 0 }, 0x0001_8000, false },
-        // a negative wealth is a huge unsigned value: the game ends (player 2)
+        // a negative wealth: the unchanged original takes it as a huge value and ends the game, corrected (#541) it is below
+        // the target; the first case ends with player 3, the second goes on
         { new uint[] { 9_999, 0, 0xFFFF_FFF0, 20_000 }, 10_000, false },
         { new uint[] { 9_999, 0x8000_0000, 0, 0 }, 10_000, false },
         // ordinary targets of a game, all below / one at it
@@ -45,7 +47,7 @@ public class EndCheckDifferentialTests
         { new uint[] { 49_999, 49_999, 49_999, 49_999 }, 50_000, false },
         // a tie of all at the target: player 0
         { new uint[] { 30_000, 30_000, 30_000, 30_000 }, 30_000, true },
-        // target 0: everybody is at it; target FFFFFFFF: only FFFFFFFF reaches it
+        // target 0: everybody is at it; a target of 2^31 and more (none in the game) is negative too
         { new uint[] { 0, 0, 0, 0 }, 0, false },
         { new uint[] { 0xFFFF_FFFE, 0x7FFF_FFFF, 0x8000_0000, 0 }, 0xFFFF_FFFF, false },
         { new uint[] { 0xFFFF_FFFE, 0x7FFF_FFFF, 0x8000_0000, 0xFFFF_FFFF }, 0xFFFF_FFFF, false },
@@ -56,8 +58,10 @@ public class EndCheckDifferentialTests
     [MemberData(nameof(Cases))]
     public void Decision_matches_the_original(uint[] wealth, uint target, bool keyHeld)
     {
-        var p = OriginalProgram.LoadOnly(TestGameData.DosDir);
+        var corrections = new List<(ushort, ushort)>();
+        var p = OriginalProgram.LoadOnly(TestGameData.DosDir).CorrectMoney(h => corrections.Add(h));
         SetWealth(p, wealth);
+        corrections.Clear();
         // DS:2F06 stale (R7P-2): the complement of the wealth, so a decision that reads it without the ranking 0825:06CB fails
         for (int i = 0; i < 4; i++) p.WriteDword((ushort)(DgroupLayout.CurrentWealth + 4 * i), ~wealth[i]);
         p.WriteDword((ushort)DgroupLayout.Target, target);
@@ -79,6 +83,8 @@ public class EndCheckDifferentialTests
         var emu = p.DataSegment().AsSpan(0, DgroupLayout.Size).ToArray();
 
         Assert.Equal(ended, ends);
+        // without a sign bit in wealth or target it is the unchanged original
+        if (wealth.Append(target).All(x => x < 0x8000_0000)) Assert.Empty(corrections);
         // the decision on the data segment: DS:2F06, ranks, DS:37AA (first player at or above the target, else 4)
         Assert.Equal(emu, Decided(before));
         Assert.Equal(0x1234_5678u, BitConverter.ToUInt32(emu, DgroupLayout.RandomSeed));

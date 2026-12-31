@@ -73,7 +73,9 @@ public class NumberTextCopiesDifferentialTests
             d.Set(IncidentText.NumberFill, fill);
             var port = (byte[])method.Invoke(null, [d, number, width, dollar])!;
             var expected = Original(number, (short)width, fill);
-            byte[] text = dollar ? [(byte)'$', .. expected.AsSpan(0, width).ToArray()] : expected.AsSpan(0, width).ToArray();
+            // with "$" a number with the sign bit is a debt (#541, NegativeAmountTextTests)
+            byte[] text = dollar && (int)number < 0 ? System.Text.Encoding.Latin1.GetBytes(CorrectedOriginal.Debt((int)number, width, "$", (char)fill))
+                : dollar ? [(byte)'$', .. expected.AsSpan(0, width).ToArray()] : expected.AsSpan(0, width).ToArray();
             Assert.True(text.AsSpan().SequenceEqual(port),
                 $"number {number}, width {width}, fill {fill:X2}, dollar {dollar}: original {Convert.ToHexString(text)}, port {Convert.ToHexString(port)}");
         }

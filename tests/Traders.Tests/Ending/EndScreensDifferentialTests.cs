@@ -83,7 +83,7 @@ public class EndScreensDifferentialTests
     [MemberData(nameof(SetCases))]
     public void End_screens_match_the_original_in_set_states(uint[] wealth, short mode, short[]? counters, int seed)
     {
-        var p = OriginalProgram.LoadOnly(TestGameData.DosDir);
+        var p = OriginalProgram.LoadOnly(TestGameData.DosDir).CorrectMoney(); // debts: signed compare, minus sign, scale (#541)
         SetWealth(p, wealth);
         p.WriteDword((ushort)L.Target, 0);
         p.WriteWord((ushort)Planting.CardMode, (ushort)mode);

@@ -28,6 +28,12 @@ internal sealed class PurchaseHarness
     private static readonly string[] TestTexts = ["AB", "CDE", "F", "GHIJKL", "MNOPQRSTU", "VW", "XYZ0123"];
 
     private readonly OriginalProgram _program = OriginalProgram.LoadOnly(TestGameData.DosDir);
+    private bool _wideDivision;
+
+    /// <summary>Calls of <see cref="Cost"/>, and those left out because the original has no count for them.</summary>
+    public int Counted { get; private set; }
+
+    public int Uncounted { get; private set; }
     private readonly byte[] _initial;
     private readonly List<string> _calls = [];
     private readonly List<short> _randomArguments = [];
@@ -75,6 +81,8 @@ internal sealed class PurchaseHarness
     /// </param>
     public PurchaseHarness(bool cost = false)
     {
+        // states with extreme amounts: the original with the corrections of #541, elsewhere unchanged
+        _program.CorrectMoney(h => _wideDivision |= h == (0x0825, 0x095F));
         _initial = _program.DataSegment();
         var m = _program.Machine;
         if (cost)
@@ -248,6 +256,7 @@ internal sealed class PurchaseHarness
     /// </summary>
     public (long Original, long Port) Cost(Dgroup input, ushort offset, Action<Dgroup, OriginalRandom, Recorder> port, params ushort[] args)
     {
+        _wideDivision = false;
         var original = RunOriginal(input, 0x08CF, offset, args);
         if (original.Fault is not null) throw new InvalidOperationException($"original faulted: {original.Fault.Message}");
         var d = new Dgroup((byte[])input.Bytes.Clone());
@@ -255,6 +264,12 @@ internal sealed class PurchaseHarness
         var recorder = new Recorder { Cost = new Traders.Core.Phases.LogicCost() };
         port(d, random, recorder);
         long sounds = recorder.Calls.Count(c => c.StartsWith(nameof(PurchaseEventKind.Sound) + "("));
+        Counted++;
+        if (_wideDivision)
+        {
+            Uncounted++; // a division of #541 put in with its true quotient has no count of the original
+            return (0, 0);
+        }
         return (original.Instructions, recorder.Cost.Instructions - sounds * Traders.Core.Sound.SoundCost.Effect(input));
     }
 

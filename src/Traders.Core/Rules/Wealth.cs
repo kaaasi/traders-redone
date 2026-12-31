@@ -6,8 +6,8 @@ namespace Traders.Core.Rules;
 
 /// <summary>
 /// Total wealth of the player in DS:37AA and its parts (docs/routines/0825_0813_vermoegen.md): cash + land + wares +
-/// gems + rockets/oil. Several parts form a 16-bit product and sign-extend only its low word (cwd after imul), so
-/// large values wrap exactly as in the original.
+/// gems + rockets/oil. The original sign-extends only the low word of several products (cwd after imul); the parts that
+/// could wrap with high amounts are 32 bit here (#541).
 /// </summary>
 public static class Wealth
 {
@@ -53,7 +53,7 @@ public static class Wealth
     // [ORIGINAL] 0825:096D instruction count: 25, with oil consumption 1 9 more, 6
     public static long OtherCost(Dgroup d) => 25 + (d.U8(L.OilConsumption) == 1 ? 9 : 0) + 6;
 
-    /// <summary>Land: fields owned * land price (low word) / 3.</summary>
+    /// <summary>Land: fields owned * land price (low word; at most 54 * 550 = 29,700, no wrap) / 3.</summary>
     // [ORIGINAL] 0825:086F
     public static int Land(Dgroup d)
     {
@@ -62,7 +62,7 @@ public static class Wealth
         return Int16Math.Div(product, 3);
     }
 
-    /// <summary>Wares: sum of (stock / 10 * price) per ware, each product cut to 16 bit; loop variable DS:45D0 ends at 4.</summary>
+    /// <summary>Wares: sum of (stock / 10 * price) per ware, each product cut to 16 bit (at most 99 * 300 = 29,700, no wrap); loop variable DS:45D0 ends at 4.</summary>
     // [ORIGINAL] 0825:088D
     public static int Wares(Dgroup d)
     {
@@ -85,22 +85,26 @@ public static class Wealth
         int p = Player(d), unit = d.S32(L.BaseUnit);
         int stone = LongMath.Div(LongMath.Mul(unit, d.S32(L.GemPriceFactor)), 100);
         int stones = LongMath.Mul(d.S8(L.Gems + p), stone);
-        int credit = LongMath.Div(LongMath.Mul(unit, d.S16(L.GemCredit + 2 * p)), 100);
+        // [APPROX] 0825:08EB – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#541): the original keeps 32 bits of
+        // unit · credit, which wraps from a cash sum of about 170 million on.
+        int credit = MoneyMath.MulDiv(unit, d.S16(L.GemCredit + 2 * p), 100);
         return unchecked(stones + credit);
     }
 
     /// <summary>
     /// Rockets (bought and rocket fields, kind 3) * rocket price, plus oil * oil price when oil consumption is exactly 1;
-    /// both products cut to 16 bit.
+    /// both products with 32 bit.
     /// </summary>
     // [ORIGINAL] 0825:096D
     public static int Other(Dgroup d)
     {
         int p = Player(d);
         short rockets = Int16Math.S(d.S16(L.Rockets + 2 * p) + d.S8(L.FieldsByKind + 4 * p + 3));
-        int sum = Int16Math.S(rockets * d.S16(L.RocketPrice));
+        // [APPROX] 0825:096D – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#541): the original sign-extends the low
+        // word of both products (cwd), so a few rockets at a high price counted as a debt.
+        int sum = rockets * d.S16(L.RocketPrice);
         if (d.U8(L.OilConsumption) == 1)
-            sum = unchecked(sum + Int16Math.S(d.S16(L.Oil + 2 * p) * d.S16(L.OilPrice)));
+            sum = unchecked(sum + d.S16(L.Oil + 2 * p) * d.S16(L.OilPrice));
         return sum;
     }
 }

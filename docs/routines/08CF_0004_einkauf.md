@@ -53,7 +53,8 @@
 - **`09F1`** (Raketen): Computer bei `15B4` = 0 → Aktion Ah, wenn `0AF0`, sonst 3. Ah: Bargeld ≥ `48A0` und Raketen ≠ 10 →
   Raketen + 1, `0609:1978`, Bargeld − Preis, `193E`, Ton (0, 52h). 3: verlassen.
 - **`0AF0`:** 0, wenn Raketen ≥ `3046[p]`. Grenze: bei `4BC2` = 1 oder Raketen + Raketenbasen (`2EE7[4p + 3]`) < 3 Bargeld / 10
-  (Rang ≥ 2) bzw. / 30, sonst / 50; 1, wenn Preis (cwd) ≤ Grenze **vorzeichenlos** 32 Bit.
+  (Rang ≥ 2) bzw. / 30, sonst / 50; 1, wenn Preis (cwd) ≤ Grenze **vorzeichenlos** 32 Bit; im Port mit
+  Vorzeichen (`[APPROX]`, korrigierter Fehler des Originals, Nutzer 31.12.2026, #541, [geldbetraege-32-bit.md](../analyse/geldbetraege-32-bit.md)).
 - **`0CD5`** (Lotto): k = `1586` > 3 → Aktion 3. Computer bei `15B4` = 0: Zahl = `08ED[k]` (≠ FFh) oder `random(1)`; Aktion 1
   bei Zahl 1, sonst 0; `0DEF` = 0 → 3. `15A2` ≠ FFh → Aktion 3 (für alle). Aktion 0 → `0E53(2)`, 1 → `0E53(1)`, 3 → `16F5`,
   Wappen, Modus 0Ah, Ton (0, 51h).

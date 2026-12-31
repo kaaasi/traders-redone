@@ -51,6 +51,13 @@ public class EndingFrameDifferentialTests
     public void End_screens_run_in_lockstep_in_the_second_game_with_F10() =>
         Check(new Script(GameB, 2, F10: true, [], Polls: 1));
 
+    /// <summary>The end screens with debts and very high cash (#541): places, wealth with a minus sign and the last report as in the corrected original.</summary>
+    // [DIFFERENTIAL] 20B3:0005 – rest 20B3:0053–0088 frame by frame with debts
+    [GameDataFact]
+    public void End_screens_run_in_lockstep_with_debts_and_very_high_cash() =>
+        Check(new Script(GameA, 0, F10: false,
+            [.. new[] { -1, 100_000_000, -45_678, -1_234_567 }.Select((v, i) => (Traders.Core.State.DgroupLayout.Cash + 4 * i, BitConverter.GetBytes(v)))]));
+
     /// <summary>
     /// Counter-tests of the acceptance (review of lane ende): the report 0825:000A with argument 1, the colours 2 and 6 of the
     /// reveal swapped, one frame processed twice, DS:4B9A not incremented, and three of the scene – the lockstep must fail.

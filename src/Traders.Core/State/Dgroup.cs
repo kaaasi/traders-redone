@@ -20,6 +20,32 @@ public sealed class Dgroup
         Bytes = bytes;
     }
 
+    private readonly int[] _robotLoot = new int[DgroupLayout.PlayerCount];
+
+    /// <summary>
+    /// Money a robot took in the running battle, 32 bit. The original has only the word DS:4BDA per player, and nothing shows
+    /// that the bytes next to the table are free; so the amount is kept here beside the image, and the word goes on as its low
+    /// word. The battle clears both at its start (0EDE:0388), so a new or a loaded game never sees an old amount. If the word is
+    /// not the low word of the amount, the image was filled from outside (program start, dump) and the word counts alone.
+    /// </summary>
+    // [APPROX] 0EDE:141A – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#541): the original adds only the low
+    // word of the loot and pays the sum with its sign, so from 32,768 on the winner lost money.
+    public int RobotLoot(int player)
+    {
+        short word = S16(LootWord(player));
+        return (uint)player < DgroupLayout.PlayerCount && unchecked((short)_robotLoot[player]) == word ? _robotLoot[player] : word;
+    }
+
+    /// <summary>Sets <see cref="RobotLoot"/> and its low word DS:4BDA.</summary>
+    public void SetRobotLoot(int player, int amount)
+    {
+        if ((uint)player < DgroupLayout.PlayerCount) _robotLoot[player] = amount;
+        Set(LootWord(player), unchecked((short)amount));
+    }
+
+    /// <summary>Address of the word of <paramref name="player"/>, in 16 bits like the original's also for a stray index.</summary>
+    private static int LootWord(int player) => Int16Math.U(DgroupLayout.Robot4BDA + 2 * player);
+
     public byte U8(int offset) => Bytes[offset];
     public sbyte S8(int offset) => unchecked((sbyte)Bytes[offset]);
     public ushort U16(int offset) => BinaryPrimitives.ReadUInt16LittleEndian(Bytes.AsSpan(offset));

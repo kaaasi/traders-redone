@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Traders.Core.Field;
 using Traders.Core.Pixels;
 using Traders.Core.Rules;
@@ -1223,11 +1224,13 @@ public static class EndScreens
 
     /// <summary>
     /// The text of 0A96:057A/05FB: 2295:0001(number, digits) – "%*lu", leading blanks and zeros (at most digits − 1) replaced
-    /// by DS:1126 – with a leading "$" for 05FB.
+    /// by DS:1126 – with a leading "$" for 05FB; negative amounts of 05FB as <see cref="AmountText.Negative"/>.
     /// </summary>
     // [ORIGINAL] 2295:0001 – as IncidentText.FormatNumber (widths 1 and 5 here)
     private static byte[] NumberText(Dgroup d, uint number, int width, bool dollar)
     {
+        if (dollar && unchecked((int)number) < 0)
+            return Encoding.Latin1.GetBytes(AmountText.Negative(unchecked((int)number), width, true, (char)d.U8(Events.IncidentText.NumberFill)));
         string s = number.ToString(CultureInfo.InvariantCulture).PadLeft(width);
         var digits = s.Select(c => (byte)c).ToArray();
         for (int i = 0; width - 1 > i; i++)

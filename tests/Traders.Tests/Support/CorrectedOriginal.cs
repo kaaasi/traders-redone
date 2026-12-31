@@ -12,7 +12,7 @@ namespace Traders.Tests;
 /// original's. Every test that compares the port's trade with a running original uses it; a run without it is the unchanged
 /// original (it shows the fault itself: <c>SideChoiceCorrectionTests</c>).
 /// </summary>
-internal static class CorrectedOriginal
+internal static partial class CorrectedOriginal
 {
     /// <summary>The routine corrected and the place of the correction (image address).</summary>
     public const ushort Segment = 0x141D, FrameReady = 0x039C;

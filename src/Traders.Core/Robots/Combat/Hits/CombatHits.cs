@@ -540,7 +540,7 @@ public static class CombatHits
     /// a = (part 0 of p / 10 + 1)·10, at least 20; money share g = (part 1 of p / 10 + 1)·2, at least 4 (percent, 32 bit).
     /// Panel cleared (0535:095C), title text and picture; per ware w = LoopWare 0..3 (global, stays 4) m = Stock[q][w]·a/100
     /// (LXMUL, LDIV) shown, taken from q's stock and added to Robot3D22[p][w]; then G = Cash[q]·g/100 shown, taken from q's cash,
-    /// its low word added to Robot4BDA[p]; Robot2C26[p] = 1000.
+    /// added to the loot of p (<see cref="Dgroup.RobotLoot"/>; the original adds the low word to Robot4BDA[p]); Robot2C26[p] = 1000.
     /// </summary>
     // [ORIGINAL] 0EDE:141A
     // [ORIGINAL] 0EDE:141A instruction count: 37 + 1 + 2 for the share (+ 2 below 20h), 17 + 1 + 2 for the money share (+ 2 below
@@ -584,15 +584,15 @@ public static class CombatHits
         }
         int cash = At(L.Cash, Int16Math.S(q << 2)), cashHigh = At(L.Cash + 2, Int16Math.S(q << 2));
         int whole = (d.U16(cashHigh) << 16) | d.U16(cash);
-        int moneyProduct = LongMath.Mul(money, whole);
+        int moneyProduct = LongMath.Mul(money, whole); // for the instruction count
         k?.Charge(LongMath.MulCost(money, whole) + LongMath.DivCost(moneyProduct, 100));
-        int g = LongMath.Div(moneyProduct, 100);
+        int g = MoneyMath.MulDiv(money, whole, 100); // the whole product: 20 % of more than 107 million wraps in 32 bit (#541)
         commands.Add(new HitCommand(HitCommandKind.Money, Int16Math.U(x0 + 2), Int16Math.U(y0 + 0x3A), Int16Math.U(g),
             Int16Math.U(g >> 16), 5, 0, 0xFFFF));
         int left = ((d.U16(cashHigh) << 16) | d.U16(cash)) - g;
         d.Set(cash, Int16Math.U(left));
         d.Set(cashHigh, Int16Math.U(left >> 16));
-        AddWord(d, Word(L.Robot4BDA, P(d)), g);
+        d.SetRobotLoot(P(d), unchecked(d.RobotLoot(P(d)) + g));
         d.Set(Word(L.Robot2C26, P(d)), (short)1000);
     }
 

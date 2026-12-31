@@ -81,6 +81,7 @@ Abkürzungen: `p` = `37AA`; `W(a)[i]` = Wort bei `a + 2i`, `B(a)[i]` = Byte bei 
   0…3 (globale Schleifenvariable, bleibt 4): m = `W(3CF4)[4q + w]` (mit Vorzeichen) · a / 100 (LXMUL, LDIV); `0A96:057A(x0 + 11h,
   y0 + 1Ah + 8w, m, 3, 0, FFFFh)`; `3CF4[4q + w]` −= m; `W(3D22)[4p + w]` += m (16 Bit). Danach G = Geld `D(3CD2)[q]` · g / 100;
   `0A96:05FB(x0 + 2, y0 + 3Ah, G, 5, 0, FFFFh)`; `3CD2[q]` −= G (32 Bit); `W(4BDA)[p]` += Low-Wort von G; `W(2C26)[p]` = 1000.
+  Der Port sammelt G mit 32 Bit (`Dgroup.RobotLoot`, `4BDA` bleibt das Low-Wort) und zahlt sie in `1C2D` ganz aus (`[APPROX]`, korrigierter Fehler des Originals, Nutzer 31.12.2026, #541, [geldbetraege-32-bit.md](../analyse/geldbetraege-32-bit.md)).
 - **`167B(x, y)`** (Marke entfernen): j = 0…3 außen, i = 0…6 innen: erste Marke mit `B(43FE)[7j + i]` = x und `B(441A)[7j + i]` = y
   (Bytes **mit** Vorzeichen erweitert) bekommt `43FE[7j + i]` = FFh. Alle Spieler, auch p.
 - **`0FA1`** (Explosion klingt aus, `2EA8[p]` = 2): nur bei `W(3D1A)` mod 6 = 0 (Rest mit Vorzeichen): `W(45C4)[p]` += 1; < 4 →

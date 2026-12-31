@@ -6,7 +6,7 @@ using Xunit.Abstractions;
 namespace Traders.Tests.App;
 
 /// <summary>
-/// #537: games in debt on the host with its computing time (every count of a division included), the robot battle on: at the start of
+/// #537, #541: games in debt or with very high cash on the host with its computing time (every count of a division included), the robot battle on: at the start of
 /// every phase of every week all players' cash is set to the next amounts of a list. No oracle – the comparison with the original is in
 /// <see cref="HostWholeGameFrameDifferentialTests"/> and <c>NegativeMoneyDifferentialTests</c>; here the
 /// game must run through whatever phase the debt meets: no exception, no halt, no phase that does not end, a picture in every frame.
@@ -19,12 +19,21 @@ public class NegativeMoneySessionTests(ITestOutputHelper output)
     private static readonly int[] Debts =
         [-1, -7430, -2500, -37, -180, -7400, -2450, -900, -2532, -7457, -5000, -12_000, -40_000, -65_536, -1_000_000, -2_000_000_000, int.MinValue];
 
+    /// <summary>#541: the limits of 16 bits, amounts at which each of the original's words wrapped, up to 500 million, and debts between them.</summary>
+    private static readonly int[] High =
+        [32_767, 32_768, 100_000_000, 65_535, 65_536, -1, 163_840, 327_680, 1_100_000, 2_300_000, -70_000, 2_800_000, 4_000_000, 22_000_000, 107_500_000, 500_000_000, 100_000_000];
+
     [GameDataTheory]
-    [InlineData(false, 1)]
-    [InlineData(true, 1)]
-    [InlineData(true, 5)]
-    public void Weeks_in_debt_run_through(bool human, int stride)
+    [InlineData(false, 1, "debts")]
+    [InlineData(true, 1, "debts")]
+    [InlineData(true, 5, "debts")]
+    [InlineData(false, 1, "debts, ordinary target")]
+    [InlineData(false, 1, "high")]
+    [InlineData(true, 3, "high")]
+    public void Weeks_in_debt_or_with_very_high_cash_run_through(bool human, int stride, string kind)
     {
+        bool high = kind == "high";
+        int[] amounts = high ? High : kind == "debts" ? Debts : [.. Debts.Where(x => x > -2_000_000_000), -500_000_000];
         const int EndWeek = 4;
         var s = new HostSession(robots: true, computingTime: true);
         s.ToMenu(1);
@@ -41,10 +50,11 @@ public class NegativeMoneySessionTests(ITestOutputHelper output)
             Assert.Null(s.Host.Halt);
             if (s.Host.Machine.WeekMachine is { } w)
             {
-                // the end check compares the wealth without sign: out of reach until the end week
-                if (w.Week < EndWeek) s.Core.Set(DgroupLayout.Target, uint.MaxValue);
+                // out of reach until the end week; debts down to −500 million: an ordinary target, which a negative wealth does not
+                // reach (#541). Below that the sum of the four players' cash leaves 32 bits.
+                if (w.Week < EndWeek) s.Core.Set(DgroupLayout.Target, amounts == Debts || amounts == High ? int.MaxValue : 50_000);
                 if (phases.Add((w.Week, w.NextStep)))
-                    for (int p = 0; p < 4; p++) s.Core.Set(DgroupLayout.Cash + 4 * p, Debts[(next += stride) % Debts.Length]);
+                    for (int p = 0; p < 4; p++) s.Core.Set(DgroupLayout.Cash + 4 * p, amounts[(next += stride) % amounts.Length]);
                 // the keys would never lead a human out of the robot shop: a computer from the harvest to the end of call 18
                 if (human) s.Core.Set(DgroupLayout.IsComputer, (byte)(w.NextStep is >= WeekSteps.HarvestCall and <= WeekSteps.RobotCall ? 1 : 0));
                 if (s.Core.S32(DgroupLayout.Cash) < 0) negative++;
@@ -57,7 +67,7 @@ public class NegativeMoneySessionTests(ITestOutputHelper output)
         output.WriteLine($"{phases.Count} phases, {negative} frames with a negative cash of player 1, {pictures.Count} different pictures");
         Assert.All(new[] { WeekSteps.ReportCall, WeekSteps.PlantingCall, WeekSteps.HarvestCall, WeekSteps.TradeCall, WeekSteps.PurchaseCall },
             step => Assert.All(Enumerable.Range(0, EndWeek), week => Assert.Contains((week, step), phases)));
-        Assert.True(negative > 10_000 && pictures.Count > 1000, $"{negative} frames, {pictures.Count} pictures");
+        Assert.True((high || negative > 10_000) && pictures.Count > 1000, $"{negative} frames, {pictures.Count} pictures");
 
         // the end screens and the report after them with the debt, up to their key wait
         var ending = s.Ending!;

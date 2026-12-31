@@ -819,7 +819,7 @@ Schreibbefehlen aller 115 Routinen der Hülle ab `0EDE:0009` und `0535:06CE` (`t
 | `2C26` | W[4] | `Robot2C26` | `016D` prüft, `141A` setzt 3E8h | 2, 3 | `0196`, `166F` |
 | `3C98` | D[4] | `Robot3C98` | von `1CD1` hochgezählt, `0548` und KI vergleichen | 0, 2 | `03ED`, `1CE1` |
 | `3D22` | W[4][4] | `Robot3D22` | Abstand 8, je Ware; `0388` löscht, `141A` addiert | 0, 3 | `042B`, `15D1` |
-| `4BDA` | W[4] | `Robot4BDA` | `0388` löscht, `141A` addiert, `1C2D` liest | 0, 3 | `0444`, `1663` |
+| `4BDA` | W[4] | `Robot4BDA` | Geldbeute, im Port Low-Wort von `Dgroup.RobotLoot` (32 Bit, #541); `0388` löscht, `141A` addiert, `1C2D` zahlt aus | 0, 3 | `0444`, `1663` |
 | `4BBA` | B[4] s | `Robot4BBA` | Zielzustand der KI, FFh keins | 1, 2, 3 | `08EF`, `0D18`, `1267` |
 | `43C6` / `45C0` | B[4] | `Robot43C6` / `Robot45C0` | von `073E` und `150F` geschrieben | 1, 2 | `08A0`, `08E4`, `150F:0035` |
 | `54AA`/`54AC` | W | `FieldAnimX`/`FieldAnimY` | Feldanimation `1E7E:09FD`/`0BCA` (vermutet) | 0, 2 | `1E7E:0B03`, `0C2E` |

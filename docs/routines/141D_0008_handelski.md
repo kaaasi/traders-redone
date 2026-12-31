@@ -43,6 +43,9 @@ dort hinterlassen Spuren: das Endwort des vorigen `0397`-Aufrufs (meist), die lo
 gemessen (bei `141D:039C`): FFFF 19085×, 0001 65×, 0003 34×, 0002 13×, Einzelwerte 241D, 0046, FF02. Wirkung nur bei unterem
 Byte 2 oder 3: Der Computer wird dann ohne Grund Verkäufer oder Käufer.
 
+**Sehr hohes Bargeld** (`[APPROX]`, korrigierter Fehler des Originals, Nutzer 31.12.2026, #541, [geldbetraege-32-bit.md](../analyse/geldbetraege-32-bit.md)): Im Original laufen der Teiler von `0029`, Reserve/30 · Preis und Bargeld · Prozent in
+`008C` sowie Bedarf + Reserve in `021A` und `05A3` um. Der Port rechnet sie ganz und begrenzt Stückzahlen auf 32.760.
+
 **Korrigierter Fehler des Originals** (`[APPROX]`, Nutzer 31.12.2026, #537; gilt immer, kein Schalter): Der Port tut in diesem Zweig
 nichts (−1). Beide Ziehungen und die gezählte Rechenzeit bleiben. Das Nachführen des Stapelworts (bis dahin A045) ist entfallen.
 **Vergleichsprogramm** der Handelstests ist das Original mit genau dieser einen Korrektur (`tests/Traders.Tests/Support/CorrectedOriginal.cs`,
@@ -54,7 +57,7 @@ nichts (−1). Beide Ziehungen und die gezählte Rechenzeit bleiben. Das Nachfü
 
 ```
 0008: für p = 0..3: 0029; 008C
-0029: Budget[p](long) = Bargeld[p] / (int)(150 − (10000 − Bargeld[p]) / 83)        // LDIV, Divisor 0 (Bargeld −2532 … −2450) → Divisionsfehler; Port: 0 (#537)
+0029: Budget[p](long) = Bargeld[p] / (int)(150 − (10000 − Bargeld[p]) / 83)        // LDIV, Divisor 0 (Bargeld −2532 … −2450) → Divisionsfehler; Port: 0 (#537), Teiler 32 Bit (#541)
 008C: für w = 0..3: 021A; G[w](long) = Budget[p] · (Bedarf[p]/10) + (int)((Reserve[p]/30) · Preis[w])
       S = Σ G; für w = 0..3: Warenbudget[p][w] = S == 0 ? 0 : Bargeld[p] · (int)(100·G[w]/S) / 100
 021A: Computer: Bedarf[p] = Warenbedarf[p][w] − Vorrat[p][w]; Reserve[p] = Preisgrenze[p][w]          (11A3:104B)

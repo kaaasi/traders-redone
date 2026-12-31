@@ -272,7 +272,7 @@ public sealed class ReportScene
 
     private ushort Color(int p) => _state.U16(ReportLayout.PlayerColors + 2 * p);
 
-    private short GraphScale => _state.S16(ReportLayout.GraphScale);
+    private int GraphScale => Report.GraphScale(_state);
 
     /// <summary>
     /// [ORIGINAL] 0825:0072 – background (0609:1ED9) and frame (0609:1256) of the whole screen, the graph area (37h, 16h)
@@ -382,7 +382,7 @@ public sealed class ReportScene
     /// <summary>
     /// [ORIGINAL] 0825:0560 – wealth graph: the ring buffer DS:411C (40 weeks per player, stride A0h) is read from the oldest
     /// shown week on (index DS:4B9A + 1 wrapped into 0…27h once more than 40 weeks have passed, else 0); for di = 0 … 39 while
-    /// di ≤ DS:4B9A, per player p (DS:37AA) the height v = wealth / DS:1584 (LDIV, at most 78h) and from di = 1 on a line
+    /// di ≤ DS:4B9A, per player p (DS:37AA) the height v = wealth / DS:1584 (LDIV, at most 78h; since #541 at least 0) and from di = 1 on a line
     /// in the player's colour from the previous point to (37h + 5·di, 8Eh − v); each week's lines are executed together.
     /// Then the graph area is outlined in colour 9.
     /// </summary>
@@ -398,8 +398,7 @@ public sealed class ReportScene
             for (int p = 0; p < DgroupLayout.PlayerCount; p++)
             {
                 int wealth = _state.S32(DgroupLayout.WealthHistory + p * 0xA0 + si * 4);
-                int v = (short)SignedDiv(wealth, GraphScale); // low word, compared signed
-                if (v > 0x78) v = 0x78;
+                int v = Report.GraphHeight(wealth, GraphScale);
                 if (di > 0) _gfx.AddLine(W((di - 1) * 5 + 0x37), W(previous[p]), W(di * 5 + 0x37), W(0x8E - v), Color(p));
                 previous[p] = (short)(0x8E - v);
             }
@@ -443,17 +442,7 @@ public sealed class ReportScene
 
     // ------------------------------------------------------------------ runtime long division (0000:4FA3)
 
-    /// <summary>
-    /// LDIV 0000:4F89: magnitudes divided, sign fixed afterwards (truncates toward zero, MinValue / −1 wraps); a zero divisor
-    /// ends in the 16-bit DIV of 0000:5027 and the divide error (the original program stops).
-    /// </summary>
-    private static int SignedDiv(int a, int b)
-    {
-        if (b == 0) throw new DivideByZeroException("0825:0560: scale DS:1584 = 0 (divide error in the original).");
-        return unchecked((int)((long)a / b));
-    }
-
-    /// <summary>LUDIV 0000:4F90 (unsigned); a zero divisor raises the divide error as in <see cref="SignedDiv"/>.</summary>
+    /// <summary>LUDIV 0000:4F90 (unsigned); a zero divisor raises the divide error.</summary>
     private static uint UnsignedDiv(uint a, uint b)
     {
         if (b == 0) throw new DivideByZeroException("0825:0364: scale DS:1584 = 0 (divide error in the original).");

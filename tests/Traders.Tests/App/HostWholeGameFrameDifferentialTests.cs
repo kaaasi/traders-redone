@@ -288,19 +288,40 @@ public class HostWholeGameFrameDifferentialTests
     }
 
     /// <summary>
-    /// Negative cash set on both sides in a game (#537): once per week in the first frame of the harvest (before the end check, the
-    /// planning, the trade) and of the purchase, and in the purchase's last frames (before the weekly prices and the report of the
-    /// next week). The target is out of reach until the end week, because the original's end check compares the wealth without
-    /// sign: any negative wealth would end the game.
+    /// Cash set on both sides in a game (#537, #541): once per week in the first frame of the harvest (before the end check, the
+    /// planning, the trade), of the robot phase and of the purchase, and in the purchase's last frames (before the weekly prices and
+    /// the report of the next week). <c>high</c>: amounts around the limits of 16 bits up to 100 million, mixed with debts; else
+    /// negative ones, with an ordinary target – a negative wealth does not end the game.
     /// </summary>
-    private sealed class NegativeMoney
+    private sealed class SetMoney(bool high)
     {
-        private static readonly int[][] AtHarvest =
-            [[-1, -7430, -2500, 600], [-2480, -2532, -1, -2450], [-40_000, -65_536, 900, -7400], [-3, -20, -500, -7457]];
+        private const int M = 1_000_000;
 
-        private static readonly int[][] AtPurchase = [[-1, 60, -700, 2000], [-2_000_000, -5, 0, -40_000], [300, -1, -90, -7000]];
+        private readonly int[][] _atHarvest = high
+            ? [[32_767, 32_768, 65_535, 65_536], [100 * M, 100 * M, 100 * M, 100 * M], [100 * M, -40_000, 3 * M, 700_000], [-1, 163_840, 65_536, 5 * M]]
+            : [[-1, -7430, -2500, 600], [-2480, -2532, -1, -2450], [-40_000, -65_536, 900, -7400], [-3, -20, -500, -7457]];
 
-        public const uint OutOfReach = 0xFFFFFFFF;
+        private readonly int[][] _atPurchase = high
+            ? [[4 * M, 32_768, 100 * M, 900_000], [65_536, 65_535, 32_767, 32_768], [100 * M, 60 * M, 12 * M, 327_680]]
+            : [[-1, 60, -700, 2000], [-2 * M, -5, 0, -40_000], [300, -1, -90, -7000]];
+
+        /// <summary>At the start of the robot phase (high only): a tenth of each is more than the word DS:4BDA held.</summary>
+        private static readonly int[][] AtRobots =
+            [[100 * M, 500_000, 65_536, 700_000], [100 * M, 100 * M, 100 * M, 100 * M], [900_000, 32_768, -100_000, 80 * M], [65_535, 32_767, 1 * M, 2 * M]];
+
+        /// <summary>The target until the end week.</summary>
+        public uint Target => high ? int.MaxValue : 50_000u;
+
+        /// <summary>Corrections of #541 that took effect in the original.</summary>
+        public HashSet<(ushort Segment, ushort Offset)> Corrections { get; } = [];
+
+        /// <summary>Sum of the cash at the start of each robot phase and after it.</summary>
+        public List<(long Before, long After)> Battles { get; } = [];
+
+        private long? _before;
+
+        /// <summary>Largest money loot of one robot.</summary>
+        public int MostLoot { get; private set; }
 
         private readonly HashSet<(int Week, int Step)> _set = [];
         private byte? _free;
@@ -324,15 +345,35 @@ public class HostWholeGameFrameDifferentialTests
             }
             for (int pl = 0; pl < 4; pl++)
                 if (d.S32(DgroupLayout.Cash + 4 * pl) < 0) NegativeFrames[pl]++;
+            long Sum() => Enumerable.Range(0, 4).Sum(pl => (long)d.S32(DgroupLayout.Cash + 4 * pl));
+            if (_before is { } before && step != WeekSteps.RobotCall)
+            {
+                Battles.Add((before, Sum()));
+                _before = null;
+            }
+            if (high && step == WeekSteps.RobotCall)
+            {
+                if (_set.Add((week, step)))
+                {
+                    Cash(AtRobots[week]);
+                    _before = AtRobots[week].Sum(x => (long)x);
+                }
+                MostLoot = Math.Max(MostLoot, Enumerable.Range(0, 4).Max(d.RobotLoot));
+            }
             if (_free is { } free && step == WeekSteps.ReportCall)
             {
                 set(DgroupLayout.FieldTotal, free);
                 _free = null;
             }
-            if (step == WeekSteps.HarvestCall && _set.Add((week, step))) Cash(AtHarvest[week]);
+            if (step == WeekSteps.HarvestCall && _set.Add((week, step))) Cash(_atHarvest[week]);
             if (step != WeekSteps.PurchaseCall) return;
-            if (_set.Add((week, step))) Cash(AtPurchase[week]);
+            if (_set.Add((week, step))) Cash(_atPurchase[week]);
             if (d.S16(Traders.Core.Rules.Countdown.Remaining) > 1) return;
+            if (high)
+            {
+                Cash(((int[][])[[100 * M, 100 * M, 100 * M, 100 * M], [2_300_000, M, 327_680, 65_536], [20 * M, 1_200_000, 1_100_000, 32_768]])[week]);
+                return;
+            }
             switch (week)
             {
                 case 0:
@@ -372,30 +413,62 @@ public class HostWholeGameFrameDifferentialTests
 
     /// <summary>
     /// #537: a game in debt. Probe 1777:01F8 with player 1 human and three computers – weeks 0 to 2 in full and week 3 to its end check
-    /// with negative cash for all four in turn (<see cref="NegativeMoney"/>: −1, small, large and extreme amounts, and those that
+    /// with negative cash for all four in turn (<see cref="SetMoney"/>: −1, small, large and extreme amounts, and those that
     /// give the divisor 0 in 1777:02DC, 0B9F:06A0, 141D:0029 and 0825:02D7, where the unchanged original ends in the divide error):
     /// every frame's data segment, random state, picture and sound commands equal the original's with the defined results put in
-    /// (<see cref="CorrectedOriginal.CorrectZeroDivisors"/>), and the game runs through to the end screens and the teardown.
+    /// (<see cref="CorrectedOriginal.CorrectZeroDivisors"/>), and the game runs through to the end screens and the teardown. Since
+    /// #541 with an ordinary target, which a negative wealth does not reach, and debts printed with a minus sign on both sides
+    /// (<see cref="CorrectedOriginal.CorrectMoney"/>).
     /// </summary>
     [GameDataFact]
     public void Whole_game_with_negative_cash_runs_frame_by_frame_to_the_teardown()
     {
-        var money = new NegativeMoney();
+        var money = new SetMoney(high: false);
         var r = Play(EndBy.Target, endWeek: 3, returnToMenu: false, human: true, money: money);
         Assert.Equal(ProgramStatus.Ended, r.Host.Machine.Status);
         AssertWeeks(r, lastWeek: 3);
         _out.WriteLine($"divisor 0 in {string.Join(", ", money.Hits.Select(h => h.ToString("X4")))}; frames with negative cash {string.Join(", ", money.NegativeFrames)}");
         Assert.Equal([0x0825, 0x0B9F, 0x141D, 0x1777], money.Hits.Order().Select(h => (int)h));
         Assert.All(money.NegativeFrames, n => Assert.True(n > 1000, $"{n} frames with negative cash"));
+        LogCorrections(money);
+        Assert.Contains(((ushort)0x20B3, (ushort)0x002A), money.Corrections); // a negative wealth at the end check
+        Assert.Contains(((ushort)0x0A96, (ushort)0x066E), money.Corrections); // a debt with "$"
+        Assert.Contains(((ushort)0x0A96, (ushort)0x05E3), money.Corrections); // a debt in the trade
     }
 
+    /// <summary>
+    /// #541: a game with very high amounts and debts and the robot battle in every week. Four computers, weeks 0 to 2 in full and
+    /// week 3 to its end check, cash of −100,000 to 100 million, 32,767, 32,768, 65,535 and 65,536 among them (<see cref="SetMoney"/>):
+    /// every frame's data segment, random state, picture and sound commands equal those of the original with the corrections of
+    /// #541 (<see cref="CorrectedOriginal.CorrectMoney"/>). The robots take more than the 32,767 the original can hold, and no
+    /// battle changes the sum of all cash.
+    /// </summary>
+    [GameDataFact]
+    public void Whole_game_with_very_high_cash_and_robot_battles_runs_frame_by_frame_to_the_teardown()
+    {
+        var money = new SetMoney(high: true);
+        var r = Play(EndBy.Target, endWeek: 3, returnToMenu: false, human: false, robots: new RobotGame(RobotMenuKeys, Cycle: 1), money: money);
+        Assert.Equal(ProgramStatus.Ended, r.Host.Machine.Status);
+        AssertWeeks(r, lastWeek: 3);
+        LogCorrections(money);
+        _out.WriteLine($"battles {r.Battles}, most loot {money.MostLoot}, cash {string.Join(", ", money.Battles)}");
+        Assert.True(money.MostLoot > 65_536, $"most loot {money.MostLoot}");
+        Assert.True(money.Battles.Count >= 3);
+        Assert.All(money.Battles, b => Assert.Equal(b.Before, b.After));
+        foreach (var place in new (ushort, ushort)[] { (0x0EDE, 0x1656), (0x0EDE, 0x1CA5), (0x0825, 0x0999), (0x0825, 0x0360), (0x11A3, 0x1205), (0x141D, 0x0075), (0x1777, 0x047B) })
+            Assert.Contains(place, money.Corrections);
+    }
+
+    private void LogCorrections(SetMoney money) =>
+        _out.WriteLine($"corrections {string.Join(", ", money.Corrections.Order().Select(c => $"{c.Segment:X4}:{c.Offset:X4}"))}");
+
     private Outcome Play(EndBy endBy, int endWeek, bool returnToMenu, bool human, int maxFrames = MaxFrames, RobotGame? robots = null,
-        NegativeMoney? money = null)
+        SetMoney? money = null)
     {
         var start = ProgramStartDifferentialTests.ReferenceStart;
         var (clock, _, _) = ProgramStartDifferentialTests.OriginalInputs(start, ProgramStartDifferentialTests.NoExtraKeys);
         var p = OriginalProgram.Start(Dir, ProgramStartDifferentialTests.Options(start)).CorrectSideChoice();
-        if (money is not null) p.CorrectZeroDivisors(h => money.Hits.Add(h));
+        if (money is not null) p.CorrectZeroDivisors(h => money.Hits.Add(h)).CorrectMoney(h => money.Corrections.Add(h));
         var sound = new OriginalSoundRecorder(p);
         bool settings = endBy == EndBy.Regular || robots is not null;
         // a menu plan in retraces (settings or robot battle) replaces the plan by passes: it starts the game itself
@@ -609,8 +682,8 @@ public class HostWholeGameFrameDifferentialTests
             {
                 if (!targetSet)
                 {
-                    p.WriteDword(DgroupLayout.Target, NegativeMoney.OutOfReach);
-                    host.Core.Set(DgroupLayout.Target, NegativeMoney.OutOfReach);
+                    p.WriteDword(DgroupLayout.Target, money.Target);
+                    host.Core.Set(DgroupLayout.Target, money.Target);
                 }
                 money.Apply(host.Core, lastWeek, lastStep, SetBoth);
             }
