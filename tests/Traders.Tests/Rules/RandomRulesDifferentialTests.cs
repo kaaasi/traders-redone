@@ -135,6 +135,7 @@ public class RandomRulesDifferentialTests
     {
         var r = new Inputs(0x06A0);
         int faults = 0;
+        var corrected = new RulesHarness(p => p.CorrectZeroDivisors()); // the original with the quotient 0 for the divisor 0 (#537)
         var cashSets = new int[][]
         {
             [500, 1200, 80_000, 37], [1_000_000, 1_000_000, 1_000_000, 1_000_000], [2_000_000, 3_000_000, 1_500_000, 1_000_001],
@@ -152,7 +153,7 @@ public class RandomRulesDifferentialTests
                 {
                     var original = Harness.RunOriginal(d, 0x0B9F, 0x06A0);
                     Assert.Contains("Divide error", original.Fault?.Message);
-                    Assert.Throws<DivideByZeroException>(() => WarePrices.RaiseToMinimum(new Dgroup((byte[])d.Bytes.Clone())));
+                    corrected.AssertSame(d, 0x0B9F, 0x06A0, WarePrices.RaiseToMinimum, $"divisor 0, week {week}");
                     faults++;
                     continue;
                 }

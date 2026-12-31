@@ -402,8 +402,11 @@ public static class TradeAi
 
     // ------------------------------------------------------------------ internal routines
 
-    /// <summary>141D:0029 – DS:2D3E[p] = cash / (150 - (10000 - cash) / 83), long divisions; divisor 0 faults.</summary>
+    /// <summary>141D:0029 – DS:2D3E[p] = cash / (150 - (10000 - cash) / 83), long divisions; 0 for the divisor 0.</summary>
     // [ORIGINAL] 141D:0029
+    // [APPROX] 141D:0029 – corrected fault of the original, user 31.12.2026 (#537): a cash of −2532 … −2450 gives the divisor 0 and the
+    // original ends in the divide error. Here the budget is 0: a player in debt has nothing to bid with (008C makes no ware
+    // budget above 0 of a negative cash).
     // [ORIGINAL] 141D:0029 instruction count: 19 with the call of LDIV 0000:4F89, 15 with the second, 12 for the return
     private static void Budget(Dgroup d, LogicCost? c)
     {
@@ -411,8 +414,8 @@ public static class TradeAi
         int cash = d.S32(W(L.Cash, p << 2));
         int dividend = Int16Math.L(10000L - cash);
         short divisor = Int16Math.S(150 - LongMath.Div(dividend, 83));
-        if (c is not null) c.Charge(19 + LongMath.DivCost(dividend, 83) + 15 + LongMath.DivCost(cash, divisor) + 12);
-        d.Set(W(T.Budget, p << 2), LongMath.Div(cash, divisor));
+        if (c is not null) c.Charge(19 + LongMath.DivCost(dividend, 83) + 15 + (divisor == 0 ? 0 : LongMath.DivCost(cash, divisor)) + 12);
+        d.Set(W(T.Budget, p << 2), divisor == 0 ? 0 : LongMath.Div(cash, divisor));
     }
 
     /// <summary>

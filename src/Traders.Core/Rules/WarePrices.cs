@@ -24,20 +24,26 @@ public static class WarePrices
         }
         d.Set(L.ActivePlayer, (sbyte)L.PlayerCount);
 
-        // Divisor 300 - (10000 - lowest cash) / 58, 16 bit; zero ends in the divide error like the original.
+        // Divisor 300 - (10000 - lowest cash) / 58, 16 bit.
         short divisor = Int16Math.S(Ceiling - LongMath.Div(unchecked(10_000 - minCash), 58));
         for (short w = 0; w <= 3; w++)
         {
             d.Set(L.LoopWare, w);
             short minimum = w == 3
                 ? Int16Math.S(Int16Math.Div(d.S16(L.Week), 2) + 3)
-                : Int16Math.S(LongMath.Div(minCash, divisor));
+                : Minimum(minCash, divisor);
             int at = L.WarePrice + 2 * w;
             if (d.S16(at) < minimum) d.Set(at, minimum);
             if (d.S16(at) > Ceiling) d.Set(at, Ceiling);
         }
         d.Set(L.LoopWare, (short)4);
     }
+
+    /// <summary>Minimum price of the wares 0..2: lowest cash / divisor (LDIV, low word).</summary>
+    // [APPROX] 0B9F:06A0 – corrected fault of the original, user 31.12.2026 (#537): a lowest cash of −7457 … −7400 gives the divisor
+    // 0 and the original ends in the divide error. Here a player that deep in debt demands no minimum (0): the prices stay as they
+    // are, as for every smaller debt.
+    private static short Minimum(int minCash, short divisor) => divisor == 0 ? (short)0 : Int16Math.S(LongMath.Div(minCash, divisor));
 
     /// <summary>
     /// New price of the ware in DS:45D0 after its auction: no bid → 7/10 of the start price, bid = start → 9/10,
@@ -74,8 +80,8 @@ public static class WarePrices
             }
             else
             {
-                n += 7 + LongMath.DivCost(minCash, divisor);
-                minimum = Int16Math.S(LongMath.Div(minCash, divisor));
+                n += 7 + (divisor == 0 ? 0 : LongMath.DivCost(minCash, divisor)); // no division where the original's faults (#537)
+                minimum = Minimum(minCash, divisor);
             }
             n += 5 + 4;
             if (price < minimum) (n, price) = (n + 3, minimum);

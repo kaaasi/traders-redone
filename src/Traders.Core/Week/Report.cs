@@ -231,6 +231,10 @@ public sealed class Report
             if (d.U8(DgroupLayout.Rank + p) == 0) richest = d.S32(DgroupLayout.CurrentWealth + 4 * p);
         }
         short scale = Int16Math.S(LongMath.Div(richest, ReportLayout.ScaleDivisor) + 1);
+        // [APPROX] 0825:02D7 – corrected fault of the original, user 31.12.2026 (#537): a richest wealth of −239 … −120 gives the
+        // scale 0, and the original ends in the divide error when the graph divides by it (0825:0560). Here it is 1, the
+        // smallest scale, as for a richest wealth of −119 … 119.
+        if (scale == 0) scale = 1;
         if (scale > 10) scale = Int16Math.S(Int16Math.S(Int16Math.Div(scale, 10) * 10) + 10);
         if (scale > 100) scale = Int16Math.S(Int16Math.S(Int16Math.Div(scale, 100) * 100) + 100);
         d.Set(ReportLayout.GraphScale, scale);
