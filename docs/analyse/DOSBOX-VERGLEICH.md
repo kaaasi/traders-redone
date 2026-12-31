@@ -170,6 +170,9 @@ Nicht zu A059 gehörende Unterschiede Port – RefEmu (dieselbe Partie), alle au
   Vergleichs (`TON.md` §6).
 - Werkzeug-Folgearbeiten aus #424 (`bildwechsel.py`, `steuern.py`) liegen außerhalb der Dateigrenzen dieser Spur.
 
+- **Seit #537 (31.12.2026)** korrigiert der Port die Seitenwahl der Computer im Handel (`141D:0397`). Aufnahmen und Messwerte vom Handel an
+  (ab Woche 0 der Vorgabepartie) stammen vom unveränderten Original; ein neuer Lauf des Ports nimmt dort einen anderen Verlauf.
+
 ## 6. Nachstellen
 
 ```bash

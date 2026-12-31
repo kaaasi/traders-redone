@@ -8,7 +8,8 @@ namespace Traders.Tests.Trade;
 /// Lock step of the trade 0B9F:0002 with the original in a running game (<see cref="TradeFrameHarness"/>): data segment,
 /// DS:10D2, random() calls, the frame count and the picture of the scene per frame (and the command lists of the flow), for week 0 and week 2, with the trading computer 141D of the original
 /// against <see cref="Traders.Core.Trade.TradeComputer"/> (four computers; two humans pressing keys) and with 141D replaced on
-/// both sides; counter-tests with a frame processed twice, a wrong stack word for 141D:0397 and requests the scene does not draw.
+/// both sides; the original with the one correction of #537 (<see cref="CorrectedOriginal"/>). Counter-tests with a frame
+/// processed twice, the unchanged original and requests the scene does not draw.
 /// </summary>
 public class TradeFrameDifferentialTests
 {
@@ -37,9 +38,6 @@ public class TradeFrameDifferentialTests
         Assert.True(r.Retraces > 0);
         Assert.True(r.Deals > 0 && r.Biddings > 0, $"deals {r.Deals}, biddings {r.Biddings}");
         Scene(r);
-        // 141D:0397 stored the stack word as the action: left by an earlier 0397 and by 0C29:0F68 (main's SI)
-        Assert.Contains(r.StackWordUses.Keys, k => k.Source == "0397" && k.Word is 2 or 3);
-        Assert.Contains(r.StackWordUses.Keys, k => k == ("0F68", Traders.Core.Trade.TradeRules.MainArgumentCount));
     }
 
     // #205 R7H-6: weeks 1 and 3 with the real trading computer 141D and the picture, as weeks 0 and 2 above
@@ -69,19 +67,16 @@ public class TradeFrameDifferentialTests
         var r = Run(new Script(2, [0, 3], Keys));
         Assert.True(r.Retraces > 0);
         Scene(r);
-        // player 3 is human: 0E9E:037A leaves his action word, and 0397 stored it for a computer
-        Assert.Contains(r.StackWordUses.Keys, k => k.Source == "037A");
     }
 
     // [DIFFERENTIAL] 0B9F:00FE
     [GameDataFact]
     public void Week_2_with_a_human_holding_up_in_lock_step()
     {
-        // both humans hold up from frame 100 on: 0E9E:037A leaves player 3's action 2, and 0397 of player 1 stores it
+        // both humans hold up from frame 100 on; the unchanged original lets a computer take over player 3's action 2 (#537)
         Press[] keys = [new(100, 1200, Up), .. Keys.Skip(4)];
         var r = Run(new Script(2, [0, 3], keys));
         Assert.True(r.Retraces > 0);
-        Assert.Contains(r.StackWordUses.Keys, k => k.Source == "037A" && k.Word != -1);
     }
 
     // [DIFFERENTIAL] 0B9F:0002, 0C29:015C, 0C29:01B7
@@ -113,12 +108,12 @@ public class TradeFrameDifferentialTests
 
     /// <summary>
     /// Counter-tests (four computers, week 0), each with the first line of the failure it must cause: a frame processed
-    /// twice, a lost stack word or a wrong SI in the role choice 141D:0397, requests the scene does not draw.
+    /// twice, the original without the correction of the role choice 141D:0397 (its computer turns buyer on a leftover stack
+    /// word 3, the port's does nothing), requests the scene does not draw.
     /// </summary>
     [GameDataTheory]
     [InlineData(nameof(Mutation.DoubleFrame), "the port executes list 361 of the flow, the original has none there")]
-    [InlineData(nameof(Mutation.StackWordLost), "DS:330B original 03, port FF")]
-    [InlineData(nameof(Mutation.SiZero), "DS:330B original 01, port 00")]
+    [InlineData(nameof(Mutation.Uncorrected), "DS:330B original 03, port FF")]
     [InlineData(nameof(Mutation.SkipMarkers), "plane 0 offset 4415")]
     [InlineData(nameof(Mutation.SkipCountdownStep), "list 124 of the flow: original 1 entries, port 0")]
     [InlineData(nameof(Mutation.SkipNumbers), "list 853 of the flow: original 2 entries, port 0")]

@@ -115,21 +115,20 @@ public class WeeklyRulesDifferentialTests
 
     // [DIFFERENTIAL] 1777:02DC
     [GameDataFact]
-    public void Weekly_prices_divide_by_zero_in_both()
+    public void Weekly_prices_go_on_where_the_original_divides_by_zero()
     {
         // 100 columns * 1 row, no fields used: divisor 201; sum -80 in week 1 gives shop oil -80 and oil divisor
-        // (-80 / 4) * 10 + 200 = 0. The original ends in the divide error, the port throws.
+        // (-80 / 4) * 10 + 200 = 0. The original ends in the divide error; the port goes on with the oil price 1 (#537) and equals
+        // the original with the quotient 0 put in.
         var input = PricesInput([-80, 0, 0, 0], 1, 100, 1, 0, 1);
         Assert.True(OilDivisorIsZero(input));
         var original = Harness.RunOriginal(input, 0x1777, 0x02DC);
         Assert.NotNull(original.Fault);
         Assert.Contains("Divide error", original.Fault!.Message);
         Assert.Equal(-80, RulesHarness.Word(original.DataSegment, L.ShopOil));
-        var ported = new Dgroup((byte[])input.Bytes.Clone());
-        Assert.Throws<DivideByZeroException>(() => WeeklyPrices.Apply(ported));
+        var ported = new RulesHarness(p => p.CorrectZeroDivisors()).AssertSame(input, 0x1777, 0x02DC, WeeklyPrices.Apply, "divisor 0");
         Assert.Equal(-80, ported.S16(L.ShopOil));
-        // R12P2-3 (#371): the whole data segment at the fault matches, not only the two values above
-        Assert.Equal(original.DataSegment.AsSpan(0, L.Size).ToArray(), ported.Bytes.AsSpan(0, L.Size).ToArray());
+        Assert.Equal(1, ported.S16(L.OilPrice));
     }
 
     // Input check only (no expected value): would the oil divisor of the original be zero?

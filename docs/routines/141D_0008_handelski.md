@@ -25,7 +25,7 @@ gehört einer anderen Spur. Einsprünge von außen genau die sieben oben; die ü
 |---|---|---|---|
 | `0008` | `Budgets(Dgroup)` | – | hinterlässt `37AA` = 4, `45D0` = 4 |
 | `021A` | `Demand(Dgroup)` | – | Spieler `37AA`, Ware `45D0` |
-| `0397` | `short ChooseSide(Dgroup, OriginalRandom, short staleLocal)` | 2× `random(3)` (nur ein Zweig) | gibt das Endwort der lokalen Variable zurück |
+| `0397` | `void ChooseSide(Dgroup, OriginalRandom)` | 2× `random(3)` (nur ein Zweig) | in diesem Zweig korrigiert (−1, siehe unten) |
 | `0464` | `PlanBids(Dgroup)` | – | hinterlässt `37AA` = 4 |
 | `09F3` | `Act(Dgroup, OriginalRandom)` | höchstens 1× `random(400)` | Spieler `37AA` |
 | `0CCA` | `Bought(Dgroup, short price)` | – | Käufer `4106` |
@@ -40,22 +40,28 @@ werden wie im Original 16-bittig gebildet (`[bx+disp]`), auch für Laden 10 als 
 das untere Byte des vorgefundenen Stapelworts nach `3308[p]`. Das Wort liegt bei `SP−8` relativ zum Stapel von `0B9F:00FE`;
 dort hinterlassen Spuren: das Endwort des vorigen `0397`-Aufrufs (meist), die lokale Variable von `0E9E:037A`, das von
 `0C29:0F68` gesicherte SI und die Rücksprungadresse von `21A7:0054` (`0154`/`01AF`). In den Wochen 0–3 der Vorgabepartie
-gemessen (bei `141D:039C`): FFFF 19085×, 0001 65×, 0003 34×, 0002 13×, Einzelwerte 241D, 0046, FF02. Das Wort ist deshalb
-Parameter; `ChooseSide` gibt das Endwort zurück, damit der Aufrufer den Stapelplatz nachführen kann. Wirkung nur bei unterem
-Byte 2 oder 3.
+gemessen (bei `141D:039C`): FFFF 19085×, 0001 65×, 0003 34×, 0002 13×, Einzelwerte 241D, 0046, FF02. Wirkung nur bei unterem
+Byte 2 oder 3: Der Computer wird dann ohne Grund Verkäufer oder Käufer.
+
+**Korrigierter Fehler des Originals** (`[APPROX]`, Nutzer 31.12.2026, #537; gilt immer, kein Schalter): Der Port tut in diesem Zweig
+nichts (−1). Beide Ziehungen und die gezählte Rechenzeit bleiben. Das Nachführen des Stapelworts (bis dahin A045) ist entfallen.
+**Vergleichsprogramm** der Handelstests ist das Original mit genau dieser einen Korrektur (`tests/Traders.Tests/Support/CorrectedOriginal.cs`,
+`CorrectSideChoice`): ein Hook bei `141D:039C` – `[bp-2]` ist angelegt – setzt `[bp-2]` auf FFFFh; jeder andere Zweig überschreibt es.
+`SideChoiceCorrectionTests` zeigt am unveränderten Original den Fehler (Restwort 2 oder 3 wird zur Aktion) und am Port die Korrektur;
+`TradeFrameDifferentialTests` (`Uncorrected`) zeigt ihn in Woche 0 der Vorgabepartie.
 
 ## Ablauf (p = `37AA`, w = `45D0`, alle Zahlen 16 Bit vorzeichenbehaftet außer „long“)
 
 ```
 0008: für p = 0..3: 0029; 008C
-0029: Budget[p](long) = Bargeld[p] / (int)(150 − (10000 − Bargeld[p]) / 83)        // LDIV, Divisor 0 → Divisionsfehler
+0029: Budget[p](long) = Bargeld[p] / (int)(150 − (10000 − Bargeld[p]) / 83)        // LDIV, Divisor 0 (Bargeld −2532 … −2450) → Divisionsfehler; Port: 0 (#537)
 008C: für w = 0..3: 021A; G[w](long) = Budget[p] · (Bedarf[p]/10) + (int)((Reserve[p]/30) · Preis[w])
       S = Σ G; für w = 0..3: Warenbudget[p][w] = S == 0 ? 0 : Bargeld[p] · (int)(100·G[w]/S) / 100
 021A: Computer: Bedarf[p] = Warenbedarf[p][w] − Vorrat[p][w]; Reserve[p] = Preisgrenze[p][w]          (11A3:104B)
       Mensch:   Schätzung = w == 3 ? (Σ Vorrat[q][3]) / 4 : Felder[p][(w+1) mod 3] · DS:2F26; Bedarf = Schätzung − Vorrat; Reserve = 30
       Überschuss[p] = −(Bedarf + Reserve); Bedarf < 0 → 0; Überschuss < 0 → 0, sonst Reserve = 0
 0397: 2F18 ≠ 2F16 oder Countdown mod 4 ≠ 0 → −1
-      sonst Countdown > 4 → random(3)==0 → 3; random(3)==0 → 2 (sonst bleibt das Stapelwort)
+      sonst Countdown > 4 → random(3)==0 → 3; random(3)==0 → 2 (sonst bleibt das Stapelwort; Port: −1, #537)
       sonst Überschuss ≥ 10 → 2 sonst 3; bei w == 3 zusätzlich 3, wenn (4BBE[p] == 1 und 2F05 ≥ 8) oder p == 4580
             oder Rang[p] ≤ 1 (unsigned) oder 2C74[p] == 0;  3308[p] = Byte
 0464: für p = 0..3: 021A; Käufer (43B2[p] == 0) → 04A5; 05A3.   Dann 0E09; 0806; 0F01
@@ -113,7 +119,7 @@ Rückkehr 4) zählen ihre Befehle über den Zähler des `TradeComputer` (`TradeA
 ## Prüfung
 
 `tests/Traders.Tests/Ai/TradeAiDifferentialTests.cs` mit `TradeAiHarness` (Aufruf über `LoadOnly`/`Call`, Stapelwort von
-`0397` bei `141D:039C` gesetzt) und `TradeAiGame` (Vorgabepartie im RefEmu, Wochen 0–3):
+`0397` bei `141D:039C` gesetzt, danach die Korrektur von #537) und `TradeAiGame` (Vorgabepartie im RefEmu, Wochen 0–3):
 
 - Einzelaufrufe auf den Eintrittszuständen der Partie (alle sieben Einsprünge in jeder Woche, `0CCA` ab Woche 1; `021A`
   auch als innerer Aufruf), Datensegment und `DS:10D2` gleich.

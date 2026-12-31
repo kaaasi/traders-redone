@@ -55,7 +55,7 @@ public class HostExtraPhaseFrameDifferentialTests
     {
         var start = ProgramStartDifferentialTests.ReferenceStart;
         var (clock, _, _) = ProgramStartDifferentialTests.OriginalInputs(start, ProgramStartDifferentialTests.NoExtraKeys);
-        var p = OriginalProgram.Start(Dir, ProgramStartDifferentialTests.Options(start));
+        var p = OriginalProgram.Start(Dir, ProgramStartDifferentialTests.Options(start)).CorrectSideChoice();
         int emuPasses = 0;
         ushort menu = p.Segment(0x192D);
         foreach (ushort site in new ushort[] { 0x0345, 0x1AAD })

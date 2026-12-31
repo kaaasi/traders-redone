@@ -203,7 +203,7 @@ public class TradeAiCostTests(ITestOutputHelper output)
             var cost = new LogicCost();
             switch (kind)
             {
-                case 0: TradeAi.ChooseSide(d, random, 0, cost); break;
+                case 0: TradeAi.ChooseSide(d, random, cost); break;
                 case 1: TradeAi.Act(d, random, cost); break;
                 case 2: TradeAi.Sold(d, cost); break;
                 default: TradeAi.Bought(d, price, cost); break;

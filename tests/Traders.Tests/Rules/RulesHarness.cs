@@ -17,8 +17,10 @@ internal sealed class RulesHarness
 
     private readonly List<short> _randomArguments = [];
 
-    public RulesHarness()
+    /// <param name="prepare">Changes the original before the first call (corrections of #537, <see cref="CorrectedOriginal"/>).</param>
+    public RulesHarness(Action<OriginalProgram>? prepare = null)
     {
+        prepare?.Invoke(_program);
         _initial = _program.DataSegment();
         // Every entry of random(n) at 21FD:01BA with its argument n (far and near calls both leave CS:IP on the stack).
         _program.Machine.AddCodeHook(_program.Segment(0x21FD), 0x01BA, _ => _randomArguments.Add((short)_program.StackArgument(0)));

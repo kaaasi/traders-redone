@@ -37,7 +37,10 @@ public static class WeeklyPrices
 
         // Oil: lowest cash / (stock / 4 * 10 + 200), raised to average / 1000 (32-bit compare), at least 1.
         short oilDivisor = Int16Math.S(Int16Math.Div(d.S16(L.ShopOil), 4) * 10 + 200);
-        d.Set(L.OilPrice, Int16Math.S(LongMath.Div(minCash, oilDivisor)));
+        // [APPROX] 1777:02DC – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#537): a shop stock of −80 … −83 (cash sum below 0)
+        // gives the divisor 0 and the original ends in the divide error. Here the lowest cash asks for no price (0), so the
+        // steps below set the lowest price 1, as for the neighbouring stocks −76 … −79.
+        d.Set(L.OilPrice, oilDivisor == 0 ? (short)0 : Int16Math.S(LongMath.Div(minCash, oilDivisor)));
         int byAverage = LongMath.Div(average, 1000);
         if (byAverage > d.S16(L.OilPrice)) d.Set(L.OilPrice, Int16Math.S(byAverage));
         if (d.S16(L.OilPrice) < 1) d.Set(L.OilPrice, (short)1);

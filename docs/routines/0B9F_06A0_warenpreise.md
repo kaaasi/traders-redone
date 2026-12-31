@@ -24,8 +24,9 @@
 078A: w == 3: preis = Woche/2 + 3 (ohne Grenzen)
       sonst: kein Gebot → Start·7/10; Gebot = Start → Start·9/10; sonst Start + (Gebot - Start)/3; dann 3..300
 ```
-Alle Produkte und Differenzen in `078A` 16-bittig. `t` = 0 (kleinstes Bargeld −7400 … −7457) endet in beiden im
-Divisionsfehler.
+Alle Produkte und Differenzen in `078A` 16-bittig. `t` = 0 (kleinstes Bargeld −7400 … −7457) endet im Original im
+Divisionsfehler. Im Port hebt dann kein Mindestpreis die Preise an (m = 0) wie bei jeder kleineren Schuld (`[APPROX]`, korrigierter Fehler
+des Originals, Nutzer 31.12.2026, #537).
 
 ## Seiteneffekte in Reihenfolge
 Keine Ziehung, keine Uhr, keine Ausgabe.
@@ -36,6 +37,6 @@ nur die Routinen.
 
 ## Prüfung
 `tests/Traders.Tests/Rules/RandomRulesDifferentialTests.cs`: zehn Bargeldmuster × neun Wochen mit beliebigen Startpreisen
-(einschließlich Divisor 0), Versteigerung für sechs Waren (auch −1 und 4), 22 Startpreise × 7 Gebote; jeweils keine Ziehung.
+(einschließlich Divisor 0 gegen das Original mit Quotient 0), negativer Bereich in `NegativeMoneyDifferentialTests`, Versteigerung für sechs Waren (auch −1 und 4), 22 Startpreise × 7 Gebote; jeweils keine Ziehung.
 
 **Aufruf aus `0B9F:0002`** (Spur `handel`, R7): `06A0` zu Beginn des Handels, `078A` am Ende jeder Ware mit Verkäufer (`0C29:0046`); Port `Trade.Run` / `Trade.WareFrames`, geprüft in `TradeFlowDifferentialTests`.

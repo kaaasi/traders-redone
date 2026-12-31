@@ -8,8 +8,9 @@ namespace Traders.Tests.Ai;
 /// <summary>
 /// Differential tests of the trade AI 141D (docs/routines/141D_0008_handelski.md). Inputs are data segments taken at the seven
 /// entries in the default game, weeks 0..3 (<see cref="TradeAiGame"/>), and random variations of them within values the game
-/// can hold, with human and computer seats, buyers and sellers, shop deals and the stale word of 0397. Original and port run
-/// on the same bytes; the whole data segment, DS:10D2 and the draws must match. Expected values come only from the original.
+/// can hold, with human and computer seats, buyers and sellers, shop deals and any word under the unset local of 0397. Original
+/// and port run on the same bytes; the whole data segment, DS:10D2 and the draws must match. Expected values come only from the
+/// original, corrected in the one place of #537 (<see cref="CorrectedOriginal"/>).
 /// </summary>
 public class TradeAiDifferentialTests
 {
@@ -23,7 +24,7 @@ public class TradeAiDifferentialTests
         var game = TradeAiGame.Default.Value;
         var h = new TradeAiHarness();
         foreach (var c in game.Samples)
-            h.AssertSame(c.Entry, c.Copy(), c.ToString(), c.Argument, c.Stale);
+            h.AssertSame(c.Entry, c.Copy(), c.ToString(), c.Argument);
         foreach (var entry in Enum.GetValues<TradeAiEntry>())
             for (int week = entry == TradeAiEntry.Bought ? 1 : 0; week < TradeAiGame.Weeks; week++)
                 Assert.Contains(game.Samples, c => c.Entry == entry && c.Week == week);
@@ -33,7 +34,7 @@ public class TradeAiDifferentialTests
     /// <summary>
     /// [DIFFERENTIAL] 141D:0008 / 021A / 0397 / 0464 / 09F3 / 0CCA / 0E67 – the game states with random variations of
     /// everything 141D reads (seats, sides, cash, stocks, needs, limits, prices, positions, countdown, deals, bid tables,
-    /// random state, stale word), with the final word of 0397's local against the port's return value (R7H-1); every listed path (<see cref="TradeAiHarness.Branches"/>) is passed, 0397 and 09F3 draw in
+    /// random state, the word under 0397's local); every listed path (<see cref="TradeAiHarness.Branches"/>) is passed, 0397 and 09F3 draw in
     /// some runs and not in others. Counter-checks (local): a draw of 0397 left out, `&lt;` instead of `&lt;=` in 05A3, buyer
     /// and seller swapped in 0CCA → red.
     /// </summary>
@@ -71,7 +72,7 @@ public class TradeAiDifferentialTests
     /// probe): in weeks 0..3 of the default game (four computers) and of the same game with player 0 human during the trades,
     /// every call from 0B9F/0C29 is ported on its entry state and equals the original at its return (whole data segment except
     /// the interrupt-owned bytes, DS:10D2); the number of compared calls equals the number of calls. The human game passes the
-    /// human branch of 021A; the stale word of 0397 is not always -1 (finding, "Uninitialised local").
+    /// human branch of 021A.
     /// </summary>
     [GameDataTheory]
     [InlineData(0)]
@@ -88,9 +89,6 @@ public class TradeAiDifferentialTests
         for (int week = 0; week < TradeAiGame.Weeks; week++)
             foreach (var entry in Enum.GetValues<TradeAiEntry>().Where(e => e != TradeAiEntry.Bought || week > 0))
                 Assert.True(game.Compared.GetValueOrDefault((entry, week)) > 0, $"{entry} not compared in week {week}");
-        Assert.Contains(game.StaleWords.Keys, w => w != -1);
-        // R7H-1 (#192): every 0397 call's final local word equals the port's return value.
-        Assert.Equal(Enumerable.Range(0, TradeAiGame.Weeks).Sum(w => game.Counts[(TradeAiEntry.ChooseSide, w)]), game.ReturnsCompared);
         if (humans > 0)
             Assert.Contains(game.Samples, c => c.Entry == TradeAiEntry.Demand && c.External && c.Data[L.IsComputer + c.Player] == 0);
     }

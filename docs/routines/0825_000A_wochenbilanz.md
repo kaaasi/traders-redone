@@ -70,8 +70,9 @@ Transitiv gerufen und noch nicht portiert: `21A7:0054` (Ton, R10, Ereignis). Die
   `DS:4B9A` < 0 läuft die Spielerschleife nicht, `DS:37AA` bleibt (im Kern nachgebildet).
 - `0686(p)`: Liste leeren, Fläche 30h × 2Ch bei (100h, B[302A + p]·2Ch + 0Eh) mit der Innenkachel (F0h, B0h) 20h × 16h belegen
   (`0A96:0267`) – die Marke löscht das Wappen –, dann `21FD:060D`.
-- `DS:1584` = 0 (reichster Spieler mit Vermögen −239…−120) endet in `0364`/`0560` im Divisionsfehler der Laufzeit (`0000:5027`); die
-  Szene wirft dann ebenfalls (`DivideByZeroException`).
+- `DS:1584` = 0 (reichster Spieler mit Vermögen −239…−120) endet im Original beim Zeichnen (`0560`, bei erreichter Ziellinie schon
+  `0364`) im Divisionsfehler der Laufzeit (`0000:5027`). Im Port setzt `Report.Scale` (`02D7`) dann 1, den kleinsten Maßstab wie bei −119…119
+  (`[APPROX]`, korrigierter Fehler des Originals, Nutzer 31.12.2026, #537).
 
 ## C#-Umsetzung
 `src/Traders.Core/Week/Report.cs`: `Report.Run()` als Koroutine wie `MainMenu` (Rangfolge, Spalten mit Werten im Ereignis

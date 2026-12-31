@@ -61,7 +61,7 @@ public class MultiWeekScreenDifferentialTests
     [GameDataFact]
     public void Four_weeks_with_ported_screen_steps_and_a_human_match_the_original()
     {
-        var p = OriginalProgram.StartGame(TestGameData.DosDir);
+        var p = OriginalProgram.StartGame(TestGameData.DosDir).CorrectSideChoice();
         Assert.True(p.RunToWeekStart(0, 5), "week 0 did not start within 5 s after the menu");
         p.WriteByte((ushort)(ControlReader.IsComputer + 0), 0);
         p.WriteByte((ushort)(ControlReader.ControlType + 0), 4);
