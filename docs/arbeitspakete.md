@@ -22,6 +22,8 @@ Zwei unabhängige Spuren (Claude Opus 5.6), je eigener PR und Erstreview. Auftra
 Beide ändern `TradeHost.cs`/`TradeRules.cs` höchstens an verschiedenen Stellen; die zweite Spur holt `main` nach dem Merge der ersten.
 Gemeinsame Dateien (`CHANGELOG.md`, `STATUS.md`, Restliste) nur mit den eigenen Zeilen.
 
+**Status `originalfehler`** (Claude, 31.12.2026): in Arbeit, Branch `paket/originalfehler`.
+
 **Offene Issues:** #534 (Testlücke, P3) – in Runde 14 mit dem Ordnen der Testdateien.
 
 ## Fahrplan
