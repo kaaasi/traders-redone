@@ -39,24 +39,27 @@ public static class TradeAi
 
     /// <summary>
     /// 141D:0397 – side choice of computer player DS:37AA in 0B9F:00FE: DS:3308[p] = 2 (become seller), 3 (become buyer) or
-    /// -1. In one branch (countdown &gt; 4, both random(3) not 0) the original leaves its local variable uninitialised and
-    /// stores the stack word it finds; <paramref name="staleLocal"/> is that word (finding, section "Uninitialised local").
-    /// Returns the final value of the local, which stays on the stack for the next call at the same depth.
+    /// -1 (nothing). In one branch (countdown &gt; 4, both random(3) not 0) the original leaves its local variable unset and
+    /// stores the stack word it finds, so that a chance leftover 2 or 3 makes the computer seller or buyer; the port corrects
+    /// this fault: the computer does nothing there. Both draws and the instruction count are the original's (finding, section
+    /// "Uninitialisierte lokale Variable").
     /// </summary>
     // [ORIGINAL] 141D:0397
     // [ORIGINAL] 141D:0397 instruction count: 7 to the countdown test, unequal 2; 6 for the fourth test, not a fourth 2; 2 for
     // the test above 4; above: twice 3 with the call of random(3), 3 and 1 on 0, then 1; else 6, 2 (surplus ≥ 10) or 1, 2 for
     // the ware test; ware 3: 5, 2 (+1 at 8 fields) when 4BBE is 1, 3 (+1 for the target player), 5, 1 at rank ≤ 1, else 6 and 1
     // when 2C74 is 0; 8 for the return
-    public static short ChooseSide(Dgroup d, OriginalRandom random, short staleLocal, LogicCost? c = null)
+    // [APPROX] 141D:0397 – corrected fault of the original, user 31.12.2026 (#537): with the countdown above 4 and both
+    // random(3) not 0 the action is −1; the original stores a leftover stack word. Compared with the original corrected in
+    // this one place (tests: CorrectedOriginal).
+    public static void ChooseSide(Dgroup d, OriginalRandom random, LogicCost? c = null)
     {
         int p = Player(d);
-        short v = staleLocal;
+        short v = -1;
         c?.Charge(7 + 8);
         if (d.S16(T.CountdownB) != d.S16(T.CountdownA) || Int16Math.Mod(d.S16(T.Countdown), 4) != 0)
         {
             c?.Charge((d.S16(T.CountdownB) != d.S16(T.CountdownA) ? 0 : 6) + 2);
-            v = -1;
         }
         else if (d.S16(T.Countdown) > 4)
         {
@@ -93,7 +96,6 @@ public static class TradeAi
             }
         }
         d.Set(B(ControlReader.Action, p), unchecked((byte)v));
-        return v;
     }
 
     /// <summary>

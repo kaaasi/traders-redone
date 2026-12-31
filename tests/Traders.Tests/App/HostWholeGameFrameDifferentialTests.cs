@@ -28,7 +28,8 @@ namespace Traders.Tests.App;
 /// its teardown 1777:018C like the original (data segment, picture and every sound command up to the program's exit equal);
 /// with the default the host goes back to the main menu where the original tears down (host deviation R9 F3 = B; the sound
 /// commands of the teardown are the original's, the main menu follows).
-/// Expected values come only from the RefEmu.
+/// Expected values come only from the RefEmu, which runs the original with the one correction of #537 in the trade
+/// (<see cref="CorrectedOriginal"/>).
 /// </summary>
 public class HostWholeGameFrameDifferentialTests
 {
@@ -290,7 +291,7 @@ public class HostWholeGameFrameDifferentialTests
     {
         var start = ProgramStartDifferentialTests.ReferenceStart;
         var (clock, _, _) = ProgramStartDifferentialTests.OriginalInputs(start, ProgramStartDifferentialTests.NoExtraKeys);
-        var p = OriginalProgram.Start(Dir, ProgramStartDifferentialTests.Options(start));
+        var p = OriginalProgram.Start(Dir, ProgramStartDifferentialTests.Options(start)).CorrectSideChoice();
         var sound = new OriginalSoundRecorder(p);
         bool settings = endBy == EndBy.Regular || robots is not null;
         // a menu plan in retraces (settings or robot battle) replaces the plan by passes: it starts the game itself

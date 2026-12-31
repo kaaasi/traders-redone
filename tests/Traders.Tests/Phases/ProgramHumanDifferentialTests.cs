@@ -108,7 +108,7 @@ public class ProgramHumanDifferentialTests
         corePlan ??= emuPlan;
         var start = ProgramStartDifferentialTests.ReferenceStart;
         var (clock, _, buffer) = ProgramStartDifferentialTests.OriginalInputs(start, ProgramStartDifferentialTests.NoExtraKeys);
-        var p = OriginalProgram.Start(Dir, ProgramStartDifferentialTests.Options(start));
+        var p = OriginalProgram.Start(Dir, ProgramStartDifferentialTests.Options(start)).CorrectSideChoice();
         var emuPasses = HookMenu(p, emuPlan);
 
         var oracle = new RefEmuProgramOracle(p);

@@ -96,7 +96,7 @@ public class MultiWeekDifferentialTests
 
     private static void RunWeeks(Action<OriginalProgram>? atProduction = null, Action<Dgroup>? afterProduction = null)
     {
-        var p = OriginalProgram.StartGame(Dir);
+        var p = OriginalProgram.StartGame(Dir).CorrectSideChoice();
         Assert.True(p.RunToWeekStart(0, 5), "week 0 did not start within 5 s after the menu");
         var core = new Dgroup(p.DataSegment().AsSpan(0, DgroupLayout.Size).ToArray());
         var oracle = new RefEmuWeekOracle(p);

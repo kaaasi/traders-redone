@@ -31,10 +31,8 @@ namespace Traders.Tests.Trade;
 /// compared; at the return once more. The command lists the trade's flow executes (0A96:06A8 called from 0C29:0046…01B7:
 /// count DS:15BE and the entries from DS:15C0) are compared with the lists of the port's RunList requests, in order.
 /// <para>
-/// The stack word under the uninitialised local of 141D:0397 (<see cref="TradeRules.ChooseRoles"/>) is followed in the
-/// original: which routine wrote it last (0E9E:037A, 141D:0397, 0C29:0F68) and whether 0397 stored it as the action
-/// (<see cref="Result.StackWordUses"/>). A word written by an interrupt in between is timing, which the port does not
-/// reproduce; if 0397 uses such a word the run is not comparable and fails with that message.
+/// The original runs with the correction of #537 (<see cref="CorrectedOriginal"/>: 141D:0397 does nothing where it would store
+/// a leftover stack word); <see cref="Mutation.Uncorrected"/> leaves it unchanged.
 /// </para>
 /// </summary>
 internal static class TradeFrameHarness
@@ -90,23 +88,17 @@ internal static class TradeFrameHarness
     /// <param name="DistinctPictures">Different pictures of the original among them.</param>
     /// <param name="ListsCompared">Command lists of the flow compared (non-empty ones in brackets in the name).</param>
     /// <param name="Kinds">Requests of the port by kind.</param>
-    /// <param name="StackWordUses">
-    /// Calls of 141D:0397 that stored the stack word they found as the action, by the routine that had written it ("037A",
-    /// "0397", "0F68") and the word.
-    /// </param>
-    /// <param name="StackWordNoise">Calls of 141D:0397 that found a word written by an interrupt (not used).</param>
     public sealed record Result(int Retraces, long RandomCalls, byte[] DataSegment, int Deals, int Biddings,
-        IReadOnlyDictionary<(string Source, short Word), int> StackWordUses, int StackWordNoise,
         int PicturesCompared, int DistinctPictures, int ListsCompared, int NonEmptyLists,
         IReadOnlyDictionary<TradeEventKind, int> Kinds);
 
     /// <summary>
-    /// Counter-tests: a mutation of the port. <c>DoubleFrame</c>: one frame processed twice; <c>StackWordLost</c>: 141D:0397
-    /// always finds −1 under its local; <c>SiZero</c>: 0C29:0F68 leaves 0 instead of main's SI. Scene: <c>SkipMarkers</c>:
+    /// Counter-tests: a mutation of the port. <c>DoubleFrame</c>: one frame processed twice. <c>Uncorrected</c>: the port against
+    /// the unchanged original, whose 141D:0397 stores a leftover stack word (#537). Scene: <c>SkipMarkers</c>:
     /// the markers are not drawn from their 40th request on (a single one is redrawn unchanged); <c>SkipCountdownStep</c>: the third countdown step is not drawn;
     /// <c>SkipNumbers</c>: the tenth request for a player's numbers is not drawn.
     /// </summary>
-    public enum Mutation { None, DoubleFrame, StackWordLost, SiZero, SkipMarkers, SkipCountdownStep, SkipNumbers }
+    public enum Mutation { None, DoubleFrame, Uncorrected, SkipMarkers, SkipCountdownStep, SkipNumbers }
 
     /// <summary>Retrace wait of the port's layers: notes the port frame of every wait.</summary>
     private sealed class FrameRetraces : IRetraceWait
@@ -181,34 +173,11 @@ internal static class TradeFrameHarness
     {
         public void Prepare(Dgroup d, OriginalRandom random) { }
         public void EnterTrade(Dgroup d, OriginalRandom random) { }
-        public short ChooseRole(Dgroup d, OriginalRandom random, short stackWord) => stackWord;
+        public void ChooseRole(Dgroup d, OriginalRandom random) { }
         public void StartBidding(Dgroup d, OriginalRandom random) { }
         public void Bid(Dgroup d, OriginalRandom random) { }
         public void AfterSale(Dgroup d, OriginalRandom random) { }
         public void AfterPurchase(Dgroup d, OriginalRandom random, short price) { }
-    }
-
-    /// <summary>Counter-test: the trading computer with a wrong stack word for 141D:0397.</summary>
-    private sealed class MutatedAi(Mutation mutation) : ITradeAi
-    {
-        private static readonly TradeComputer Ai = TradeComputer.Instance;
-
-        public void Prepare(Dgroup d, OriginalRandom random) => Ai.Prepare(d, random);
-        public void EnterTrade(Dgroup d, OriginalRandom random) => Ai.EnterTrade(d, random);
-
-        public short ChooseRole(Dgroup d, OriginalRandom random, short stackWord) => mutation switch
-        {
-            Mutation.StackWordLost => Ai.ChooseRole(d, random, -1),
-            // main's SI (1) can only come from 0C29:0F68: the controls leave −1, 0, 1 (left), 2, 3 or Ah, 0397 −1, 2 or 3 –
-            // with four computers (week 0) a 1 is 0F68's.
-            Mutation.SiZero => Ai.ChooseRole(d, random, stackWord == TradeRules.MainArgumentCount ? (short)0 : stackWord),
-            _ => Ai.ChooseRole(d, random, stackWord),
-        };
-
-        public void StartBidding(Dgroup d, OriginalRandom random) => Ai.StartBidding(d, random);
-        public void Bid(Dgroup d, OriginalRandom random) => Ai.Bid(d, random);
-        public void AfterSale(Dgroup d, OriginalRandom random) => Ai.AfterSale(d, random);
-        public void AfterPurchase(Dgroup d, OriginalRandom random, short price) => Ai.AfterPurchase(d, random, price);
     }
 
     public static Result Run(Script script, Mutation mutation = Mutation.None)
@@ -216,6 +185,7 @@ internal static class TradeFrameHarness
         var o = OriginalProgram.Resume(TestGameData.DosDir, AtTrade[script.Week].Value);
         var m = o.Machine;
         Assert.True(o.IsAt(0x0B9F, 0x0002), "snapshot not at 0B9F:0002");
+        if (mutation != Mutation.Uncorrected) o.CorrectSideChoice();
         if (!script.Ai)
             foreach (ushort off in AiEntries) m.Mem.Write8(o.Segment(0x141D), off, 0xCB);
         ushort retIp = m.Mem.Read16(m.Cpu.Ss, m.Cpu.Sp), retCs = m.Mem.Read16(m.Cpu.Ss, (ushort)(m.Cpu.Sp + 2));
@@ -258,8 +228,7 @@ internal static class TradeFrameHarness
             if (mutation == Mutation.SkipNumbers && e.Kind == TradeEventKind.DrawPlayerNumbers && n == 10) return;
             output.Scene.Apply(e);
         });
-        ITradeAi ai = !script.Ai ? new NoAi()
-            : mutation is Mutation.StackWordLost or Mutation.SiZero ? new MutatedAi(mutation) : TradeComputer.Instance;
+        ITradeAi ai = !script.Ai ? new NoAi() : TradeComputer.Instance;
         var step = new TradeStep(host, ai, ProgramStartDifferentialTests.Files);
         IWeekStepHandler handler = mutation == Mutation.DoubleFrame ? new DoubleTick(step, 500) : step;
         var machine = new PhaseMachine(core, random, new Dictionary<int, IWeekStepHandler> { [23] = handler }, nextStep: 23);
@@ -304,9 +273,7 @@ internal static class TradeFrameHarness
         ComparePicture(o, output, $"return of 0B9F:0002 after {retraces} retraces");
         pictures++;
         Assert.True(run.FlowLists == lists, $"the original executed {run.FlowLists} lists in the flow, the port {lists}");
-        Assert.True(run.StackWordNoiseUsed is null, $"not comparable: {run.StackWordNoiseUsed}");
-        return new Result(retraces, random.Calls, core.Bytes, deals, biddings, run.StackWordUses, run.StackWordNoise,
-            pictures, distinct.Count, lists, nonEmpty, kinds);
+        return new Result(retraces, random.Calls, core.Bytes, deals, biddings, pictures, distinct.Count, lists, nonEmpty, kinds);
     }
 
     /// <summary>Counter-test: the step processes frame <paramref name="at"/> twice (two of its frames in one tick).</summary>
@@ -341,7 +308,6 @@ internal static class TradeFrameHarness
             _retraceCs = o.Segment(SegRetrace);
             o.Machine.AddCodeHook(o.Segment(0x21FD), 0x01BA, _ => RandomCalls++);
             o.Machine.AddCodeHook(o.Segment(0x0E9E), 0x037A, _ => _controlReads.Add((_retraceIndex, Keys())));
-            FollowStackWord();
             // 0A96:06A8 called from the trade's flow 0C29:0046 … 01B7 (return offsets below 0C29:0323): its list
             ushort flow = o.Segment(0x0C29);
             o.Machine.AddCodeHook(o.Segment(0x0A96), 0x06A8, m =>
@@ -374,66 +340,6 @@ internal static class TradeFrameHarness
             Assert.Fail($"{where}: list {index} of the flow: original {entries} entries, port {portEntries}; first difference in entry " +
                         $"{Math.Max(0, k - 2) / GraphicsLayers.EntrySize} byte {Math.Max(0, k - 2) % GraphicsLayers.EntrySize:X2}" +
                         (k < expected.Length && k < list.Length ? $": original {expected[k]:X2}, port {list[k]:X2}" : ""));
-        }
-
-        /// <summary>Uses of the stack word by 141D:0397, by the routine that wrote it last and the word.</summary>
-        public Dictionary<(string Source, short Word), int> StackWordUses { get; } = [];
-
-        /// <summary>Calls of 141D:0397 that found a word none of the three routines had left (an interrupt's).</summary>
-        public int StackWordNoise { get; private set; }
-
-        /// <summary>Set if 141D:0397 stored an interrupt's word as the action.</summary>
-        public string? StackWordNoiseUsed { get; private set; }
-
-        /// <summary>
-        /// The word at SP−8 of 0B9F:00FE: read back after each routine that leaves it there (return of 0E9E:037A at
-        /// 0B9F:0106, end of 141D:0397 at 141D:0460, return of 0C29:0F68 at 0B9F:015B/01B6) and at 141D:039C, where 0397's
-        /// frame is built. 0397 uses it when it drew (141D:03C1) and its local still holds it at the end.
-        /// </summary>
-        private void FollowStackWord()
-        {
-            var m = _o.Machine;
-            ushort trade = _o.Segment(0x0B9F), ai = _o.Segment(0x141D);
-            if (m.Mem.Read8(ai, 0x0397) == 0xCB) return;
-            ushort slot = 0, left = 0, found = 0;
-            string source = "";
-            bool drew = false, assigned = false, noise = false;
-            ushort Slot() => m.Mem.Read16(m.Cpu.Ss, slot);
-            static ushort Expect(ushort? word, string where) =>
-                word ?? throw new InvalidOperationException($"the stack word was not read at {where}");
-            ushort flow = _o.Segment(0x0C29), control = _o.Segment(0x0E9E);
-            ushort? left037A = null, left0F68 = null;
-            m.AddCodeHook(trade, 0x0101, _ => (slot, left037A, left0F68) = ((ushort)(m.Cpu.Sp - 8), null, null));
-            // read while the word is still inside the callee's frame (at or above SP), so that an interrupt after the
-            // return counts as noise: 0E9E:0405 (mov sp,bp; [bp-2] = SP), 0C29:0FB6 (pop si; the pushed SI = SP)
-            m.AddCodeHook(control, 0x0405, _ => { if ((ushort)(m.Cpu.Bp - 2) == slot) left037A = Slot(); });
-            m.AddCodeHook(flow, 0x0FB6, _ => { if (m.Cpu.Sp == slot) left0F68 = Slot(); });
-            m.AddCodeHook(trade, 0x0106, _ => (left, source) = (Expect(left037A, "0E9E:0405"), "037A"));
-            m.AddCodeHook(trade, 0x015B, _ => (left, source) = (Expect(left0F68, "0C29:0FB6"), "0F68"));
-            m.AddCodeHook(trade, 0x01B6, _ => (left, source) = (Expect(left0F68, "0C29:0FB6"), "0F68"));
-            m.AddCodeHook(ai, 0x039C, _ =>
-            {
-                Assert.Equal(slot, (ushort)(m.Cpu.Bp - 2));
-                found = Slot();
-                drew = assigned = false;
-                noise = found != left;
-                if (noise) StackWordNoise++;
-            });
-            // 141D:03C1: the branch with the draws; 141D:03CF / 03E2: its assignments after a draw of 0
-            m.AddCodeHook(ai, 0x03C1, _ => drew = true);
-            m.AddCodeHook(ai, 0x03CF, _ => assigned = true);
-            m.AddCodeHook(ai, 0x03E2, _ => assigned = true);
-            m.AddCodeHook(ai, 0x0460, _ =>
-            {
-                if (drew && !assigned)
-                {
-                    if (noise)
-                        StackWordNoiseUsed ??= $"141D:0397 used the word {found:X4} an interrupt wrote (retrace {_retraceIndex})";
-                    else
-                        StackWordUses[(source, (short)found)] = StackWordUses.GetValueOrDefault((source, (short)found)) + 1;
-                }
-                (left, source) = (Slot(), "0397");
-            });
         }
 
         public long RandomCalls { get; private set; }

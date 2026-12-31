@@ -583,7 +583,7 @@ public partial class ComputingTimeDifferentialTests
     /// </summary>
     private static List<Picture> Repeat(MachineSnapshot snapshot, long? shift, long to, bool pixels = false, int effect = -1)
     {
-        var p = Traders.RefEmu.OriginalProgram.Resume(TestGameData.DosDir, snapshot);
+        var p = Traders.RefEmu.OriginalProgram.Resume(TestGameData.DosDir, snapshot).CorrectSideChoice();
         var m = p.Machine;
         if (effect >= 0)
         {

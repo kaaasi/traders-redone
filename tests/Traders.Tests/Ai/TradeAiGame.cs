@@ -6,7 +6,8 @@ namespace Traders.Tests.Ai;
 
 /// <summary>
 /// The default game (four computer players) in the RefEmu through weeks 0..3 with hooks on the seven entries of 141D. At every
-/// entry the data segment, the argument (0CCA) and, for 0397, the stale stack word under its local are taken; a sample of
+/// entry the data segment and the argument (0CCA) are taken; the game runs with the correction of #537
+/// (<see cref="CorrectedOriginal"/>). A sample of
 /// these states is kept as input for single calls (<see cref="Samples"/>). For every call from 0B9F/0C29 the port runs on the
 /// entry state and is compared with the original at the return address of that call (whole data segment including DS:10D2):
 /// the lockstep at the call sites (<see cref="Differences"/>, <see cref="Compared"/>). Expected values come only from the RefEmu.
@@ -34,14 +35,14 @@ internal sealed class TradeAiGame
         [TradeAiEntry.Act] = 12,
     };
 
-    public sealed record Call(TradeAiEntry Entry, int Week, int Player, byte[] Data, short Argument, short Stale, bool External)
+    public sealed record Call(TradeAiEntry Entry, int Week, int Player, byte[] Data, short Argument, bool External)
     {
         public Dgroup Copy() => new((byte[])Data.Clone());
 
         public override string ToString() => $"{Entry} week {Week} player {Player}{(External ? "" : " (inner)")}";
     }
 
-    private sealed record Pending(TradeAiEntry Entry, ushort Cs, ushort Ip, ushort Sp, byte[]? Expected, short? Returned, string Label);
+    private sealed record Pending(TradeAiEntry Entry, ushort Cs, ushort Ip, ushort Sp, byte[]? Expected, string Label);
 
     public static readonly Lazy<TradeAiGame> Default = new(() => new TradeAiGame(0));
 
@@ -58,19 +59,13 @@ internal sealed class TradeAiGame
 
     public List<string> Differences { get; } = [];
 
-    /// <summary>Calls of 0397 whose final local word was compared with the port's return value.</summary>
-    public int ReturnsCompared { get; private set; }
-
-    /// <summary>Stale words found under 0397's local in the game (value, count).</summary>
-    public Dictionary<short, int> StaleWords { get; } = [];
-
     /// <summary>Bytes the timer and keyboard handlers may change while a call runs (not compared in the lockstep).</summary>
     private static bool InterruptOwned(int offset) =>
         RefEmuWeekOracle.InterruptOwned.Any(r => offset >= r.Offset && offset < r.Offset + r.Length);
 
     private TradeAiGame(int humans)
     {
-        var p = OriginalProgram.StartGame(TestGameData.DosDir);
+        var p = OriginalProgram.StartGame(TestGameData.DosDir).CorrectSideChoice();
         if (humans > 0)
         {
             // An idle human would stop the planting; the seats are human only while the trade 0B9F:0002 runs (its countdown
@@ -88,7 +83,7 @@ internal sealed class TradeAiGame
         var outer = new HashSet<ushort> { p.Segment(0x0B9F), p.Segment(0x0C29) };
         var pending = new List<Pending>();
 
-        void Enter(TradeAiEntry entry, ushort entrySp, short stale)
+        void Enter(TradeAiEntry entry, ushort entrySp)
         {
             int week = p.Week, player = (sbyte)p.ReadByte(0x37AA);
             ushort ip = m.Mem.Read16(m.Cpu.Ss, entrySp), cs = m.Mem.Read16(m.Cpu.Ss, (ushort)(entrySp + 2));
@@ -97,42 +92,23 @@ internal sealed class TradeAiGame
             var data = p.DataSegment().AsSpan(0, DgroupLayout.Size).ToArray();
             var key = (entry, week);
             int n = Counts[key] = Counts.GetValueOrDefault(key) + 1;
-            var call = new Call(entry, week, player, data, argument, stale, external);
+            var call = new Call(entry, week, player, data, argument, external);
             if ((n - 1) % SampleEvery.GetValueOrDefault(entry, 1) == 0) Samples.Add(call);
             if (!external) return;
             byte[]? expected = null;
-            short? returned = null;
             try
             {
-                expected = TradeAiHarness.Run(entry, call.Copy(), argument, stale, out _, out returned).Bytes;
+                expected = TradeAiHarness.Run(entry, call.Copy(), argument, out _).Bytes;
             }
             catch (Exception e)
             {
                 Differences.Add($"{call}: port threw {e.GetType().Name}: {e.Message}");
             }
-            pending.Add(new Pending(entry, cs, ip, (ushort)(entrySp + 4), expected, returned, $"{call} #{n}"));
+            pending.Add(new Pending(entry, cs, ip, (ushort)(entrySp + 4), expected, $"{call} #{n}"));
         }
 
-        foreach (var entry in Enum.GetValues<TradeAiEntry>().Where(e => e != TradeAiEntry.ChooseSide))
-            m.AddCodeHook(seg, (ushort)entry, _ => Enter(entry, m.Cpu.Sp, 0));
-        // 0397: the stale word is final only once both `dec sp` have run (an interrupt before them may still write it).
-        m.AddCodeHook(seg, TradeAiHarness.ChooseSideFrameReady, _ =>
-        {
-            short stale = (short)m.Mem.Read16(m.Cpu.Ss, (ushort)(m.Cpu.Bp - 2));
-            StaleWords[stale] = StaleWords.GetValueOrDefault(stale) + 1;
-            Enter(TradeAiEntry.ChooseSide, (ushort)(m.Cpu.Bp + 2), stale);
-        });
-
-        // R7H-1 (#192): the final word of 0397's local (141D:0460, before the frame is released) is ChooseSide's return value.
-        m.AddCodeHook(seg, TradeAiHarness.ChooseSideEnd, _ =>
-        {
-            short final = (short)m.Mem.Read16(m.Cpu.Ss, (ushort)(m.Cpu.Bp - 2));
-            var c = pending.FindLast(x => x.Entry == TradeAiEntry.ChooseSide && x.Sp == (ushort)(m.Cpu.Bp + 6));
-            if (c is null) Differences.Add($"141D:0460 without a pending call of 0397 (week {p.Week})");
-            else if (c.Expected is not null && c.Returned != final)
-                Differences.Add($"{c.Label}: final local original {final:X4}, port returned {c.Returned:X4}");
-            else ReturnsCompared++;
-        });
+        foreach (var entry in Enum.GetValues<TradeAiEntry>())
+            m.AddCodeHook(seg, (ushort)entry, _ => Enter(entry, m.Cpu.Sp));
 
         foreach (var (entry, (s, o)) in CallSites)
             m.AddCodeHook(p.Segment(s), o, _ =>
