@@ -284,6 +284,7 @@ public sealed class ReportGameTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("Ton-Log 10 s: ", File.ReadAllText(Path.Combine(_folder, "entpackt", seen[^1], Report.SoundFile)));
         Assert.Contains("Spieler 1: Computer, Steuerung Pfeiltasten, ", File.ReadAllText(Path.Combine(_folder, "entpackt", seen[^1], Report.TextFile)));
         Assert.Contains("Spieler 2: Computer, Steuerung Tasten W, A, S, D, Leertaste, ", File.ReadAllText(Path.Combine(_folder, "entpackt", seen[^1], Report.TextFile))); // #501
+        Assert.Contains("Spieler 3: Computer, Steuerung keine (Art 0), ", File.ReadAllText(Path.Combine(_folder, "entpackt", seen[^1], Report.TextFile))); // #536
         Assert.Contains("1E (A) links", keys);
     }
 

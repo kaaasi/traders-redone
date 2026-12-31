@@ -1,5 +1,8 @@
+using Traders.Core;
 using Traders.Core.Input;
+using Traders.Core.Menus;
 using Traders.Core.State;
+using Traders.Tests.Menus;
 
 namespace Traders.Tests.Input;
 
@@ -48,5 +51,16 @@ public class KeyControlsTests
             ControlReader.ReadActions(d);
             Assert.Equal((0, -1), (d.U8(ControlReader.Bits), d.S8(ControlReader.Action)));
         }
+    }
+
+    /// <summary>Start values: humans that enter the main menu with a type that is not ported have keys from its first frame on. Counter-check, red: no change there.</summary>
+    [Fact]
+    public void The_main_menu_begins_with_keys_for_every_human()
+    {
+        var d = new Dgroup(new byte[DgroupLayout.Size]);
+        foreach (var (p, type) in new[] { (0, 5), (1, 2), (2, 0), (3, 1) }) d.Set(DgroupLayout.ControlDevice + p, (sbyte)type);
+        d.Set(DgroupLayout.IsComputer + 3, (byte)1);
+        new MenuRunner(d, new OriginalRandom(new RecordedClock([]), 1), new ScriptedMenuHost()).Start();
+        Assert.Equal(new sbyte[] { 4, 3, 4, 1 }, Enumerable.Range(0, 4).Select(p => d.S8(DgroupLayout.ControlDevice + p)));
     }
 }
