@@ -14,14 +14,13 @@ namespace Traders.Core.FatMike;
 /// </summary>
 /// <param name="output">Receiver of the field's drawing and sound requests (the scene).</param>
 /// <param name="farString">Zero-terminated string at a far address, without the terminator.</param>
-/// <param name="devices">Control devices besides the key table (joystick, mouse); keyboard only if null.</param>
 /// <param name="state">The game's data segment (picture table), with <paramref name="files"/>.</param>
 /// <param name="files">Lengths of the picture files (as for the main menu); no recording if null.</param>
 /// <param name="cost">Receiver of the computing time of the field round (#429); null charges nothing.</param>
-public sealed class ContestFieldHost(Action<FieldEvent> output, Func<ushort, ushort, byte[]> farString, IControlDevices? devices = null,
+public sealed class ContestFieldHost(Action<FieldEvent> output, Func<ushort, ushort, byte[]> farString,
     Dgroup? state = null, Func<int, ImageFileLengths>? files = null, Phases.LogicCost? cost = null) : IPlantingHost, IFieldTexts
 {
-    private readonly PlantingHost _host = new(output, devices, cost);
+    private readonly PlantingHost _host = new(output, cost);
 
     public Phases.LogicCost? Cost => _host.Cost;
 

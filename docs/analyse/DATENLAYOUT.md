@@ -47,7 +47,7 @@ danach BSS (beim Start null). C#-Gegenstück: `src/Traders.Core/State/` (`Dgroup
 | 9 | `4BC2` | B | u | [p] | `FatMikeFlag` | 0 | Merker aus Fat Mikes Mietrunde | W – `1F63:0711` |
 | 10 | `40F6` | W | s | [p] | `Unknown40F6` | 0,2,1,0 | ? (Module 11A3/135D) | ? |
 | 11 | `0840` | B | u | [p] | `IsComputer` | init. Daten 1,1,1,1 | 0 = Mensch, 1 = Computer | G – Hauptmenü `192D:0376`, Text HUMAN/COMPUTER |
-| 12 | `083C` | B | s | [p] | `ControlDevice` | init. Daten 4,3,0,1 | Steuerung 0/1 Joystick 1/2, 2 Maus, 3 linke Tasten, 4 rechte Tasten, 5 Parallelport (bei Computern ohne Bedeutung) | G – `192D:1ACE` (0..5), `0E9E:0035` |
+| 12 | `083C` | B | s | [p] | `ControlDevice` | init. Daten 4,3,0,1 | Steuerung 0/1 Joystick 1/2, 2 Maus, 3 linke Tasten, 4 rechte Tasten, 5 Parallelport (bei Computern ohne Bedeutung); der Port kennt für Menschen nur 3 und 4 (`KeyControls`, #536) | G – `192D:1ACE` (0..5), `0E9E:0035` |
 | 13 | `4BBE` | B | u | [p] | `Unknown4BBE` | – | ? (Modul 135D) | ? |
 | 14 | `4BA8` | B | u | [p] | `FieldCount` | 0 | Anzahl eigener Felder | G – `0609:10D2`, Landvermögen `0825:086F` |
 | 15 | `2EE7` | B | s | [p·4+k], k 0–3 | `FieldsByKind` | 0 | Felder je Art 0–3 | G – `0609:10D2` (Feldart ändern) |
@@ -298,7 +298,7 @@ Ergänzt §4.1; Namen der Konstanten in `src/Traders.Core/Input/ControlReader.cs
 | DS | Typ | Name | Bedeutung | Beleg |
 |---|---|---|---|---|
 | `37C3`, `3786`/`302E`, Merker, `3308`, `2C10` | wie §4.1 | `Bits`, `MoveDelay`/`FireDelay`, `Flag*`, `Action`, `PlayerIndex` | Verzögerungen als `long` vorzeichenbehaftet | G – Differenztest `0E9E:*` |
-| `2BE6` | W | `MouseDriver` | AX von `int 33h`/0 (`0D73:00F8`); ≠ 0 → `0D73:07E0` fragt die Maus ab | G – Differenztest `0D73:07E0` |
+| `2BE6` | W | `MouseDriver` | AX von `int 33h`/0 (`0D73:00F8`); ≠ 0 → `0D73:07E0` fragt die Maus ab | G – `0D73:07E0` (nicht portiert, #536) |
 | `1166…1170` / `1172…117C` | W[6] je Knüppel | `Stick1` / `Stick2` | Mitte x, Mitte y, Schritt x unter/über der Mitte, Schritt y unter/über der Mitte | G – Differenztest `27C6:0268` |
 | `2F05` | B u | `FreeFields` | freie Felder (vom Feldsetzen `0609:10D2` gezählt; die neue Partie setzt Spalten·Zeilen) | G – Differenztest `0609:10D2` |
 | `4BA8` / `2EE7` | B[4] / B[4][4] u | `OwnedFields` / `OwnedKinds` | Felder je Spieler / je Spieler und Art 0–3 | G – Differenztest `0609:10D2` |

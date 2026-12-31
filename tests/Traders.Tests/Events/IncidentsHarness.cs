@@ -377,7 +377,7 @@ internal sealed class IncidentsHarness
         var texts = new TextMarks(MarkedTextMemory());
         var work = new List<long> { 0 };
         var logic = cost ? new Traders.Core.Phases.LogicCost { Charged = n => work[^1] += n } : null;
-        var incidents = new WeekIncidents(d, random, KeyboardOnlyDevices.Instance, texts) { Cost = logic };
+        var incidents = new WeekIncidents(d, random, texts) { Cost = logic };
         using var run = incidents.Run().GetEnumerator();
         long frame = 0;
         KeyTable.Write(d, keys(0));

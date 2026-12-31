@@ -86,7 +86,7 @@ public sealed class MenuScene
                 Present(_gfx.FadeOutFastSteps((ushort)e.A)); // 21FD:03B4
                 break;
             case MenuEventKind.Screen:
-                Screen(e.A, e.B, e.Ops ?? []);
+                Screen(e.A, e.Ops ?? []);
                 break;
             case MenuEventKind.Draw:
                 Draw(e.A, e.B);
@@ -110,8 +110,7 @@ public sealed class MenuScene
                 _gfx.ClearList();
                 break;
             case MenuEventKind.Sound:
-            case MenuEventKind.Calibration:
-                break; // sound and joystick are not the scene's
+                break; // not the scene's
         }
     }
 
@@ -173,13 +172,6 @@ public sealed class MenuScene
             : throw new InvalidOperationException($"Far pointer {seg:X4}:{off:X4} outside the data segment without memory.");
     }
 
-    private int StringLength((ushort Off, ushort Seg) p)
-    {
-        int n = 0;
-        while (ReadFar(p.Seg, (ushort)(p.Off + n)) != 0) n++;
-        return n;
-    }
-
     private void Text(int x, int y, (ushort Off, ushort Seg) p, int color, int shadow, int ox, int oy) =>
         _gfx.AddShadowText(W(x), W(y), p.Off, p.Seg, W(color), W(shadow), W(ox), W(oy));
 
@@ -190,7 +182,7 @@ public sealed class MenuScene
 
     // ------------------------------------------------------------------ screens
 
-    private void Screen(int routine, int argument, IReadOnlyList<BackdropOp> ops)
+    private void Screen(int routine, IReadOnlyList<BackdropOp> ops)
     {
         switch (routine)
         {
@@ -201,7 +193,6 @@ public sealed class MenuScene
             case 0x1263: Plaque(ops, 0x1E, 0x3BF4, 0x12); _gfx.CopyGamePage(DrawPage); break;
             case 0x12A6: Plaque(ops, 0x1E, 0x3AB0, 3); _gfx.CopyGamePage(DrawPage); break;
             case 0x19A4: ControlsScreen(ops); break;
-            case 0x1B90: CalibrationScreen(ops, argument); break;
             default: throw new ArgumentOutOfRangeException(nameof(routine), $"No screen routine 192D:{routine:X4}.");
         }
     }
@@ -333,23 +324,6 @@ public sealed class MenuScene
         _gfx.CopyLoadedToBase();
     }
 
-    /// <summary>
-    /// [ORIGINAL] 192D:1B90 (screen part for one joystick): plaque, the joystick's name (text 125h or 126h) centred at
-    /// 5Ah − strlen·3, the two fixed lines, then the first prompt.
-    /// </summary>
-    private void CalibrationScreen(IReadOnlyList<BackdropOp> ops, int stick)
-    {
-        Plaque(ops, 0x1E, 0x3C54, 0x28);
-        _gfx.ClearList();
-        var name = Pointer(MenuLayout.TextPointers + 4 * (stick == 1 ? 0x125 : 0x126));
-        Label(W(0x5A - (ushort)(StringLength(name) * 6) / 2), 0x28, name, 0x0A);
-        Label(0x28, 0x46, Pointer(0x3C74), 0x0A);
-        Label(0x28, 0x37, Pointer(0x3C68), 0x14);
-        _gfx.ExecuteList();
-        _gfx.CopyGamePage(DrawPage);
-        _gfx.CopyLoadedToBase();
-    }
-
     // ------------------------------------------------------------------ redraw routines
 
     private void Draw(int routine, int argument)
@@ -403,13 +377,6 @@ public sealed class MenuScene
             case 0x0F16: LabelNumber(0x96, 0x5F, _state.S16(MenuLayout.EditRows), 1); break; // [ORIGINAL] 192D:0F16
             case 0x0F6E: Label(0x87, 0x69, Pointer(W(0x398C + _state.S16(DgroupLayout.Sound) * 4)), 3); break; // [ORIGINAL] 192D:0F6E
             case 0x1B06: ControlLabel(argument); break;
-            case 0x1B90:
-                // [ORIGINAL] 192D:1B90 (lines 1CAB, 1D00) – next calibration prompt (argument 11h, 12h), executed and copied at once
-                _gfx.ClearList();
-                Label(0x28, 0x37, Pointer(argument == 0x11 ? 0x3C6C : 0x3C70), 0x14);
-                _gfx.ExecuteList();
-                _gfx.CopyGamePage(DrawPage);
-                break;
             default: throw new ArgumentOutOfRangeException(nameof(routine), $"No drawing routine 192D:{routine:X4}.");
         }
     }
@@ -432,19 +399,13 @@ public sealed class MenuScene
     }
 
     /// <summary>
-    /// [ORIGINAL] 192D:1B06(p) – control label of player p: computer text DS:3C3C, device 0…4 DS:3C40 + 4·device, device 5
-    /// DS:3C7C.
+    /// [ORIGINAL] 192D:1B06(p) – control label of player p: computer text DS:3C3C, key control DS:3C40 + 4·type.
     /// </summary>
     private void ControlLabel(int p)
     {
         short y = (short)(p * 7 + 0x32);
         if (_state.U8(DgroupLayout.IsComputer + p) == 1) Label(0x58, y, Pointer(0x3C3C), 0x0A);
-        else
-        {
-            sbyte device = _state.S8(DgroupLayout.ControlDevice + p);
-            if (device != 5) Label(0x58, y, Pointer(W(0x3C40 + device * 4)), 0x0E);
-            else Label(0x58, y, Pointer(0x3C7C), 0x0E);
-        }
+        else Label(0x58, y, Pointer(W(0x3C40 + _state.S8(DgroupLayout.ControlDevice + p) * 4)), 0x0E);
     }
 
     /// <summary>

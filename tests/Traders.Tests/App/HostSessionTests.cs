@@ -148,6 +148,42 @@ public class HostSessionTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// A saved game with the control types of the original's other devices (#536), loaded after the end of a first game: player 1 (parallel port) gets the
+    /// right keys, player 2, a computer with joystick 1, the left keys once it is made human. The game runs to its end like the one of a fresh session whose file
+    /// has the key controls from the start. Counter-check, red: the types not changed after loading.
+    /// </summary>
+    [GameDataFact]
+    public void Game_saved_with_other_controls_runs_like_the_one_with_the_keys()
+    {
+        static byte[] WithTypes(byte[] file, params sbyte[] types)
+        {
+            var d = ProgramSteps.InitialState(File.ReadAllBytes(TestGameData.Dos("T.EXE")));
+            Assert.True(SaveGame.Read(file, d));
+            for (int p = 0; p < types.Length; p++) d.Set(DgroupLayout.ControlDevice + p, types[p]);
+            return SaveGame.Write(d);
+        }
+        byte[] load = [MenuKeys.F8, MenuKeys.L, MenuKeys.Enter, MenuKeys.F2, MenuKeys.F2]; // player 2 human and back
+        var s = new HostSession(robots: true);
+        s.ToMenu(1);
+        s.Keys(MenuKeys.F1);
+        s.Start(0x5EED0010, dialogLast: false, MenuKeys.Enter, MenuKeys.Enter);
+        s.PlayToEnd(endWeek: 1, Human(true, s.Next));
+        s.ToMenu(2);
+        s.Keys(MenuKeys.F8, MenuKeys.S, MenuKeys.Enter);
+        byte[] file = s.SaveFile!;
+        s.SaveFile = WithTypes(file, 5, 0, 2, 1);
+        s.Keys(load);
+        Assert.Equal(new sbyte[] { 4, 3, 2, 1 }, Enumerable.Range(0, 4).Select(p => s.Core.S8(DgroupLayout.ControlDevice + p)));
+        s.Start(0x5EED0011, dialogLast: true, MenuKeys.Enter, MenuKeys.Enter, MenuKeys.A);
+
+        var fresh = new HostSession(robots: true) { SaveFile = WithTypes(file, 4, 3, 2, 1) };
+        fresh.ToMenu(1);
+        fresh.Keys(load);
+        fresh.Start(0x5EED0011, dialogLast: true, MenuKeys.Enter, MenuKeys.Enter, MenuKeys.A);
+        AssertSameGame(fresh, s, endWeek: 3, human: true);
+    }
+
+    /// <summary>
     /// A human becomes a computer before "continue": the human left the main kind −1, and the week planning reads the words in front of and
     /// behind its tables, DS:2C4A and DS:2E6A (11A3:0599, 0B3B; finding Z-2 of the review of PR #506). The game runs like the same file
     /// loaded into a fresh session. The remnants are set by hand: 84h is what a game with robot battle leaves; DS:2C4A matters only from

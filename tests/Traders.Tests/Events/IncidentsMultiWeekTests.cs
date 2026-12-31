@@ -62,7 +62,7 @@ public sealed class IncidentsMultiWeekTests
             var originalTexts = TextBuffer(p, core);
 
             var random = new OriginalRandom(new RecordedClock(clock), core.U32(L.RandomSeed));
-            var incidents = new WeekIncidents(core, random, KeyboardOnlyDevices.Instance, new TextBufferMemory(core, () => texts));
+            var incidents = new WeekIncidents(core, random, new TextBufferMemory(core, () => texts));
             long frames = 0;
             KeyTable.Write(core, []);
             foreach (var _ in incidents.Run())

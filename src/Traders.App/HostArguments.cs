@@ -9,7 +9,7 @@ namespace Traders.App;
 /// in the core unless <c>--ohne-roboter</c> is given, which skips it as a deviation (decision F1 = A of R11; until R11 skipping
 /// was the default, F3 = A of R7; <c>--original-roboter</c> stays as a synonym of the default, the last of the two counts), and
 /// goes back to the main menu after the end of a game unless <c>--original-ende</c> is given (decision F3 = B of R9).
-/// Enter fires, W, A, S and D are the left keys and human players get key controls only unless <c>--original-tasten</c> is given (#490, #501,
+/// Enter fires and W, A, S and D are the left keys unless <c>--original-tasten</c> is given (#490, #501,
 /// <see cref="HostOptions.OriginalKeys"/>), and the music goes on under the clicks of the menus unless <c>--original-musik</c> is given (#502).
 /// In the robot shop a human walks only while a key is held unless <c>--original-laufen</c> is given (#511).
 /// In the robot battle K ends it when only one robot is left unless <c>--original-kampf</c> is given (#517).
@@ -121,11 +121,7 @@ public sealed record HostArguments(string? Directory, HostOptions Options, bool 
     {
         var program = new ProgramHost(directory, clock, menuHost, SkipRobotPhase, ReturnToMenu, originalRobots: !SkipRobotPhase);
         if (ComputingTime) program.UseComputingTime();
-        if (!Options.OriginalKeys)
-        {
-            program.UseKeyboardControls();
-            program.UseLeftHandKeys();
-        }
+        if (!Options.OriginalKeys) program.UseLeftHandKeys();
         if (!OriginalMusic) program.UseMenuMusic();
         if (!OriginalWalk) program.UseWalkWhileHeld();
         if (!OriginalBattle) program.UseEndBattleKey();

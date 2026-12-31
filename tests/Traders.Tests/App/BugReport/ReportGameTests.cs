@@ -125,7 +125,6 @@ public sealed class ReportGameTests(ITestOutputHelper output) : IDisposable
     {
         public bool LoadGame(Dgroup state) => false;
         public bool SaveGame(Dgroup state) => false;
-        public bool CalibrationFailed(int stick, int step) => true;
     }
 
     /// <summary>Keys of a game from the intro through the menu into week 0, by the update of the game they are held in.</summary>

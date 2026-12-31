@@ -35,16 +35,14 @@ public sealed class WaitLoop
 {
     private readonly Dgroup _d;
     private readonly OriginalRandom _random;
-    private readonly IControlDevices _devices;
     private readonly int _mode;
     private readonly List<WeekEvent> _events = [];
     private byte _mask; // [bp-1]: players still to confirm
 
-    public WaitLoop(Dgroup state, OriginalRandom random, IControlDevices devices, int mode)
+    public WaitLoop(Dgroup state, OriginalRandom random, int mode)
     {
         _d = state;
         _random = random;
-        _devices = devices;
         _mode = mode;
     }
 
@@ -109,7 +107,7 @@ public sealed class WaitLoop
             }
             c?.Charge(2 + (_mode == 4 ? 1 : 0) + 1);
             if (_mode == 4) Indicator();
-            ControlReader.ReadActions(_d, _devices, c);
+            ControlReader.ReadActions(_d, c);
             c?.Charge(2);
             ComputerActions(countdown);
             c?.Charge(2);

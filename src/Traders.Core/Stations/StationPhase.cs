@@ -24,14 +24,12 @@ public sealed partial class StationPhase
 {
     private readonly Dgroup _d;
     private readonly OriginalRandom _random;
-    private readonly IControlDevices _devices;
     private readonly List<StationEvent> _events = [];
 
-    public StationPhase(Dgroup state, OriginalRandom random, IControlDevices devices)
+    public StationPhase(Dgroup state, OriginalRandom random)
     {
         _d = state;
         _random = random;
-        _devices = devices;
     }
 
     /// <summary>

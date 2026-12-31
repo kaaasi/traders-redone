@@ -22,7 +22,7 @@ public sealed record HostOptions
     /// <summary>Exit after this many frames (manual smoke test); null = run until the window is closed.</summary>
     public long? MaxFrames { get; init; }
 
-    /// <summary>The keys and controls of the original (<c>--original-tasten</c>, #490, #501): Enter does not fire, Q, A, Z and X by place are the left keys, all control types in the menu.</summary>
+    /// <summary>The keys of the original (<c>--original-tasten</c>, #490, #501): Enter does not fire, Q, A, Z and X by place are the left keys.</summary>
     public bool OriginalKeys { get; init; }
 
     /// <summary>The command line as given, for the bug report.</summary>

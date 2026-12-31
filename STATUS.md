@@ -58,10 +58,10 @@ die Zahlen „×n“ dort zählen nur Far-Aufrufe, Aufrufe innerhalb eines Segme
 | `0B67` | 0x380 | Grafik: Bildschirmseiten, Seitenwechsel, Warten | ✅ Seiten und Warten (R3 Spur 2) |
 | `0B9F` | 0x8A0 | Handel: Ablauf und Regeln (Angebote, Warenpreise `DS:4898`) | ✅ Handel `0002` mit Regeln, Angeboten und Warenpreisen `06A0`/`078A` im Kern Bild für Bild (R3 Spur 1, R7 Spur 1) |
 | `0C29` | 0x14A0 | Handel: Bildschirm und Bedienung, bucht Bargeld/Vorräte | ✅ Handelsbildschirm und Bedienung im Kern Bild für Bild, Szene pixelgenau (R7 Spur 1) |
-| `0D73` | 0x8A0 | Systemschicht: Interrupts, Karten-/Tonerkennung, Speicher, Dateien | 🟡 Rücklauf-Takt `00D3` und Maus `07E0` ✅; der Rest ist Host bzw. nicht portiert (Einstufung Abschlussprüfung P5) |
+| `0D73` | 0x8A0 | Systemschicht: Interrupts, Karten-/Tonerkennung, Speicher, Dateien | 🟡 Rücklauf-Takt `00D3` ✅; Maus `07E0` bewusst nicht portiert (Nutzer 31.12.2026, #536); der Rest ist Host bzw. nicht portiert (Einstufung Abschlussprüfung P5) |
 | `0DFD` | 0x340 | Programmstart: Schrift, Masken, Bilder, Texte laden; Code-Abfrage | 🟡 `000D`/`0239` mit Differenztest (R4 Spur 0); `0074`/`0132` im Host; offen nur `0158` (Schriftsätze, Anzeige) |
 | `0E31` | 0x6D0 | Neue Partie: Land, Stationen, Startwerte | ✅ alle sieben Routinen mit Differenztest (R4 Spur 2) |
-| `0E9E` | 0x400 | Eingabe je Spieler nach Steuerungsart | ✅ Befehlsquelle im Kern, alle sechs Steuerungsarten (R4 Spur 3) |
+| `0E9E` | 0x400 | Eingabe je Spieler nach Steuerungsart | ✅ Befehlsquelle im Kern, beide Tastensteuerungen; Joystick, Maus und Parallelport bewusst nicht portiert (Nutzer 31.12.2026, #536) |
 | `0EDE` | 0x23F0 | Roboterkampf: Ablauf, Bewegung, Treffer, Beute | ✅ alle 56 Routinen mit Differenztest: Kampf `0009`, Zug `016D`, Treffer `0BEF`, Kampfhilfen `1D67` (R11) |
 | `111D` | 0x860 | Katastrophen und Wochenereignis-Einblendung | ✅ Wächter `000D–001B` (R5 Spur 0); Katastrophen `0009` mit Sternvorführung `0112` auf der Regelseite `Pixels/`, Arten `0264`/`03B7`/`0519`, Fenster `0757`/`07E2`, Szene (R6 Spur 1) |
 | `11A3` | 0x1250 | Computerspieler: Wochenplanung (zwei Durchgänge) | ✅ Wochenplanung `0000` mit allen 15 Routinen, beide Durchgänge (R5 Spur 2) |
@@ -88,7 +88,7 @@ die Zahlen „×n“ dort zählen nur Far-Aufrufe, Aufrufe innerhalb eines Segme
 | `22A3` | 0x930 | Produktion (`0003`), Wochenschwund der Vorräte (`026B`), Erntedarstellung (`02D3`) (BESTAND B4) | ✅ Produktion `0003`, Schwund `026B` (R3 Spur 1); Ernte `02D3` mit allen Routinen im Kern und als Szene (R6 Spur 0) |
 | `2336` | 0x970 | Spielstand speichern/laden (`000A`, `0539`) | ✅ |
 | `23CD` | 0x3F90 | Grafiktreiber in Assembler; portiert wird nur der VGA-Teil (Mode X), Objekte `06E9/071C`, Atlas `3079` (`166A` nur für andere Karten, `[090E]` = 2/63h) | ✅ VGA-Teil (29 Adressen mit Differenztest, Randfälle laut Gesamtreview R2 behoben, #59; #60 statisch nicht erreichbar, GRAFIK.md §8) |
-| `27C6` | 0x5B0 | Interrupt-Handler (Timer, Tastatur, DOS), Joystick, Farbregister | 🟡 Eingabe/Zeitgeber mit Differenztests, Host-Ersatz in `Traders.App` (R3 Spur 3); Joystick-Kalibrierung `00E6` im Host (#403); Vektor-/PIT-Verwaltung und DOS-Filter ersetzt der Host (eingestuft, Abschlussprüfung P5) |
+| `27C6` | 0x5B0 | Interrupt-Handler (Timer, Tastatur, DOS), Joystick, Farbregister | 🟡 Eingabe/Zeitgeber mit Differenztests, Host-Ersatz in `Traders.App` (R3 Spur 3); Joystick `00E6`, `0268` bewusst nicht portiert (Nutzer 31.12.2026, #536); Vektor-/PIT-Verwaltung und DOS-Filter ersetzt der Host (eingestuft, Abschlussprüfung P5) |
 | `2821` | 0x2F0 | PP20-Entpacker (`PowerPacker` aus Formatwissen, ohne Differenztest) | 🟢 |
 | `2850` | 0x8A0 | PC-Lautsprecher-Effekte | – entfällt (nur VGA/AdLib) |
 | `28DA`, `28DB` | 0x10 | Segmentmarken der Laufzeit, kein Code | – |
@@ -433,7 +433,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `0C29:134D` | [0B9F_0002_handel.md](docs/routines/0B9F_0002_handel.md) | `src/Traders.Core/Trade/TradeCost.cs`, `src/Traders.Core/Trade/TradeRules.cs`, `src/Traders.Presentation/Trade/TradeScene.cs` | `TradeFrameDifferentialTests.cs`, `TradeRulesDifferentialTests.cs` | ✅ |
 | `0C29:146B` | [0B9F_0002_handel.md](docs/routines/0B9F_0002_handel.md) | `src/Traders.Presentation/Trade/TradeScene.cs` | `TradeFrameDifferentialTests.cs` | ✅ |
 | `0D73:00D3` | [0B67_0002_seiten.md](docs/routines/0B67_0002_seiten.md) | `src/Traders.App/Timing/ComputingTime.cs`, `src/Traders.Presentation/Field/FieldScene.Output.cs`, `src/Traders.Vga/Layers/FrameSteps.cs`, `src/Traders.Vga/Layers/GraphicsLayers.cs` | `ComputingTimeDifferentialTests.cs`, `PageLayerTests.cs` | ✅ |
-| `0D73:07E0` | [0E9E_000E_steuerung.md](docs/routines/0E9E_000E_steuerung.md) | `src/Traders.Core/Input/MouseReader.cs` | `ControlReaderDifferentialTests.cs` | ✅ |
+| `0D73:07E0` | [0E9E_000E_steuerung.md](docs/routines/0E9E_000E_steuerung.md) | – | – | 🔍 |
 | `0DFD:000D` | [0DFD_000D_programmstart.md](docs/routines/0DFD_000D_programmstart.md) | `src/Traders.Core/Phases/ProgramSteps.cs`, `src/Traders.Core/Startup/ProgramStart.cs` | `ProgramStartDifferentialTests.cs` | ✅ |
 | `0DFD:0074` | [0DFD_000D_programmstart.md](docs/routines/0DFD_000D_programmstart.md) | `src/Traders.App/ProgramHost.cs` | `HostMenuPictureDifferentialTests.cs` | ✅ |
 | `0DFD:0132` | [0DFD_000D_programmstart.md](docs/routines/0DFD_000D_programmstart.md) | `src/Traders.App/ProgramHost.cs` | `HostMenuPictureDifferentialTests.cs` | ✅ |
@@ -715,11 +715,11 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `192D:17F9` | [192D_00C5_menueszene.md](docs/routines/192D_00C5_menueszene.md) | `src/Traders.Presentation/Menus/MenuScene.cs` | `MenuSceneDifferentialTests.cs` | ✅ |
 | `192D:1855` | [192D_00C5_menueszene.md](docs/routines/192D_00C5_menueszene.md) | `src/Traders.Presentation/Menus/MenuScene.cs` | `MenuSceneDifferentialTests.cs` | ✅ |
 | `192D:18B6` | [192D_0007_menues.md](docs/routines/192D_0007_menues.md) | `src/Traders.Core/Menus/MenuTexts.cs` | `MainMenuDifferentialTests.cs` | ✅ |
-| `192D:197F` | [192D_0007_menues.md](docs/routines/192D_0007_menues.md) | `src/Traders.Core/Menus/MainMenu.cs` | `HostCalibrationDifferentialTests.cs`, `MainMenuDifferentialTests.cs` | ✅ |
+| `192D:197F` | [192D_0007_menues.md](docs/routines/192D_0007_menues.md) | `src/Traders.Core/Menus/MainMenu.cs` | `MainMenuDifferentialTests.cs` | ✅ |
 | `192D:19A4` | [192D_00C5_menueszene.md](docs/routines/192D_00C5_menueszene.md) | `src/Traders.Presentation/Menus/MenuScene.cs` | `MenuSceneDifferentialTests.cs` | ✅ |
 | `192D:1A04` | [192D_0007_menues.md](docs/routines/192D_0007_menues.md) | `src/Traders.Core/Menus/MainMenu.cs` | `MainMenuDifferentialTests.cs`, `MenuFrameDifferentialTests.cs` | ✅ |
 | `192D:1B06` | [192D_00C5_menueszene.md](docs/routines/192D_00C5_menueszene.md) | `src/Traders.Presentation/Menus/MenuScene.cs` | `MenuSceneDifferentialTests.cs` | ✅ |
-| `192D:1B90` | [192D_00C5_menueszene.md](docs/routines/192D_00C5_menueszene.md) | `src/Traders.Core/Menus/MainMenu.cs`, `src/Traders.Presentation/Menus/MenuScene.cs` | `HostCalibrationDifferentialTests.cs`, `MainMenuDifferentialTests.cs`, `MenuSceneDifferentialTests.cs` | ✅ |
+| `192D:1B90` | [192D_00C5_menueszene.md](docs/routines/192D_00C5_menueszene.md) | – | – | 🔍 |
 | `1B03:0009` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Pixels.cs`, `src/Traders.Core/Stations/StationPhase.cs` | `HostPlantingFrameDifferentialTests.cs`, `StationsLockstepTests.cs`, `StationsSceneTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
 | `1B03:0079` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
 | `1B03:00D4` | [1B03_0009_stationen.md](docs/routines/1B03_0009_stationen.md) | `src/Traders.Core/Stations/StationPhase.Selection.cs` | `StationsDifferentialTests.cs`, `StationsCostTests.cs` | ✅ |
@@ -990,8 +990,8 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `27C6:0043` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | `src/Traders.App/Input/KeyStateTable.cs`, `src/Traders.Core/Phases/StepHandling.cs` | `HostInputDifferentialTests.cs` | ✅ |
 | `27C6:00AC` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | `src/Traders.App/Input/KeyStateTable.cs` | `HostInputDifferentialTests.cs` | ✅ |
 | `27C6:00D2` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | `src/Traders.Core/Ending/EndScreens.cs` | `WaitKeyDifferentialTests.cs` | ✅ |
-| `27C6:00E6` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | `src/Traders.App/ProgramHost.cs` | `HostCalibrationDifferentialTests.cs` | ✅ |
-| `27C6:0268` | [0E9E_000E_steuerung.md](docs/routines/0E9E_000E_steuerung.md) | `src/Traders.Core/Input/JoystickReader.cs` | `ControlReaderDifferentialTests.cs` | ✅ |
+| `27C6:00E6` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | – | – | 🔍 |
+| `27C6:0268` | [0E9E_000E_steuerung.md](docs/routines/0E9E_000E_steuerung.md) | – | – | 🔍 |
 | `27C6:037A` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | `src/Traders.App/Timing/HostClock.cs` | `HostTimerTests.cs` | ✅ |
 | `27C6:03C3` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | – | – | 🔍 |
 | `27C6:03E4` | [27C6_0043_eingabe_zeitgeber.md](docs/routines/27C6_0043_eingabe_zeitgeber.md) | `src/Traders.App/Sound/GameSound.cs`, `src/Traders.App/Timing/TimerTicks.cs` | `HostSoundOplDifferentialTests.cs`, `HostTimerTests.cs`, `ComputingTimeDifferentialTests.cs` | ✅ |
@@ -1017,7 +1017,7 @@ Status: ✅ portiert mit eigenem Differenztest (`[DIFFERENTIAL]`) · 🟢 portie
 | `0B67` | 0x380 | 8 | 9 | 9 | 9 |
 | `0B9F` | 0x8A0 | 16 | 16 | 16 | 16 |
 | `0C29` | 0x14A0 | 29 | 29 | 29 | 29 |
-| `0D73` | 0x8A0 | 15 | 2 | 2 | 2 |
+| `0D73` | 0x8A0 | 15 | 2 | 1 | 1 |
 | `0DFD` | 0x340 | 5 | 5 | 4 | 4 |
 | `0E31` | 0x6D0 | 7 | 7 | 7 | 7 |
 | `0E9E` | 0x400 | 5 | 5 | 5 | 5 |
@@ -1032,7 +1032,7 @@ Status: ✅ portiert mit eigenem Differenztest (`[DIFFERENTIAL]`) · 🟢 portie
 | `1777` | 0x540 | 4 | 4 | 4 | 4 |
 | `17CB` | 0xA10 | 9 | 9 | 9 | 9 |
 | `186C` | 0xC10 | 19 | 13 | 2 | 2 |
-| `192D` | 0x1D60 | 74 | 55 | 55 | 55 |
+| `192D` | 0x1D60 | 74 | 55 | 54 | 54 |
 | `1B03` | 0x1650 | 44 | 44 | 44 | 44 |
 | `1C68` | 0x1870 | 40 | 41 | 41 | 41 |
 | `1DEF` | 0x8F0 | 14 | 14 | 14 | 14 |
@@ -1047,12 +1047,12 @@ Status: ✅ portiert mit eigenem Differenztest (`[DIFFERENTIAL]`) · 🟢 portie
 | `22A3` | 0x930 | 15 | 15 | 15 | 15 |
 | `2336` | 0x970 | 4 | 2 | 2 | 2 |
 | `23CD` | 0x3F90 | 25 | 30 | 30 | 30 |
-| `27C6` | 0x5B0 | 15 | 15 | 10 | 10 |
+| `27C6` | 0x5B0 | 15 | 15 | 8 | 8 |
 | `2821` | 0x2F0 | 1 | 0 | 0 | 0 |
 | `2850` | 0x8A0 | 1 | 0 | 0 | 0 |
 | `28DA` | 0x10 | 0 | 0 | 0 | 0 |
 | `28DB` | 0x10 | 0 | 0 | 0 | 0 |
-| **Summe** | **0x28DC0** | **891** | **867** | **850** | **850** |
+| **Summe** | **0x28DC0** | **891** | **867** | **846** | **846** |
 
 ### FXDRIVER.EXE (`[ORIGINAL-FX]`, Offset im entpackten Abbild)
 

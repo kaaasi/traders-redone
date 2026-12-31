@@ -48,11 +48,11 @@ public sealed class Report
     private readonly int _arg;
     private readonly List<WeekEvent> _events = [];
 
-    public Report(Dgroup state, OriginalRandom random, IControlDevices devices, int arg)
+    public Report(Dgroup state, OriginalRandom random, int arg)
     {
         _d = state;
         _arg = arg;
-        WaitLoop = new WaitLoop(state, random, devices, 2);
+        WaitLoop = new WaitLoop(state, random, 2);
     }
 
     /// <summary>The wait loop of the report (runs only with arg = 1); its events are merged into <see cref="Events"/>.</summary>
@@ -260,7 +260,7 @@ public sealed class Report
 /// it to its first wait, every <see cref="Tick"/> one frame further. The machine writes the key table and keeps DS:10D2 in
 /// sync; the abort key (DS:3D55) is evaluated by the week loop after the step (1777:020E).
 /// </summary>
-public sealed class ReportStep(IControlDevices? devices = null, int arg = 1, Phases.LogicCost? cost = null) : IWeekStepHandler
+public sealed class ReportStep(int arg = 1, Phases.LogicCost? cost = null) : IWeekStepHandler
 {
     private IEnumerator<MenuWait>? _run;
 
@@ -271,7 +271,7 @@ public sealed class ReportStep(IControlDevices? devices = null, int arg = 1, Pha
 
     public StepOutcome Begin(StepContext context)
     {
-        Report = new Report(context.State, context.Random, devices ?? KeyboardOnlyDevices.Instance, arg) { Cost = cost, WipePass = WipePass };
+        Report = new Report(context.State, context.Random, arg) { Cost = cost, WipePass = WipePass };
         _run = Report.Run().GetEnumerator();
         return Tick(context);
     }

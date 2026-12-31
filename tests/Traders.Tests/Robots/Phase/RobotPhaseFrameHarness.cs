@@ -285,7 +285,7 @@ internal static class RobotPhaseFrameHarness
                 ? new CombatHost(e => Scene().Apply(e), e => Scene().Apply(e), e => Scene().Apply(e))
                 : new CombatHost(null, null));
         CombatPicture Scene() => picture?.Begin() ?? throw new Xunit.Sdk.XunitException("the port draws the battle, the original is not in it");
-        var step = new RobotPhaseStep(KeyboardOnlyDevices.Instance, RobotPhaseOutputs.None, ProgramStartDifferentialTests.Files, rest);
+        var step = new RobotPhaseStep(RobotPhaseOutputs.None, ProgramStartDifferentialTests.Files, rest);
         IWeekStepHandler handler = script.Mutation == Mutation.DoubleFrame ? new DoubleTick(step, 200) : step;
         var machine = new PhaseMachine(core, random, new Dictionary<int, IWeekStepHandler> { [WeekSteps.RobotCall] = handler },
             nextStep: WeekSteps.RobotCall);

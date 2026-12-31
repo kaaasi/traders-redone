@@ -110,7 +110,7 @@ public class RobotPhaseConditionDifferentialTests
     /// <summary>The step as call 18 of a machine: finished in the frame it starts, nothing drawn, no frame counted.</summary>
     private static void AssertPortReturnsInItsFirstFrame(Dgroup d, string label)
     {
-        var step = new RobotPhaseStep(KeyboardOnlyDevices.Instance, RobotPhaseOutputs.None, _ => default);
+        var step = new RobotPhaseStep(RobotPhaseOutputs.None, _ => default);
         var random = new OriginalRandom(new RecordedClock([]), d.U32(L.RandomSeed));
         var machine = new PhaseMachine(d, random, new Dictionary<int, IWeekStepHandler> { [WeekSteps.RobotCall] = step },
             nextStep: WeekSteps.RobotCall);

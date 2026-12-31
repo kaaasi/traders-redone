@@ -29,12 +29,12 @@ public enum ControlAction : sbyte
 /// <summary>
 /// Control reader 0E9E (finding docs/routines/0E9E_000E_steuerung.md): turns the selected control type of every human player
 /// into direction and fire bits, the single flags with their repeat delays, and an action code. Works on the data segment like
-/// the original; the key table DS:3D47 is written by the host input, the other devices come from <see cref="IControlDevices"/>.
+/// the original; the key table DS:3D47 is written by the host input. Of the original's six control types only the two with keys are ported (<see cref="KeyControls"/>).
 /// </summary>
 public static class ControlReader
 {
     // DS offsets (docs/analyse/DATENLAYOUT.md, section of lane spielfeld).
-    public const int ControlType = 0x083C;   // byte[4] 0/1 joystick 1/2, 2 mouse, 3 letter keys, 4 cursor keys, 5 LPT adapter
+    public const int ControlType = 0x083C;   // byte[4] 3 letter keys, 4 cursor keys (KeyControls)
     public const int IsComputer = 0x0840;    // byte[4]
     public const int KeyTable = 0x3D47;      // byte[128] per set-1 make code
     public const int Bits = 0x37C3;          // byte[4] ControlBits
@@ -43,7 +43,6 @@ public static class ControlReader
     public const int FlagRight = 0x44BE, FlagLeft = 0x43F0, FlagUp = 0x439D, FlagDown = 0x44BA, FlagFire = 0x4894; // byte[4]
     public const int Action = 0x3308;        // sbyte[4] ControlAction
     public const int PlayerIndex = 0x2C10;   // word, loop variable of 000E (stays 4)
-    public const int MouseDriver = 0x2BE6;   // word, AX of int 33h function 0 (0D73:00F8)
 
     /// <summary>Delay armed by a reported fire action (0E9E:03EB): held fire is suppressed until released.</summary>
     public const int FireRepeatDelay = 100_000;
@@ -53,16 +52,16 @@ public static class ControlReader
     /// humans, otherwise fire before up, down, right, left. A fire action arms the fire delay.
     /// </summary>
     // [ORIGINAL] 0E9E:037A
-    public static void ReadActions(Dgroup d, IControlDevices devices) => ReadActions(d, devices, null);
+    public static void ReadActions(Dgroup d) => ReadActions(d, null);
 
     /// <summary>The same, charging its computing time to <paramref name="cost"/> (#429).</summary>
     // [ORIGINAL] 0E9E:037A instruction count: 7 up to and with the call of 000E, 2 for the loop start, 2 per loop test (five
     // tests); per player 5 to the computer test, a computer 2 more; a human 2 per flag tested and 2 for the flag found (left:
     // 1), then 2, with fire 5 more, 3 to the next player; 4 for the return
-    public static void ReadActions(Dgroup d, IControlDevices devices, LogicCost? cost)
+    public static void ReadActions(Dgroup d, LogicCost? cost)
     {
         cost?.Charge(7);
-        ReadAll(d, devices, cost);
+        ReadAll(d, cost);
         cost?.Charge(2 + 2 * 5 + 4);
         for (int i = 0; i < DgroupLayout.PlayerCount; i++)
         {
@@ -89,15 +88,15 @@ public static class ControlReader
 
     /// <summary>0E9E:000E – bits of all players (<see cref="ReadBits"/>), then the flags of players 0..3 via DS:2C10.</summary>
     // [ORIGINAL] 0E9E:000E
-    public static void ReadAll(Dgroup d, IControlDevices devices) => ReadAll(d, devices, null);
+    public static void ReadAll(Dgroup d) => ReadAll(d, null);
 
     /// <summary>The same, charging its computing time to <paramref name="cost"/> (#429).</summary>
-    public static void ReadAll(Dgroup d, IControlDevices devices, LogicCost? cost)
+    public static void ReadAll(Dgroup d, LogicCost? cost)
     {
         // [ORIGINAL] 0E9E:000E instruction count: 3 up to and with the call of 0035, 2 for the loop start, per player 2 for the
         // test and 3 for the calls and the increment, 2 for the last test, 2 for the return
         cost?.Charge(3);
-        ReadBits(d, devices, cost);
+        ReadBits(d, cost);
         cost?.Charge(2);
         for (d.Set(PlayerIndex, (short)0); d.S16(PlayerIndex) < 4; d.Set(PlayerIndex, (short)(d.S16(PlayerIndex) + 1)))
         {
@@ -109,10 +108,10 @@ public static class ControlReader
     }
 
     // [ORIGINAL] 0E9E:0035
-    public static void ReadBits(Dgroup d, IControlDevices devices) => ReadBits(d, devices, null);
+    public static void ReadBits(Dgroup d) => ReadBits(d, null);
 
     /// <summary>The same, charging its computing time to <paramref name="cost"/> (#429).</summary>
-    public static void ReadBits(Dgroup d, IControlDevices devices, LogicCost? cost)
+    public static void ReadBits(Dgroup d, LogicCost? cost)
     {
         // [ORIGINAL] 0E9E:0035 instruction count: 7 prologue, per player 3 for the loop test, 2 + 5 for the end
         cost?.Charge(7 + 4 * 3 + 7);
@@ -127,33 +126,16 @@ public static class ControlReader
             // human: 3 test, 7 up to the type test, 3 for the store, 1 increment; 2 for the table jump or 1 for type > 5
             cost?.Charge(3 + 7 + 3 + 1);
             byte bits = 0;
-            // cbw, then an unsigned compare with 5: negative types fall through like 6..127.
-            switch ((ushort)d.S8(ControlType + i))
+            // Any other type gives no bits, as types above 5 in the original; joystick, mouse and parallel port are not ported (KeyControls).
+            switch (d.S8(ControlType + i))
             {
-                case 0:
-                case 1:
-                    // [APPROX] joystick path (0135, 27C6:0268 with its timing loop) not counted
-                    cost?.Charge(2);
-                    bits = JoystickBits(d, devices, d.U8(ControlType + i) == 0 ? 1 : 2);
-                    break;
-                case 2:
-                    // [APPROX] mouse path (0113, 0D73:07E0, int 33h) not counted
-                    cost?.Charge(2);
-                    bits = (byte)(MouseReader.ReadDirection(d, devices) & 0x1F);
-                    if (Key(d, 0x7E)) bits |= (byte)ControlBits.Fire;
-                    break;
-                case 3:
+                case KeyControls.LeftKeys:
                     cost?.Charge(2);
                     bits = KeyBits(d, right: 0x2D, left: 0x2C, up: 0x10, down: 0x1E, fire: 0x39, cost);
                     break;
-                case 4:
+                case KeyControls.RightKeys:
                     cost?.Charge(2);
                     bits = KeyBits(d, right: 0x4D, left: 0x4B, up: 0x48, down: 0x50, fire: 0x52, cost);
-                    break;
-                case 5:
-                    // [APPROX] LPT adapter path (01BF with 0000:4197/3C63) not counted
-                    cost?.Charge(2);
-                    bits = ParallelBits(devices, i);
                     break;
                 default:
                     cost?.Charge(1);
@@ -180,36 +162,6 @@ public static class ControlReader
         else n += 4;
         if (Key(d, fire)) (bits, n) = ((byte)(bits + 0x10), n + 3);
         cost?.Charge(n);
-        return bits;
-    }
-
-    // [ORIGINAL] 0E9E:0035 – case at 0135: only the axis with the larger magnitude counts, on a tie the y axis; button 1 fires.
-    private static byte JoystickBits(Dgroup d, IControlDevices devices, int stick)
-    {
-        var (x, y, buttons) = JoystickReader.Read(d, stick, devices.ReadJoystick(stick));
-        byte bits = 0;
-        if (Math.Abs((int)x) > Math.Abs((int)y))
-        {
-            if (x > 1) bits += 1;
-            else if (x < -1) bits += 2;
-        }
-        else if (y < 0) bits += 4;
-        else if (y > 1) bits += 8;
-        if ((buttons & 1) != 0) bits += 0x10;
-        return bits;
-    }
-
-    // [ORIGINAL] 0E9E:0035 – case at 01BF: select line ~(1 << player) on the data port, inputs of the status port
-    // (active low except down).
-    private static byte ParallelBits(IControlDevices devices, int player)
-    {
-        byte status = devices.ReadParallelStatus(unchecked((byte)~(1 << player)));
-        byte bits = 0;
-        if ((status & 0x80) != 0) bits = 8;
-        if ((status & 0x40) == 0) bits += 4;
-        if ((status & 0x20) == 0) bits += 2;
-        if ((status & 0x10) == 0) bits += 1;
-        if ((status & 0x08) == 0) bits += 0x10;
         return bits;
     }
 

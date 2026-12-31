@@ -191,7 +191,6 @@ public class HostLoopTests(ITestOutputHelper output)
     {
         public bool LoadGame(Dgroup state) => true;
         public bool SaveGame(Dgroup state) => inner.SaveGame(state);
-        public bool CalibrationFailed(int stick, int step) => inner.CalibrationFailed(stick, step);
     }
 
     /// <summary>The start of a call of the week: the saved fields as the file holds them and the random state DS:10D2.</summary>

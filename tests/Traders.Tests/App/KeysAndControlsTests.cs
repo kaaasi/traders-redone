@@ -18,7 +18,7 @@ namespace Traders.Tests.App;
 
 /// <summary>
 /// Keys and controls of the host (#490): keys by place, Enter as a fire key (<see cref="EnterFires"/>), key controls only for human players
-/// (<see cref="KeyboardControls"/>), W, A, S and D as the left keys (<see cref="LeftHandKeys"/>, #501), and the switch <c>--original-tasten</c> that turns these deviations off. What the original does with the scancodes
+/// (<see cref="KeyControls"/>, #536), W, A, S and D as the left keys (<see cref="LeftHandKeys"/>, #501), and the switch <c>--original-tasten</c> that turns Enter and W, A, S, D off. What the original does with the scancodes
 /// is checked elsewhere (<see cref="HostInputDifferentialTests"/>, ControlReaderDifferentialTests, the frame tests of the host).
 /// </summary>
 public class KeysAndControlsTests(ITestOutputHelper output)
@@ -103,7 +103,7 @@ public class KeysAndControlsTests(ITestOutputHelper output)
         var a = HostArguments.Parse(args);
         Assert.Equal(original, a.Options.OriginalKeys);
         var program = a.CreateProgram(TestGameData.DosDir, new RecordedClock([1]));
-        Assert.Equal(!original, program.KeyboardControlsOnly);
+        Assert.Equal(!original, program.LeftHand is not null);
         Assert.Equal(new sbyte[] { 4, 3, 0, 1 }, Types(program)); // all four are computers at the start: untouched
     }
 
@@ -137,23 +137,11 @@ public class KeysAndControlsTests(ITestOutputHelper output)
 
     // ------------------------------------------------------------------ programs
 
-    private sealed class Saves(Action<Dgroup>? load = null) : IMenuHost
+    private sealed class Saves : IMenuHost
     {
-        public int Calibrations { get; private set; }
-
-        public bool LoadGame(Dgroup state)
-        {
-            load?.Invoke(state);
-            return load is not null;
-        }
+        public bool LoadGame(Dgroup state) => false;
 
         public bool SaveGame(Dgroup state) => false;
-
-        public bool CalibrationFailed(int stick, int step)
-        {
-            Calibrations++;
-            return true;
-        }
     }
 
     private static ProgramHost Program(bool original, IMenuHost? saves = null) =>
@@ -453,7 +441,7 @@ public class KeysAndControlsTests(ITestOutputHelper output)
                 Frame(program, keyboard.Update([.. right.Where((_, i) => (one >> i & 1) != 0), .. left.Where((_, i) => (two >> i & 1) != 0), .. more]));
                 // the key table is what every reader of the game sees; the reader itself runs on a copy, so the report does not go on
                 var state = new Dgroup([.. program.Core.Bytes]);
-                ControlReader.ReadBits(state, KeyboardOnlyDevices.Instance);
+                ControlReader.ReadBits(state);
                 Assert.Equal((Bits(one), Bits(two)), ((ControlBits)state.U8(ControlReader.Bits), (ControlBits)state.U8(ControlReader.Bits + 1)));
                 if (!InMenu(program) && program.Machine.WeekMachine!.NextStep == WeekSteps.ReportCall) continue;
                 program = InTheReport(original, out keyboard);
@@ -603,101 +591,65 @@ public class KeysAndControlsTests(ITestOutputHelper output)
         for (int i = 0; i < after; i++) Check(program, []);
     }
 
-    /// <summary>One frame; with the deviation every human player has a key control after it.</summary>
+    /// <summary>One frame; every human player has a key control after it.</summary>
     private static void Check(ProgramHost program, IReadOnlyCollection<byte> held)
     {
         Frame(program, held);
-        if (!program.KeyboardControlsOnly) return;
         for (int p = 0; p < 4; p++)
             Assert.True(program.Core.U8(DgroupLayout.IsComputer + p) == 1 || program.Core.S8(DgroupLayout.ControlDevice + p) is 3 or 4, $"frame {program.LastFrame}: player {p + 1}");
     }
 
     /// <summary>
-    /// Four people: players 1 and 3 get the right keys, 2 and 4 the left ones; F1–F4 change to and fro, there is no calibration, and the menu shows
-    /// what is set. The picture and the whole data segment are those of the original whose players come to the same types by its own way
-    /// (preset in its data segment, then the same keys). Counter-checks, red: the type set after the scene has drawn, always the player's own keys
-    /// instead of the other ones, players 3 and 4 exchanged.
+    /// Four people: players 1 and 3 get the right keys, 2 and 4 the left ones; F1–F4 change to and fro, and the game starts with what was chosen. The
+    /// switch for the keys of the original changes nothing here (#536). The menu against the original: MainMenuDifferentialTests, MenuSceneDifferentialTests.
+    /// Counter-checks, red: always the player's default keys instead of the other ones, players 3 and 4 exchanged.
     /// </summary>
-    [GameDataFact]
-    public void The_controls_menu_goes_to_and_fro_between_the_keys()
+    [GameDataTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_controls_menu_goes_to_and_fro_between_the_keys(bool original)
     {
-        var saves = new Saves();
-        ProgramHost now = Program(original: false, saves), original = Program(original: true, saves);
+        var now = Program(original);
         ToControls(now, 0, 1, 2, 3);
         Assert.Equal(new sbyte[] { 4, 3, 4, 3 }, Types(now));
-        ToControls(original, 0, 1, 2, 3);
-        Assert.Equal(new sbyte[] { 4, 3, 0, 1 }, Types(original));
-        foreach (var (p, type) in new[] { (0, 2), (1, 3), (2, 2), (3, 3) }) original.Core.Set(DgroupLayout.ControlDevice + p, (sbyte)type);
-        foreach (byte key in new byte[] { 0x3B, 0x3C, 0x3D, 0x3D, 0x3E }) // F1, F2, F4 once, F3 twice
-        {
-            Press(now, key);
-            Press(original, key);
-        }
+        foreach (byte key in new byte[] { 0x3B, 0x3C, 0x3D, 0x3D, 0x3E }) Press(now, key); // F1, F2, F4 once, F3 twice
         Assert.Equal(new sbyte[] { 3, 4, 4, 4 }, Types(now));
-        Assert.Equal("", Differences(original, now));
-        Assert.Equal(Picture(original), Picture(now));
         Press(now, Enter, 0);
         for (int i = 0; InMenu(now); i++) { Check(now, []); Assert.True(i < 200); }
-        Assert.Equal(0, saves.Calibrations);
         Assert.Equal(new sbyte[] { 3, 4, 4, 4 }, Types(now));
-    }
-
-    /// <summary>With the switch the menu counts through all six types and calibrates a joystick, as the original does.</summary>
-    [GameDataFact]
-    public void The_switch_brings_all_controls_back()
-    {
-        var saves = new Saves();
-        var program = Program(original: true, saves);
-        ToControls(program, 0);
-        var seen = new List<sbyte>();
-        for (int i = 0; i < 6; i++)
-        {
-            Press(program, 0x3B);
-            seen.Add(program.Core.S8(DgroupLayout.ControlDevice));
-        }
-        Assert.Equal(new sbyte[] { 5, 0, 1, 2, 3, 4 }, seen);
-        Press(program, 0x3B);
-        Press(program, 0x3B);
-        Press(program, Enter, 200);
-        Assert.Equal(1, saves.Calibrations);
-        Assert.True(InMenu(program));
     }
 
     /// <summary>
-    /// A saved game with other controls: every human gets a key control in the frame of loading – type 5 of player 1 the right keys, though its type was
-    /// 4 before, as after F1 –, computer players keep theirs, and a computer player made human in the menu gets one too. The game goes on without a
-    /// calibration. With the switch the file's types stay. Counter-checks, red: applied only at the start, computer players changed too, 5
-    /// always taken for the next type after 4.
+    /// A SAVEGAME.DAT with other controls, as the original writes it: every human gets a key control in the frame of loading – type 5 of player 1 the
+    /// right keys, though its type was 4 before –, computer players keep theirs, and a computer player made human in the menu gets one too. The game
+    /// goes on, and player 1 steers. Counter-checks, red: applied only at the start, only after loading, computer players changed too.
     /// </summary>
     [GameDataTheory]
-    [InlineData(5, 0, 2, 1)]
-    [InlineData(0, 5, 5, 2)]
-    [InlineData(3, 4, 1, 5)]
-    public void Saved_games_with_other_controls_get_the_keys(int type1, int type2, int type3, int type4)
+    [InlineData(5, 0, 2, 1, false)]
+    [InlineData(0, 5, 5, 2, false)]
+    [InlineData(3, 4, 1, 5, true)]
+    [InlineData(1, 2, 0, 0, true)]
+    [InlineData(-1, 6, 127, -128, false)]
+    public void Saved_games_with_other_controls_get_the_keys(int type1, int type2, int type3, int type4, bool original)
     {
         int[] types = [type1, type2, type3, type4];
-        void Load(Dgroup state)
+        string folder = Directory.CreateTempSubdirectory("traders-steuerung-").FullName;
+        try
         {
+            var saved = ProgramSteps.InitialState(File.ReadAllBytes(TestGameData.Dos("T.EXE")));
             for (int p = 0; p < 4; p++)
             {
-                state.Set(DgroupLayout.ControlDevice + p, (sbyte)types[p]);
-                state.Set(DgroupLayout.IsComputer + p, (byte)(p == 3 ? 1 : 0));
+                saved.Set(DgroupLayout.ControlDevice + p, (sbyte)types[p]);
+                saved.Set(DgroupLayout.IsComputer + p, (byte)(p == 3 ? 1 : 0));
             }
-        }
-        foreach (bool original in new[] { false, true })
-        {
-            var saves = new Saves(Load);
-            var program = Program(original, saves);
+            File.WriteAllBytes(Path.Combine(folder, SaveGame.FileName), SaveGame.Write(saved));
+            var program = Program(original, new SaveFileHost(folder));
             while (program.Machine.NextStep < ProgramLoop.MainMenu) Frame(program, []);
             for (int i = 0; i < 100; i++) Frame(program, []);
             Press(program, 0x3B); // player 1 human: type 4
             Press(program, 0x42, 150); // F8
             Press(program, 0x26); // L
-            if (original)
-            {
-                Assert.Equal(types.Select(t => (sbyte)t), Types(program));
-                continue;
-            }
+            Assert.Equal(0, program.Core.U8(DgroupLayout.IsComputer + 2)); // loaded
             sbyte[] expected = [(sbyte)(type1 == 3 ? 3 : 4), (sbyte)(type2 == 4 ? 4 : 3), 4, (sbyte)type4];
             Assert.Equal(expected, Types(program));
             Press(program, Enter, 150); // back to the main menu
@@ -710,7 +662,14 @@ public class KeysAndControlsTests(ITestOutputHelper output)
             Press(program, 0x1E, 0); // continue the game
             for (int i = 0; InMenu(program); i++) { Check(program, []); Assert.True(i < 200); }
             Assert.Equal(expected, Types(program));
-            Assert.Equal(0, saves.Calibrations);
+            for (int i = 0; i < 1500; i++) Frame(program, []);
+            byte up = type1 != 3 ? (byte)0x48 : original ? (byte)0x10 : (byte)0x11;
+            for (int i = 0; i < 3; i++) Frame(program, [up]);
+            Assert.Equal((byte)ControlBits.Up, program.Core.U8(ControlReader.Bits));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
         }
     }
 

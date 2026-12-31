@@ -29,7 +29,6 @@ namespace Traders.Core.Phases;
 /// The text buffer behind DS:4884 after the program start (null before); 2295:0001 of the incidents writes amounts into it,
 /// so all steps share this one buffer.
 /// </param>
-/// <param name="Devices">Control devices besides the key table; keyboard only if null.</param>
 /// <param name="OutputPages">
 /// The output's data segment image (the graphics layers' own) when a call starts, or null when the core's data segment already
 /// holds the output's page state (a test that takes over the original's data segment at the call site). The page state – page
@@ -57,7 +56,6 @@ public sealed record WeekScreenInputs(
     byte[] Masks,
     Func<TextFont> Font,
     Func<byte[]?> TextBuffer,
-    IControlDevices? Devices = null,
     Func<ReadOnlyMemory<byte>>? OutputPages = null,
     Func<ExtraFrame>? ExtraFrame = null,
     Func<IReadOnlyList<RuleFont>>? Fonts = null,
@@ -130,9 +128,7 @@ public sealed class WeekScreens
     {
         _sound = inputs.Sound;
         outputs = WithSound(outputs, inputs.Sound);
-        var devices = inputs.Devices ?? KeyboardOnlyDevices.Instance;
         _outputs = outputs;
-        _devices = devices;
         _files = inputs.Files;
         _outputPages = inputs.OutputPages;
         _cost = inputs.Cost;
@@ -143,33 +139,33 @@ public sealed class WeekScreens
             return c;
         }
 
-        Catastrophes = new DeferredStep(c => new CatastropheStep(new DisasterHost(outputs.Disasters, devices, inputs.Cost), inputs.Files,
+        Catastrophes = new DeferredStep(c => new CatastropheStep(new DisasterHost(outputs.Disasters, inputs.Cost), inputs.Files,
             new RulePage(RulePage.DrawPageOf(Pages(c).State)), inputs.Pictures, new DisasterTexts(Texts())));
-        Incidents = new DeferredStep(c => new WeekIncidentsStep(new TextBufferMemory(Pages(c).State, inputs.TextBuffer), devices, inputs.Cost));
+        Incidents = new DeferredStep(c => new WeekIncidentsStep(new TextBufferMemory(Pages(c).State, inputs.TextBuffer), inputs.Cost));
         Stations = new DeferredStep(c => new StationsStep(
             new StationsInputs(inputs.Pictures(Pages(c).State.S16(StationsLayout.Picture)), inputs.Masks, inputs.Font(),
                 new TextFile(Texts(), c.State.U16(MenuLayout.TextBuffer), c.State.U16(MenuLayout.TextBuffer + 2))),
-            devices, outputs.Stations, inputs.Files, inputs.Cost));
+            outputs.Stations, inputs.Files, inputs.Cost));
         Harvest = new DeferredStep(c => new HarvestStep(new HarvestHost(outputs.HarvestField, outputs.Harvest,
-            (offset, segment) => FarString(c.State, Texts(), offset, segment), devices, inputs.Cost), inputs.Files));
+            (offset, segment) => FarString(c.State, Texts(), offset, segment), inputs.Cost), inputs.Files));
         var trade = outputs.Trade ?? (_ => { });
-        Trade = new DeferredStep(_ => new TradeStep(new TradeHost(trade, devices, inputs.Cost), new TradeComputer(inputs.Cost), inputs.Files));
+        Trade = new DeferredStep(_ => new TradeStep(new TradeHost(trade, inputs.Cost), new TradeComputer(inputs.Cost), inputs.Files));
         var extraField = outputs.ExtraField ?? (_ => { });
         var extra = outputs.Extra ?? (_ => { });
         Extra = new DeferredStep(c => new ExtraStep(new ExtraHost(extraField, extra,
-            (offset, segment) => FarString(c.State, Texts(), offset, segment), devices, inputs.Cost), inputs.Files, inputs.ExtraFrame?.Invoke()));
+            (offset, segment) => FarString(c.State, Texts(), offset, segment), inputs.Cost), inputs.Files, inputs.ExtraFrame?.Invoke()));
         var fatMikeField = outputs.FatMikeField ?? (_ => { });
         var fatMike = outputs.FatMike ?? (_ => { });
         var contestField = outputs.ContestField ?? fatMikeField;
         Func<ushort, ushort, byte[]> Far(StepContext c) => (offset, segment) => FarString(c.State, Texts(), offset, segment);
-        FatMike = new DeferredStep(c => new FatMikeStep(new FatMikeHost(fatMikeField, fatMike, Far(c), devices, cost: inputs.Cost), inputs.Files));
+        FatMike = new DeferredStep(c => new FatMikeStep(new FatMikeHost(fatMikeField, fatMike, Far(c), cost: inputs.Cost), inputs.Files));
         var purchase = outputs.Purchase ?? (_ => { });
         var purchaseField = outputs.PurchaseField ?? (_ => { });
         Purchase = new DeferredStep(c => new PurchaseStep(
-            new PurchaseHost(purchase, purchaseField, new TextBufferMemory(c.State, inputs.TextBuffer), devices, inputs.Cost),
+            new PurchaseHost(purchase, purchaseField, new TextBufferMemory(c.State, inputs.TextBuffer), inputs.Cost),
             inputs.Files));
-        Contest = new DeferredStep(c => new ContestStep(new FatMikeHost(fatMikeField, fatMike, Far(c), devices,
-            new ContestFieldHost(contestField, Far(c), devices, c.State, inputs.Files, inputs.Cost), inputs.Cost), inputs.Files));
+        Contest = new DeferredStep(c => new ContestStep(new FatMikeHost(fatMikeField, fatMike, Far(c),
+            new ContestFieldHost(contestField, Far(c), c.State, inputs.Files, inputs.Cost), inputs.Cost), inputs.Files));
         if (inputs.Fonts is { } fonts)
         {
             var endingHost = new GameEndingHost(outputs.EndingField ?? (_ => { }), outputs.Ending ?? (_ => { }),
@@ -190,7 +186,6 @@ public sealed class WeekScreens
 
     private readonly ProgramSound? _sound;
     private readonly WeekScreenOutputs _outputs;
-    private readonly IControlDevices _devices;
     private readonly Func<int, ImageFileLengths> _files;
     private readonly Func<ReadOnlyMemory<byte>>? _outputPages;
     private readonly LogicCost? _cost;
@@ -203,7 +198,7 @@ public sealed class WeekScreens
     /// battle 0EDE:0009 and the machine is blocked there (R10: up to before the battle).
     /// </summary>
     /// <param name="battle">The rest 0EDE:0009 and 0535:06CE (R11, or the RefEmu oracle of a test); null = pending.</param>
-    public Robots.Phase.RobotPhaseStep RobotPhase(IWeekStepHandler? battle = null) => new(_devices,
+    public Robots.Phase.RobotPhaseStep RobotPhase(IWeekStepHandler? battle = null) => new(
         new Robots.Phase.RobotPhaseOutputs(_outputs.RobotPurchase ?? (_ => { }), _outputs.RobotField ?? (_ => { }),
             _outputs.Lineup ?? (_ => { }), _outputs.RobotShared ?? (_ => { })), _files, battle, _outputPages, _cost);
 
@@ -211,11 +206,11 @@ public sealed class WeekScreens
     /// The rest of call 18 in the core (R11 lane kampf): a new <see cref="Robots.Combat.BattleStep"/> – the battle 0EDE:0009 and
     /// the follow-up 0535:06CE – on the receivers <see cref="WeekScreenOutputs.Combat"/>, <see cref="WeekScreenOutputs.CombatShared"/>
     /// (else <see cref="WeekScreenOutputs.RobotShared"/>) and <see cref="WeekScreenOutputs.CombatPanels"/> (else
-    /// <see cref="WeekScreenOutputs.Lineup"/>), with the control reader 0E9E:000E on the devices of the week; to be passed as
+    /// <see cref="WeekScreenOutputs.Lineup"/>), with the control reader 0E9E:000E; to be passed as
     /// <c>battle</c> to <see cref="RobotPhase"/>.
     /// </summary>
     public Robots.Combat.BattleStep Battle() => new(new Robots.Combat.CombatHost(_outputs.Combat,
-        _outputs.CombatShared ?? _outputs.RobotShared, _outputs.CombatPanels ?? _outputs.Lineup, _devices, _cost));
+        _outputs.CombatShared ?? _outputs.RobotShared, _outputs.CombatPanels ?? _outputs.Lineup, _cost));
 
     /// <summary>The receivers with the sound requests run on <paramref name="sound"/> first (<see cref="SoundRequests"/>).</summary>
     private static WeekScreenOutputs WithSound(WeekScreenOutputs o, ProgramSound? sound)
@@ -280,9 +275,9 @@ public sealed class WeekScreens
     /// host that halts at call 26 (the host wires the scenes of round 8 since lane woche part 3).
     /// </param>
     /// <param name="ending">False leaves the end of the game pending even with <see cref="Ending"/> (counter-checks).</param>
-    public WeekSteps Week(Action<FieldEvent> planting, Func<int, ImageFileLengths> files, IControlDevices? devices = null,
+    public WeekSteps Week(Action<FieldEvent> planting, Func<int, ImageFileLengths> files,
         IWeekStepHandler? robots = null, bool round8 = true, bool ending = true) =>
-        new(SoundRequests.Field(planting, _sound), files, devices, Catastrophes,
+        new(SoundRequests.Field(planting, _sound), files, Catastrophes,
             _sound is null ? Incidents : new SoundAfterStep(Incidents,
                 () => (Incidents.Current as WeekIncidentsStep)?.Incidents?.Events is { } e ? [.. SoundRequests.Of(e)] : null, _sound),
             Stations, Harvest, robots, trade: Trade, extra: Extra,

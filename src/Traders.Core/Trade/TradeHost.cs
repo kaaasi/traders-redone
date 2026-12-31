@@ -10,18 +10,15 @@ namespace Traders.Core.Trade;
 /// drawing and sound go to <paramref name="output"/>.
 /// </summary>
 /// <param name="output">Receiver of the trade's drawing and sound requests (the scene).</param>
-/// <param name="devices">Control devices besides the key table (joystick, mouse); keyboard only if null.</param>
 /// <param name="cost">The game's computing time of the trade (#429), or null.</param>
-public sealed class TradeHost(Action<TradeEvent> output, IControlDevices? devices = null, LogicCost? cost = null) : ITradeHost
+public sealed class TradeHost(Action<TradeEvent> output, LogicCost? cost = null) : ITradeHost
 {
-    private readonly IControlDevices _devices = devices ?? KeyboardOnlyDevices.Instance;
-
     public LogicCost? Cost => cost;
 
     public void Emit(TradeEvent e) => output(e);
 
     // 0E9E:037A – ControlReader.ReadActions
-    public void ReadControls(Dgroup d) => ControlReader.ReadActions(d, _devices, cost);
+    public void ReadControls(Dgroup d) => ControlReader.ReadActions(d, cost);
 
     // 21FD:0245 – Planting.Pause; without a pause its instructions (Planting.PauseCheckCost)
     public IEnumerable<FieldWait> PauseCheck(Dgroup d)

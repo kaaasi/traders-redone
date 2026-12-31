@@ -61,7 +61,6 @@ public sealed class WeekIncidents
 {
     private readonly Dgroup _d;
     private readonly OriginalRandom _random;
-    private readonly IControlDevices _devices;
     private readonly ITextMemory _texts;
     private readonly List<IncidentEvent> _events = [];
     private WaitLoop? _waitLoop;
@@ -69,7 +68,6 @@ public sealed class WeekIncidents
 
     /// <param name="state">The core's data segment.</param>
     /// <param name="random">random() 21FD:01BA.</param>
-    /// <param name="devices">Control devices of the wait loop 21FD:0004.</param>
     /// <param name="texts">Memory behind the text pointers DS:37CC (read by the typewriter, written by 2295:0001).</param>
     /// <summary>
     /// Receiver of the computing time (#429): the own instructions of 17CB and of the routines it calls that the output does
@@ -78,11 +76,10 @@ public sealed class WeekIncidents
     /// </summary>
     public LogicCost? Cost { get; init; }
 
-    public WeekIncidents(Dgroup state, OriginalRandom random, IControlDevices devices, ITextMemory texts)
+    public WeekIncidents(Dgroup state, OriginalRandom random, ITextMemory texts)
     {
         _d = state;
         _random = random;
-        _devices = devices;
         _texts = texts;
     }
 
@@ -753,7 +750,7 @@ public sealed class WeekIncidents
     private IEnumerable<MenuWait> Close()
     {
         C(3);
-        _waitLoop = new WaitLoop(_d, _random, _devices, 0) { Frame = _frame, Cost = Cost };
+        _waitLoop = new WaitLoop(_d, _random, 0) { Frame = _frame, Cost = Cost };
         foreach (var w in _waitLoop.Run())
         {
             Merge();
@@ -828,7 +825,7 @@ public sealed class WeekIncidents
 /// them to their first wait, every <see cref="Tick"/> one frame further. Bound into the
 /// phase machine by Phases.WeekScreens (lane ernte, part 3).
 /// </summary>
-public sealed class WeekIncidentsStep(ITextMemory texts, IControlDevices? devices = null, Phases.LogicCost? cost = null) : IWeekStepHandler
+public sealed class WeekIncidentsStep(ITextMemory texts, Phases.LogicCost? cost = null) : IWeekStepHandler
 {
     private IEnumerator<MenuWait>? _run;
 
@@ -836,7 +833,7 @@ public sealed class WeekIncidentsStep(ITextMemory texts, IControlDevices? device
 
     public StepOutcome Begin(StepContext context)
     {
-        Incidents = new WeekIncidents(context.State, context.Random, devices ?? KeyboardOnlyDevices.Instance, texts) { Cost = cost };
+        Incidents = new WeekIncidents(context.State, context.Random, texts) { Cost = cost };
         _run = Incidents.Run().GetEnumerator();
         return Tick(context);
     }

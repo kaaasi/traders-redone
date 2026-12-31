@@ -315,7 +315,7 @@ internal static class RobotShopFrameHarness
         var cost = new LogicCost();
         long portStart = output.Driver.Instructions;
         output.Retraces.Instructions = () => output.Driver.Instructions + cost.Instructions - portStart;
-        var step = new RobotPurchaseStep(KeyboardOnlyDevices.Instance, e =>
+        var step = new RobotPurchaseStep(e =>
         {
             portEvents.Add(e.ToString());
             long before = output.Driver.Instructions;

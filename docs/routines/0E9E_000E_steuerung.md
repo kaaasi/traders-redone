@@ -6,6 +6,8 @@
 - **Aufgerufen von / Phase:** `037A` aus allen Spielphasen mit Menüs (`0609`, `08CF`, `0B9F`, `0C29`, `1DEF`, `1F63`, `21FD`,
   `22A3`); `000E` direkt aus den Aktionsszenen (`0535`, `0EDE`, `1B03`, `1C68`), die die Einzelmerker lesen.
 - **Parameter / Rückgabe:** keine; Ergebnis im DS.
+- **Portiert sind nur die beiden Tastensteuerungen (Art 3 und 4).** Joystick, Maus und Parallelport (Art 0, 1, 2, 5) mit `27C6:0268` und `0D73:07E0`
+  sind bewusst nicht portiert, Nutzer 31.12.2026 (#536); ihre Lesart bleibt hier als Befund.
 
 ## Ablauf (eigene Worte)
 
@@ -49,9 +51,9 @@
 ## Seiteneffekte in Reihenfolge
 
 Eingabe: Tastentabelle `3D47` (Befund [27C6_0043_eingabe_zeitgeber.md](27C6_0043_eingabe_zeitgeber.md)), Port 201h, `int 33h`,
-LPT-Ports. Kein Zufall, keine Uhr, keine Grafik.
+LPT-Ports (Port: nur die Tastentabelle). Kein Zufall, keine Uhr, keine Grafik.
 
-## Geräteroutinen (eigene Worte)
+## Geräteroutinen (eigene Worte; bewusst nicht portiert, Nutzer 31.12.2026)
 
 - **`27C6:0268(Knüppel, Ziel)`:** ruft die Zählschleife `27C6:01D5` (schreibt den Knüppel an 201h, zählt bis zu 15 536 Lesungen,
   solange ein Achsbit des Knüppels steht: BX = x, CX = y), liest 201h noch einmal für die Knöpfe. Je Achse: Zählwert ≥ Mitte →
@@ -70,22 +72,22 @@ LPT-Ports. Kein Zufall, keine Uhr, keine Grafik.
 ## C#-Umsetzung
 
 `src/Traders.Core/Input/`: `ControlReader` (`ReadActions` = `037A`, `ReadAll` = `000E`, `ReadBits` = `0035`, `UpdateMoveFlags` =
-`0264`, `UpdateFireFlag` = `0312`, `Result` liefert `PlayerControl` als Befehl), `JoystickReader.Read` = `0268`,
-`MouseReader.ReadDirection` = `07E0`. Gerätewerte über `IControlDevices` (Joystick-Messung, `int 33h` 0Bh/03h, LPT-Status je
-Auswahlbyte), Aufrufe in Originalreihenfolge; `KeyboardOnlyDevices` für den Host ohne weitere Geräte (F3 = A). Die Zählschleife
-`01D5` und die Portzugriffe bleiben beim Host (Hardware). `[APPROX]`: Schritt 0 ergibt 0 Schritte statt Endlosschleife.
+`0264`, `UpdateFireFlag` = `0312`, `Result` liefert `PlayerControl` als Befehl). Eingabe ist nur die Tastentabelle; jede Art außer 3 und 4 ergibt Bits 0.
 
-**Host (#490, bewusste Abweichung, aus mit `--original-tasten`):** `src/Traders.App/Deviations/KeyboardControls.cs` gibt Menschen nur die Arten 3 und 4, weil andere
-Geräte nicht angeschlossen sind; Enter feuert zusätzlich bei Art 4 (`EnterFires.cs`, Befund `27C6_0043`). Art 3 reagiert auf die Plätze W, A, S, D
-(`LeftHandKeys.cs`, #501, Befund `27C6_0043` „W, A, S, D“). Der Kern bleibt bei allen sechs Arten.
+**Nur Tastensteuerungen (bewusste Abweichung, Nutzer 24.12.2026 #490 und 31.12.2026 #536, kein Schalter):** `KeyControls` kennt Art 3 (linke Tasten) und 4
+(rechte Tasten), mit den Zahlen des Originals im Datensegment, damit Spielstände in beide Richtungen passen. Ein Mensch mit einer anderen Art (0, 1, 2, 5 oder
+ungültig) bekommt Tasten: Spieler 1 und 3 die rechten, 2 und 4 die linken. Das geschieht im Hauptmenü `192D` an drei Stellen: beim Eintritt (Startwerte), nach dem
+Laden und wenn ein Computerspieler zum Menschen wird. Computerspieler behalten ihre Zahl. Seit #536 steht das im Kern, vorher im Host (`KeyboardControls.cs`).
+
+**Host (aus mit `--original-tasten`):** Enter feuert zusätzlich bei Art 4 (`EnterFires.cs`, Befund `27C6_0043`). Art 3 reagiert auf die Plätze W, A, S, D
+(`LeftHandKeys.cs`, #501, Befund `27C6_0043` „W, A, S, D“).
 
 ## Prüfung
 
 Differenztests `tests/Traders.Tests/Input/ControlReaderDifferentialTests.cs` (RefEmu `LoadOnly`, direkte Aufrufe, Vergleich
-ganzes DS, Zufallszustand, LPT-Schreibfolge, `int 33h`-Aufrufe): je 300–400 Zufallsfälle für `0035`, `000E`, `037A`, `0264`,
-`0312` mit allen Arten (auch −1, 6, 80h), Computerwert 0/1/2, Verzögerungen 0/1/±groß/Vorzeichengrenze, Tasten mit 1/80h,
-Joystick über das Portmodell (Achszählwerte bis über die Schleifengrenze), Maus mit Extremwerten, LPT mit Zufallsstatus;
-40 Folgeaufrufe mit wechselnden Tasten; `0268` mit Knüppel 0…3; `07E0` mit 171 Bewegungs-/Knopfpaaren und ohne Treiber.
-RefEmu-Gerätemodell: `src/Traders.RefEmu/Machine/PcMachine.Devices.cs` (201h, `int 33h`, LPT; aus = bisheriges Verhalten).
-Gegenproben: 7 Mutationen im Port, 6 rot, eine gleichwertige (Mitte `≥` statt `>`). Die älteren Proben
+ganzes DS, Zufallszustand): je 200–400 Zufallsfälle für `0035`, `000E`, `037A`, `0264`, `0312` mit Art 3, 4 und Arten, die auch das Original nicht
+kennt (−1, 6, 80h), Computerwert 0/1/2, Verzögerungen 0/1/±groß/Vorzeichengrenze, Tasten mit 1/80h; 40 Folgeaufrufe mit wechselnden Tasten.
+Umstellung alter Arten: `KeyControlsTests` (alle 256 Werte), `KeysAndControlsTests.Saved_games_with_other_controls_get_the_keys` (SAVEGAME.DAT im Host),
+`HostSessionTests.Game_saved_with_other_controls_runs_like_the_one_with_the_keys` (zweite Partie einer Sitzung bis zum Ende). Bis #536 waren auch die Geräte
+gegen den RefEmu geprüft (Joystick-, Maus- und LPT-Modell; im Verlauf vor PR #540). Die älteren Proben
 `tests/Traders.Tests/App/OriginalControlProbeTests.cs` bleiben als Lesart-Belege.

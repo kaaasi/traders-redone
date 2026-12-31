@@ -1,5 +1,10 @@
 # Zwischenstände
 
+## Unveröffentlicht
+
+- Steuerung nur noch mit der Tastatur (Wunsch des Nutzers, #536): Joystick, Maus und Parallelport samt Kalibrierung sind entfernt. Im Spiel ändert sich mit den
+  Standardeinstellungen nichts; Spielstände mit einer solchen Steuerung bekommen beim Laden wie bisher Tasten. `--original-tasten` betrifft nur noch Enter und W, A, S, D.
+
 ## Version 0.91.0 – Testversion, Stand Runde 13 (Nummer vom Nutzer, 28.12.2026; kein Release, kein Tag)
 
 - Roboterkampf abkürzen (Wunsch des Nutzers, #517): Ist nur noch ein Roboter unterwegs und fliegt nichts mehr, steht unten „Last robot: K ends the battle“. **K**
