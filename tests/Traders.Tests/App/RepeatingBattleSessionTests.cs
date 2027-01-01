@@ -352,4 +352,34 @@ public class RepeatingBattleSessionTests(ITestOutputHelper output)
             Assert.True(Battle.Running(d));
         }
     }
+
+    /// <summary>
+    /// The search for a target 150F:18F1 draws where it starts: whether it finds one never depends on that, so a draw without a target has decided nothing
+    /// (<see cref="OriginalRandom.Decisions"/>); with a target it may have.
+    /// </summary>
+    [GameDataFact]
+    public void The_start_of_the_search_decides_only_with_a_target()
+    {
+        int with = 0, without = 0;
+        foreach (var start in Played.Value.Starts.Values)
+            for (byte p = 0; p < L.PlayerCount; p++)
+            {
+                bool? any = null;
+                for (uint seed = 0; seed < 12; seed++)
+                {
+                    var d = new Dgroup((byte[])start.Clone());
+                    d.Set(L.ActivePlayer, p);
+                    d.Set(CombatAiLayout.CommonTarget, (byte)0xFF);
+                    var random = RandomOf(seed * 12_345_678);
+                    CombatAi.ChooseAttackTarget(d, random);
+                    if (random.Calls == 0) continue;
+                    bool found = d.U8(CombatAiLayout.AttackTarget + p) != 0xFF;
+                    Assert.Equal(any ??= found, found);
+                    Assert.Equal(found, random.Decisions > 0);
+                    if (found) with++;
+                    else without++;
+                }
+            }
+        Assert.True(with > 100 && without > 100, $"{with} and {without}");
+    }
 }

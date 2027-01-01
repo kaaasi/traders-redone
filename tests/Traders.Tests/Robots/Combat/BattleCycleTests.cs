@@ -164,6 +164,7 @@ public class BattleCycleTests
                 d.Set(LineupLayout.MarkerX + at, (byte)r.Next(6, 20));
                 d.Set(LineupLayout.MarkerY + at, (byte)r.Next(6, 20));
             }
+            if (n % 2 == 0) round = Math.Max(1, (25 - 4 * (d.S8(L.RobotType) + 1)) * r.Next(1, 3)); // in step with the mines of player 0
             int[] places = [.. Enumerable.Range(0, round * 2).Select(_ => r.Next(8, 18))];
             bool gone = false;
             void Pass(int i, OriginalRandom random)
@@ -176,12 +177,13 @@ public class BattleCycleTests
                 }
                 gone |= Enumerable.Range(0, 4).Any(p => d.S16(HitsLayout.MineTarget + 2 * p) != -1);
             }
+            d.Set(L.RobotCellY + 4, (short)12);
             d.Set(L.RobotCellX, (short)places[0]);
             d.Set(L.RobotCellX + 4, (short)places[round]);
             int found = Found(d, Pass, round, 4 * round);
             bool before = gone;
             var other = new OriginalRandom(new RecordedClock([]));
-            for (int i = found < 0 ? 4 * round : found; i < 7 * 25 * 40 && !gone; i++) Pass(i, other);
+            for (int i = found < 0 ? 4 * round : found; i < 7 * 25 * 50 && !gone; i++) Pass(i, other);
             if (found >= 0)
             {
                 Assert.False(gone, $"{n}: found endless before pass {found}, but a mine goes off");
