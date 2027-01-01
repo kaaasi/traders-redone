@@ -38,6 +38,8 @@ Gemeinsame Dateien (`CHANGELOG.md`, `STATUS.md`, Restliste) nur mit den eigenen 
 
 **Status `weitere-haenger`** (Issues #556 und #557, Claude, 01.01.2027): fertig, PR #558, wartet auf Erstreview. Laden auf jedem freien Feld, wenn kein zulässiger Platz bleibt; der letzte Computerroboter gibt ein fortgegangenes Ziel auf. Partienprobe (1.036 Partien mit der Behebung aus #555): ein weiterer Hänger mit anderer Ursache, Issue #559.
 
+**Status `kampf-kreis`** (Issue #559, Claude, 01.01.2027): in Arbeit, baut auf #558 auf. Allgemeine Absicherung: Wiederholt sich der Roboterkampf nachweislich endlos, endet er von selbst wie mit K.
+
 ## Fahrplan
 
 Nach Runde 2, je Runde 2–4 Spuren; Vorschlag nach BESTAND §3.2 (Leitstelle 11.11.2026), jede Runde mit eigenem Plan und Go:
