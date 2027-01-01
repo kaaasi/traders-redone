@@ -36,7 +36,7 @@ Gemeinsame Dateien (`CHANGELOG.md`, `STATUS.md`, Restliste) nur mit den eigenen 
 
 **Status `testluecke-k`** (Issue #534, Claude, 01.01.2027; vom Nutzer vorgezogen): fertig, PR #549, wartet auf Prüfung. Nur ein Test, kein Spielcode.
 
-**Status `weitere-haenger`** (Issues #556 und #557, Claude, 01.01.2027): beide Behebungen mit Tests fertig, PR #558, Partienprobe und Gesamtprüfung laufen.
+**Status `weitere-haenger`** (Issues #556 und #557, Claude, 01.01.2027): fertig, PR #558, wartet auf Erstreview. Laden auf jedem freien Feld, wenn kein zulässiger Platz bleibt; der letzte Computerroboter gibt ein fortgegangenes Ziel auf. Partienprobe (1.036 Partien mit der Behebung aus #555): ein weiterer Hänger mit anderer Ursache, Issue #559.
 
 ## Fahrplan
 

@@ -27,7 +27,7 @@ public class EndlessBattleSessionTests(ITestOutputHelper output)
 {
     private const int StandWeek = 30, Last = 1, Gone = 2;
 
-    /// <summary>Frames of the longest battles in the games of the sample are about 60,000 (PR of #557).</summary>
+    /// <summary>Frames of the longest battles in the games of the sample are about 70,000 (PR #558).</summary>
     private const int BattleLimit = 150_000;
 
     /// <summary>Passes the proof is held against: more than one round of the battle's counter DS:3D1A (10,000), on which every clock depends.</summary>

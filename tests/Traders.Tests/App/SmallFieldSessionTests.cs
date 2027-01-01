@@ -16,7 +16,7 @@ public class SmallFieldSessionTests(ITestOutputHelper output)
 {
     private const int Columns = 4, Rows = 3;
 
-    /// <summary>Frames after which a planting phase counts as endless (the longest of the sample took about 2200, PR of #556).</summary>
+    /// <summary>Frames after which a planting phase counts as endless (the longest on this field in the sample took 2330, PR #558).</summary>
     private const int PlantingLimit = 6000;
 
     private static HostSession Begin(long n)

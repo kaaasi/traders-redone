@@ -1162,6 +1162,7 @@ Nicht integriert und für Runde 2 vorgesehen: `dev/ap1-refemu`, `dev/ap2-vga`, `
 - Ebenso zwei seltene Hänger (Nutzer 01.01.2027): erster Laden ohne zulässigen Platz auf kleinen Feldern (#556,
   [0609_0004_anbau.md](docs/routines/0609_0004_anbau.md)) und letzter Computerroboter, der im Kampf für immer steht (#557,
   [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md)). Abläufe, die im Original enden, bleiben gleich.
+- Offen: Der letzte Computerroboter kann sehr selten an einem Hindernis im Kreis laufen, der Kampf endet dann nur mit K oder Esc (#559, wie im Original).
 - Differenztests gegen das ausgeführte Original: `random()` sowie Speichern/Laden (AP3 Stand 2); weitere Routinen folgen mit den Paketen.
 - Die Videos zeigen eine andere Fassung (© 1991) als unsere T.EXE (© 1992). Bei Abweichungen gilt der RefEmu.
 - IQ ist im Original ein globaler Wert (`DS:2E8E`); IQ je Gegner (E2) ist eine echte Erweiterung.

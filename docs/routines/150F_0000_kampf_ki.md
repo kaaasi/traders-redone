@@ -137,6 +137,7 @@ verbraucht, der Roboter steht, und alles wiederholt sich. Der Auftrag `48E4` ble
   - nichts mehr von außen kommt: kein Schuss, keine Rakete, keine Feldanimation, kein offener Schaden, keine laufende oder erreichbare Mine (`189C`, 3 Zellen);
   - kein anderer Computer zurückkäme: sein Roboter kämpft nicht mehr, oder `18A0` findet für ihn kein Ziel (hängt nicht vom Zufall ab).
 - **Menschen:** Steuert ein Mensch den letzten Roboter, greift das nie. Ein Mensch, der den Kampf verlassen hat, kann wie bisher mit „runter“ zurückkommen; auf ihn wartet der Computer nicht.
+- **Nicht behoben:** Der letzte Roboter kann auch an einem Hindernis im Kreis laufen (`0844` weicht aus, `0AB4` steuert wieder dasselbe Hindernis an). Andere Ursache, #559.
 - **Prüfung:** `App/EndlessBattleSessionTests`: die ganze Partie; 3.000 Durchläufe ab dem Stillstand im RefEmu, je Durchlauf gleich; 600 abgewandelte Zustände: Was mit den Regeln des Originals
   endet, bleibt gleich, und wo der Stillstand gemeldet wird, ändert sich mit diesen Regeln auch in 12.000 weiteren Durchläufen nichts (Zähler `3D1A`: 10.000).
 
