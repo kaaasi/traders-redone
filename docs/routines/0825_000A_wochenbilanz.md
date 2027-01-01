@@ -73,6 +73,8 @@ Transitiv gerufen und noch nicht portiert: `21A7:0054` (Ton, R10, Ereignis). Die
 - `DS:1584` = 0 (reichster Spieler mit Vermögen −239…−120) endet im Original beim Zeichnen (`0560`, bei erreichter Ziellinie schon
   `0364`) im Divisionsfehler der Laufzeit (`0000:5027`). Im Port setzt `Report.Scale` (`02D7`) dann 1, den kleinsten Maßstab wie bei −119…119
   (`[APPROX]`, korrigierter Fehler des Originals, Nutzer 31.12.2026, #537).
+- Hohe Beträge und Schulden: Der Maßstab ist im Port mindestens 1 und hat 32 Bit (Wort `DS:1584` dann 32.767), die Kurvenhöhe liegt in 0…78h, Beträge mit „$“
+  zeigen Schulden mit Minuszeichen (`[APPROX]`, korrigierter Fehler des Originals, Nutzer 31.12.2026, #541, [geldbetraege-32-bit.md](../analyse/geldbetraege-32-bit.md)).
 
 ## C#-Umsetzung
 `src/Traders.Core/Week/Report.cs`: `Report.Run()` als Koroutine wie `MainMenu` (Rangfolge, Spalten mit Werten im Ereignis

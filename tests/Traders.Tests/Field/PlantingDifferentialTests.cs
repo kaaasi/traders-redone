@@ -474,6 +474,10 @@ public class PlantingDifferentialTests
             p.Machine.AddCodeHook(p.Segment(0x0A96), off, _ => stubs++);
             p.Machine.Mem.Write8(p.Segment(0x0A96), off, 0xCB);
         }
+        // base units beyond a cash sum of 170 million: the credit's division is put in with its true quotient (#541) and has no count
+        bool wrapped = false;
+        int compared = 0;
+        p.CorrectMoney(h => wrapped |= h == (0x0825, 0x095F));
         var r = new Random(0x06CB);
         var receiver = new Recorder(new Harness());
         long Run(ushort seg, ushort off, params ushort[] args)
@@ -529,8 +533,10 @@ public class PlantingDifferentialTests
             var d = new Dgroup(p.DataSegment());
             var cost = new LogicCost();
             Traders.Core.Rules.Ranking.Apply(new Dgroup(p.DataSegment()), cost);
+            wrapped = false;
             long original = Run(0x0825, 0x06CB);
-            Assert.True(original == cost.Instructions, $"06CB case {n}: original {original}, port {cost.Instructions}");
+            if (!wrapped) compared++;
+            Assert.True(wrapped || original == cost.Instructions, $"06CB case {n}: original {original}, port {cost.Instructions}");
             Assert.Equal(Run(0x0609, 0x0160), P.StartPositionsCost(d));
             Assert.Equal(Run(0x0609, 0x032A), P.PlaceCursorsCost(d));
             Assert.Equal(Run(0x0609, 0x11E7), P.WeatherColoursCost(d));
@@ -546,6 +552,7 @@ public class PlantingDifferentialTests
             original = Run(0x0609, 0x1BE5);
             Assert.True(original == cost.Instructions, $"1BE5 case {n}: original {original}, port {cost.Instructions}");
         }
+        Assert.True(compared > 1000, $"{compared} counts of 06CB compared");
     }
 
     /// <summary>The handlers of 0609:064D, replaced by retf in its cost test (not counted yet, #429 A063).</summary>

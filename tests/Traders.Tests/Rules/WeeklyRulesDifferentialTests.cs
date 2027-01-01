@@ -10,7 +10,8 @@ namespace Traders.Tests.Rules;
 /// </summary>
 public class WeeklyRulesDifferentialTests
 {
-    private static readonly RulesHarness Harness = new();
+    /// <summary>The original; where an input makes an amount wrap, with the correction of #541 (<see cref="CorrectedOriginal.CorrectMoney"/>).</summary>
+    private static readonly RulesHarness Harness = new(p => p.CorrectMoney());
 
     private static Dgroup Base(Inputs r) => Harness.Base(r);
 
@@ -137,7 +138,7 @@ public class WeeklyRulesDifferentialTests
         int sum = 0;
         for (int p = 0; p < 4; p++) sum = unchecked(sum + d.S32(L.Cash + 4 * p));
         short divisor = (short)(((short)(d.S16(L.FieldColumns) * d.S16(L.FieldRows)) - d.S8(L.FieldTotal)) * 2 + 1);
-        short stock = (short)((long)unchecked(sum * d.S16(L.Week)) % divisor);
+        short stock = (short)((long)sum * d.S16(L.Week) % divisor);
         return (short)(stock / 4 * 10 + 200) == 0;
     }
 

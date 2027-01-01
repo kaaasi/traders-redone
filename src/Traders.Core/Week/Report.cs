@@ -222,22 +222,41 @@ public sealed class Report
     /// </summary>
     public static void Scale(Dgroup d)
     {
+        d.Set(ReportLayout.GraphScale, MoneyMath.Word(WideScale(d)));
+        d.Set(DgroupLayout.ActivePlayer, (sbyte)DgroupLayout.PlayerCount);
+    }
+
+    /// <summary>
+    /// The scale of the graph for the drawing and its computing time: the word DS:1584, or the 32-bit value it was cut from (the
+    /// word is then 32,767, which no rounded scale is).
+    /// </summary>
+    // [APPROX] 0825:02D7 – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#541): the original keeps the low word of the
+    // scale, which wraps from a wealth of about 3.9 million on; and a negative one turned the axis around. Here it is at least 1.
+    public static int GraphScale(Dgroup d)
+    {
+        short word = d.S16(ReportLayout.GraphScale);
+        return word == short.MaxValue ? WideScale(d) : word;
+    }
+
+    /// <summary>Points of the graph for an amount: amount / scale, from 0 (the bottom line, also for debts) to 78h.</summary>
+    // [APPROX] 0825:0560 – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#541): the original keeps the low word and has
+    // only the upper bound, so debts were drawn below the graph across the table or came up again after a wrap.
+    public static int GraphHeight(int amount, int scale) => Math.Clamp(LongMath.Div(amount, scale), 0, ReportLayout.ScaleDivisor);
+
+    private static int WideScale(Dgroup d)
+    {
         int richest = 0;
         // [APPROX] With no player at rank 0 the original divides an uninitialised local; 0825:06CB always leaves one at rank 0.
-        for (d.Set(DgroupLayout.ActivePlayer, (sbyte)0); d.S8(DgroupLayout.ActivePlayer) < 4;
-             d.Set(DgroupLayout.ActivePlayer, (sbyte)(d.S8(DgroupLayout.ActivePlayer) + 1)))
-        {
-            int p = d.S8(DgroupLayout.ActivePlayer);
+        for (int p = 0; p < DgroupLayout.PlayerCount; p++)
             if (d.U8(DgroupLayout.Rank + p) == 0) richest = d.S32(DgroupLayout.CurrentWealth + 4 * p);
-        }
-        short scale = Int16Math.S(LongMath.Div(richest, ReportLayout.ScaleDivisor) + 1);
+        int scale = LongMath.Div(richest, ReportLayout.ScaleDivisor) + 1;
         // [APPROX] 0825:02D7 – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#537): a richest wealth of −239 … −120 gives the
         // scale 0, and the original ends in the divide error when the graph divides by it (0825:0560). Here it is 1, the
-        // smallest scale, as for a richest wealth of −119 … 119.
-        if (scale == 0) scale = 1;
-        if (scale > 10) scale = Int16Math.S(Int16Math.S(Int16Math.Div(scale, 10) * 10) + 10);
-        if (scale > 100) scale = Int16Math.S(Int16Math.S(Int16Math.Div(scale, 100) * 100) + 100);
-        d.Set(ReportLayout.GraphScale, scale);
+        // smallest scale, as for a richest wealth of −119 … 119 (and since #541 for every larger debt).
+        if (scale < 1) scale = 1;
+        if (scale > 10) scale = scale / 10 * 10 + 10;
+        if (scale > 100) scale = scale / 100 * 100 + 100;
+        return scale;
     }
 
     /// <summary>[ORIGINAL] 21FD:051F – page flip as in <see cref="MainMenu"/> (keypad plus/minus, one frame per retrace).</summary>

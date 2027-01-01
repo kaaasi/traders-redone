@@ -15,6 +15,9 @@
 - `31FD`: Zeichen 16 Pixel breit, 2 Byte je Zeile (big-endian, höchstwertiges Bit links). Je Ebene wird das Zeilenwort um
   `(4 − x&3 + Ebene) & 3` rotiert und die Bits 15, 11, 7, 3 auf vier Bytes verteilt; Höhe als Byte (0 = 256 Zeilen).
 
+Schrift 2 (Handel) hat nur `/` und Ziffern. Zeichen, die einer Schrift fehlen, nimmt der Port aus der gleich hohen Schrift 0 (Minuszeichen, K, M, G; `[APPROX]`,
+korrigierter Fehler des Originals, Nutzer 31.12.2026, #541, [geldbetraege-32-bit.md](../analyse/geldbetraege-32-bit.md)).
+
 ## Seiteneffekte in Reihenfolge
 Map Mask, Read Map (Rücksetzen) und Video-RAM. Kein Zufall, keine Uhr, kein DS-Zugriff.
 

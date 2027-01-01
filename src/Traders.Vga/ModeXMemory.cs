@@ -172,4 +172,8 @@ public sealed class PlanarAtlas
 /// far glyph pointer, height, advance, first character). Glyphs are 16 pixels wide, two bytes
 /// (big-endian, MSB = left pixel) per row.
 /// </summary>
-public sealed record FontDescriptor(byte[] Data, int Offset, ushort Height, ushort Advance, ushort FirstChar);
+public sealed record FontDescriptor(byte[] Data, int Offset, ushort Height, ushort Advance, ushort FirstChar)
+{
+    /// <summary>True if the font has a glyph for character <paramref name="c"/> (its data ends behind the last glyph).</summary>
+    public bool Has(int c) => c >= FirstChar && Offset + (c - FirstChar + 1) * 2 * Height <= Data.Length;
+}

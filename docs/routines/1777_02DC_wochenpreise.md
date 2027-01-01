@@ -47,6 +47,9 @@ BESTAND B1). Einziger Fehlerfall: Öl-Divisor 0 bei Ladenvorrat −80…−83 (n
 `4B98` schon geschrieben, die übrigen Preise nicht. Der Port setzt dann den niedrigsten Ölpreis 1 wie bei den Nachbarwerten −76…−79 und
 rechnet weiter (`[APPROX]`, korrigierter Fehler des Originals, Nutzer 31.12.2026, #537).
 
+Hohe Beträge: Im Original laufen Summe · Woche (32 Bit) und jeder Preis (Wort) um. Der Port rechnet das Produkt ganz und hält Öl-, Raketen- und Lottopreis
+bei höchstens 32.767; der Landpreis wird vor dem Kürzen auf 550 begrenzt (`[APPROX]`, korrigierter Fehler des Originals, Nutzer 31.12.2026, #541, [geldbetraege-32-bit.md](../analyse/geldbetraege-32-bit.md)).
+
 ## C#-Umsetzung
 `src/Traders.Core/Rules/WeeklyPrices.cs` (`Apply(Dgroup)`), Laufzeitarithmetik `src/Traders.Core/Rules/LongMath.cs`.
 Eingangsfelder für die Mehrrundenprobe (Spur 0 Teil 3): `3CD2`, `08FC`, `08FE`, `2F05`, `4B9A`, `08F9`, `34A2`;

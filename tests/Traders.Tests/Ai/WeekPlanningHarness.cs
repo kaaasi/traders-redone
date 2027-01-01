@@ -39,8 +39,10 @@ internal sealed class WeekPlanningHarness
     private readonly byte[] _initial;
     private readonly List<short> _draws = [];
 
-    public WeekPlanningHarness()
+    /// <param name="prepare">Changes the original before the first call (corrections of #541, <see cref="CorrectedOriginal"/>).</param>
+    public WeekPlanningHarness(Action<OriginalProgram>? prepare = null)
     {
+        prepare?.Invoke(_program);
         _initial = _program.DataSegment();
         _program.Machine.AddCodeHook(_program.Segment(0x21FD), 0x01BA, _ => _draws.Add((short)_program.StackArgument(0)));
         ushort seg = _program.Segment(0x11A3);

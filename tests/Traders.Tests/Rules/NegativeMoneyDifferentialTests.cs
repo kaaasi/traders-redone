@@ -21,13 +21,14 @@ namespace Traders.Tests.Rules;
 /// Negative cash and wealth in every rule of a week that computes with them (#537 part 2, docs/analyse/negative-geldbetraege.md):
 /// on states of real trades (weeks 0–3) the cash runs over the negative range – every amount around the known zero divisors,
 /// −1, small, large and extreme ones. Where the unchanged original returns, the port's data segment (and result) is
-/// the original's byte for byte. Where the original ends in the divide error, the port goes on with a defined result and equals the
+/// the original's byte for byte. Where it cuts or misreads an amount (#541), the port equals the original with the correction
+/// (<see cref="CorrectedOriginal.CorrectMoney"/>). Where the original ends in the divide error, the port goes on with a defined result and equals the
 /// original with that result put in (<see cref="CorrectedOriginal.CorrectZeroDivisors"/>). Expected values come only from the original.
 /// </summary>
 public class NegativeMoneyDifferentialTests(ITestOutputHelper output)
 {
     /// <summary>A routine without output calls: its port on the data segment, the result in AL if it has one.</summary>
-    private sealed record Routine(string Name, ushort Segment, ushort Offset, Func<Dgroup, byte?> Port, Action<Dgroup, LogicCost>? Cost = null);
+    internal sealed record Routine(string Name, ushort Segment, ushort Offset, Func<Dgroup, byte?> Port, Action<Dgroup, LogicCost>? Cost = null);
 
     private static Func<Dgroup, byte?> Of(Action<Dgroup> port) => d =>
     {
@@ -44,7 +45,7 @@ public class NegativeMoneyDifferentialTests(ITestOutputHelper output)
         d.Set(L.RandomSeed, random.Seed);
     }
 
-    private static readonly Dictionary<string, Routine> Routines = new Routine[]
+    internal static readonly Dictionary<string, Routine> Routines = new Routine[]
     {
         new("weekly prices", 0x1777, 0x02DC, Of(WeeklyPrices.Apply)),
         new("minimum ware prices", 0x0B9F, 0x06A0, Of(WarePrices.RaiseToMinimum), (d, c) => c.Charge(WarePrices.RaiseToMinimumCost(d))),
@@ -63,8 +64,12 @@ public class NegativeMoneyDifferentialTests(ITestOutputHelper output)
 
     public static TheoryData<string> Names => new(Routines.Keys);
 
+    /// <summary>Corrections of #541 that took effect in the last run of <see cref="Corrected"/>.</summary>
+    private static readonly List<(ushort Segment, ushort Offset)> Hits = [];
+
     private static readonly Lazy<RulesHarness> Unchanged = new(() => new RulesHarness());
-    private static readonly Lazy<RulesHarness> Corrected = new(() => new RulesHarness(p => p.CorrectZeroDivisors()));
+    private static readonly Lazy<RulesHarness> Corrected = new(() => new RulesHarness(p => p.CorrectZeroDivisors().CorrectMoney(h => Hits.Add(h))));
+
     private static readonly object Lock = new();
 
     /// <summary>
@@ -104,6 +109,7 @@ public class NegativeMoneyDifferentialTests(ITestOutputHelper output)
             d.Set(L.CurrentWealth + 4 * p, cash[p]);
             d.Set(TradeAiLayout.Budget + 4 * p, cash[p] / 40);
             d.Set(TradeAiLayout.WareBudget + 16 * p + 4 * (i % 4), cash[p]);
+            if (i % 2 == 0) d.Set(PurchaseLayout.RocketShortfall + 2 * p, (short)20); // or the rocket wish ends before its compare
             d.Set(L.Oil + 2 * p, (short)(i % 41));
             if (i % 3 == 0) d.Set(TradeLayout.Role + p, p == 1 ? TradeLayout.Seller : TradeLayout.Buyer);
             if (i % 3 == 0) d.Set(TradeLayout.Position + 2 * p, (short)(i % 60 - 3));
@@ -132,6 +138,7 @@ public class NegativeMoneyDifferentialTests(ITestOutputHelper output)
         var r = Routines[name];
         var faulted = new List<int>();
         int zeroScales = 0, runs = 0;
+        var corrections = new Dictionary<(ushort Segment, ushort Offset), int>();
         var wrong = new List<string>();
         lock (Lock)
             for (int pattern = 0; pattern < 3; pattern++)
@@ -149,7 +156,10 @@ public class NegativeMoneyDifferentialTests(ITestOutputHelper output)
                         faulted.Add(v);
                     }
                     if (zeroScale) zeroScales++;
-                    if (original.Fault is not null || zeroScale) original = Corrected.Value.RunOriginal(input, r.Segment, r.Offset);
+                    Hits.Clear();
+                    var corrected = Corrected.Value.RunOriginal(input, r.Segment, r.Offset);
+                    foreach (var h in Hits) corrections[h] = corrections.GetValueOrDefault(h) + 1;
+                    if (original.Fault is not null || zeroScale || Hits.Count > 0) original = corrected;
                     Assert.True(original.Fault is null, $"{label}: corrected original faulted: {original.Fault?.Message}");
                     runs++;
                     byte? result;
@@ -167,7 +177,7 @@ public class NegativeMoneyDifferentialTests(ITestOutputHelper output)
                     else if (result is { } al && al != (byte)original.Result) wrong.Add($"{label}: AL original {(byte)original.Result:X2} port {al:X2}");
                 }
             }
-        output.WriteLine($"{name}: {runs} runs, original faulted {faulted.Count} times ({(faulted.Count > 0 ? $"{faulted.Min()} … {faulted.Max()}" : "–")}), scale 0 {zeroScales} times");
+        output.WriteLine($"{name}: {runs} runs, original faulted {faulted.Count} times ({(faulted.Count > 0 ? $"{faulted.Min()} … {faulted.Max()}" : "–")}), scale 0 {zeroScales} times, corrections {string.Join(", ", corrections.Select(h => $"{h.Key.Segment:X4}:{h.Key.Offset:X4} {h.Value}"))}");
         Assert.True(wrong.Count == 0, $"{wrong.Count} of {runs}: {string.Join("; ", wrong.Take(8))}");
         Assert.Equal(name is "weekly prices" or "minimum ware prices" or "trade budgets", faulted.Count > 0);
         Assert.Equal(name == "report scale", zeroScales > 0);
@@ -208,6 +218,7 @@ public class NegativeMoneyDifferentialTests(ITestOutputHelper output)
                     defined++;
                 }
                 string label = $"{name}, amount {v}, pattern {pattern}";
+                var before = (byte[])input.Bytes.Clone();
                 var cost = new LogicCost();
                 try
                 {
@@ -218,7 +229,7 @@ public class NegativeMoneyDifferentialTests(ITestOutputHelper output)
                     wrong.Add($"{label}: port threw {e.GetType().Name}");
                     continue;
                 }
-                if (original is null) continue;
+                if (original is null || Corrects(r, before)) continue;
                 compared++;
                 if (original != cost.Instructions) wrong.Add($"{label}: original {original}, port {cost.Instructions}");
             }
@@ -227,25 +238,18 @@ public class NegativeMoneyDifferentialTests(ITestOutputHelper output)
         Assert.True(wrong.Count == 0, $"{wrong.Count} counts: {string.Join("; ", wrong.Take(8))}");
     }
 
-    public static TheoryData<string> Counted => new(Routines.Values.Where(r => r.Cost is not null).Select(r => r.Name));
-
-    /// <summary>
-    /// The one way into debt in a game (docs/analyse/negative-geldbetraege.md): the loot of a robot battle is summed in a 16-bit word
-    /// (DS:4BDA), so 32768 or more is paid out as a negative amount. Original and port alike.
-    /// </summary>
-    // [DIFFERENTIAL] 0EDE:1C2D – loot around the sign of its word
-    [GameDataFact]
-    public void Loot_above_32767_is_paid_out_as_a_loss_like_in_the_original()
+    /// <summary>True if a correction of #541 takes effect on this input: the count of the unchanged original is of another path then.</summary>
+    private static bool Corrects(Routine r, byte[] input)
     {
         lock (Lock)
-            foreach (int loot in new[] { 0, 9_000, 32_767, 32_768, 40_000, 65_535 })
-            {
-                var d = Input(5_000, 0, 0);
-                d.Set(L.Robot4BDA, unchecked((short)loot));
-                var after = Unchanged.Value.AssertSame(d, 0x0EDE, 0x1C2D, x => Traders.Core.Robots.Combat.Battle.Payout(x), $"loot {loot}");
-                Assert.Equal(loot < 32_768 ? 5_000 + loot : 5_000 + loot - 65_536, after.S32(L.Cash));
-            }
+        {
+            Hits.Clear();
+            Corrected.Value.RunOriginal(new Dgroup(input), r.Segment, r.Offset);
+            return Hits.Count > 0;
+        }
     }
+
+    public static TheoryData<string> Counted => new(Routines.Values.Where(r => r.Cost is not null).Select(r => r.Name));
 
     /// <summary>The defined results, where the original has none: what they mean in the game.</summary>
     [GameDataFact]

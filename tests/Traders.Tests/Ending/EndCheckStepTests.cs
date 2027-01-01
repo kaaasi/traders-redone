@@ -30,7 +30,7 @@ public class EndCheckStepTests
     [InlineData(new[] { 9_999, 0, 0, 0 }, 10_000u, false, false, 4)]
     [InlineData(new[] { 9_999, 0, 0, 0 }, 10_000u, true, true, 4)]
     [InlineData(new[] { 9_999, 10_000, 0, 0 }, 10_000u, false, true, 1)]
-    [InlineData(new[] { 0, 0, 0, -1 }, 10_000u, false, true, 3)]       // negative wealth counts as huge (unsigned)
+    [InlineData(new[] { 0, 0, 0, -1 }, 10_000u, false, false, 4)]      // a negative wealth is below every target (#541; the original: huge)
     [InlineData(new[] { 0xFFFF, 0, 0, 0 }, 0x0001_0000u, false, false, 4)] // high word first
     [InlineData(new[] { 0x1_0000, 0, 0, 0 }, 0x0001_FFFFu, false, false, 4)]
     public void Decision_and_DS_37AA(int[] cash, uint target, bool key, bool ends, int activePlayer)

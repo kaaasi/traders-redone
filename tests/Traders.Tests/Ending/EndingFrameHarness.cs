@@ -227,7 +227,7 @@ internal static class EndingFrameHarness
 
     public static Result Run(Script script, Mutation mutation = Mutation.None)
     {
-        var o = OriginalProgram.Resume(TestGameData.DosDir, Snapshots.At(script.MenuDelay, script.Week));
+        var o = OriginalProgram.Resume(TestGameData.DosDir, Snapshots.At(script.MenuDelay, script.Week)).CorrectMoney(); // debts (#541)
         var m = o.Machine;
         Assert.True(o.IsAt(Seg20B3, Entry), "snapshot not at 20B3:0005");
         ushort retIp = m.Mem.Read16(m.Cpu.Ss, m.Cpu.Sp), retCs = m.Mem.Read16(m.Cpu.Ss, (ushort)(m.Cpu.Sp + 2));

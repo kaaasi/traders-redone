@@ -463,12 +463,17 @@ public static class WeekPlanning
             short weeks = Int16Math.S(60 - Int16Math.S(Int16Math.Div(d.S8(L.FieldsByKind + p * KindsStride + k), 3) * 10));
             if (weeks < 10) weeks = 10;
             int divisor = Int16Math.S(d.S16(L.WarePrice + 2 * k) * weeks); // IMUL then CWD: the 16-bit product, sign-extended
-            short limit = Int16Math.S(LongMath.Mul(LongMath.Div(d.S32(L.Cash + 4 * p), divisor), 10));
+            // [APPROX] 11A3:104B – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#541): the original stores the low
+            // word, so a very rich computer planned any small number of units. The highest multiple of ten that fits stays.
+            short limit = (short)Math.Clamp((long)LongMath.Div(d.S32(L.Cash + 4 * p), divisor) * 10, short.MinValue, MostUnits);
             if (limit < 30) limit = 30;
             d.Set(limits + 2 * k, limit);
         }
         d.Set(limits + 6, d.S16(need + 6));
     }
+
+    /// <summary>Highest number of units in a word that is a multiple of a lot (ten).</summary>
+    internal const short MostUnits = 32_760;
 
     private static short KindClass(Dgroup d, int cell, short kind) =>
         d.S8(L.FieldKind + cell) == kind ? (short)1 : d.U8(L.FieldKind + cell) == 0xFE ? (short)2 : (short)3;

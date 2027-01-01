@@ -14,7 +14,7 @@
 | Routine | Größe | `random` | Zweck (vermutet) | Spur/Teil |
 |---|---|---|---|---|
 | `000B` | 65 | – | Aufträge eines Spielers zurücksetzen | 1/1 |
-| `004C` | 226 | 4, 3 | Kampfbeginn: gemeinsames Ziel `2DD4` (ruft `0825:06CB`, LUDIV/LXMUL) | 1/2 |
+| `004C` | 226 | 4, 3 | Kampfbeginn: gemeinsames Ziel `2DD4` (ruft `0825:06CB`, LUDIV/LXMUL); Vermögen gegen 9/10 des Ziels im Original ohne, im Port mit Vorzeichen (`[APPROX]`, #541) | 1/2 |
 | `012E`–`065A` | – | – | Kampfvorbereitung (R10, [150F_012E_kampfvorbereitung.md](150F_012E_kampfvorbereitung.md)) | – |
 | `06E4` | 222 | – | je Computerspieler im Modus 0Fh: Steuerbyte `37C3`, Zielwahl `18A0` (u. a. bei `3D1A` mod 50 = 0) oder Verteiler `07C2` | 1/2 |
 | `07C2` | 130 | – | Verteiler nach dem ersten belegten Auftrag: `43C6`→`0844`, `37C8`→`0964`, `3480`→`09CA`, `3DC7`→`0C60`, `48E4`→`0AB4`, `37AB` = 1→`0FD4`, sonst `100B` | 1/2 |

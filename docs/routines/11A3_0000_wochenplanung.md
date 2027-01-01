@@ -42,7 +42,7 @@ für p = 0..3: Computer → 078A; Durchgang 0 → 0B3B; 0F2E   sonst → 104B
 | `0E01(stufe, art)` | wie `0D35` | – | andere Güteklassen, Vergleich mit stufe + 1 |
 | `0EB8(stufe)` | Raster | – | Güte 3 → 0; stufe 0: Art 3, 1: leer, 2: jedes Feld |
 | `0F2E` | Raster, `48F4` | `2F31`/`4654`/`472C` (B[4][54]), `48EC[p]`, `2EB0`/`2F00` | Pflanzliste: eigene Felder ≠ HQ mit Plan ≠ 100 und Plan ≠ Art: Plan, x, y |
-| `104B` | `2C44`, `303E`, `08E4`/`08E7`, `2F26`, `48A2`, `3CFA…3D12`, `3044`, `2EE7`, `4898`, `3CD2` | `4560[p][0..3]`, `3046[p]`, `452A[p][0..3]`, `45D0` | Warenbedarf je Ware; Bedarf Ware 3 = Σ Ware-3-Vorräte / 8; `3046[p]` = max(0, −`3044`); Preisgrenze k = max(30, Low-Wort(10 · Bargeld / (16 Bit) (Preis[k] · max(10, 60 − Felder[k]/3·10)))); `452A[p][3]` = `4560[p][3]` |
+| `104B` | `2C44`, `303E`, `08E4`/`08E7`, `2F26`, `48A2`, `3CFA…3D12`, `3044`, `2EE7`, `4898`, `3CD2` | `4560[p][0..3]`, `3046[p]`, `452A[p][0..3]`, `45D0` | Warenbedarf je Ware; Bedarf Ware 3 = Σ Ware-3-Vorräte / 8; `3046[p]` = max(0, −`3044`); Preisgrenze k = max(30, Low-Wort – im Port höchstens 32.760, `[APPROX]`, #541, [geldbetraege-32-bit.md](../analyse/geldbetraege-32-bit.md) – (10 · Bargeld / (16 Bit) (Preis[k] · max(10, 60 − Felder[k]/3·10)))); `452A[p][3]` = `4560[p][3]` |
 
 ## Zustand (neu belegt; Namen in `src/Traders.Core/Ai/WeekPlanningLayout.cs`, alle vorläufig außer den Formeln)
 | DS-Offset | Breite | Vorzeichen | Bedeutung | gelesen/geschrieben |

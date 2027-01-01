@@ -41,7 +41,8 @@ Nummer). Verlauf `07C4`: Index = Woche, solange > 39 um 40 verringert (negative 
 `411C`); `411C + p·0xA0 + 4·Index` = Vermögen.
 
 Abweichend von `DATENLAYOUT.md` §5: Edelsteine = Steine · (Grundeinheit · Kurs / 100), nicht (Steine · Grundeinheit · Kurs)/100;
-Land-, Waren-, Raketen- und Ölprodukte werden auf 16 Bit abgeschnitten; Öl zählt nur bei `45BA` genau 1.
+Land-, Waren-, Raketen- und Ölprodukte werden im Original auf 16 Bit abgeschnitten; Öl zählt nur bei `45BA` genau 1. Im Port haben Raketen, Öl und das
+Edelsteinkonto die volle Breite; Land und Waren bleiben unter 32.768 (`[APPROX]`, korrigierter Fehler des Originals, Nutzer 31.12.2026, #541, [geldbetraege-32-bit.md](../analyse/geldbetraege-32-bit.md)).
 
 ## Seiteneffekte in Reihenfolge
 Kein Zufall, keine Uhr, keine Ausgabe (RefEmu-Protokoll leer, `DS:10D2` unverändert).

@@ -716,7 +716,7 @@ public static class PurchaseRules
 
     /// <summary>
     /// 08CF:0AF0: the computer DS:37AA wants a rocket – fewer rockets than it still needs (DS:3046) and the price at most a
-    /// share of its cash (unsigned 32-bit compare): cash / 10 for rank ≥ 2, else cash / 30, when Fat Mike's flag DS:4BC2 is 1
+    /// share of its cash (32-bit compare with sign; the original: without): cash / 10 for rank ≥ 2, else cash / 30, when Fat Mike's flag DS:4BC2 is 1
     /// or rockets + rocket bases &lt; 3; otherwise cash / 50.
     /// </summary>
     // [ORIGINAL] 08CF:0AF0 instruction count: 16, enough rockets 2; 5, without Fat Mike's flag 17; the rank test 5 and 15 + jmp
@@ -747,10 +747,12 @@ public static class PurchaseRules
             if (c is not null) c.Charge(14 + LongMath.DivCost(Cash(d), 50));
             limit = LongMath.Div(Cash(d), 50);
         }
-        uint price = (uint)(int)d.S16(L.RocketPrice);
-        ushort ph = (ushort)(price >> 16), lh = (ushort)((uint)limit >> 16);
+        // [APPROX] 08CF:0AF0 – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#541): the original compares without
+        // sign, so a computer in debt found every price low enough.
+        int price = d.S16(L.RocketPrice);
+        int ph = price >> 16, lh = limit >> 16;
         c?.Charge(4 + (ph < lh ? 0 : 1 + (ph == lh ? 2 : 0)) + 2);
-        return price <= (uint)limit;
+        return price <= limit;
     }
 
     /// <summary>

@@ -521,6 +521,9 @@ public sealed partial class ModeXDriver
     /// [ORIGINAL] 23CD:05DD: draw a zero-terminated string with the current font; y is the bottom row of the
     /// glyphs. Characters are masked to 7 bits; x advances by the font's advance per character.
     /// </summary>
+    // [APPROX] 23CD:05DD – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#541): the trade's font 2 has only the digits. The
+    // original never prints anything else with it (and would draw the bytes behind it); the sign of a debt and the letters of
+    // thousands and millions come from font 0, which has the same height.
     public void DrawText(ushort x, ushort y, ReadOnlySpan<byte> text)
     {
         var font = Fonts[Font];
@@ -535,9 +538,10 @@ public sealed partial class ModeXDriver
             int c = raw & 0x7F;
             if (c == 0) break;
             Charge(32);
-            ushort index = (ushort)((ushort)(c - font.FirstChar) * 2);
-            uint offset = (uint)index * font.Height;
-            DrawGlyph(bx, top, font.Data, font.Offset + (int)offset, (byte)font.Height);
+            var glyphs = !font.Has(c) && Fonts[0].Has(c) && Fonts[0].Height == font.Height ? Fonts[0] : font;
+            ushort index = (ushort)((ushort)(c - glyphs.FirstChar) * 2);
+            uint offset = (uint)index * glyphs.Height;
+            DrawGlyph(bx, top, glyphs.Data, glyphs.Offset + (int)offset, (byte)glyphs.Height);
             bx = (ushort)(bx + font.Advance);
         }
         ResetGraphicsController();

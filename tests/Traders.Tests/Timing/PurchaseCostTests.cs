@@ -37,7 +37,7 @@ public sealed class PurchaseCostTests
     }
 
     private static void AssertNone(List<string> wrong) =>
-        Assert.True(wrong.Count == 0, $"{wrong.Count} counts differ: {string.Join("; ", wrong.Take(10))}");
+        Assert.True(wrong.Count == 0 && H.Uncounted * 5 < H.Counted, $"{wrong.Count} counts differ, {H.Uncounted} of {H.Counted} left out: {string.Join("; ", wrong.Take(10))}");
 
     /// <summary>The street, the shops' entries, the computer's choices and the checks.</summary>
     // [DIFFERENTIAL] 08CF:0082 – instruction count

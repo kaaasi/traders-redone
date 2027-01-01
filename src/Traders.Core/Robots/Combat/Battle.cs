@@ -296,7 +296,7 @@ public static class Battle
         d.Set(At(at, 2), (short)0);
         for (d.Set(L.LoopWare, (short)0); d.S16(L.LoopWare) <= 3; d.Set(L.LoopWare, Add(d.S16(L.LoopWare), 1)))
             d.Set(Ware(L.Robot3D22, d), (short)0);
-        d.Set(Word4(L.Robot4BDA, P(d)), (short)0);
+        d.SetRobotLoot(P(d), 0);
     }
 
     /// <summary>Address <c>table + 8·p + 2·DS:45D0</c> (16-bit sums, as 0388 and 1C2D compute it).</summary>
@@ -610,7 +610,7 @@ public static class Battle
 
     /// <summary>
     /// 0EDE:1C2D – the loot of DS:37AA: for DS:45D0 = 0..3 (left at 4) Stock[p][w] + Robot3D22[p][w], at most 3E7h (signed);
-    /// then Cash[p] (dword) + Robot4BDA[p] (sign-extended).
+    /// then Cash[p] (dword) + the money loot, 32 bit (<see cref="Dgroup.RobotLoot"/>; the original: Robot4BDA[p] sign-extended).
     /// </summary>
     // [ORIGINAL] 0EDE:1C2D
     // [ORIGINAL] 0EDE:1C2D instruction count: 4 to the loop, 2 per loop test, per ware 25 (+ 10 above 3E7h) and 1, 17 for the cash
@@ -630,7 +630,7 @@ public static class Battle
                 d.Set(Ware(L.Stock, d), StockLimit);
             }
         }
-        int money = d.S16(Word4(L.Robot4BDA, P(d)));
+        int money = d.RobotLoot(P(d));
         int cash = Dword4(L.Cash, P(d));
         d.Set(cash, (uint)(d.U32(cash) + money));
     }

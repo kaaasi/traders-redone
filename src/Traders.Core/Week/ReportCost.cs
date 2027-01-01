@@ -145,7 +145,7 @@ public static class ReportCost
             richest = d.S32(DgroupLayout.CurrentWealth + 4 * p);
         }
         n += LongMath.DivCost(richest, ReportLayout.ScaleDivisor);
-        short scale = Int16Math.S(LongMath.Div(richest, ReportLayout.ScaleDivisor) + 1);
+        short scale = Int16Math.S(LongMath.Div(richest, ReportLayout.ScaleDivisor) + 1); // the original's word decides its branches
         if (scale > 10)
         {
             n += 8;
@@ -163,7 +163,7 @@ public static class ReportCost
     // (6, high words equal 9, above 7), with the target line 18 with LUDIV 0000:4F90; call 06A8, mov sp, pop bp, retf (4)
     public static long Scale0364(Dgroup d)
     {
-        short scale = d.S16(ReportLayout.GraphScale);
+        int scale = Report.GraphScale(d);
         long n = 7 + 5 + 9 + 4;
         for (int i = 0; i <= 12; i++)
         {
@@ -180,7 +180,7 @@ public static class ReportCost
             n += 9;
             if ((ushort)limit < (ushort)target) return n;
         }
-        return n + 18 + LongMath.UDivCost(target, unchecked((uint)(int)scale));
+        return n + 18 + LongMath.UDivCost(target, unchecked((uint)scale));
     }
 
     // ------------------------------------------------------------------ 0825:047D (week lines and numbers)
@@ -217,7 +217,7 @@ public static class ReportCost
     public static long Graph(Dgroup d)
     {
         short week = d.S16(DgroupLayout.Week);
-        short scale = d.S16(ReportLayout.GraphScale);
+        int scale = Report.GraphScale(d);
         long n = 11 + 2 + 2 + 19;
         int si = week > 0x27 ? Int16Math.S(week + 1) : 0;
         while (si > 0x27)
@@ -242,7 +242,7 @@ public static class ReportCost
             for (int p = 0; p < DgroupLayout.PlayerCount; p++)
             {
                 int value = d.S32(DgroupLayout.WealthHistory + 0xA0 * p + 4 * si);
-                n += 16 + LongMath.DivCost(value, scale) + 3 + (Int16Math.S(LongMath.Div(value, scale)) > 0x78 ? 1 : 0) + 2
+                n += 16 + LongMath.DivCost(value, scale) + 3 + (LongMath.Div(value, scale) > 0x78 ? 1 : 0) + 2
                      + (di > 0 ? 28 : 0) + 9 + 1;
             }
             n += 6 + 1;

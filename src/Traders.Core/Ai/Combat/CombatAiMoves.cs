@@ -35,7 +35,7 @@ public static partial class CombatAi
     /// <summary>
     /// 150F:004C – battle start: CommonTarget = FFh; nothing more if IQ ≤ 1 (signed word) while not all players are computers.
     /// Otherwise ranking 0825:06CB, then DS:37AA = the first player with RankUnique 0 (4 if none); if 9·(Target / 10)
-    /// (unsigned 32 bit) is above that player's wealth, random(4) ≠ 0 ends it. Then DS:37AA = random(3) and four times
+    /// (32 bit) is above that player's wealth, random(4) ≠ 0 ends it. Then DS:37AA = random(3) and four times
     /// DS:37AA + 1 (after 3 comes 0): the first player that is not a computer (or any player when all are computers) with
     /// Rank 0 becomes the common target. Called by 0EDE:0009.
     /// </summary>
@@ -74,11 +74,13 @@ public static partial class CombatAi
             d.Set(DgroupLayout.ActivePlayer, unchecked((byte)(d.U8(DgroupLayout.ActivePlayer) + 1)));
         }
         uint target = d.U32(DgroupLayout.Target), tenth = target / 10, threshold = unchecked(tenth * 9);
-        uint wealth = Dword(d, DgroupLayout.CurrentWealth, Current(d));
+        // [APPROX] 150F:004C – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#541): the original compares without
+        // sign, so with a negative wealth the leader counted as close to the target.
+        int wealth = unchecked((int)Dword(d, DgroupLayout.CurrentWealth, Current(d)));
         if (c is not null)
         {
             c.Charge(7 + LongMath.UDivCost(target, 10) + 7 + LongMath.MulCost(9, unchecked((int)tenth)) + 9);
-            ushort th = (ushort)(threshold >> 16), wh = (ushort)(wealth >> 16);
+            int th = (int)(threshold >> 16), wh = wealth >> 16;
             c.Charge(th < wh ? 0 : th > wh ? 1 : 3);
         }
         if (threshold > wealth)

@@ -28,6 +28,7 @@ public class EndCheckCostTests
     {
         var p = OriginalProgram.LoadOnly(TestGameData.DosDir);
         p.Machine.Out8(0x21, 0xFF);
+        p.CorrectMoney(); // wealth and target compared with sign (#541): the same instructions, another branch for debts
         ushort seg = p.Segment(Segment);
         p.Machine.Mem.Write8(seg, EndScreens, 0x5D);                  // pop bp
         p.Machine.Mem.Write8(seg, (ushort)(EndScreens + 1), 0xCB);    // retf

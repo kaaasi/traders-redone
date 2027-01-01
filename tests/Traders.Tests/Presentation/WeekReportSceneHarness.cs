@@ -65,10 +65,12 @@ internal static class WeekReportSceneHarness
     // ------------------------------------------------------------------ original
 
     /// <param name="corrected">The scale 0 becomes 1 instead of the divide error (#537, <see cref="CorrectedOriginal"/>).</param>
-    public static Result RunOriginal(Script script, int keep, out byte[][]? kept, bool corrected = false)
+    /// <param name="hits">Gets the places of the corrections of #541 that took effect (<see cref="CorrectedOriginal.CorrectMoney"/>).</param>
+    public static Result RunOriginal(Script script, int keep, out byte[][]? kept, bool corrected = false, HashSet<(ushort, ushort)>? hits = null)
     {
         var p = OriginalProgram.Resume(TestGameData.DosDir, AtReport(script.Week));
         if (corrected) p.CorrectZeroDivisors();
+        if (hits is not null) p.CorrectMoney(h => hits.Add(h));
         var m = p.Machine;
         ushort retIp = m.Mem.Read16(m.Cpu.Ss, m.Cpu.Sp), retCs = m.Mem.Read16(m.Cpu.Ss, (ushort)(m.Cpu.Sp + 2));
         long frame = 0;
@@ -221,16 +223,18 @@ internal static class WeekReportSceneHarness
     }
 
     /// <summary>Compares the capture sequences; on the first difference names its index, kind and first differing byte.</summary>
-    public static void AssertSame(Script script, string label, bool corrected = false)
+    /// <returns>The corrections of #541 the original needed; none: the unchanged original.</returns>
+    public static HashSet<(ushort, ushort)> AssertSame(Script script, string label, bool corrected = false)
     {
-        var original = RunOriginal(script, -1, out _, corrected);
+        var hits = new HashSet<(ushort, ushort)>();
+        var original = RunOriginal(script, -1, out _, corrected, hits);
         var port = RunPort(script, -1, out _);
         int n = Math.Min(original.Captures.Count, port.Captures.Count);
         for (int i = 0; i < n; i++)
         {
             var (o, q) = (original.Captures[i], port.Captures[i]);
             if (o == q) continue;
-            RunOriginal(script, i, out var op, corrected);
+            RunOriginal(script, i, out var op, corrected, hits);
             RunPort(script, i, out var pp);
             string where = "planes equal (DAC or start differ)";
             for (int pl = 0; pl < 4 && op is not null && pp is not null; pl++)
@@ -252,5 +256,6 @@ internal static class WeekReportSceneHarness
             $"port {port.Captures.Count} ({string.Join(",", port.Captures.Select(c => c.Kind))})");
         Assert.Contains(original.Captures, c => c.Kind == "slow fade-in");
         Console.WriteLine($"{label}: {original.Captures.Count} captures, {original.Captures.Select(c => c.Hash).Distinct().Count()} distinct");
+        return hits;
     }
 }

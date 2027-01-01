@@ -17,7 +17,7 @@ namespace Traders.Tests.Robots.Combat.Hits;
 /// </summary>
 public class CombatHitsGameDifferentialTests(ITestOutputHelper output)
 {
-    private static readonly Lazy<CombatHitsHarness> Shared = new(() => new CombatHitsHarness());
+    private static readonly Lazy<CombatHitsHarness> Shared = new(() => new CombatHitsHarness(p => p.CorrectMoney()));
 
     private static void Replay(CombatHitsHarness h, CombatHitsGame.Capture c, string label, Action<Dgroup>? change = null)
     {

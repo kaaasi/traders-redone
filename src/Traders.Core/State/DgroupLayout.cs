@@ -175,7 +175,7 @@ public static class DgroupLayout
     public const int Robot2C26 = 0x2C26;       // word[4]     016D tests it, 141A sets 3E8h (tentative)
     public const int Robot3C98 = 0x3C98;       // dword[4]    frames counted by 1CD1, compared by 0548 and the AI (tentative)
     public const int Robot3D22 = 0x3D22;       // word[4][4]  stride 8, per ware; 0388 clears, 141A adds (tentative)
-    public const int Robot4BDA = 0x4BDA;       // word[4]     0388 clears, 141A adds, 1C2D reads (tentative)
+    public const int Robot4BDA = 0x4BDA;       // word[4]     money loot, low word of Dgroup.RobotLoot (#541); 0388 clears, 141A adds, 1C2D pays
     public const int Robot4BBA = 0x4BBA;       // sbyte[4]    state of the AI target (FFh none; 073E, 150F, hits) (tentative)
     public const int Robot43C6 = 0x43C6;       // sbyte[4]    073E and 150F write (FFh none) (tentative)
     public const int Robot45C0 = 0x45C0;       // byte[4]     073E clears, 150F sets 0/1 (tentative)

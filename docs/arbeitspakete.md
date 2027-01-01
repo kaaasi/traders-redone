@@ -26,6 +26,8 @@ Gemeinsame Dateien (`CHANGELOG.md`, `STATUS.md`, Restliste) nur mit den eigenen 
 
 **Status `originalfehler`** (Claude, 31.12.2026): beide Teile fertig, PR #539, wartet auf Erstreview. Befund: [negative-geldbetraege.md](analyse/negative-geldbetraege.md).
 
+**Status `geldbetraege`** (Issue #541, Claude, 31.12.2026): fertig, Erstreview #545 mit Empfehlung ja, Befund GB-1 (P3) behoben, wartet auf Delta-Prüfung. Befund: [geldbetraege-32-bit.md](analyse/geldbetraege-32-bit.md).
+
 **Offene Issues:** #534 (Testlücke, P3) – in Runde 14 mit dem Ordnen der Testdateien.
 
 ## Fahrplan

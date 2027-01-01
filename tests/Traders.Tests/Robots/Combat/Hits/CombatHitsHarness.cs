@@ -46,8 +46,10 @@ internal sealed class CombatHitsHarness
     private static readonly ushort[] Counted =
         [0x0C0D, 0x0DC7, 0x1007, 0x1039, 0x11DA, 0x12E8, 0x136C, 0x141A, 0x167B, 0x1851, 0x1B83, 0x1AAC, 0x1D67, 0x23AA];
 
-    public CombatHitsHarness()
+    /// <param name="prepare">Changes the original before the first call (corrections of #541, <see cref="CorrectedOriginal"/>).</param>
+    public CombatHitsHarness(Action<OriginalProgram>? prepare = null)
     {
+        prepare?.Invoke(P);
         var m = P.Machine;
         foreach (var (seg, off, kind, args) in Stubs)
         {

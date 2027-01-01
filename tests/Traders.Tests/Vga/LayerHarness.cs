@@ -23,6 +23,7 @@ internal sealed class LayerHarness
     public LayerHarness(int seed, ushort cardMode = 1)
     {
         Driver = new DriverHarness(seed);
+        Original.CorrectMoney(); // negative amounts with "$" as text (#541); nothing else here meets a correction
         Original.Machine.AddCodeHook(Original.Segment(RetraceSegment), RetraceOffset, _ => OriginalRetraces++);
         Original.WriteWord(GraphicsLayers.CardMode, cardMode);
         var dac = new VgaDac();

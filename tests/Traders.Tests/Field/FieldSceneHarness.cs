@@ -42,7 +42,7 @@ internal static class FieldSceneHarness
     /// <summary>The original: set, empty the list, draw, execute; returns the four planes, the data segment and the list.</summary>
     public static (byte[][] Planes, byte[] Ds, byte[] List) RunOriginalWithList(Case c)
     {
-        var p = OriginalProgram.Resume(TestGameData.DosDir, AtWeek.Value);
+        var p = OriginalProgram.Resume(TestGameData.DosDir, AtWeek.Value).CorrectMoney(); // a negative land price in the random states: printed with its sign (#541)
         foreach (var (at, v) in c.Set) p.WriteByte((ushort)at, v);
         p.Call(Seg0A96, 0x001B);
         c.Original(p);

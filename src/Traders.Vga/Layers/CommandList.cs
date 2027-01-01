@@ -230,13 +230,20 @@ public sealed partial class GraphicsLayers
     /// (from + 12h, terminated after <paramref name="digits"/> characters, which may run into the next entry).
     /// </summary>
     public void AddNumber(ushort x, ushort y, uint number, ushort digits, ushort color, ushort shadow) =>
-        AddNumber(x, y, number, digits, color, shadow, dollar: false);
+        AddNumber(x, y, number, digits, color, shadow, dollar: false, amount: false);
 
-    /// <summary>[ORIGINAL] 0A96:05FB: like 057A with a leading "$" (digits from + 13h).</summary>
+    /// <summary>0A96:057A for an amount of money without "$" (cash in the trade): a negative one as <see cref="NegativeAmount"/>.</summary>
+    public void AddPlainAmount(ushort x, ushort y, uint number, ushort digits, ushort color, ushort shadow) =>
+        AddNumber(x, y, number, digits, color, shadow, dollar: false, amount: true);
+
+    /// <summary>
+    /// [ORIGINAL] 0A96:05FB: like 057A with a leading "$" (digits from + 13h). Everything the game prints with it is money, so a
+    /// number with the sign bit is a debt (<see cref="NegativeAmount"/>).
+    /// </summary>
     public void AddAmount(ushort x, ushort y, uint number, ushort digits, ushort color, ushort shadow) =>
-        AddNumber(x, y, number, digits, color, shadow, dollar: true);
+        AddNumber(x, y, number, digits, color, shadow, dollar: true, amount: true);
 
-    private void AddNumber(ushort x, ushort y, uint number, ushort digits, ushort color, ushort shadow, bool dollar)
+    private void AddNumber(ushort x, ushort y, uint number, ushort digits, ushort color, ushort shadow, bool dollar, bool amount)
     {
         // [ORIGINAL] 0A96:057A instruction count 41, 0A96:05FB 44 (each with its call of 2295:0001, charged there)
         Driver.Charge(dollar ? 44 : 41);
@@ -247,6 +254,15 @@ public sealed partial class GraphicsLayers
         SetField(0x8, shadow);
         SetField(0x4, digits);
         SetField(0x1A, 13);
+        if (amount && unchecked((int)number) < 0)
+        {
+            string s = NegativeAmount(unchecked((int)number), (short)digits, dollar, (char)Ds[NumberFill]);
+            Driver.Charge(FormatNumberCost(number, (short)digits)); // the computing time stays that of the original's call
+            for (int i = 0; i < s.Length; i++) WriteFar(seg, (ushort)(text + i), (byte)s[i]);
+            WriteFar(seg, (ushort)(text + s.Length), 0);
+            Advance();
+            return;
+        }
         if (dollar)
         {
             WriteFar(seg, text, (byte)'$');
@@ -256,6 +272,32 @@ public sealed partial class GraphicsLayers
         WriteFar(seg, (ushort)(text + digits), 0);
         Advance();
     }
+
+    /// <summary>
+    /// Text of a negative amount in the field of 0A96:057A (<paramref name="width"/> characters) or, with
+    /// <paramref name="dollar"/>, of 0A96:05FB (one more for the "$"): minus sign and digits, right-aligned like the original's
+    /// numbers. If that is too long, the minus sign takes the place of the "$"; then the amount is cut to whole thousands (K),
+    /// millions (M) or thousand millions (G). It never leaves the
+    /// field; one too narrow for all of this (none in the game) is filled with minus signs. The core has the same rule for the end
+    /// screens (<c>Traders.Core.Rules.AmountText</c>).
+    /// </summary>
+    // [APPROX] 0A96:05FB – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#541): the original prints every number
+    // without sign and cuts it to the field: −1 appeared as $42949 (of 4294967295).
+    public static string NegativeAmount(int amount, int width, bool dollar, char fill)
+    {
+        long value = -(long)amount;
+        int room = width + (dollar ? 1 : 0);
+        foreach (var (unit, letter) in Units)
+        {
+            if (value < unit) break; // never "-0K"
+            string s = "-" + (value / unit).ToString(CultureInfo.InvariantCulture) + letter;
+            if (s.Length <= width) return (dollar ? "$" : "") + s.PadLeft(width, fill);
+            if (s.Length <= room) return s;
+        }
+        return new string('-', room);
+    }
+
+    private static readonly (long Unit, string Letter)[] Units = [(1, ""), (1_000, "K"), (1_000_000, "M"), (1_000_000_000, "G")];
 
     /// <summary>[ORIGINAL] 0A96:0686: type 14, line pattern.</summary>
     public void AddLinePattern(ushort pattern) => Enqueue(14, (0x0, pattern));

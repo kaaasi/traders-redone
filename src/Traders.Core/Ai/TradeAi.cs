@@ -137,7 +137,9 @@ public static class TradeAi
             d.Set(W(T.Need, 2 * p), Int16Math.S(estimate - d.S16(W(L.Stock, row))));
             d.Set(W(T.Reserve, 2 * p), (short)30);
         }
-        d.Set(W(T.Surplus, 2 * p), Int16Math.S(-Int16Math.S(d.S16(W(T.Need, 2 * p)) + d.S16(W(T.Reserve, 2 * p)))));
+        // [APPROX] 141D:021A – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#541): the original adds in 16 bits; the
+        // high reserve of a very rich computer wrapped, and it offered goods it does not have.
+        d.Set(W(T.Surplus, 2 * p), MoneyMath.Word(-(d.S16(W(T.Need, 2 * p)) + d.S16(W(T.Reserve, 2 * p)))));
         c?.Charge((d.S16(W(T.Need, 2 * p)) < 0 ? 5 : 0) + (d.S16(W(T.Surplus, 2 * p)) < 0 ? 6 : 5));
         if (d.S16(W(T.Need, 2 * p)) < 0) d.Set(W(T.Need, 2 * p), (short)0);
         if (d.S16(W(T.Surplus, 2 * p)) < 0) d.Set(W(T.Surplus, 2 * p), (short)0);
@@ -413,7 +415,9 @@ public static class TradeAi
         int p = Player(d);
         int cash = d.S32(W(L.Cash, p << 2));
         int dividend = Int16Math.L(10000L - cash);
-        short divisor = Int16Math.S(150 - LongMath.Div(dividend, 83));
+        // [APPROX] 141D:0029 – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#541): the original keeps the low word of
+        // the divisor, which wraps from about 2.7 million on and gave a rich computer a negative budget.
+        int divisor = 150 - (int)((10_000L - cash) / 83);
         if (c is not null) c.Charge(19 + LongMath.DivCost(dividend, 83) + 15 + (divisor == 0 ? 0 : LongMath.DivCost(cash, divisor)) + 12);
         d.Set(W(T.Budget, p << 2), divisor == 0 ? 0 : LongMath.Div(cash, divisor));
     }
@@ -442,7 +446,9 @@ public static class TradeAi
             short tenth = Int16Math.Div(d.S16(W(T.Need, p << 1)), 10);
             if (c is not null) c.Charge(LongMath.MulCost(d.S32(W(T.Budget, p << 2)), tenth));
             int value = LongMath.Mul(d.S32(W(T.Budget, p << 2)), tenth);
-            short extra = Int16Math.S(Int16Math.Div(d.S16(W(T.Reserve, p << 1)), 30) * d.S16(W(L.WarePrice, w << 1)));
+            // [APPROX] 141D:008C – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#541): the original sign-extends the
+            // low word of reserve / 30 · price and keeps 32 bits of cash · percent; both wrap for a computer with millions.
+            int extra = Int16Math.Div(d.S16(W(T.Reserve, p << 1)), 30) * d.S16(W(L.WarePrice, w << 1));
             weight[w] = Int16Math.L((long)value + extra);
             sum = Int16Math.L((long)sum + weight[w]);
         }
@@ -459,11 +465,11 @@ public static class TradeAi
             }
             int product = LongMath.Mul(100, weight[w]);
             short percent = Int16Math.S(LongMath.Div(product, sum));
-            int share = LongMath.Mul(d.S32(W(L.Cash, p << 2)), percent);
+            int share = LongMath.Mul(d.S32(W(L.Cash, p << 2)), percent); // for the instruction count
             if (c is not null)
                 c.Charge(12 + LongMath.MulCost(100, weight[w]) + 3 + LongMath.DivCost(product, sum) + 27
                     + LongMath.MulCost(d.S32(W(L.Cash, p << 2)), percent) + 3 + LongMath.DivCost(share, 100) + 13);
-            d.Set(target, LongMath.Div(share, 100));
+            d.Set(target, MoneyMath.MulDiv(d.S32(W(L.Cash, p << 2)), percent, 100));
         }
     }
 
@@ -560,7 +566,7 @@ public static class TradeAi
         if (need > 0)
         {
             c?.Charge(2);
-            reserve = Int16Math.S(reserve + need);
+            reserve = (short)Math.Min(reserve + need, WeekPlanning.MostUnits); // the original wraps (#541, see Demand)
         }
         while (true)
         {

@@ -36,12 +36,12 @@ public sealed class WeekReportSceneDifferentialTests
     /// Week index <paramref name="week"/> (45: ring buffer wrapped, week axis shifted) with a history that rises, falls below
     /// zero and clips. Week 41 puts a tens line at i = 26h, where 0825:047D draws no number (upper bound i ≤ 25h, R5B-2).
     /// </summary>
-    private static (int, byte)[] LongHistory(int week = 45)
+    private static (int, byte)[] LongHistory(int week = 45, int step = 40, int debt = 4000)
     {
         var set = new List<(int, byte)>(Word(DgroupLayout.Week, week));
         for (int p = 0; p < DgroupLayout.PlayerCount; p++)
             for (int i = 0; i < 40; i++)
-                set.AddRange(Dword(DgroupLayout.WealthHistory + p * 0xA0 + i * 4, (i * 37 + p * 911) % 900 * 40 - 4000 * p));
+                set.AddRange(Dword(DgroupLayout.WealthHistory + p * 0xA0 + i * 4, (i * 37 + p * 911) % 900 * step - debt * p));
         return [.. set];
     }
 
@@ -60,6 +60,8 @@ public sealed class WeekReportSceneDifferentialTests
             .Hold(150, 2, Fire).Hold(260, 2, Fire), Humans()),
         ["long history"] = new(1, new KeyScript(), LongHistory()),
         ["long history week 41"] = new(1, new KeyScript(), LongHistory(41)),
+        ["long history without debts"] = new(1, new KeyScript(), LongHistory(debt: 0)),
+        ["history of millions"] = new(1, new KeyScript(), [.. LongHistory(step: 111_000, debt: 3_000_000), .. Enumerable.Range(0, 4).SelectMany(p => Dword(DgroupLayout.Cash + 4 * p, 100_000_000 - 31_000_000 * p))]),
         // 0825:0364 draws the target line only when DS:1584·120 reaches the target (unsigned)
         ["target line"] = new(0, new KeyScript(), Dword(DgroupLayout.Target, 500)),
         ["no target line"] = new(0, new KeyScript(), Dword(DgroupLayout.Target, 2_000_000_000)),
@@ -67,7 +69,12 @@ public sealed class WeekReportSceneDifferentialTests
 
     [GameDataTheory]
     [MemberData(nameof(Scenarios))]
-    public void Week_report_scene_matches_original(string scenario) => WeekReportSceneHarness.AssertSame(Table[scenario], scenario);
+    public void Week_report_scene_matches_original(string scenario)
+    {
+        // debts and a scale beyond 16 bits: the original with the corrections of #541; everything else: the unchanged original
+        var corrections = WeekReportSceneHarness.AssertSame(Table[scenario], scenario);
+        Assert.Equal(scenario is "long history" or "long history week 41" or "history of millions", corrections.Count > 0);
+    }
 
     /// <summary>
     /// #537 (before: R12P2-3, #371): a richest wealth of −239 … −120 gives scale DS:1584 = 0; the original then ends in the divide
@@ -96,8 +103,9 @@ public sealed class WeekReportSceneDifferentialTests
         [.. Enumerable.Range(0, DgroupLayout.PlayerCount).SelectMany(p => Dword(DgroupLayout.Cash + 4 * p, cash[p]))]);
 
     /// <summary>
-    /// #537: negative cash, wealth and history in the table and the graph (amounts as 2^32 − n, lines far below the graph and out of
-    /// the picture): pictures equal to the unchanged original's.
+    /// #537, #541: negative cash, wealth and history in the table and the graph, and amounts the scale DS:1584 cannot hold: pictures
+    /// equal to the original's with the corrections of #541 – debts with a minus sign, their lines along the bottom of the graph,
+    /// a scale of at least 1 and with 32 bits.
     /// </summary>
     [GameDataTheory]
     [InlineData(-1, -1, -1, -1)]
@@ -106,6 +114,15 @@ public sealed class WeekReportSceneDifferentialTests
     [InlineData(-40_000, 1000, -65_536, 1500)]
     [InlineData(-40_000, -90_000, -1_000_000, -60_000)]
     [InlineData(-2_000_000_000, 5000, int.MinValue, 300)]
-    public void Negative_cash_is_drawn_like_the_original(int a, int b, int c, int d) =>
-        WeekReportSceneHarness.AssertSame(AllCash(1, a, b, c, d), $"cash {a}, {b}, {c}, {d}");
+    [InlineData(32_767, 32_768, 65_535, 65_536)]
+    [InlineData(100_000_000, 32_768, -1, 3_000_000)]
+    [InlineData(100_000_000, 100_000_000, 100_000_000, 100_000_000)]
+    [InlineData(500_000_000, 4_000_000, 60_000_000, -500_000_000)]
+    public void Debts_and_high_cash_are_drawn_like_the_corrected_original(int a, int b, int c, int d)
+    {
+        var corrections = WeekReportSceneHarness.AssertSame(AllCash(1, a, b, c, d), $"cash {a}, {b}, {c}, {d}");
+        int[] cash = [a, b, c, d];
+        if (cash.All(x => x is >= 0 and < 70_000)) Assert.Empty(corrections);
+        else Assert.NotEmpty(corrections);
+    }
 }

@@ -24,8 +24,7 @@ public static class WarePrices
         }
         d.Set(L.ActivePlayer, (sbyte)L.PlayerCount);
 
-        // Divisor 300 - (10000 - lowest cash) / 58, 16 bit.
-        short divisor = Int16Math.S(Ceiling - LongMath.Div(unchecked(10_000 - minCash), 58));
+        int divisor = Divisor(minCash);
         for (short w = 0; w <= 3; w++)
         {
             d.Set(L.LoopWare, w);
@@ -43,7 +42,12 @@ public static class WarePrices
     // [APPROX] 0B9F:06A0 – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#537): a lowest cash of −7457 … −7400 gives the divisor
     // 0 and the original ends in the divide error. Here a player that deep in debt demands no minimum (0): the prices stay as they
     // are, as for every smaller debt.
-    private static short Minimum(int minCash, short divisor) => divisor == 0 ? (short)0 : Int16Math.S(LongMath.Div(minCash, divisor));
+    private static short Minimum(int minCash, int divisor) => divisor == 0 ? (short)0 : Int16Math.S(LongMath.Div(minCash, divisor));
+
+    /// <summary>Divisor of the minimum prices: 300 − (10000 − lowest cash) / 58.</summary>
+    // [APPROX] 0B9F:06A0 – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#541): the original keeps the low word of
+    // the divisor, which wraps from a debt of about 1.9 million on and made any minimum price out of it.
+    private static int Divisor(int minCash) => Ceiling - (int)((10_000L - minCash) / 58);
 
     /// <summary>
     /// New price of the ware in DS:45D0 after its auction: no bid → 7/10 of the start price, bid = start → 9/10,
@@ -68,7 +72,7 @@ public static class WarePrices
             if (cash < minCash) minCash = cash;
         }
         n += LongMath.DivCost(unchecked(10_000 - minCash), 58);
-        short divisor = Int16Math.S(Ceiling - LongMath.Div(unchecked(10_000 - minCash), 58));
+        int divisor = Divisor(minCash);
         for (short w = 0; w <= 3; w++)
         {
             short price = d.S16(L.WarePrice + 2 * w), minimum;

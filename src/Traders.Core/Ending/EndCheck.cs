@@ -8,7 +8,7 @@ namespace Traders.Core.Ending;
 /// <summary>
 /// The decision of the end check 20B3:0005 (call 19 of the week loop; finding docs/routines/20B3_0005_endpruefung.md): the
 /// ranking 0825:06CB writes every player's wealth to DS:2F06, then the players 0..3 are compared with the target DS:08F4
-/// (32 bit unsigned, high word first). The first player at or above the target stops the loop with DS:37AA = that player;
+/// (32 bit with sign, high word first; the original compares without sign). The first player at or above the target stops the loop with DS:37AA = that player;
 /// without one DS:37AA = 4, and the game goes on only if the key with scancode 44h (F10) is not held either.
 /// </summary>
 public static class EndCheck
@@ -37,9 +37,11 @@ public static class EndCheck
         for (; player < L.PlayerCount; player++)
         {
             d.Set(L.ActivePlayer, player);
-            // cmp ax,[08F6] / jc / jnz / cmp dx,[08F4] / jc: unsigned, high word first
-            uint w = d.U32(L.CurrentWealth + 4 * player), t = d.U32(L.Target);
-            ushort wh = (ushort)(w >> 16), th = (ushort)(t >> 16);
+            // cmp ax,[08F6] / jc / jnz / cmp dx,[08F4] / jc: high word first
+            // [APPROX] 20B3:0005 – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#541): the original compares without
+            // sign (jc), so a negative wealth counted as more than every target and ended the game. The same count of instructions.
+            int w = d.S32(L.CurrentWealth + 4 * player), t = d.S32(L.Target);
+            int wh = w >> 16, th = t >> 16;
             if (c is not null) c.Charge(8 + (wh < th ? 4 : wh > th ? 3 : 4 + (w < t ? 3 : 1)));
             if (w >= t) break;
         }

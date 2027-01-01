@@ -21,7 +21,8 @@
    `inc word [DS:4B9A]` (`0071`), `0825:07C4`, `0825:000A(0)`, `27C6:00D2` (Warten auf Taste), AL = 1 – Befund
    [20B3_008E_ende.md](20B3_008E_ende.md) (R9 Spur `ende`, `EndScreens`/`EndingStep`; Einbindung in Aufruf 19 Spur `partie`).
 
-Ein negatives Vermögen (Bit 31 gesetzt) ist vorzeichenlos riesig und beendet die Partie (kein Absturz, im Port gleich; [negative-geldbetraege.md](../analyse/negative-geldbetraege.md)).
+Ein negatives Vermögen (Bit 31 gesetzt) ist im Original vorzeichenlos riesig und beendet die Partie. Der Port vergleicht mit Vorzeichen, die Partie geht weiter
+(`[APPROX]`, korrigierter Fehler des Originals, Nutzer 31.12.2026, #541, [geldbetraege-32-bit.md](../analyse/geldbetraege-32-bit.md)).
 
 **Gerufene Routinen** (`tools/callgraph.py` auf `T.EXE`, 16.11.2026; Stand R9: alle portiert): `20B3:0005` ruft `0825:06CB`
 (`Ranking`), `20B3:008E`, `218B:0094`, `20B3:0525`, `20B3:0863`, `0825:07C4`, `0825:000A` (Bilanz), `27C6:00D2`. Bis zur

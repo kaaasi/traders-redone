@@ -28,6 +28,7 @@ internal sealed class CombatAiHarness
 
     public CombatAiHarness()
     {
+        P.CorrectMoney(); // debts at the battle's start (150F:004C, #541)
         Initial = P.DataSegment();
         P.Machine.AddCodeHook(P.Segment(0x21FD), 0x01BA, _ => Draws++);
         foreach (ushort entry in Counted)

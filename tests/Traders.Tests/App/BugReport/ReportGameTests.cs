@@ -248,6 +248,7 @@ public sealed class ReportGameTests(ITestOutputHelper output) : IDisposable
             Assert.Equal($"{core.U32(DgroupLayout.RandomSeed):X8}", json.GetProperty("random").GetString());
             Assert.Equal((host.Loop.Clock.Frames - 1, host.Program.LastFrame), (json.GetProperty("displayFrame").GetInt64(), json.GetProperty("retrace").GetInt64()));
             Assert.Equal(host.Program.Machine.NextStep, json.GetProperty("programStep").GetInt32());
+            Assert.Equal(Enumerable.Range(0, 4).Select(core.RobotLoot), json.GetProperty("robotLoot").EnumerateArray().Select(x => x.GetInt32()));
             string save1 = Path.Combine(folder, Report.SaveFile);
             Assert.Equal(save, File.Exists(save1));
             string text = File.ReadAllText(Path.Combine(folder, Report.TextFile));
@@ -275,6 +276,7 @@ public sealed class ReportGameTests(ITestOutputHelper output) : IDisposable
         Check("woche-0-", save: host.Program.Machine.WeekMachine.NextStep <= WeekSteps.ReportCall);
         while (host.Program.Machine.WeekMachine.NextStep < WeekSteps.StationsCall) host.Update(host.Played % 64 < 6 ? [Keys.Enter] : []);
         host.Update();
+        host.Program.Core.SetRobotLoot(1, 70_000); // more than its word in the data segment holds (#541)
         Check("woche-0-stationen", save: false);
         string keys = File.ReadAllText(Path.Combine(_folder, "entpackt", seen[^1], Report.KeyFile));
         Assert.Contains("  1C  gedrückt\n", keys);

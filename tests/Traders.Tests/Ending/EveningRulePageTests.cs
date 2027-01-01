@@ -25,14 +25,17 @@ public class EveningRulePageTests
 
     // [DIFFERENTIAL] 20B3:069A – pixel reads of the reveal on the core's rule page (20B3:0525, 05B4 and the drawing they read)
     [GameDataTheory]
-    [InlineData(0)]
-    [InlineData(1)]
-    public void Reveal_reads_the_rule_page_like_the_original(int week)
+    [InlineData(0, null)]
+    [InlineData(1, null)]
+    [InlineData(0, new[] { -1, 100_000_000, -45_678, -1_234_567 })] // debts with a minus sign (#541): the pixels decide the draws
+    public void Reveal_reads_the_rule_page_like_the_original(int week, int[]? cash)
     {
-        var p = OriginalProgram.StartGame(TestGameData.DosDir);
+        var corrections = new HashSet<(ushort, ushort)>();
+        var p = OriginalProgram.StartGame(TestGameData.DosDir).CorrectMoney(h => corrections.Add(h));
         Assert.True(p.RunToWeekStart(week, 900), $"week {week} not reached");
         p.WriteDword((ushort)L.Target, 0);
         Assert.True(p.RunToRoutine(0x20B3, 0x0005, 900), "end check not reached");
+        for (int i = 0; i < 4 && cash is not null; i++) p.WriteDword((ushort)(L.Cash + 4 * i), (uint)cash[i]);
         var state = p.DataSegment().AsSpan(0, L.Size).ToArray();
 
         ushort seg = p.Segment(0x20B3);
@@ -56,6 +59,7 @@ public class EveningRulePageTests
         for (int i = 0; i < reads.Count; i++)
             Assert.True(reads[i] == host.Reads[i], $"read {i}: original {reads[i]}, port {host.Reads[i]}");
         Assert.Equal(seedAfterRanking, random.Seed);
+        Assert.Equal(cash is not null, corrections.Contains((0x0A96, 0x066E)));
     }
 
     private static Lazy<IndexedImage[]> Pictures => EndingInputs.Pictures;

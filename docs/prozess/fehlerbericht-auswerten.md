@@ -13,7 +13,7 @@ private `kaaasi/traders-referenz` unter `fehlerberichte/<Ordnername>/`.
 |---|---|
 | `bericht.md` | Text des Nutzers wörtlich, Version, Commit, Optionen, System, Anzeige, Ton, Woche, Phase, Spieler; Abschnitte wie die Issue-Vorlage „Testbefund v0.9“ |
 | `screenshot.png`, `verlauf/` | Bild beim Tastendruck und die rund 10 s davor (4 je Sekunde), 320 × 200 mit Palettennummern; Dateiname: Abstand und Bildnummer |
-| `zustand.json` | Bildnummer, Strahlrücklauf, Schritt von `main` (`programStep`) und der Wochenschleife (`weekStep`, `WeekLoop`), Zufall, Prüfsumme |
+| `zustand.json` | Bildnummer, Strahlrücklauf, Schritt von `main` (`programStep`) und der Wochenschleife (`weekStep`, `WeekLoop`), Zufall, Prüfsumme; `robotLoot` = Geldbeute je Roboter seit Beginn des letzten Kampfs mit 32 Bit (#541; im Datensegment steht nur das Low-Wort `DS:4BDA`) |
 | `datensegment.bin`, `.txt` | ganzes Datensegment des Kerns und sein Format (`docs/analyse/DATENLAYOUT.md`) |
 | `SAVEGAME.DAT` | nur im Menü einer laufenden Partie und bis zur Wochenbilanz: danach ist die Woche verändert, das Originalformat setzt aber an ihrem Anfang fort |
 | `tasten.txt` | Tasten, die das Spiel bekam (5 min), mit Bild und Strahlrücklauf; Codes nach Tastenplatz, W, A, S, D setzt erst `LeftHandKeys` um (#501), beim Nachspielen ebenso |
