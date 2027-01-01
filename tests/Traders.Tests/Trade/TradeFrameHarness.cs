@@ -48,7 +48,7 @@ internal static class TradeFrameHarness
     /// A run: the snapshot (week), players made human (control 4: arrows, Ins), key presses; <c>Ai</c> false replaces the
     /// trading computer 141D by a far return on both sides.
     /// </summary>
-    public sealed record Script(int Week, int[] Humans, Press[] Presses, bool Ai = true);
+    public sealed record Script(int Week, int[] Humans, Press[] Presses, bool Ai = true, (int Offset, byte[] Bytes)[]? Set = null);
 
     /// <summary>
     /// Data segment bytes the original writes in the trade that the core leaves to the output layers: those of the planting
@@ -180,7 +180,9 @@ internal static class TradeFrameHarness
         public void AfterPurchase(Dgroup d, OriginalRandom random, short price) { }
     }
 
-    public static Result Run(Script script, Mutation mutation = Mutation.None)
+    /// <param name="hits">Given: the original runs with the corrections of #546 (<see cref="CorrectedOriginal.CorrectFields"/>); gets the
+    /// places that took effect.</param>
+    public static Result Run(Script script, Mutation mutation = Mutation.None, HashSet<(ushort, ushort)>? hits = null)
     {
         var o = OriginalProgram.Resume(TestGameData.DosDir, AtTrade[script.Week].Value);
         var m = o.Machine;
@@ -194,6 +196,9 @@ internal static class TradeFrameHarness
             o.WriteByte((ushort)(ControlReader.IsComputer + h), 0);
             o.WriteByte((ushort)(ControlReader.ControlType + h), 4);
         }
+        foreach (var (at, bytes) in script.Set ?? [])
+            for (int i = 0; i < bytes.Length; i++) o.WriteByte((ushort)(at + i), bytes[i]);
+        if (hits is not null) o.CorrectFields(h => hits.Add(h));
         long period = m.Vga.FramePeriod;
         long frame0 = m.FrameNumber + 1;
         double Time(long frame) => (double)((frame0 + frame) * period + (long)(KeyPhase * period)) / Traders.RefEmu.Hardware.Pit.ClockHz;

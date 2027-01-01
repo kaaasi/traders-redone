@@ -81,8 +81,8 @@ internal sealed class PurchaseHarness
     /// </param>
     public PurchaseHarness(bool cost = false)
     {
-        // states with extreme amounts: the original with the corrections of #541, elsewhere unchanged
-        _program.CorrectMoney(h => _wideDivision |= h == (0x0825, 0x095F));
+        // states with extreme amounts: the original with the corrections of #541 and #546 (long prices), elsewhere unchanged
+        _program.CorrectMoney(h => _wideDivision |= h == (0x0825, 0x095F)).CorrectFields();
         _initial = _program.DataSegment();
         var m = _program.Machine;
         if (cost)

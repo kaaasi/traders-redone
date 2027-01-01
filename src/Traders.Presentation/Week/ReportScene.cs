@@ -1,4 +1,5 @@
 using Traders.Core.Menus;
+using Traders.Core.Rules;
 using Traders.Core.State;
 using Traders.Core.Week;
 using Traders.Presentation.Field;
@@ -364,8 +365,9 @@ public sealed class ReportScene
     /// <summary>
     /// [ORIGINAL] 0825:047D – week axis: first shown week si = DS:4B9A − 27h (at least 0); for i = 0 … 39 with (si + i) mod
     /// 10 = 0 a vertical line in colour 9 at x 37h + 5·i from y 20h, 6Fh high, and for 2 ≤ i ≤ 25h the week number si + i
-    /// (2 digits, colour 0Ah, no shadow) at (32h + 5·i, 1Ch).
+    /// (2 digits, colour 0Ah, no shadow) at (32h + 5·i, 1Ch); from week 100 on three digits, still centred on the line.
     /// </summary>
+    // [APPROX] 0825:047D – korrigierter Fehler des Originals, Nutzer 01.01.2027 (#546): two digits always, week 120 appeared as 12.
     private void Weeks()
     {
         _gfx.ClearList();
@@ -374,7 +376,9 @@ public sealed class ReportScene
         {
             if ((si + i) % 10 != 0) continue; // LMOD 0000:4F98
             _gfx.AddVerticalLine(W(i * 5 + 0x37), 0x20, 0x6F, 9);
-            if (i is >= 2 and <= 0x25) _gfx.AddNumber(W(i * 5 + 0x32), 0x1C, unchecked((uint)(si + i)), 2, 0x0A, 0xFFFF);
+            if (i is < 2 or > 0x25) continue;
+            short digits = NumberFields.Digits(si + i, 2);
+            _gfx.AddNumber(W(i * 5 + 0x32 - 3 * (digits - 2)), 0x1C, unchecked((uint)(si + i)), W(digits), 0x0A, 0xFFFF);
         }
         _gfx.ExecuteList();
     }

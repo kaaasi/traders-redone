@@ -100,9 +100,18 @@ public class HarvestDifferentialTests
         public int ControlReads { get; set; }
         private bool _muted;
 
+        /// <summary>Calls recorded that the correction of #546 put in: the original executed no instruction for them.</summary>
+        public int Filled { get; set; }
+
         public Harness(OriginalProgram? program = null)
         {
             Program = program ?? OriginalProgram.LoadOnly(TestGameData.DosDir);
+            // stocks from 1,000 on (#546); smaller ones: the unchanged original
+            Program.CorrectFields(fill: args =>
+            {
+                Filled++;
+                Calls.Add($"{nameof(HarvestEventKind.FillRect)}({string.Join(", ", args)})");
+            });
             Initial = Program.DataSegment();
             var m = Program.Machine;
             foreach (var (seg, off, args, name) in Stubs)

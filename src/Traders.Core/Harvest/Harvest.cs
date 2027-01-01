@@ -1,5 +1,6 @@
 using Traders.Core.Field;
 using Traders.Core.Phases;
+using Traders.Core.Rules;
 using Traders.Core.Sound;
 using Traders.Core.State;
 using Traders.Core.Week;
@@ -491,22 +492,35 @@ public static class Harvest
         Emit(host, HarvestEventKind.FillRect, PanelX(P(d), 0x46), 0x0C, 4, 0x1E, 5);
     }
 
-    /// <summary>22A3:082F(v): the running stock min(v, 999) (signed) as three digits in colour 2 at the goods row DS:45D0.</summary>
+    /// <summary>
+    /// 22A3:082F(v): the running stock min(v, 999) (signed) as three digits in colour 2 at the goods row DS:45D0. A stock above 999
+    /// was shown with four digits (<see cref="ShowStock"/>), which are wiped first.
+    /// </summary>
     // [ORIGINAL] 22A3:082F
+    // [APPROX] 22A3:082F – korrigierter Fehler des Originals, Nutzer 01.01.2027 (#546): nothing to wipe, the stock was cut to three digits.
     public static void ShowRunningStock(Dgroup d, IHarvestHost host, short value)
     {
         if (value > StockLimit) value = StockLimit;
+        if (d.S16(StockOf(P(d), d.S16(Kind))) > StockLimit)
+            Emit(host, HarvestEventKind.FillRect, PanelX(P(d), LongNumberX), Int16Math.S((d.S16(Kind) << 3) + 0x0E), 0x17, 5, 5);
         Emit(host, HarvestEventKind.Number, PanelX(P(d), 0x32), Int16Math.S((d.S16(Kind) << 3) + 0x12), value,
             (short)(value < 0 ? -1 : 0), 3, 2, 5);
     }
 
-    /// <summary>22A3:0874: the stock of the goods DS:45D0 as three digits in colour 0Dh.</summary>
+    /// <summary>x of a stock of four digits: between the goods picture and the player's bar (46h, 22A3:0806).</summary>
+    private const int LongNumberX = 0x2F;
+
+    /// <summary>
+    /// 22A3:0874: the stock of the goods DS:45D0 as three digits in colour 0Dh; four at <see cref="LongNumberX"/> from 1,000 on,
+    /// which Fat Mike's gift 1DEF:0751 leaves for a harvest or more.
+    /// </summary>
     // [ORIGINAL] 22A3:0874
+    // [APPROX] 22A3:0874 – korrigierter Fehler des Originals, Nutzer 01.01.2027 (#546): three digits always.
     public static void ShowStock(Dgroup d, IHarvestHost host)
     {
         short value = d.S16(StockOf(P(d), d.S16(Kind)));
-        Emit(host, HarvestEventKind.Number, PanelX(P(d), 0x32), Int16Math.S((d.S16(Kind) << 3) + 0x12), value,
-            (short)(value < 0 ? -1 : 0), 3, 0x0D, 5);
+        Emit(host, HarvestEventKind.Number, PanelX(P(d), value > StockLimit ? LongNumberX : 0x32), Int16Math.S((d.S16(Kind) << 3) + 0x12),
+            value, (short)(value < 0 ? -1 : 0), NumberFields.Digits(value, NumberFields.StockDigits), 0x0D, 5);
     }
 
     /// <summary>The field layer's outputs of the shared routines (board, cursor objects, palette) go to the harvest's host.</summary>

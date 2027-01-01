@@ -1,5 +1,6 @@
 using Traders.Core.Field;
 using Traders.Core.Harvest;
+using Traders.Core.Rules;
 using Traders.Core.State;
 
 namespace Traders.Core.Extra;
@@ -466,17 +467,18 @@ public static class ExtraPhase
     }
 
     /// <summary>
-    /// 1DEF:06F8: the gain of kind DS:45D0 as three digits at (22h, 2Ch·player + 8·kind + 18h) in the player's colour DS:00C8,
+    /// 1DEF:06F8: the gain of kind DS:45D0 as three digits (four from 1,000 on, the panel has the room) at (22h, 2Ch·player + 8·kind + 18h) in the player's colour DS:00C8,
     /// background 5.
     /// </summary>
     // [ORIGINAL] 1DEF:06F8
+    // [APPROX] 1DEF:06F8 – korrigierter Fehler des Originals, Nutzer 01.01.2027 (#546): three digits always.
     public static void ShowGain(Dgroup d, IExtraHost host)
     {
         int p = P(d);
         short kind = d.S16(DgroupLayout.LoopWare);
         short value = d.S16(GainOf(p, kind));
         Emit(host, ExtraEventKind.Number, 0x22, Int16Math.S(Int16Math.S(p * 0x2C) + Int16Math.S(kind << 3) + 0x18), value,
-            (short)(value < 0 ? -1 : 0), 3, d.S16(At(ColourOfPlayer + 2 * p)), 5);
+            (short)(value < 0 ? -1 : 0), NumberFields.Digits(value, NumberFields.StockDigits), d.S16(At(ColourOfPlayer + 2 * p)), 5);
     }
 
     /// <summary>

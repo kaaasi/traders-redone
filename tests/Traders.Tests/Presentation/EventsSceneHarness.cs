@@ -97,6 +97,7 @@ internal static class EventsSceneHarness
         ushort retIp = m.Mem.Read16(m.Cpu.Ss, m.Cpu.Sp), retCs = m.Mem.Read16(m.Cpu.Ss, (ushort)(m.Cpu.Sp + 2));
         var ds = InputDs(p, script);
         for (int i = 0; i < DgroupLayout.Size; i++) p.WriteByte((ushort)i, ds[i]);
+        p.CorrectFields(); // amounts from 10,000 on (#546); smaller ones: the unchanged original
         long frame = 0;
         int retraces = 0;
         m.AddCodeHook(p.Segment(0x0D73), 0x00D3, _ => retraces++);

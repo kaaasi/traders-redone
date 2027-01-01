@@ -79,6 +79,8 @@
 - **Nur Zeichnen** (Teil 3): `15C6`, `15F5`, `1688`, `16B4`, `16F5`, `172A`, `1859`, `18B5` (Zeiger mit `3780` ≤ 30 aus den
   Tabellen DS:00F4/0113), `1935` (= `18B5`), `193E` (Bargeld, Farbe DS:0132[p]), `1981` (Ölvorrat).
 
+Hat ein Preis mehr Ziffern als das Feld (Rakete ab 1.000), bekommt `1543` im Port die nötige Breite; `15B6` rückt entsprechend weiter (`[APPROX]`, korrigierter Fehler des Originals, Nutzer 01.01.2027, #546, [anzeigefelder.md](../analyse/anzeigefelder.md)).
+
 ### Zufall in Reihenfolge
 
 `1348`: 16 × `random(1)` in `0609:13C5`, dann je Platz `random(1)` und bei 0 `random(2)`. Je Bild: `0CD5` (je Computer am

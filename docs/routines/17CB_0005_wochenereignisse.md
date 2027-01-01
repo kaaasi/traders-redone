@@ -64,6 +64,10 @@ x = 1 + (140h − strlen·`3CA8`)/2 (vorzeichenlos) + k·`3CA8`, y = 86h − 7·
 **`2295:0001`** schreibt den Betrag (Breite 4, führende Leerzeichen/Nullen → `DS:1126`) ohne Endnull in den Text; der Text ist
 danach im Textpuffer `DS:4884` geändert.
 
+**Beträge ab 10.000** schneidet das Original im Text auf vier Ziffern ab (10.500 als `1050`), gebucht wird richtig. Im Port beginnt ein solcher Betrag ein Zeichen früher an der Stelle des
+Leerzeichens (`2295:0001` mit Breite 5 ab Zeichen 2); jeder kleinere setzt das Leerzeichen zurück. Die Zeile bleibt gleich lang (`[APPROX]`, korrigierter Fehler des Originals, Nutzer 01.01.2027, #546, [anzeigefelder.md](../analyse/anzeigefelder.md)).
+Prüfung: `LongAmountTests`.
+
 ## Zustand
 | DS-Offset | Breite | Vorzeichen | Bedeutung | gelesen/geschrieben |
 |---|---|---|---|---|

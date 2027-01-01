@@ -222,12 +222,20 @@ internal static partial class CorrectedOriginal
             Print(Debt(Local(0x0A), 5, "", (char)p.ReadByte(0x1126)), 0);
             done();
         });
-        // the trade's font 2 (table entry ES:SI) has only digits: sign and letters from font 0
-        At(0x23CD, 0x0642, _ =>
-        {
-            if (m.Mem.Read16(c.Cs, 0x0586) == 2 && (char)c.Ax is '-' or 'K' or 'M' or 'G') c.Si -= 2 * 10;
-        });
+        p.LettersInTheTradeFont();
         return p;
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Traders.RefEmu.Machine.PcMachine, object> Lettered = [];
+
+    /// <summary>The trade's font 2 (table entry ES:SI) has only digits: sign and letters from font 0. Once per machine.</summary>
+    private static void LettersInTheTradeFont(this OriginalProgram p)
+    {
+        if (!Lettered.TryAdd(p.Machine, p)) return;
+        p.Machine.AddCodeHook(p.Segment(0x23CD), 0x0642, m =>
+        {
+            if (m.Mem.Read16(m.Cpu.Cs, 0x0586) == 2 && (char)m.Cpu.Ax is '-' or 'K' or 'M' or 'G') m.Cpu.Si -= 2 * 10;
+        });
     }
 
     /// <summary>

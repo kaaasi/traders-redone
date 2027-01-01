@@ -312,7 +312,7 @@ public class HostWholeGameFrameDifferentialTests
         /// <summary>The target until the end week.</summary>
         public uint Target => high ? int.MaxValue : 50_000u;
 
-        /// <summary>Corrections of #541 that took effect in the original.</summary>
+        /// <summary>Corrections of #541 and #546 that took effect in the original.</summary>
         public HashSet<(ushort Segment, ushort Offset)> Corrections { get; } = [];
 
         /// <summary>Sum of the cash at the start of each robot phase and after it.</summary>
@@ -440,7 +440,7 @@ public class HostWholeGameFrameDifferentialTests
     /// #541: a game with very high amounts and debts and the robot battle in every week. Four computers, weeks 0 to 2 in full and
     /// week 3 to its end check, cash of −100,000 to 100 million, 32,767, 32,768, 65,535 and 65,536 among them (<see cref="SetMoney"/>):
     /// every frame's data segment, random state, picture and sound commands equal those of the original with the corrections of
-    /// #541 (<see cref="CorrectedOriginal.CorrectMoney"/>). The robots take more than the 32,767 the original can hold, and no
+    /// #541 (<see cref="CorrectedOriginal.CorrectMoney"/>) and #546 (long prices and amounts). The robots take more than the 32,767 the original can hold, and no
     /// battle changes the sum of all cash.
     /// </summary>
     [GameDataFact]
@@ -468,7 +468,8 @@ public class HostWholeGameFrameDifferentialTests
         var start = ProgramStartDifferentialTests.ReferenceStart;
         var (clock, _, _) = ProgramStartDifferentialTests.OriginalInputs(start, ProgramStartDifferentialTests.NoExtraKeys);
         var p = OriginalProgram.Start(Dir, ProgramStartDifferentialTests.Options(start)).CorrectSideChoice();
-        if (money is not null) p.CorrectZeroDivisors(h => money.Hits.Add(h)).CorrectMoney(h => money.Corrections.Add(h));
+        if (money is not null) p.CorrectZeroDivisors(h => money.Hits.Add(h)).CorrectMoney(h => money.Corrections.Add(h))
+            .CorrectFields(h => money.Corrections.Add(h));
         var sound = new OriginalSoundRecorder(p);
         bool settings = endBy == EndBy.Regular || robots is not null;
         // a menu plan in retraces (settings or robot battle) replaces the plan by passes: it starts the game itself

@@ -10,6 +10,9 @@
 - Geldbeträge über 32.767 und unter 0 stimmen jetzt überall (Fehler des Originals, #541): Der Sieger im Roboterkampf bekommt die ganze Beute, ein negatives Vermögen
   beendet die Partie nicht mehr, Schulden erscheinen mit Minuszeichen (sehr hohe gekürzt, z. B. `-1234K`), und Preise, Vermögen, Computergegner und Wochenbilanz
   rechnen auch mit Millionen richtig.
+- Zahlen werden nicht mehr abgeschnitten (Fehler des Originals, #546): Gewinne und Verluste ab 10.000 beim Geldereignis (aus 10.500 wurde `1050`), Raketenpreise ab 1.000,
+  Wochen ab 100 an der Achse der Bilanz und Vorräte ab 1.000, die Fat Mikes Geschenk hinterlassen kann (Ernte, Geschenk, Fat Mike, Wettbewerb, Beute im Roboterkampf).
+  Im Handel steht bei solchen Vorräten `1K`, und Tanks und Zeiger laufen nicht mehr über ihren Rand.
 
 ## Version 0.91.0 – Testversion, Stand Runde 13 (Nummer vom Nutzer, 28.12.2026; kein Release, kein Tag)
 

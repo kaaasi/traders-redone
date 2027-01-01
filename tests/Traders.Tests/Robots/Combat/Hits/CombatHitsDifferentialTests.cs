@@ -22,7 +22,7 @@ namespace Traders.Tests.Robots.Combat.Hits;
 public class CombatHitsDifferentialTests
 {
     private const ushort Seg = CombatHitsHarness.Seg;
-    private static readonly Lazy<CombatHitsHarness> Shared = new(() => new CombatHitsHarness(p => p.CorrectMoney()));
+    private static readonly Lazy<CombatHitsHarness> Shared = new(() => new CombatHitsHarness(p => p.CorrectMoney().CorrectFields()));
 
     private static short Word(Random r) => (short)(r.Next(8) switch
     {
