@@ -34,6 +34,8 @@ Gemeinsame Dateien (`CHANGELOG.md`, `STATUS.md`, Restliste) nur mit den eigenen 
 
 **Status `testluecke-k`** (Issue #534, Claude, 01.01.2027; vom Nutzer vorgezogen): fertig, PR #549, wartet auf Prüfung. Nur ein Test, kein Spielcode.
 
+**Status `weitere-haenger`** (Issues #556 und #557, Claude, 01.01.2027): begonnen.
+
 ## Fahrplan
 
 Nach Runde 2, je Runde 2–4 Spuren; Vorschlag nach BESTAND §3.2 (Leitstelle 11.11.2026), jede Runde mit eigenem Plan und Go:
