@@ -369,6 +369,79 @@ public class EndBattleKeyTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// The pause while the rocket of the last robot flies, K pressed in the pause and held over going on and the end of the flight (R13-T1, #534): the hint
+    /// comes back with the end of the flight and not before, K counts only when let go and pressed again. Up to that press the battle is bit for bit that of
+    /// <c>--original-kampf</c> with the same keys, where K does nothing afterwards either. Counter-checks (local), red: K counts without a new press; the hint
+    /// stands during the flight; the pause forgets that K is held; a press in the pause or in the flight is kept for the hint.
+    /// </summary>
+    [GameDataTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void K_held_from_the_pause_over_the_end_of_a_rocket_does_not_count(bool computingTime)
+    {
+        var pair = new Pair(computingTime ? [] : Quick);
+        Battle here = pair.Here, original = pair.Original;
+        Assert.Equal(computingTime, here.Host.Time is not null);
+        bool Flying() => here.D.U8(L.RocketsInFlight) != 0 || here.D.S16(L.ShotState) != 0;
+        void Until(Func<bool> done, string what, params byte[] held)
+        {
+            for (int i = 0; !done(); i++)
+            {
+                Assert.True(i < 3000, $"{what} not reached");
+                pair.Next(held);
+            }
+        }
+        // the same keys on both sides; K ends nothing, and the hint stands exactly when nothing is in the air
+        void Held(params byte[] held)
+        {
+            pair.Next(held);
+            Assert.Equal(!Flying() && here.D.U8(L.BattleFlags) == 0, here.Hint);
+            Assert.Equal((0, false), (here.D.U8(L.BattleEscKey), here.Ended));
+        }
+
+        // a rocket of player 1 for player 2, who is back at his start (set by hand as 0EDE:1851 leaves it) and out before it ends
+        Until(() => here.Mode(0) == InField, "player 1 in the field", Fire);
+        Until(() => here.Mode(1) == InField, "player 2 in the field", Space);
+        for (int i = 0; i < 29; i++) pair.Pass(Fire);
+        Until(() => here.D.U8(L.RocketsInFlight) != 0, "rocket");
+        foreach (var b in new[] { here, original }) b.D.Set(L.RobotPhaseMode + 1, AtStart);
+        Until(() => here.D.U8(L.BattleAlive) == 1, "player 2 out", W);
+        Assert.Equal((InField, 1, 1), (here.Mode(0), here.D.U8(L.RocketsInFlight), here.D.S16(L.ShotState)));
+
+        // P: the battle stands, the rocket in the air; K goes down in the pause and stays down
+        for (int i = 0; i < 12; i++) Held(P);
+        int passes = here.Passes;
+        for (int i = 0; i < 20; i++) Held();
+        for (int i = 0; i < 20; i++) Held(K);
+        for (int i = 0; i < 12; i++) Held(K, P);
+        Assert.Equal((passes, 1), (here.Passes, here.D.U8(L.RocketsInFlight)));
+
+        // on again: the flight, its end and a while with the hint
+        int flight = 0;
+        for (; !here.Hint; flight++)
+        {
+            Assert.True(flight < 3000, "the hint does not come back");
+            Held(K);
+        }
+        Assert.True(here.Passes > passes + 1, "the rocket did not fly on after the pause");
+        for (int i = 0; i < 100; i++) Held(K);
+        Assert.True(here.Hint);
+        output.WriteLine($"{flight} display frames, {here.Passes - passes} passes from the pause to the last one, retrace {here.Host.LastFrame}, display frame {here.Host.Time?.VideoFrame}");
+
+        // let go and pressed again: the end here, nothing with the switch
+        Held();
+        passes = original.Passes;
+        here.Next(K);
+        here.Until(() => here.Ended, 12, "end");
+        for (int i = 0; i < 100; i++)
+        {
+            original.Next(K);
+            Assert.Equal((0, false), (original.D.U8(L.BattleEscKey), original.Ended));
+        }
+        Assert.True(original.Passes > passes);
+    }
+
+    /// <summary>
     /// Without K the battle is bit for bit that of <c>--original-kampf</c> to the trade: data segment, picture, retraces, sound; the hint has stood meanwhile.
     /// Both drive, shoot, go out and come back with random keys.
     /// </summary>
