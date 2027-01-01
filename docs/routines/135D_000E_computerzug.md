@@ -247,7 +247,8 @@ plus interne `Choose*`/`Score*`/`Action*`), `src/Traders.Core/Field/PlantingAiHe
   jeder Spieler in jeder Woche; `0935` jede Woche, `0AB3` Woche 0. Laufzeit ≈ 7 min (Emulation von vier Wochen).
 - `TargetLoopTests.cs` (#554): erfundene Spielfelder ohne Originaldaten, Feldschleife `03E0` mit `000E` allein und mit `TargetLoop`. Wo `000E` allein endet,
   sind Datensegment, Zufall, Ausgaben und Rechenzeit je Durchgang gleich; wo nicht, endet die Runde, und der Sieger bekommt genau ein Feld aus
-  der besten Wertung. Dazu Mensch als Mitspieler und das Pendeln im Original (`000E` im RefEmu an jedem Feld des Kreises). Ganze Partie:
+  der besten Wertung. Dazu zwei Felder, die mit ihrer bisherigen Art neu bepflanzt werden (Spielfeld unverändert, trotzdem kein Pendeln), ein Mensch
+  als Mitspieler und das Pendeln im Original (`000E` im RefEmu an jedem Feld des Kreises). Ganze Partie:
   `App/EndlessContestSessionTests.cs` (Wettbewerb in Woche 50, Anbau in Woche 2).
 - Eigene Gegenproben (lokal, nicht im Repo): `04F5` rechts/links vertauscht, Grundwert in `06A1` ·2 statt ·3, Gleichstand in
   `00AC` mit größerem statt kleinerem Abstand, Zeitprüfung in `02BD` mit 2 statt 1 → jeweils rot. Weitere Gegenproben im Review.

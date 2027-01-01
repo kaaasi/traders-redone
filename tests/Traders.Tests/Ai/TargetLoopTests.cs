@@ -261,6 +261,44 @@ public class TargetLoopTests(ITestOutputHelper output)
         Assert.True(endless >= endlessAtLeast, $"{round}: only {endless} endless fields");
     }
 
+    /// <summary>
+    /// Planting a field with the kind it already has leaves owners and kinds as they were, so only the figure's own action tells
+    /// that its walk is new: it crosses the same places on its way to the next field and home, but it does not loop (WH-1).
+    /// </summary>
+    [Fact]
+    public void Planting_the_same_kind_again_is_no_loop()
+    {
+        const int Player = 0, Kind = 1, HqColumn = 3, Row = 2;
+        int[] columns = [5, 1]; // on both sides of the HQ, so the way to the second field leads back over the same places
+        var start = Empty(8, 6);
+        for (int p = 1; p < 4; p++) start.Set(Planting.Mode + p, (byte)6);
+        SetField(start, HqColumn, Row, Player, 4);
+        start.Set(DgroupLayout.HqX + Player, (sbyte)HqColumn);
+        start.Set(DgroupLayout.HqY + Player, (sbyte)Row);
+        start.Set(Planting.Mode + Player, (byte)3);
+        for (int n = 0; n < columns.Length; n++)
+        {
+            SetField(start, columns[n], Row, Player, Kind);
+            start.Set(CandX + 54 * Player + n, (byte)columns[n]);
+            start.Set(CandY + 54 * Player + n, (byte)Row);
+            start.Set(CandKind + 54 * Player + n, (byte)Kind);
+        }
+        start.Set(CandCount + 2 * Player, (short)columns.Length);
+        for (int w = 0; w < 4; w++) start.Set(DgroupLayout.Stock + 8 * Player + 2 * w, (short)50);
+
+        var original = Play(start, bare: true);
+        var game = Play(start, bare: false);
+
+        // the case is the one meant: both fields planted and paid for, owners and kinds as before
+        static int Stock(Dgroup d) => Enumerable.Range(0, 4).Sum(w => d.S16(DgroupLayout.Stock + 8 * Player + 2 * w));
+        Assert.True(original.Ended);
+        Assert.Equal(Stock(start) - columns.Length * start.S8(Planting.PlantCost), Stock(original.State));
+        Assert.True(start.Bytes.AsSpan(FieldGrid.Owner, 54).SequenceEqual(original.State.Bytes.AsSpan(FieldGrid.Owner, 54)));
+        Assert.True(start.Bytes.AsSpan(FieldGrid.Kind, 54).SequenceEqual(original.State.Bytes.AsSpan(FieldGrid.Kind, 54)));
+        Assert.True(game.Ended, "the round does not end");
+        Assert.Equal(original.Trace, game.Trace);
+    }
+
     /// <summary>The winner gets one free field, one of those the original rates best, and nothing else changes on the field.</summary>
     [Fact]
     public void The_winner_of_an_endless_contest_takes_one_of_the_best_free_fields()
