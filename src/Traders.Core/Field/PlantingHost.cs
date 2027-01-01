@@ -21,12 +21,20 @@ public sealed class PlantingHost(Action<FieldEvent> output, LogicCost? cost = nu
 {
     public LogicCost? Cost => cost;
 
-    public void Emit(FieldEvent e) => output(e);
+    private readonly TargetLoop _loop = new();
 
-    // 135D:000E – called from 0609:047B (PlantingAi.ComputerTurn)
+    public void Emit(FieldEvent e)
+    {
+        if (e.Kind == FieldEventKind.InitObjects) _loop.Reset(); // 21AF:000D opens both field rounds (0609:0004, 0609:0080)
+        output(e);
+    }
+
+    // 135D:000E – called from 0609:047B (PlantingAi.ComputerTurn); an endless walk ends (TargetLoop, #554)
     public void ComputerTurn(Dgroup d, short x, short y)
     {
+        bool waits = PlantingAi.WaitingTurnCost(d) is not null;
         PlantingAi.ComputerTurn(d, x, y, cost);
+        if (!waits) _loop.Chosen(d, x, y);
     }
 
     // 0609:074D – PlantingAiHelpers.CanPlant

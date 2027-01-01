@@ -115,6 +115,27 @@ Ziel-y < Cursor-y und Feld (x, y) kein HQ → 2 (hoch); Ziel-x > Cursor-x → 0 
 wenn Ziel-y = Cursor-y → 0Ah (am Ziel, ausführen); andernfalls (y gleich erschöpft, x blockiert) 0 falls Spalten/2 > Cursor-x,
 sonst 1. HQ-Prüfung über Feldart `2EB1[43F6·6 + 43F8]` (hoch) bzw. `2EB2[…]` = Feld (x, y+1) (runter).
 
+### Endloses Pendeln (Fehler des Originals, #554)
+
+Die Figur merkt sich weder Ziel noch Weg: `000E` wählt bei jedem Schritt neu (`0480` → `05AF` bei `04BA`), unter gleich guten Feldern das nächste.
+Ein Laden (HQ) sperrt den Weg nach oben heraus und von oben hinein (`04F5`, Prüfungen von `2EB1`/`2EB2` auf 4). Liegt das Ziel genau darüber
+bzw. darunter, weicht die Figur zur Seite aus (`0590`: zur breiteren Hälfte des Felds). Endlos wird das, wenn vom Ausweichfeld aus ein
+**anderes**, gleich gutes Feld näher liegt und auch dorthin ein Laden sperrt: Sie weicht zurück, das erste Ziel ist wieder das nächste, und so fort.
+Dafür müssen zwei Läden über Eck stehen. `000E` hängt nur von Feld und Standort ab, also wiederholt sich alles, bis jemand das Feld ändert.
+
+Beispiel (Startwert 200 · 1234567h, Woche 50, 8 × 6): eigener Laden (3, 3), fremder Laden (4, 4), gleich gute Felder (3, 1) und (4, 5).
+Von (3, 3) ist (3, 1) näher, nach oben gesperrt → rechts; von (4, 3) ist (4, 5) näher, nach unten gesperrt → links.
+
+- **Wo:** zweite Feldrunde des Wettbewerbs (`0609:0080`, Züge kosten nichts) und Anbau (`0609:0004`) bei ausgeschaltetem Ölverbrauch (`45BA` = 0).
+  Mit Ölverbrauch läuft die Zeit ab und der Anbau endet regulär; das bleibt wie im Original.
+- **Menschen:** Die Figur eines Menschen pendelt nicht, er kann jederzeit ein Feld nehmen oder am Laden aufhören. Er kann aber eine
+  pendelnde Computerfigur nicht stoppen: `03E0` endet nur mit `3CE6` = 0, es gibt keine Abbruchtaste.
+- **Port (`[APPROX]` A175):** `Ai/TargetLoop.cs`, gerufen von `PlantingHost.ComputerTurn` nach `000E`. Der Stillstand wird bewiesen, nicht über eine
+  Zeitgrenze geschätzt: Jede noch spielende Figur gehört einem Computer und ist auf einem Feld, auf dem sie seit der letzten Änderung des
+  Spielfelds schon einmal gewählt hat, und Züge kosten keine Zeit. Erst dann behält die Figur das Ziel, das `000E` zuletzt gewählt hat, bis sie
+  handelt oder das Spielfeld sich ändert. Zu einem festen Ziel kommt sie immer: Zwei Läden stehen nie nebeneinander, nach einem Schritt zur
+  Seite ist der Weg frei. Das Ziel ist eines der bestbewerteten Felder des Originals. Alle Abläufe, die im Original enden, bleiben gleich.
+
 ### `0A59` – Aktion Modus 4 (Art umschalten)
 
 Kandidatenart `cl = 2F31[p·54 + 3C90[2p]]`. Ist die aktuelle Auswahl `DS:2E94[p]` < `cl` → 3 (runter = Auswahl eins hoch).
@@ -221,6 +242,10 @@ plus interne `Choose*`/`Score*`/`Action*`), `src/Traders.Core/Field/PlantingAiHe
   Einsprung `000E` (je Woche/Spieler/Modus die ersten 4), `0935`, `0AB3` (alle) DS und Argumente aufgezeichnet und danach
   Original und Port auf diesem Zustand verglichen. Erreicht: Modus 2 (Woche 0), 3 und 4 (jede Woche), 5 (Woche 2, Spieler 3),
   jeder Spieler in jeder Woche; `0935` jede Woche, `0AB3` Woche 0. Laufzeit ≈ 7 min (Emulation von vier Wochen).
+- `TargetLoopTests.cs` (#554): erfundene Spielfelder ohne Originaldaten, Feldschleife `03E0` mit `000E` allein und mit `TargetLoop`. Wo `000E` allein endet,
+  sind Datensegment, Zufall, Ausgaben und Rechenzeit je Durchgang gleich; wo nicht, endet die Runde, und der Sieger bekommt genau ein Feld aus
+  der besten Wertung. Dazu Mensch als Mitspieler und das Pendeln im Original (`000E` im RefEmu an jedem Feld des Kreises). Ganze Partie:
+  `App/EndlessContestSessionTests.cs`.
 - Eigene Gegenproben (lokal, nicht im Repo): `04F5` rechts/links vertauscht, Grundwert in `06A1` ·2 statt ·3, Gleichstand in
   `00AC` mit größerem statt kleinerem Abstand, Zeitprüfung in `02BD` mit 2 statt 1 → jeweils rot. Weitere Gegenproben im Review.
 - Annahme (nicht nachgebildet): HQ-Koordinaten außerhalb des Rasters (Quadrant ∉ 0–3 in `00AC` würde lokale Variablen des

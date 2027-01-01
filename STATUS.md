@@ -542,7 +542,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `12C8:0621` | [12C8_000B_aufstellung_ki.md](docs/routines/12C8_000B_aufstellung_ki.md) | `src/Traders.Core/Ai/RobotLineupAi.cs` | `RobotLineupAiDifferentialTests.cs`, `RobotLineupAiGameStateDifferentialTests.cs` | ✅ |
 | `12C8:06D6` | [12C8_000B_aufstellung_ki.md](docs/routines/12C8_000B_aufstellung_ki.md) | `src/Traders.Core/Ai/RobotLineupAi.cs` | `RobotLineupAiDifferentialTests.cs`, `RobotLineupAiGameStateDifferentialTests.cs`, `LineupCostTests.cs` | ✅ |
 | `12C8:08EA` | [12C8_000B_aufstellung_ki.md](docs/routines/12C8_000B_aufstellung_ki.md) | `src/Traders.Core/Ai/RobotLineupAi.cs` | `RobotLineupAiDifferentialTests.cs`, `RobotLineupAiGameStateDifferentialTests.cs` | ✅ |
-| `135D:000E` | [135D_000E_computerzug.md](docs/routines/135D_000E_computerzug.md) | `src/Traders.Core/Ai/Planting.cs` | `PlantingDifferentialTests.cs`, `PlantingGameStateDifferentialTests.cs`, `ComputingTimeDifferentialTests.cs`, `LogicCostTests.cs` | ✅ |
+| `135D:000E` | [135D_000E_computerzug.md](docs/routines/135D_000E_computerzug.md) | `src/Traders.Core/Ai/Planting.cs` | `PlantingDifferentialTests.cs`, `PlantingGameStateDifferentialTests.cs`, `TargetLoopTests.cs`, `ComputingTimeDifferentialTests.cs`, `LogicCostTests.cs` | ✅ |
 | `135D:00AC` | [135D_000E_computerzug.md](docs/routines/135D_000E_computerzug.md) | `src/Traders.Core/Ai/Planting.cs` | `PlantingDifferentialTests.cs` | ✅ |
 | `135D:0240` | [135D_000E_computerzug.md](docs/routines/135D_000E_computerzug.md) | `src/Traders.Core/Ai/Planting.cs` | `PlantingDifferentialTests.cs` | ✅ |
 | `135D:0263` | [135D_000E_computerzug.md](docs/routines/135D_000E_computerzug.md) | `src/Traders.Core/Ai/Planting.cs` | `PlantingDifferentialTests.cs` | ✅ |
@@ -1157,6 +1157,8 @@ Nicht integriert und für Runde 2 vorgesehen: `dev/ap1-refemu`, `dev/ap2-vga`, `
   negativen Geldbeträgen ([negative-geldbetraege.md](docs/analyse/negative-geldbetraege.md)); die Tests vergleichen dort mit dem Original samt dieser Korrektur.
 - Ebenso Geldbeträge über 32.767 und unter 0 (Nutzer 31.12.2026, #541): Beute, Preise, Vermögen, Vergleiche mit Vorzeichen, Anzeige von Schulden
   ([geldbetraege-32-bit.md](docs/analyse/geldbetraege-32-bit.md)). Nicht negative Beträge ab 100.000 zeigen wie im Original nur ihre ersten fünf Ziffern.
+- Ebenso das endlose Pendeln einer Computerfigur bei der Feldwahl (Nutzer 01.01.2027, #554): Wettbewerb `0609:0080` und Anbau ohne Ölverbrauch enden jetzt immer
+  ([135D_000E_computerzug.md](docs/routines/135D_000E_computerzug.md), „Endloses Pendeln“).
 - Differenztests gegen das ausgeführte Original: `random()` sowie Speichern/Laden (AP3 Stand 2); weitere Routinen folgen mit den Paketen.
 - Die Videos zeigen eine andere Fassung (© 1991) als unsere T.EXE (© 1992). Bei Abweichungen gilt der RefEmu.
 - IQ ist im Original ein globaler Wert (`DS:2E8E`); IQ je Gegner (E2) ist eine echte Erweiterung.
