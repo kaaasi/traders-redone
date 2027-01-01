@@ -22,7 +22,7 @@ Zwei unabhängige Spuren (Claude Opus 5.6), je eigener PR und Erstreview. Auftra
 Beide ändern `TradeHost.cs`/`TradeRules.cs` höchstens an verschiedenen Stellen; die zweite Spur holt `main` nach dem Merge der ersten.
 Gemeinsame Dateien (`CHANGELOG.md`, `STATUS.md`, Restliste) nur mit den eigenen Zeilen.
 
-**Status `nur-tasten`:** fertig (Claude), PR #540, Erstreview offen.
+**Status `nur-tasten`:** fertig (Claude), PR #540, Erstreview „ja“ ([Review](reviews/2027-01-01-nur-tasten.md)), T-1 (P3) behoben, Delta-Prüfung offen.
 
 **Status `originalfehler`** (Claude, 31.12.2026): beide Teile fertig, PR #539, wartet auf Erstreview. Befund: [negative-geldbetraege.md](analyse/negative-geldbetraege.md).
 
