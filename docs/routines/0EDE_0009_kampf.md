@@ -105,6 +105,11 @@ Nicht verglichen werden:
   Kampf. Beendet wird, sobald die Roboter, die noch nach Hause kommen, fort sind. Kommt ein Mensch zurück, ist die Vorausschau hinfällig.
 - **Kosten:** rund 1 µs je Durchlauf der Kopie, also höchstens etwa 0,3 ms je Durchlauf des Kampfs (rund 28 ms), und nur, solange nichts unterwegs ist. Im Beweis ein Vergleich der Plätze, erst bei
   gleichem Platz der des Segments; gemerkt wird ein Zustand nach 1, 2, 4 … Durchläufen (Brent). Keine gezählte Rechenzeit, kein Bild, kein Zufall des Spiels, keine Uhr.
+- **Häufigkeit:** In der Probe (1.080 ganze Partien mit 60.607 Kämpfen) endete 1 Kampf so, und alle Partien liefen bis zum Ende; dazu 42 von 1.065.000 Kämpfen, die mit anderen Zufallswerten
+  nachgespielt wurden (ohne die Behebung aus #557: 44 von 266.000). Nach jedem beendeten Kampf liefen zur Gegenprobe zweimal 25.000 Durchläufe weiter: keiner endete, kein Zufallswert entschied. Vom letzten Ereignis bis zum Ende vergingen
+  höchstens 619 Durchläufe (rund 18 s).
+- **Nicht erfasst (#563):** Kämpfe, in denen zwischendurch doch ein Zufallswert entscheidet, aber jeder Ausgang wieder in dasselbe Hin und Her führt (1 Fall in rund 3 Millionen nachgespielten
+  Kämpfen). Esc hilft dort wie im Original.
 - **`--original-kampf`** schaltet nur den Hinweis und die Taste K ab (Host). Die Absicherung gilt dort auch: Sie betrifft nur Kämpfe, die sonst nie enden, und jeder andere bleibt gleich dem Original.
 - **Zusammen mit #557:** `LostThreat` lässt den Roboter weiterspielen, statt den Kampf zu beenden, und greift früher. Ohne diese Behebung fände die Absicherung den Stillstand ebenfalls.
 - **Prüfung:** `App/RepeatingBattleSessionTests` (ganze Partie aus #559, Einzelkämpfe, derselbe Kreis im RefEmu, Mensch als letzter Spieler), `Robots/Combat/BattleCycleTests` (jede Bedingung für sich).
