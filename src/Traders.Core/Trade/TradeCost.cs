@@ -183,7 +183,7 @@ public static class TradeCost
     public static long Stock(Dgroup d)
     {
         if (d.U8(T.Variant) != 0) return 5 + 2 + StockBars(d) + 1 + 3;
-        short pictures = Int16Math.Div(d.S16(T.Stock(d, P(d))), 10);
+        short pictures = Math.Min(Int16Math.Div(d.S16(T.Stock(d, P(d))), 10), (short)100); // a full tank (#546)
         return 5 + 2 + Math.Max(0, (int)pictures) * (15 + 9) + 15 + 3 + Need(d) + 2 + 3;
     }
 

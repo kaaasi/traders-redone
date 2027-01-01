@@ -46,6 +46,23 @@ public class TradeCostTests(ITestOutputHelper output)
         Assert.True(wrong.Count == 0, $"{wrong.Count} of {stretches} stretches differ: {string.Join("; ", wrong.Take(8))}");
     }
 
+    /// <summary>Full tanks (100 rows, 1,000 to 1,009 units) against the unchanged original (#546, review #553 A1).</summary>
+    // [DIFFERENTIAL] 0C29:109F – instruction count with full tanks
+    [GameDataFact]
+    public void Full_tanks_cost_the_instructions_of_the_original()
+    {
+        var wrong = new List<string>();
+        long stretches = 0;
+        foreach (int stock in new[] { 1_000, 1_009 })
+        {
+            var d = new Dgroup((byte[])TradeRealGameDifferentialTests.Entries[2].Clone());
+            for (int i = 0; i < 16; i++) d.Set(L.Stock + 2 * i, (short)stock);
+            stretches += Check($"stock {stock}", d, TradeFlowDifferentialTests.Script(stock), wrong);
+        }
+        foreach (var w in wrong.Take(40)) output.WriteLine(w);
+        Assert.True(wrong.Count == 0, $"{wrong.Count} of {stretches} stretches differ: {string.Join("; ", wrong.Take(8))}");
+    }
+
     private static long Check(string label, Dgroup input, Func<int, Func<int, byte>, sbyte[]> script, List<string> wrong)
     {
         var h = Shared.Value;

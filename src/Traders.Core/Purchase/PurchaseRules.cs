@@ -1147,8 +1147,11 @@ public static class PurchaseRules
     // [ORIGINAL] 08CF:1543
     // [ORIGINAL] 08CF:1543 instruction count: 52 with the calls of 0A69:004D, strlen 0000:42E5 (Field.TypewriterCost.Strlen)
     // and 0A69:0164
+    // [APPROX] 08CF:1543 – korrigierter Fehler des Originals, Nutzer 01.01.2027 (#546): the original keeps the given digits
+    // (a rocket for $1,234 cost $123 on the sign); the line has room for more, what follows moves on by them.
     public static void PriceLine(Dgroup d, IPurchaseOutput o, int text, int value, short digits)
     {
+        digits = NumberFields.Digits(value, digits);
         int at = P.TextTable + 4 * text;
         short offset = d.S16(at), segment = d.S16(at + 2);
         C(o, 52 + TypewriterCost.Strlen(unchecked((ushort)segment)));

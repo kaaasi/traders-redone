@@ -576,8 +576,9 @@ public static class CombatHits
             int product = LongMath.Mul(share, d.S16(stock));
             k?.Charge(2 + 1 + 20 + LongMath.MulCost(share, d.S16(stock)) + 3 + LongMath.DivCost(product, 100) + 22 + 42);
             int m = LongMath.Div(product, 100);
+            // [APPROX] 0EDE:141A – korrigierter Fehler des Originals, Nutzer 01.01.2027 (#546): three digits always.
             commands.Add(new HitCommand(HitCommandKind.Number, Int16Math.U(x0 + 0x11), Int16Math.U(y0 + (w << 3) + 0x1A),
-                Int16Math.U(m), Int16Math.U(m >> 16), 3, 0, 0xFFFF));
+                Int16Math.U(m), Int16Math.U(m >> 16), Int16Math.U(NumberFields.Digits(m, NumberFields.StockDigits)), 0, 0xFFFF));
             d.Set(stock, Int16Math.S(d.S16(stock) - m));
             w = d.S16(L.LoopWare);
             AddWord(d, At(L.Robot3D22, Int16Math.S(Int16Math.S(P(d) << 3) + Int16Math.S(w << 1))), m);

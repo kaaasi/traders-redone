@@ -49,7 +49,8 @@ internal sealed class CombatHitsHarness
     /// <param name="prepare">Changes the original before the first call (corrections of #541, <see cref="CorrectedOriginal"/>).</param>
     public CombatHitsHarness(Action<OriginalProgram>? prepare = null)
     {
-        prepare?.Invoke(P);
+        if (prepare is not null) prepare(P);
+        else P.CorrectFields(); // loot from 1,000 units on (#546); less: the unchanged original
         var m = P.Machine;
         foreach (var (seg, off, kind, args) in Stubs)
         {

@@ -26,9 +26,10 @@ public class HarvestCostTests
         var cost = new LogicCost();
         port(d, new HarvestDifferentialTests.Recorder(h) { Cost = cost });
         h.Calls.Clear();
+        h.Filled = 0;
         long n = LogicCostTests.Count(h.Program, seg, off, args);
         // the replaced routines' far return each; the traced ones run in the original
-        long stubs = h.Calls.Count(c => !c.StartsWith("ShowObject(") && !c.StartsWith("DrawBorder(") && !c.StartsWith("TypeLines("));
+        long stubs = h.Calls.Count(c => !c.StartsWith("ShowObject(") && !c.StartsWith("DrawBorder(") && !c.StartsWith("TypeLines(")) - h.Filled;
         return (n - stubs, cost.Instructions);
     }
 

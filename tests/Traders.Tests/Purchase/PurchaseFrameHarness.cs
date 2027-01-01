@@ -171,7 +171,9 @@ internal static class PurchaseFrameHarness
         return ds.AsSpan(GraphicsLayers.ListCount, 2 + n * GraphicsLayers.EntrySize).ToArray();
     }
 
-    public static Result Run(Script script, Mutation mutation = Mutation.None)
+    /// <param name="hits">Given: the original runs with the corrections of #546 (<see cref="CorrectedOriginal.CorrectFields"/>); gets the
+    /// places that took effect.</param>
+    public static Result Run(Script script, Mutation mutation = Mutation.None, HashSet<(ushort, ushort)>? hits = null)
     {
         var o = OriginalProgram.Resume(TestGameData.DosDir, AtPurchase[script.Week].Value);
         var m = o.Machine;
@@ -184,6 +186,7 @@ internal static class PurchaseFrameHarness
         }
         foreach (var (at, bytes) in script.Set ?? [])
             for (int i = 0; i < bytes.Length; i++) o.WriteByte((ushort)(at + i), bytes[i]);
+        if (hits is not null) o.CorrectFields(h => hits.Add(h));
 
         long period = m.Vga.FramePeriod;
         long frame0 = m.FrameNumber + 1;
