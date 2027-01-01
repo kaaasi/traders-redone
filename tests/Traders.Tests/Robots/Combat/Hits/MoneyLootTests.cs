@@ -113,8 +113,9 @@ public class MoneyLootTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The amount beside the data segment: its low word is DS:4BDA; the start of a battle clears it for every robot (new game,
-    /// loaded game, second game: each comes to a battle only through it), and a data segment filled from outside is believed.
+    /// The amount beside the data segment: its low word is DS:4BDA, and a data segment filled from outside is believed. That the
+    /// start of a battle clears it for every robot (new, loaded and second game: each comes to a battle only through it) is checked
+    /// by <see cref="BattleDifferentialTests.Start_clears_the_loot_of_an_earlier_battle_in_full"/>.
     /// </summary>
     [Fact]
     public void Wide_loot_never_outlives_its_word()

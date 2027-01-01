@@ -259,6 +259,42 @@ public class BattleDifferentialTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// 0EDE:0388 then 0EDE:1C2D with money loot left over from an earlier battle (#541, review finding GB-1): the start of the battle
+    /// clears it in full, so the payout gives nobody anything, as in the original. Multiples of 65,536 have the low word 0: clearing
+    /// the word DS:4BDA alone would leave them standing (<see cref="Traders.Core.State.Dgroup.RobotLoot"/>).
+    /// </summary>
+    // [DIFFERENTIAL] 0EDE:0388
+    // [DIFFERENTIAL] 0EDE:1C2D
+    [GameDataTheory]
+    [InlineData(65_536, 131_072, 196_608, 262_144)]
+    [InlineData(70_000, 65_536, 32_768, -65_536)]
+    public void Start_clears_the_loot_of_an_earlier_battle_in_full(params int[] left)
+    {
+        var h = new BattleHarness();
+        h.Begin(new Random(Seed + 7500), (o, _) =>
+        {
+            for (int p = 0; p < 4; p++) o.WriteWord((ushort)(L.Robot4BDA + 2 * p), unchecked((ushort)left[p]));
+        });
+        for (int p = 0; p < 4; p++) h.D.SetRobotLoot(p, left[p]);
+        Assert.Equal(left, Enumerable.Range(0, 4).Select(h.D.RobotLoot));
+        int[] cash = [.. Enumerable.Range(0, 4).Select(p => h.D.S32(L.Cash + 4 * p))];
+
+        h.CallOriginal(0x0EDE, 0x0388);
+        int frames = Battle.Start(h.D, h.Random, h.Output).Count();
+        h.AssertSame("start", frames);
+        for (int p = 0; p < 4; p++)
+        {
+            SetPlayer(h.Original, p);
+            h.D.Set(L.ActivePlayer, (sbyte)p);
+            h.CallOriginal(0x0EDE, 0x1C2D);
+            Battle.Payout(h.D);
+            h.AssertSame($"payout {p}", frames);
+        }
+        Assert.Equal(cash, Enumerable.Range(0, 4).Select(p => h.D.S32(L.Cash + 4 * p)));
+        Assert.All(Enumerable.Range(0, 4), p => Assert.Equal(0, h.D.RobotLoot(p)));
+    }
+
+    /// <summary>
     /// 0EDE:00F1 – moves and hits of all players: modes 0Fh/10h/other, shot states 0…2 and cooldowns at random on the real
     /// battle state, control bits at random (the port's ported routines of lanes zug and treffer as the original's).
     /// </summary>
