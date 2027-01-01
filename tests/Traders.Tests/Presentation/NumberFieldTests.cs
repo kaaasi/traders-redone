@@ -135,6 +135,20 @@ public sealed class NumberFieldTests
         Assert.Empty(hits);
     }
 
+    /// <summary>
+    /// The tank has 100 rows: from 1,000 to 1,009 units the unchanged original draws it right, row 99 included, so only the number
+    /// in the box is corrected (review #553, A1). The rows above it: <see cref="Trade_keeps_stock_and_need_within_box_tank_and_dial"/>.
+    /// </summary>
+    // [DIFFERENTIAL] 0C29:109F, 0C29:1108, 0C29:1163
+    [GameDataFact]
+    public void Full_tank_has_a_hundred_rows_as_in_the_unchanged_original()
+    {
+        var hits = new HashSet<(ushort, ushort)>();
+        var r = TradeFrameHarness.Run(new(2, [], [], Set: [Stocks((p, k) => (p + k) % 2 == 0 ? 1_009 : 1_000)]), hits: hits);
+        AssertHits(hits, (0x0A96, 0x05E3));
+        Assert.True(r.Deals > 0);
+    }
+
     // [DIFFERENTIAL] 0EDE:141A
     [GameDataTheory]
     [InlineData(1_919, "053F", "0004")] // 70 % of it: 1,343

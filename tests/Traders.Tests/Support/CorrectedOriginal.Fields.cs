@@ -102,16 +102,16 @@ internal static partial class CorrectedOriginal
             return true;
         });
         p.LettersInTheTradeFont();
-        // … its tank: rows 0 … 98 (count at 0C29:10E2, one row at 0C29:1171, where BX = 4 is a player the routine draws nothing for)
+        // … its tank: rows 0 … 99, as many as its tables have (count at 0C29:10E2, one row at 0C29:1171, where BX = 4 is a player the routine draws nothing for)
         At(0x0C29, 0x10E2, () =>
         {
-            if ((short)c.Ax <= 99) return false;
-            c.Ax = 99;
+            if ((short)c.Ax <= 100) return false;
+            c.Ax = 100;
             return true;
         });
         At(0x0C29, 0x1171, () =>
         {
-            if ((short)c.Di <= 98) return false;
+            if ((short)c.Di <= 99) return false;
             c.Bx = 4;
             return true;
         });

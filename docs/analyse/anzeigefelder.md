@@ -97,7 +97,7 @@ gibt es nicht. Ihre Lage hängt nur von der festen Länge ab und stimmt mit dem 
 | Anbau, Einkauf | `0609:1978`, `08CF:172A` | Raketen, Edelsteine | 10; 10 (Grenze) | ja | – |
 | Ernte | `22A3:07C2` Ertragsbalken | Ertrag / 2 | 30, genau die Feldhöhe | ja | – |
 | Einkauf | `08CF:18B5` Uhr | Countdown | 30 (Grenze) | ja | – |
-| Handel A | `0C29:109F`, `1108`, `1163` Tank | Vorrat / 10 | 191 Reihen bei 99 | **nein** | voller Tank |
+| Handel A | `0C29:109F`, `1108`, `1163` Tank | Vorrat / 10 | 191 Reihen bei 100 | **nein** | voller Tank |
 | Handel A | `0C29:0B60` Bedarfslinie | Felder der Art · `2F26` / 10 | 140 (50 Felder zu 28; ab 37 Feldern über 100) | **nein** | höchstens am oberen Rand |
 | Handel B | `0C29:134D`, `146B` Zeiger für Vorrat, Bedarf, letzten Vorrat | wie oben, Tabellen mit 101 Plätzen | 191 | **nein** | Zeiger bleibt am Ende stehen |
 | Handel | `0C29:0CC1`, `0D6A` Countdown | Restzeit | 60 bzw. 57 (Grenze) | ja | – |
@@ -106,7 +106,8 @@ gibt es nicht. Ihre Lage hängt nur von der festen Länge ab und stimmt mit dem 
 | Fat Mike | `1F63:147B` Zeiger | Preis / Einheit + 20 | 100h (Grenze) | ja | – |
 
 **Tank und Zeiger** lesen im Original hinter ihren Tabellen: Im Bild A ragen waagerechte Striche über den Tank hinaus, im Bild B zeigen Linien quer über das Bild in fremde Felder.
-Nachgestellt mit Vorräten ab 1.040 im unveränderten Original.
+Nachgestellt mit Vorräten ab 1.040 im unveränderten Original. Bis 1.009 Stück (Reihen 0 bis 99) zeichnet es den Tank richtig; erst ab 1.010 greift die
+Korrektur.
 
 ## 5. Der Text des Geldereignisses
 

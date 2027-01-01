@@ -38,7 +38,7 @@ public sealed class TradeScene
     private const int HeapColour = 0x0566;        // [player]
     private const int BarDx = 0x056A, BarDy = 0x05CF; // [stock / 10], end point of a bar of picture B
     private const int NeedColour = 0x063C, ShownColour = 0x0640; // [player], bars of picture B
-    private const short HeapRows = 99, DialEnd = 100;           // rows of a full tank (picture A), last position of the dial (B)
+    private const short HeapRows = 100, DialEnd = 100;          // rows of a full tank (picture A), last position of the dial (B)
     private const int NumberBuffer = 0x02A6;      // far pointer to the number buffer (DS:0644)
 
     private readonly GraphicsLayers _gfx;
@@ -391,10 +391,10 @@ public sealed class TradeScene
     /// <summary>
     /// [ORIGINAL] 0C29:109F: picture A – for i = 0 … stock / 10 − 1: list emptied, heap row 0C29:1163(i, 1), list executed;
     /// then the need bar 0C29:0B60 the same way. Picture B – list emptied, bars 0C29:134D, list executed. The tank is full at
-    /// <see cref="HeapRows"/> rows (990 units and more).
+    /// <see cref="HeapRows"/> rows (1,000 units and more).
     /// </summary>
     // [APPROX] 0C29:109F – korrigierter Fehler des Originals, Nutzer 01.01.2027 (#546): a stock from 1,000 on (left by Fat Mike's gift
-    // 1DEF:0751) drew rows above the tank, for player 1 with widths read before their table.
+    // 1DEF:0751) drew rows above the tank (from 1,010 on), for player 1 with widths read before their table.
     private void Stock(int p)
     {
         if (Picture == 0)

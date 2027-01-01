@@ -148,9 +148,9 @@ Anforderung (jede Anforderung sofort anwenden). Gemeinsames (Bild `186C:0002`, S
 | `1163`, `127E` | Haufenzeile nach der Form des Spielers (Tabellen `02C2`, `0326`, `04B6`, `04DE`; Sprungtabelle `1276`): zwei Linien (Farben `B[0566 + p]`, `B[0240 + p]`) bzw. beim Wegnehmen die Zeile aus dem Atlas (40h·p + x1, 88h − Zeile) |
 | `134D`, `146B` | Bild 1: Linien von (x + 20h, y + 13h) nach (x + `B[056A + k]` + 4, y + `B[05CF + k]`) für den zuletzt gezeigten Vorrat (`0634`, Farbe `B[0640 + p]`, nach dem Schreiben von `0642`), Bedarf / 10 (`B[063C + p]`, nur Waren 0–2) und Vorrat / 10 (Farbe 3) |
 
-**Vorrat ab 1.000, Bedarf über 1.000:** Der Vorrat kann nach der Zusatzphase `1DEF:0751` über 999 liegen. Das Original zeigt dann nur drei Ziffern, zeichnet Haufenzeilen über dem Tank und
-liest hinter den Tabellen von `1163` und `146B`. Im Port zeigt der Kasten ganze Tausend (`1K`), der Tank ist mit 99 Zeilen voll, Bedarfslinie und Zeiger bleiben bei 100 stehen
-(`[APPROX]`, korrigierter Fehler des Originals, Nutzer 01.01.2027, #546, [anzeigefelder.md](../analyse/anzeigefelder.md)).
+**Vorrat ab 1.000, Bedarf über 1.000:** Der Vorrat kann nach der Zusatzphase `1DEF:0751` über 999 liegen. Das Original zeigt dann nur drei Ziffern, zeichnet ab 1.010 Haufenzeilen über dem Tank und
+liest hinter den Tabellen von `1163` und `146B`. Im Port zeigt der Kasten ganze Tausend (`1K`), der Tank ist mit 100 Zeilen voll (bis 1.009 Stück gleich dem Original),
+Bedarfslinie und Zeiger bleiben bei 100 stehen (`[APPROX]`, korrigierter Fehler des Originals, Nutzer 01.01.2027, #546, [anzeigefelder.md](../analyse/anzeigefelder.md)).
 
 **Bilder (Teil 2):** `21FD:051F` und `0665` wie `Planting.Flip`; `21FD:0185(n)` n Bilder; Blenden `0329`/`0353`/`03B4` je acht
 Stufen mit 3/1/2 Bildern plus einem Bild für `03EB` auf Karte 1 (`DS:090E`); `0A96:0C3F` blättert nur auf Karte 2/63h;
