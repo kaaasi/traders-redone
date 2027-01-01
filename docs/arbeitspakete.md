@@ -28,6 +28,8 @@ Gemeinsame Dateien (`CHANGELOG.md`, `STATUS.md`, Restliste) nur mit den eigenen 
 
 **Status `geldbetraege`** (Issue #541, Claude, 31.12.2026): fertig, Erstreview #545 mit Empfehlung ja, Befund GB-1 (P3) behoben, wartet auf Delta-Prüfung. Befund: [geldbetraege-32-bit.md](analyse/geldbetraege-32-bit.md).
 
+**Status `dosbox-nachvergleich`** (Issue #547, Claude, 01.01.2027): fertig, PR #550, Erstreview #552 mit Empfehlung ja, Befunde DN-1 bis DN-3 (P3) behoben, wartet auf Delta-Prüfung. Außerhalb des Handels alles wie vor #539; im Handel zeigt der Port die Bilder des korrigierten Originals. Kein neuer Befund, keine neue Aufnahme nötig. Ergebnis: [DOSBOX-VERGLEICH.md](analyse/DOSBOX-VERGLEICH.md) §8.
+
 **Offene Issues:** #534 (Testlücke, P3) – in Runde 14 mit dem Ordnen der Testdateien.
 
 **Status `testluecke-k`** (Issue #534, Claude, 01.01.2027; vom Nutzer vorgezogen): fertig, PR #549, wartet auf Prüfung. Nur ein Test, kein Spielcode.
