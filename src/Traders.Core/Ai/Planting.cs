@@ -246,6 +246,21 @@ public static class PlantingAi
         return a;
     }
 
+    /// <summary>The field the computer <paramref name="p"/> last chose to walk to.</summary>
+    internal static (short X, short Y) Target(Dgroup d, int p) =>
+        (d.S16(Int16Math.U(TargetX + 2 * p)), d.S16(Int16Math.U(TargetY + 2 * p)));
+
+    /// <summary>
+    /// 135D:04F5 once more, towards (x, y) instead of the target just chosen: target and action of the player at turn
+    /// <paramref name="p"/> are replaced (<see cref="TargetLoop"/>).
+    /// </summary>
+    internal static void WalkTo(Dgroup d, int p, short x, short y)
+    {
+        d.Set(Int16Math.U(TargetX + 2 * p), x);
+        d.Set(Int16Math.U(TargetY + 2 * p), y);
+        d.Set(Int16Math.U(Action + p), unchecked((byte)ActionToTargetCore(d, out _)));
+    }
+
     private static short ActionToTargetCore(Dgroup d, out long n)
     {
         int p = P(d);
