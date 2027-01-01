@@ -16,8 +16,8 @@ namespace Traders.Core.Robots.Combat;
 /// has come back and nothing from outside had a say in between: no random number decided anything (<see cref="OriginalRandom.Decisions"/>), only
 /// computers were in the battle, and no shot, rocket, damage, mine or field animation was under way. A pass depends on nothing else, so
 /// the same passes follow again and again. The whole data segment is compared. Left out is only what no move depends on (<see cref="Ignored"/>), and the
-/// three clocks as long as nobody looks at them: the countdown DS:3D1A is asked modulo 6 by damage and explosions (none here) and modulo 50 by a computer
-/// that looks for a new target; the mine clocks DS:0749/0751 run on their own and only matter if a mine looks for a robot while one is in its reach, which
+/// three clocks as long as nobody looks at them: the countdown DS:3D1A is asked modulo 6 by damage and explosions (none here) and modulo 50 by a waiting
+/// computer that looks for a new target, which only matters if it would find one in some pass of the round; the mine clocks DS:0749/0751 run on their own and only matter if a mine looks for a robot while one is in its reach, which
 /// <see cref="MinesNeverMeet"/> rules out for all time. Something forgotten here would only keep the proof from succeeding.
 /// </para>
 /// A battle that ends by itself never comes back to an earlier state this way, so it runs unchanged: state, random numbers, output and computing time.
@@ -26,13 +26,16 @@ namespace Traders.Core.Robots.Combat;
 /// </summary>
 public sealed class BattleCycle
 {
+    /// <summary>Bytes of the key table DS:3D47.</summary>
+    internal const int Keys = 0x80;
+
     /// <summary>
     /// Data no move of the battle depends on: the random state (sparks draw from it all the time, see <see cref="OriginalRandom.NextUndecided"/>), the blinking of the
     /// option frames (0535:0AE1), the restore records of the drawn objects (23CD:071C) and the keys (only a human's; 0E9E:000E).
     /// </summary>
     private static readonly (int Offset, int Length)[] Ignored =
     [
-        (L.RandomSeed, 4), (LineupLayout.Blink, 2 * L.PlayerCount), (Moves.CombatMovesLayout.ObjectRestoreRecords, 8 * L.PlayerCount * 2), (L.KeyState, 0x80),
+        (L.RandomSeed, 4), (LineupLayout.Blink, 2 * L.PlayerCount), (Moves.CombatMovesLayout.ObjectRestoreRecords, 8 * L.PlayerCount * 2), (L.KeyState, Keys),
         (L.BattleCountdown, 2),
     ];
 
@@ -58,8 +61,10 @@ public sealed class BattleCycle
 
     private long _decisions;
 
-    /// <summary>A computer has looked at the countdown modulo 50 since the remembered state.</summary>
+    /// <summary>In a pass since the remembered state a waiting computer would have found a target, had the countdown been 0 modulo 50.</summary>
     private bool _targetClock;
+
+    private readonly OriginalRandom _any = new(new RecordedClock([]));
 
     /// <summary>Per pass since the remembered state the mines a robot was in reach of (<see cref="MinesInReach"/>).</summary>
     private readonly List<uint> _reached = [];
@@ -68,9 +73,9 @@ public sealed class BattleCycle
     // [APPROX] 0EDE:0009 – korrigierter Fehler des Originals, Nutzer 01.01.2027 (#559): in the original a battle that only repeats itself ends with Esc alone.
     public bool Endless(Dgroup d, OriginalRandom random)
     {
-        if (!OnlyComputers(d) || !Quiet(d))
+        if (!Possible(d))
         {
-            _until = 0;
+            Restart();
             return false;
         }
         if (_until == 0 || random.Decisions != _decisions)
@@ -87,6 +92,12 @@ public sealed class BattleCycle
         Remember(d, random);
         return false;
     }
+
+    /// <summary>Forgets the remembered state.</summary>
+    public void Restart() => _until = 0;
+
+    /// <summary>A pass from this state depends on nothing but the state and the random numbers: only computers fight, and nothing is under way.</summary>
+    public static bool Possible(Dgroup d) => OnlyComputers(d) && Quiet(d);
 
     private void Remember(Dgroup d, OriginalRandom random)
     {
@@ -124,10 +135,27 @@ public sealed class BattleCycle
     /// <summary>Notes which clocks the pass from this state looks at.</summary>
     private void Look(Dgroup d)
     {
-        for (int p = 0; p < L.PlayerCount; p++)
-            _targetClock |= d.U8(L.IsComputer + p) == 1 && d.U8(L.RobotPhaseMode + p) == Waiting && d.U8(CombatAiLayout.Goal + p) == NoGoal
-                && d.U8(L.RobotFights + p) != 0;
+        for (int p = 0; p < L.PlayerCount && !_targetClock; p++)
+            _targetClock = d.U8(L.IsComputer + p) == 1 && d.U8(L.RobotPhaseMode + p) == Waiting && d.U8(CombatAiLayout.Goal + p) == NoGoal
+                && d.U8(L.RobotFights + p) != 0 && ChoiceMatters(d, p);
         _reached.Add(MinesInReach(d));
+    }
+
+    /// <summary>
+    /// The choice of a target 150F:18A0 by the waiting player <paramref name="p"/>, made now, would change one of the three fields it writes. Tried on the data segment itself, which
+    /// is then as before. Where the search starts is random, but whether it finds a target is not (<see cref="CombatAi.ChooseAttackTarget(Dgroup, OriginalRandom)"/>).
+    /// </summary>
+    private bool ChoiceMatters(Dgroup d, int p)
+    {
+        byte active = d.U8(L.ActivePlayer), goal = d.U8(CombatAiLayout.Goal + p), target = d.U8(CombatAiLayout.AttackTarget + p), threat = d.U8(CombatAiLayout.Threat + p);
+        d.Set(L.ActivePlayer, (byte)p);
+        CombatAi.ChooseTarget(d, _any);
+        bool matters = d.U8(CombatAiLayout.Goal + p) != goal || d.U8(CombatAiLayout.AttackTarget + p) != target || d.U8(CombatAiLayout.Threat + p) != threat;
+        d.Set(L.ActivePlayer, active);
+        d.Set(CombatAiLayout.Goal + p, goal);
+        d.Set(CombatAiLayout.AttackTarget + p, target);
+        d.Set(CombatAiLayout.Threat + p, threat);
+        return matters;
     }
 
     /// <summary>The mines that can find a robot where the robots are now (0EDE:189C, 1AAC): bit 7p + i for the marker i of player p.</summary>

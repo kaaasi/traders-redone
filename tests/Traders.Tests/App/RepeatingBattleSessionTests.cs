@@ -16,7 +16,7 @@ namespace Traders.Tests.App;
 
 /// <summary>
 /// #559: a whole game of four computers whose robot battle of week 104 never ended: the last computer robot goes round in circles at an obstacle
-/// (150F:0844). <see cref="BattleCycle"/> proves that the battle only repeats itself, and it ends as with K. The states before the battles of this game,
+/// (150F:0844). <see cref="BattleForecast"/> looks ahead, <see cref="BattleCycle"/> proves that the battle only repeats itself, and it ends as with K. The states before the battles of this game,
 /// fought again with other random numbers, give more such battles; the original shows that it repeats itself as well.
 /// </summary>
 public class RepeatingBattleSessionTests(ITestOutputHelper output)
@@ -218,20 +218,20 @@ public class RepeatingBattleSessionTests(ITestOutputHelper output)
         }
     }
 
-    /// <summary>Ended by the proof, the battle leaves what Esc (which K stands for, #517) leaves a whole round earlier: everybody keeps his loot.</summary>
+    /// <summary>Ended by the proof, the battle leaves what Esc (which K stands for, #517) leaves a few frames earlier: everybody keeps his loot.</summary>
     [GameDataFact]
     public void The_loot_is_kept_as_with_the_key()
     {
-        var (week, seed) = Circles[^1];
+        var (week, seed) = Circles[2]; // more than 20 frames after the last event
         var start = Played.Value.Starts[week];
         var fight = Play(start, seed);
         int robot = System.Numerics.BitOperations.Log2(fight.State.U8(L.BattleAlive)), loot = fight.State.RobotLoot(robot), cash = fight.State.S32(L.Cash + 4 * robot);
         Assert.True(loot > 0, "the circling robot has taken nothing");
         Dgroup byProof = new((byte[])start.Clone()), byKey = new((byte[])start.Clone());
-        int all = Frames(byProof, seed, int.MaxValue), early = Frames(byKey, seed, all - 2 * Round(fight));
+        int all = Frames(byProof, seed, int.MaxValue), early = Frames(byKey, seed, all - 20);
         Assert.True(early < all);
         Assert.Equal(cash + loot, byProof.S32(L.Cash + 4 * robot));
-        foreach (var (offset, length) in new[] { (L.Cash, 16), (L.Stock, 32), (L.RobotParts, 24), (L.Robot376C, 16), (L.Robot2EF8, 8), (BattleFieldLayout.Grid, 26 * 26), (L.BattleAlive, 1) })
+        foreach (var (offset, length) in new[] { (L.Cash, 16), (L.Stock, 32), (L.RobotParts, 24), (L.Robot376C, 16), (L.Robot2EF8, 8), (BattleFieldLayout.Grid, 26 * 26) })
             Assert.True(byKey.Bytes.AsSpan(offset, length).SequenceEqual(byProof.Bytes.AsSpan(offset, length)), $"DS:{offset:X4}");
     }
 
@@ -289,6 +289,62 @@ public class RepeatingBattleSessionTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// The battle as the game runs it, pass by pass, with the look ahead: whether it is ended by it, after how many passes and how many after the last event, and that the look
+    /// changes nothing.
+    /// </summary>
+    private static (bool Ended, int Passes, int Waited, Dgroup State, OriginalRandom Random) Ahead(byte[] start, uint seed)
+    {
+        var d = new Dgroup((byte[])start.Clone());
+        var random = RandomOf(seed);
+        Head(d, random);
+        var forecast = new BattleForecast();
+        byte[] before = new byte[L.Size];
+        long decisions = 0;
+        int last = 0;
+        for (int passes = 0; ; passes++)
+        {
+            Assert.True(passes < 300_000, $"random state {seed}: the battle neither ends nor is ended");
+            if (random.Decisions != decisions || !BattleCycle.Possible(d)) (decisions, last) = (random.Decisions, passes);
+            if (!Battle.Running(d)) return (false, passes, passes - last, d, random);
+            d.Bytes.CopyTo(before, 0);
+            var (drawn, calls) = (random.Seed, random.Calls);
+            bool endless = forecast.Endless(d, random);
+            Assert.True(d.Bytes.AsSpan().SequenceEqual(before) && (random.Seed, random.Calls) == (drawn, calls), "the look ahead has changed something");
+            if (endless) return (true, passes, passes - last, d, random);
+            Battle.Pass(d, random, Silent);
+        }
+    }
+
+    /// <summary>
+    /// The look ahead ends a battle if and only if its own course, followed to the end, is found endless; not before the robots that get home are there, and soon after the last
+    /// event instead of after several rounds of all robots together.
+    /// </summary>
+    [GameDataFact]
+    public void The_look_ahead_ends_the_endless_battles_early_and_no_other()
+    {
+        int ended = 0, longest = 0;
+        var battles = Played.Value.Starts.Where(w => w.Key % 4 == 1).SelectMany(w => Enumerable.Range(1, 8).Select(seed => (Week: w.Key, Seed: (uint)seed)));
+        foreach (var (week, seed) in battles.Concat(Circles))
+        {
+            var course = Play(Played.Value.Starts[week], seed);
+            var ahead = Ahead(Played.Value.Starts[week], seed);
+            Assert.True(course.Endless == ahead.Ended, $"week {week}, {seed}: endless {course.Endless}, ended {ahead.Ended}");
+            if (!course.Endless)
+            {
+                Assert.Equal(course.Passes, ahead.Passes);
+                Assert.True(course.State.Bytes.AsSpan().SequenceEqual(ahead.State.Bytes), $"week {week}, {seed}: the course differs");
+                continue;
+            }
+            ended++;
+            longest = Math.Max(longest, ahead.Waited);
+            output.WriteLine($"week {week}, {seed}: endless, ended after {ahead.Passes} passes (without the look ahead {course.Passes}), {ahead.Waited} after the last event");
+            Assert.Equal(course.State.U8(L.BattleAlive), ahead.State.U8(L.BattleAlive));
+            Assert.True(ahead.Passes <= course.Passes);
+        }
+        Assert.True(ended >= Circles.Length && longest < 1000, $"{ended}, {longest}");
+    }
+
+    /// <summary>
     /// The battles of the game fought again with other random numbers, every second one without the repair of #557: each one ends by itself or is found endless, and one found endless
     /// does nothing new in the next 12,000 passes.
     /// </summary>
@@ -342,10 +398,10 @@ public class RepeatingBattleSessionTests(ITestOutputHelper output)
                 if (p != human && d.U8(L.RobotPhaseMode + p) == 0x10) d.Set(L.RobotPhaseMode + p, (byte)0x0F);
             d.Set(L.IsComputer + human, (byte)0);
             d.Set(L.ControlDevice + human, (byte)4);
-            var cycle = new BattleCycle();
+            var forecast = new BattleForecast();
             for (int i = 0; i < Proof; i++)
             {
-                Assert.False(cycle.Endless(d, fight.Random), $"pass {i}");
+                Assert.False(forecast.Endless(d, fight.Random), $"pass {i}");
                 if (keys) d.Set(L.KeyState + 0x4B, (byte)1); // turns on the spot for ever
                 Battle.Pass(d, fight.Random, Silent);
             }
@@ -381,5 +437,51 @@ public class RepeatingBattleSessionTests(ITestOutputHelper output)
                 }
             }
         Assert.True(with > 100 && without > 100, $"{with} and {without}");
+    }
+
+    /// <summary>
+    /// A human who has left the battle comes back after the look ahead has proved it endless, but before it is ended: it goes on as long as he is in it, and is ended when he has left again.
+    /// Keys he holds, also P for the pause, do not reach the copy.
+    /// </summary>
+    [GameDataFact]
+    public void A_human_who_comes_back_keeps_the_battle_going()
+    {
+        const int Human = 0, Key = L.KeyState;
+        var (week, seed) = Circles[2];
+        var start = Played.Value.Starts[week];
+        int end = Ahead(start, seed).Passes;
+        var d = new Dgroup((byte[])start.Clone());
+        var random = RandomOf(seed);
+        Head(d, random);
+        var forecast = new BattleForecast();
+        for (int i = 0; i < end - 20; i++)
+        {
+            Assert.False(forecast.Endless(d, random));
+            Battle.Pass(d, random, Silent);
+        }
+        Assert.Equal(0x0F, d.U8(L.RobotPhaseMode + Human)); // his robot is back, and he has left
+        Assert.Equal(0, d.U8(L.BattleAlive) & 1 << Human);
+        d.Set(L.IsComputer + Human, (byte)0);
+        d.Set(L.ControlDevice + Human, (byte)4);
+        d.Set(ControlReader.MoveDelay + 4 * Human, 0);
+
+        bool Pass(byte key)
+        {
+            d.Set(Key + 0x50, (byte)(key == 0x50 ? 1 : 0));
+            d.Set(Key + 0x48, (byte)(key == 0x48 ? 1 : 0));
+            d.Set(Key + 0x19, (byte)1); // P
+            bool ends = forecast.Endless(d, random);
+            d.Set(Key + 0x19, (byte)0);
+            Battle.Pass(d, random, Silent);
+            return ends;
+        }
+
+        Assert.False(Pass(0x50)); // down
+        Assert.NotEqual(0, d.U8(L.BattleAlive) & 1 << Human);
+        for (int i = 0; i < 2000; i++) Assert.False(Pass(0), $"pass {i}");
+        Assert.False(Pass(0x48)); // up
+        Assert.Equal(0, d.U8(L.BattleAlive) & 1 << Human);
+        int more = 0;
+        while (!Pass(0)) Assert.True(++more < 2000, "not ended after he has left");
     }
 }

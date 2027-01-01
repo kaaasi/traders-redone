@@ -78,7 +78,7 @@ Original endet der Kampf dann nur mit Esc:
 - **Stehen (#557):** `150F:0C7E` hält Feuer auf einen Gegner, der schon fort ist; Ursache und Behebung (`LostThreat`, `[APPROX]` A186) in
   [150F_0000_kampf_ki.md](150F_0000_kampf_ki.md), „Endloses Stehen“.
 
-**Absicherung (`[APPROX]` A190, `Robots/Combat/BattleCycle.cs`):** Ist vor einem Durchlauf bewiesen, dass sich der Kampf für immer wiederholt, endet die Schleife an derselben Stelle wie mit Esc
+**Absicherung (`[APPROX]` A190, `Robots/Combat/BattleCycle.cs`, `BattleForecast.cs`):** Ist vor einem Durchlauf bewiesen, dass sich der Kampf für immer wiederholt, endet die Schleife an derselben Stelle wie mit Esc
 (K, #517): Ausklang und Beute `1C2D` laufen normal. Sie gilt immer und für jede Ursache; eine Zeitgrenze gibt es nicht. Der Beweis:
 
 - **Derselbe Zustand ein zweites Mal:** Verglichen wird das ganze Datensegment bis auf das unten Genannte, also Ort, Richtung, Modus, Aufträge, Zwischenziele, Munition, Teile und
@@ -95,13 +95,16 @@ Nicht verglichen werden:
 | Daten | Warum sie den Ablauf nicht ändern |
 |---|---|
 | `10D2` Zufall | wird durch die Funken nie gleich; siehe oben |
-| `3D1A` Kampfzähler | gelesen nur modulo 6 (`16D2` offener Schaden, `0FA1` Explosion: beides ausgeschlossen) und modulo 50 (`06E4`, Zielsuche eines wartenden Computers, der noch kämpfen kann). Kommt diese Zielsuche in der Runde vor, muss auch modulo 50 übereinstimmen; der Sprung 0 → 10.000 stört diesen Takt nicht |
+| `3D1A` Kampfzähler | gelesen nur modulo 6 (`16D2` offener Schaden, `0FA1` Explosion: beides ausgeschlossen) und modulo 50 (`06E4`, Zielsuche eines wartenden Computers, der noch kämpfen kann). Die Zielsuche wird in jedem Durchlauf der Runde probiert; fände sie irgendwo etwas, muss auch modulo 50 übereinstimmen. Der Sprung 0 → 10.000 stört diesen Takt nicht |
 | `0749`, `0751` Minenuhren | laufen für sich (`189C`) und zählen nur, wenn eine Mine gerade dann sucht, wenn ein Roboter in ihrer Reichweite ist. Die Absicherung rechnet alle Zusammentreffen von Mine und Platz in der Runde durch; gibt es eines, müssen auch die Uhren gleich sein |
 | `157A` Blinken, `33E4` Rücksetzsätze | nur Bild (`0535:0AE1`, `23CD:071C`) |
 | `3D47` Tasten, Steuerfelder und Wartezeiten der Menschen | wirken nur auf Menschen; die sind nicht im Kampf |
 
-- **Kosten:** je Durchlauf ein Vergleich der Plätze, erst bei gleichem Platz der des Segments. Gemerkt wird ein Zustand nach 1, 2, 4 … Durchläufen seit dem letzten Ereignis (Brent); der
-  Kampf endet damit spätestens nach rund drei Runden bzw. dem Dreifachen der Zeit seit dem letzten Ereignis. Keine gezählte Rechenzeit, kein Bild, kein Zufall.
+- **Vorausschau (`BattleForecast`):** Kreisen zwei Roboter, ist die gemeinsame Runde oft hundertmal so lang wie die einzelne. Deshalb läuft eine Kopie dem Kampf voraus, 256 Durchläufe je
+  Durchlauf, bis etwas geschieht, das nicht feststeht (Zufall entscheidet, Schuss, Mine), der Kampf endet oder der Beweis gelingt. Bis dahin liegt nichts Ungewisses, also gilt er auch für den
+  Kampf. Beendet wird, sobald die Roboter, die noch nach Hause kommen, fort sind. Kommt ein Mensch zurück, ist die Vorausschau hinfällig.
+- **Kosten:** rund 1 µs je Durchlauf der Kopie, also höchstens etwa 0,3 ms je Durchlauf des Kampfs (rund 28 ms), und nur, solange nichts unterwegs ist. Im Beweis ein Vergleich der Plätze, erst bei
+  gleichem Platz der des Segments; gemerkt wird ein Zustand nach 1, 2, 4 … Durchläufen (Brent). Keine gezählte Rechenzeit, kein Bild, kein Zufall des Spiels, keine Uhr.
 - **`--original-kampf`** schaltet nur den Hinweis und die Taste K ab (Host). Die Absicherung gilt dort auch: Sie betrifft nur Kämpfe, die sonst nie enden, und jeder andere bleibt gleich dem Original.
 - **Zusammen mit #557:** `LostThreat` lässt den Roboter weiterspielen, statt den Kampf zu beenden, und greift früher. Ohne diese Behebung fände die Absicherung den Stillstand ebenfalls.
 - **Prüfung:** `App/RepeatingBattleSessionTests` (ganze Partie aus #559, Einzelkämpfe, derselbe Kreis im RefEmu, Mensch als letzter Spieler), `Robots/Combat/BattleCycleTests` (jede Bedingung für sich).

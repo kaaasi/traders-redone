@@ -1,4 +1,5 @@
 using Traders.Core;
+using Traders.Core.Ai;
 using Traders.Core.Ai.Combat;
 using Traders.Core.Input;
 using Traders.Core.Robots.Combat;
@@ -93,25 +94,38 @@ public class BattleCycleTests
         Assert.Equal((199L, 0L), (a.Decisions, b.Decisions));
     }
 
-    /// <summary>A computer waiting outside that fights looks for a target every 50 passes: the round must fit that clock, also where it starts anew.</summary>
+    /// <summary>
+    /// A computer waiting outside that fights looks for a target every 50 passes. That clock counts if it would find one in some pass of the round, also where the countdown
+    /// starts anew; if it finds none anywhere, it does not.
+    /// </summary>
     [Theory]
     [InlineData(5000)]
     [InlineData(40)]
-    public void The_clock_of_the_target_choice_counts_while_a_computer_may_come_back(short countdown)
+    public void The_clock_of_the_target_choice_counts_if_a_target_would_be_found(short countdown)
     {
-        var d = Field();
-        d.Set(L.BattleCountdown, countdown);
-        d.Set(L.RobotFights + 3, (byte)1);
-        int found = Found(d);
-        Assert.InRange(found, 150, 450);
-        d = Field();
-        d.Set(L.RobotFights + 3, (byte)1);
+        Dgroup Waiting(byte reach)
+        {
+            var d = Field();
+            d.Set(L.BattleCountdown, countdown);
+            d.Set(L.RobotFights + 3, (byte)1);
+            d.Set(L.Robot376C + 4 * 3, (short)20);
+            d.Set(L.Rank + 3, (byte)2);
+            d.Set(CombatAiLayout.CommonTarget, (byte)0);
+            d.Set(CombatAiLayout.AttackTarget + 3, (byte)0xFF);
+            d.Set(CombatAiLayout.Threat + 3, (byte)0xFF);
+            d.Set(RobotBattlePreparation.Reach + 4 * 3, reach);
+            return d;
+        }
+        Assert.InRange(Found(Waiting(2)), 150, 450);
+        Assert.InRange(Found(Waiting(0)), Round, 3 * Round);
+        var d = Waiting(2);
         d.Set(L.IsComputer + 3, (byte)0); // a human chooses no target
         Assert.InRange(Found(d), Round, 3 * Round);
-        d = Field();
-        int asked = -1; // it only fights in one pass of the round
-        Assert.InRange(Found(d, (i, _) => { d.Set(L.RobotFights + 3, (byte)(i % Round == 1 ? 1 : 0)); asked = i; }), 150, 450);
-        Assert.True(asked > 0);
+        d = Waiting(2);
+        d.Set(L.RobotFights + 3, (byte)0);
+        Assert.InRange(Found(d), Round, 3 * Round);
+        d = Waiting(0); // the target can be reached in one pass of the round only
+        Assert.InRange(Found(d, (i, _) => d.Set(RobotBattlePreparation.Reach + 4 * 3, (byte)(i % Round == 1 ? 2 : 0))), 150, 450);
     }
 
     [Theory]
