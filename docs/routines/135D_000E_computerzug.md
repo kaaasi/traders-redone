@@ -128,6 +128,9 @@ Von (3, 3) ist (3, 1) näher, nach oben gesperrt → rechts; von (4, 3) ist (4, 
 
 - **Wo:** zweite Feldrunde des Wettbewerbs (`0609:0080`, Züge kosten nichts) und Anbau (`0609:0004`) bei ausgeschaltetem Ölverbrauch (`45BA` = 0).
   Mit Ölverbrauch läuft die Zeit ab und der Anbau endet regulär; das bleibt wie im Original.
+- **Häufigkeit** (Port ohne Behebung, 1.144 schnelle Partien mit vier Computern, Ziele 10.000 bis 50.000, alle Stärken, mit und ohne Roboterkampf und
+  Ölverbrauch, 144 davon mit Feldern 4 × 3 bis 9 × 6): Anbau 3 (Wochen 2, 10 und 19; alle unter den rund 500 Partien auf 8 × 6 ohne Ölverbrauch),
+  Wettbewerb keine; im Review zu #548 stand der Wettbewerb in 1 von 50 Partien.
 - **Menschen:** Die Figur eines Menschen pendelt nicht, er kann jederzeit ein Feld nehmen oder am Laden aufhören. Er kann aber eine
   pendelnde Computerfigur nicht stoppen: `03E0` endet nur mit `3CE6` = 0, es gibt keine Abbruchtaste.
 - **Port (`[APPROX]` A175):** `Ai/TargetLoop.cs`, gerufen von `PlantingHost.ComputerTurn` nach `000E`. Der Stillstand wird bewiesen, nicht über eine
@@ -245,7 +248,7 @@ plus interne `Choose*`/`Score*`/`Action*`), `src/Traders.Core/Field/PlantingAiHe
 - `TargetLoopTests.cs` (#554): erfundene Spielfelder ohne Originaldaten, Feldschleife `03E0` mit `000E` allein und mit `TargetLoop`. Wo `000E` allein endet,
   sind Datensegment, Zufall, Ausgaben und Rechenzeit je Durchgang gleich; wo nicht, endet die Runde, und der Sieger bekommt genau ein Feld aus
   der besten Wertung. Dazu Mensch als Mitspieler und das Pendeln im Original (`000E` im RefEmu an jedem Feld des Kreises). Ganze Partie:
-  `App/EndlessContestSessionTests.cs`.
+  `App/EndlessContestSessionTests.cs` (Wettbewerb in Woche 50, Anbau in Woche 2).
 - Eigene Gegenproben (lokal, nicht im Repo): `04F5` rechts/links vertauscht, Grundwert in `06A1` ·2 statt ·3, Gleichstand in
   `00AC` mit größerem statt kleinerem Abstand, Zeitprüfung in `02BD` mit 2 statt 1 → jeweils rot. Weitere Gegenproben im Review.
 - Annahme (nicht nachgebildet): HQ-Koordinaten außerhalb des Rasters (Quadrant ∉ 0–3 in `00AC` würde lokale Variablen des

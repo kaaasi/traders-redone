@@ -16,7 +16,7 @@ public class EndlessContestSessionTests(ITestOutputHelper output)
 {
     private const int ContestCall = 30, ContestWeek = 50, Winner = 2;
 
-    /// <summary>Frames of the longest contests in the games of the sample are about 2100 (PR of #554).</summary>
+    /// <summary>The longest contests in the games of the sample take about 3000 frames.</summary>
     private const int ContestLimit = 5000;
 
     [GameDataFact]
@@ -61,5 +61,35 @@ public class EndlessContestSessionTests(ITestOutputHelper output)
         for (long until = s.Next + HostSession.EndLimit; ending.Polls == 0; s.Frame())
             Assert.True(s.Next < until, "the end screens do not end");
         output.WriteLine($"contest of week {ContestWeek}: {frames} frames; end of the game in week {week}");
+    }
+
+    /// <summary>The same walk in the planting phase without oil consumption: the first player's figure in week 2 never went home.</summary>
+    [GameDataFact]
+    public void Planting_without_oil_consumption_ends_and_the_game_goes_on_to_its_end()
+    {
+        const int PlantingLimit = 10_000, HangingWeek = 2; // the longest planting phases of the sample take about 5600 frames
+        var s = new HostSession(robots: true);
+        s.ToMenu(1);
+        s.Keys(MenuKeys.F6, MenuKeys.F1, MenuKeys.Enter);
+        s.Start(unchecked((uint)(3130L * 0x1234567)), false, MenuKeys.Enter);
+        s.Core.Set(DgroupLayout.Target, 10_000);
+        s.Core.Set(DgroupLayout.ComputerIq, (short)2);
+        s.Core.Set(FieldCursor.TimeLimit, (byte)0);
+
+        int frames = 0, week = 0, hanging = 0;
+        for (long limit = s.Next + 1_000_000, step = -1; s.Ending is null; s.Frame())
+        {
+            Assert.True(s.Next < limit, "the game does not end");
+            Assert.Null(s.Host.Halt);
+            if (s.Host.Machine.WeekMachine is not { } w) continue;
+            if (w.NextStep != step) frames = 0;
+            (step, week) = (w.NextStep, w.Week);
+            if (step != WeekSteps.PlantingCall) continue;
+            Assert.True(++frames < PlantingLimit, $"the planting phase of week {week} does not end");
+            if (week == HangingWeek) hanging = frames;
+        }
+        Assert.InRange(hanging, 1, PlantingLimit);
+        Assert.InRange(week, HangingWeek + 4, 100);
+        output.WriteLine($"planting of week {HangingWeek}: {hanging} frames; end of the game in week {week}");
     }
 }

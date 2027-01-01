@@ -11,7 +11,8 @@
   beendet die Partie nicht mehr, Schulden erscheinen mit Minuszeichen (sehr hohe gekürzt, z. B. `-1234K`), und Preise, Vermögen, Computergegner und Wochenbilanz
   rechnen auch mit Millionen richtig.
 - Der Wettbewerb bei Fat Mike bleibt nicht mehr stehen (Fehler des Originals, #554): Selten lief die Figur eines Computers beim Aussuchen ihres freien Felds endlos
-  zwischen zwei Feldern hin und her, und die Partie war verloren. Jetzt nimmt sie eines der beiden. Dasselbe gilt für den Anbau ohne Ölverbrauch.
+  zwischen zwei Feldern hin und her, und die Partie war verloren. Jetzt nimmt sie eines der beiden. Dasselbe gilt für den Anbau, wenn der Ölverbrauch
+  ausgeschaltet ist; dort kam es öfter vor.
 
 ## Version 0.91.0 – Testversion, Stand Runde 13 (Nummer vom Nutzer, 28.12.2026; kein Release, kein Tag)
 
