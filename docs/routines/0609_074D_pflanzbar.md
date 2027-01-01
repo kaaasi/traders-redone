@@ -22,6 +22,9 @@
 - Die Prüfungen laufen in dieser Reihenfolge; das erste Nein beendet. Ein HQ sperrt so die unmittelbar links und rechts
   angrenzenden Felder (nicht oben/unten).
 
+**Nachtrag #556:** Erlaubt `074D` auf dem ganzen Feld keinen Platz mehr, nimmt der Port für den ersten Laden jedes freie Feld (`HqAnywhere`, `[APPROX]` A185);
+`CanPlant` selbst bleibt das Original. Siehe [0609_0004_anbau.md](0609_0004_anbau.md), „Kein Platz für den Laden“.
+
 ## Zustand
 
 | DS-Offset | Breite | Vorzeichen | Bedeutung | gelesen |

@@ -68,6 +68,11 @@ frühen Wochen der Probepartien findet so kein Computer ein Ziel. Belegt im Glei
 Durchlauf, Ausklang; #357).
 Wie im Original; keine Abweichung.
 
+## Kampf ohne Ende (#557)
+
+Der letzte Computerroboter kann im Original für immer stehen und Feuer halten. Ursache (`150F:0C7E`) und Behebung (`LostThreat`, gerufen im Durchlauf vor `150F:06E4`, `[APPROX]`
+A186) in [150F_0000_kampf_ki.md](150F_0000_kampf_ki.md), „Endloses Stehen“. Kämpfe, die von selbst enden, bleiben gleich.
+
 ## Zustand
 
 | DS-Offset | Breite | Vorzeichen | Bedeutung | gelesen/geschrieben |

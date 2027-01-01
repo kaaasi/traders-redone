@@ -115,6 +115,9 @@ Ziel-y < Cursor-y und Feld (x, y) kein HQ → 2 (hoch); Ziel-x > Cursor-x → 0 
 wenn Ziel-y = Cursor-y → 0Ah (am Ziel, ausführen); andernfalls (y gleich erschöpft, x blockiert) 0 falls Spalten/2 > Cursor-x,
 sonst 1. HQ-Prüfung über Feldart `2EB1[43F6·6 + 43F8]` (hoch) bzw. `2EB2[…]` = Feld (x, y+1) (runter).
 
+**Nachtrag #556:** Findet `00AC` keinen zulässigen Platz, wählt der Port danach mit derselben Bewertung unter allen freien Feldern (`PlantingAi.ChooseAnyFreeField`,
+gerufen von `PlantingHost.ComputerTurn`; `[APPROX]` A185, [0609_0004_anbau.md](0609_0004_anbau.md), „Kein Platz für den Laden“). `000E` selbst bleibt das Original.
+
 ### `0A59` – Aktion Modus 4 (Art umschalten)
 
 Kandidatenart `cl = 2F31[p·54 + 3C90[2p]]`. Ist die aktuelle Auswahl `DS:2E94[p]` < `cl` → 3 (runter = Auswahl eins hoch).

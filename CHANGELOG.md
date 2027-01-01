@@ -13,6 +13,10 @@
 - Zahlen werden nicht mehr abgeschnitten (Fehler des Originals, #546): Gewinne und Verluste ab 10.000 beim Geldereignis (aus 10.500 wurde `1050`), Raketenpreise ab 1.000,
   Wochen ab 100 an der Achse der Bilanz und Vorräte ab 1.000, die Fat Mikes Geschenk hinterlassen kann (Ernte, Geschenk, Fat Mike, Wettbewerb, Beute im Roboterkampf).
   Im Handel steht bei solchen Vorräten `1K`, und Tanks und Zeiger laufen nicht mehr über ihren Rand.
+- Sehr kleine Spielfelder (vor allem 4 × 3) bleiben in der ersten Woche nicht mehr stehen (Fehler des Originals, #556): Ist für den Laden eines Spielers kein erlaubter
+  Platz mehr übrig, darf er auf jedes freie Feld. Das gilt für Computer und Menschen; der Boden darunter wird zum Ladengrund.
+- Der Roboterkampf endet jetzt immer von selbst (Fehler des Originals, #557): Sehr selten blieb der letzte Computerroboter für immer stehen und zielte auf einen Gegner, der
+  schon fort war. Jetzt gibt er ihn auf und spielt weiter.
 
 ## Version 0.91.0 – Testversion, Stand Runde 13 (Nummer vom Nutzer, 28.12.2026; kein Release, kein Tag)
 

@@ -120,6 +120,26 @@ c wie oben; „Feld (x, y)“ ist `48F4[26·cbw(x) + cbw(y)]`, „Plan (x, y)“
 Aufrufe nach außen in Teil 2: `0825:06CB` (`004C`, portiert `Ranking.Apply`), `150F:0406` (`100B`, portiert
 `RobotBattlePreparation.Steps`) und die Laufzeit (LUDIV, LXMUL); keine Grafik, kein Ton, keine Eingabe, kein Bild.
 
+## Endloses Stehen (Fehler des Originals, #557)
+
+`0C7E` prüft zuerst die Stärke: Ist die Bedrohung t um mehr als eine Kampfstufe stärker oder hat sie mindestens Stufe 4, und hat der eigene Roboter noch Raketen
+(`376E` ≠ 0), ruft sie `0C0B` und kehrt zurück. Dass t das Feld verlassen hat (`43B2[t]` = 0Fh → aufgeben, `0DCC`), prüft sie erst danach. `0C0B` hält Feuer, bis `3C98` = 25 ist,
+beim Loslassen will `0EDE:0A37` eine Rakete abschießen. Die braucht einen Roboter im Feld als Ziel (`1AAC`). Sind alle anderen fort, wird keine Rakete abgeschossen und keine
+verbraucht, der Roboter steht, und alles wiederholt sich. Der Auftrag `48E4` bleibt nur stehen, weil `07C2` die Bedrohung `3DC7` davor behandelt; er ist nicht die Ursache.
+
+- **Beleg im RefEmu:** derselbe Kampf (Startwert 1268 · 1234567h, Woche 30) ab `0EDE:0009`: 60.004 Rückläufe lang in jedem Bild gleich dem Port ohne Behebung (DS, `10D2`); ab Rücklauf
+  rund 7.280 steht der letzte Roboter auf (23, 22), 26.360 Durchläufe lang bis zum Abbruch mit Esc.
+- **Port (`[APPROX]` A186, `Ai/Combat/LostThreat.cs`):** Vor `06E4` jedes Durchlaufs wird geprüft, ob der Stillstand feststeht; dann gibt der Roboter die Bedrohung auf
+  wie das Original (`0DCC`) und macht mit seinen Aufträgen weiter. Es gibt keine Zeitgrenze: In 40.000 Kämpfen, die von selbst enden, stand der letzte Roboter bis zu
+  16.599 Durchläufe still (etwa wenn er neben Minen steht). Bewiesen ist der Stillstand, wenn
+  - nur noch ein Roboter im Kampf ist (`3488`), im Feld und der eines Computers, und alle anderen am Start stehen;
+  - `07C2` nur zu `0C7E` und dort nur zu `0C0B` führen kann (kein Auftrag davor, Ziel `455C` ≠ 1, Stärke und Raketen wie oben, `3C98` < 50);
+  - nichts mehr von außen kommt: kein Schuss, keine Rakete, keine Feldanimation, kein offener Schaden, keine laufende oder erreichbare Mine (`189C`, 3 Zellen);
+  - kein anderer Computer zurückkäme: sein Roboter kämpft nicht mehr, oder `18A0` findet für ihn kein Ziel (hängt nicht vom Zufall ab).
+- **Menschen:** Steuert ein Mensch den letzten Roboter, greift das nie. Ein Mensch, der den Kampf verlassen hat, kann wie bisher mit „runter“ zurückkommen; auf ihn wartet der Computer nicht.
+- **Prüfung:** `App/EndlessBattleSessionTests`: die ganze Partie; 3.000 Durchläufe ab dem Stillstand im RefEmu, je Durchlauf gleich; 600 abgewandelte Zustände: Was mit den Regeln des Originals
+  endet, bleibt gleich, und wo der Stillstand gemeldet wird, ändert sich mit diesen Regeln auch in 12.000 weiteren Durchläufen nichts (Zähler `3D1A`: 10.000).
+
 ## Zustand
 
 | DS-Offset | Breite | Vorzeichen | Bedeutung (vermutet) | gelesen/geschrieben |
