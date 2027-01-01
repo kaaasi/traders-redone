@@ -32,6 +32,9 @@ public class RepeatingBattleSessionTests(ITestOutputHelper output)
     /// <summary>Battles of the game fought again with the rules of the game that never ended: week and random state at their start.</summary>
     private static readonly (int Week, uint Seed)[] Circles = [(41, 1923), (86, 270), (88, 1113), (101, 1079), (104, 19)];
 
+    /// <summary>The battle of the circle fought again: other ways into the same circle, some with a random number as the last event.</summary>
+    private static readonly (int Week, uint Seed)[] CirclesOfTheGame = [.. new uint[] { 25, 27, 195, 295, 324, 376, 408, 413, 451, 452, 521, 557, 615 }.Select(seed => (CircleWeek, seed))];
+
     /// <summary>The same for battles with the bare rules in which the last robot stands and holds fire for ever (#557).</summary>
     private static readonly (int Week, uint Seed)[] Stands = [(68, 214), (79, 242), (92, 73), (101, 193)];
 
@@ -134,7 +137,8 @@ public class RepeatingBattleSessionTests(ITestOutputHelper output)
         Battle.MovesAndHits(d, random, Silent);
     }
 
-    private sealed record Fight(Dgroup State, OriginalRandom Random, int Passes, bool Endless);
+    /// <param name="LastEvent">Pass before which a random number decided or something was under way for the last time.</param>
+    private sealed record Fight(Dgroup State, OriginalRandom Random, int Passes, bool Endless, int LastEvent);
 
     /// <summary>A battle from <paramref name="start"/> until it ends or is found endless; <paramref name="bare"/>: without the repair of #557.</summary>
     private static Fight Play(byte[] start, uint seed, bool bare = false)
@@ -143,15 +147,17 @@ public class RepeatingBattleSessionTests(ITestOutputHelper output)
         var random = RandomOf(seed);
         Head(d, random);
         var cycle = new BattleCycle();
-        int passes = 0;
+        int passes = 0, last = 0;
+        long decisions = 0;
         bool endless = false;
         for (; Battle.Running(d) && !(endless = cycle.Endless(d, random)); passes++)
         {
+            if (random.Decisions != decisions || !BattleCycle.Possible(d)) (decisions, last) = (random.Decisions, passes);
             Assert.True(passes < 300_000, $"random state {seed}: the battle neither ends nor is found endless");
             if (bare) BarePass(d, random);
             else Battle.Pass(d, random, Silent);
         }
-        return new Fight(d, random, passes, endless);
+        return new Fight(d, random, passes, endless, last);
     }
 
     /// <summary>Places, directions, modes, orders and stocks of all robots, and who is in the battle.</summary>
@@ -324,7 +330,7 @@ public class RepeatingBattleSessionTests(ITestOutputHelper output)
     {
         int ended = 0, longest = 0;
         var battles = Played.Value.Starts.Where(w => w.Key % 4 == 1).SelectMany(w => Enumerable.Range(1, 8).Select(seed => (Week: w.Key, Seed: (uint)seed)));
-        foreach (var (week, seed) in battles.Concat(Circles))
+        foreach (var (week, seed) in battles.Concat(Circles).Concat(CirclesOfTheGame))
         {
             var course = Play(Played.Value.Starts[week], seed);
             var ahead = Ahead(Played.Value.Starts[week], seed);
@@ -339,7 +345,7 @@ public class RepeatingBattleSessionTests(ITestOutputHelper output)
             longest = Math.Max(longest, ahead.Waited);
             output.WriteLine($"week {week}, {seed}: endless, ended after {ahead.Passes} passes (without the look ahead {course.Passes}), {ahead.Waited} after the last event");
             Assert.Equal(course.State.U8(L.BattleAlive), ahead.State.U8(L.BattleAlive));
-            Assert.True(ahead.Passes <= course.Passes);
+            Assert.InRange(ahead.Passes, course.LastEvent, course.Passes);
         }
         Assert.True(ended >= Circles.Length && longest < 1000, $"{ended}, {longest}");
     }
@@ -446,7 +452,7 @@ public class RepeatingBattleSessionTests(ITestOutputHelper output)
     [GameDataFact]
     public void A_human_who_comes_back_keeps_the_battle_going()
     {
-        const int Human = 0, Key = L.KeyState;
+        const int Human = 0, Robot = 3, Key = L.KeyState;
         var (week, seed) = Circles[2];
         var start = Played.Value.Starts[week];
         int end = Ahead(start, seed).Passes;
@@ -479,9 +485,24 @@ public class RepeatingBattleSessionTests(ITestOutputHelper output)
         Assert.False(Pass(0x50)); // down
         Assert.NotEqual(0, d.U8(L.BattleAlive) & 1 << Human);
         for (int i = 0; i < 2000; i++) Assert.False(Pass(0), $"pass {i}");
+        byte[] inBattle = (byte[])d.Bytes.Clone();
+        uint drawn = random.Seed;
         Assert.False(Pass(0x48)); // up
         Assert.Equal(0, d.U8(L.BattleAlive) & 1 << Human);
         int more = 0;
         while (!Pass(0)) Assert.True(++more < 2000, "not ended after he has left");
+
+        // had he freed the robot from its circle meanwhile, the old proof would be void: it gets home, and the battle ends by itself
+        inBattle.CopyTo(d.Bytes, 0);
+        random = RandomOf(drawn);
+        foreach (int order in new[] { CombatAiLayout.Order48E4, CombatAiLayout.Order3480, CombatAiLayout.Order37C8, CombatAiLayout.AttackTarget, CombatAiLayout.Threat })
+            d.Set(order + Robot, (byte)0xFF);
+        d.Set(CombatAiLayout.Goal + Robot, (byte)2);
+        Assert.False(Pass(0x48));
+        for (more = 0; Battle.Running(d); more++)
+        {
+            Assert.True(more < 20_000, "does not end");
+            Assert.False(Pass(0), $"ended {more} passes after he has left");
+        }
     }
 }
