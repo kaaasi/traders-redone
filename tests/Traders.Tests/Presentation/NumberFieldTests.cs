@@ -71,8 +71,8 @@ public sealed class NumberFieldTests
     public void Gift_phase_shows_a_gain_of_four_digits()
     {
         var hits = new HashSet<(ushort, ushort)>();
-        // 240 units a piece instead of at most 56: the ordinary board reaches four digits
-        ExtraFrameHarness.Run(new(2, [], [Words(L.ProductionIdle, 40, 0), (L.LimitLow, [120])], []), hits: hits);
+        // 254 units a piece instead of at most 56: four of a kind for one player reach four digits (seed chosen)
+        ExtraFrameHarness.Run(new(2, [], [Words(L.ProductionIdle, 40, 0), (L.LimitLow, [127]), (L.RandomSeed, BitConverter.GetBytes(15838))], []), hits: hits);
         AssertHits(hits, (0x1DEF, 0x0747));
     }
 

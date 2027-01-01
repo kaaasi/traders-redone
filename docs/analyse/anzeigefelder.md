@@ -125,8 +125,8 @@ eine zweite Partie zeigen deshalb nie einen Rest. Ab 100.000 stehen die ersten f
 ## 7. Prüfung
 
 Vergleichsprogramm ist das Original mit genau benannten Korrekturen (`tests/Traders.Tests/Support/CorrectedOriginal.Fields.cs`): je Stelle ein Eingriff am Aufruf, der die Breite und die Lage setzt, oder
-am Index von Tank und Zeiger. Ohne Treffer läuft das unveränderte Original, das melden die Tests. Alle Tests waren mit dem Port vor der Korrektur rot; Gegenstücke mit Werten, die passen,
-waren vorher und nachher grün und brauchen keine Korrektur.
+am Index von Tank und Zeiger. Ohne Treffer läuft das unveränderte Original, das melden die Tests. Je Stelle war der Test mit dem Port vor der Korrektur rot; Gegenstücke mit Werten, die passen,
+waren vorher und nachher grün und brauchen keine Korrektur. Dazu laufen die Zufallsfälle der vorhandenen Differenztests (Vorräte und Preise weit über den Feldern) gegen dasselbe Vergleichsprogramm.
 
 - `LongAmountTests`: 9.999, 10.000, 10.500, 37.499 und Verluste bis 24.999: Text wörtlich, kein anderes Byte im Textspeicher, Buchung, Ablauf und Bild; danach ein kleiner Betrag im selben Speicher.
 - `NumberFieldTests`: jede andere Stelle Bild für Bild in ihrer Phase, dazu die Zählung aus §1.

@@ -13,6 +13,7 @@ public static class NumberFields
     // [APPROX] 2295:0001 – korrigierter Fehler des Originals, Nutzer 01.01.2027 (#546): the original cuts the number to the field.
     public static short Digits(int value, short digits)
     {
+        if (value < 0) return digits;
         int n = 1;
         for (int v = value; v >= 10; v /= 10) n++;
         return (short)Math.Max(n, digits);

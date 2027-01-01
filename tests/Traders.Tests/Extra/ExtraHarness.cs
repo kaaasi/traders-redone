@@ -118,7 +118,7 @@ internal sealed class ExtraHarness
     /// </param>
     public ExtraHarness(OriginalProgram? program = null, bool cost = false)
     {
-        Program = program ?? OriginalProgram.LoadOnly(TestGameData.DosDir);
+        Program = (program ?? OriginalProgram.LoadOnly(TestGameData.DosDir)).CorrectFields(); // stocks from 1,000 on (#546); smaller ones: the unchanged original
         Initial = Program.DataSegment();
         var m = Program.Machine;
         if (cost) m.Out8(0x21, 0xFF);

@@ -11,7 +11,10 @@ namespace Traders.Tests;
 internal static partial class CorrectedOriginal
 {
     /// <summary>Installs the corrections; <paramref name="hit"/> gets the place (image address) of each one that took effect.</summary>
-    public static OriginalProgram CorrectFields(this OriginalProgram p, Action<(ushort Segment, ushort Offset)>? hit = null)
+    /// <param name="fill">Gets the arguments of the one call put in (0A96:04D7 in the harvest) instead of the command list, for tests
+    /// that replace the routines of the list and record their calls.</param>
+    public static OriginalProgram CorrectFields(this OriginalProgram p, Action<(ushort Segment, ushort Offset)>? hit = null,
+        Action<short[]>? fill = null)
     {
         var m = p.Machine;
         var c = m.Cpu;
@@ -51,7 +54,7 @@ internal static partial class CorrectedOriginal
         At(0x08CF, 0x1543, () =>
         {
             int value = Long(4);
-            if (value < 0 || Length(value) <= Arg(6)) return false;
+            if (value < 0 || Length(value) <= (short)Arg(6)) return false;
             SetArg(6, Length(value));
             return true;
         });
@@ -63,8 +66,14 @@ internal static partial class CorrectedOriginal
         At(0x22A3, 0x0869, () =>
         {
             if (Stock() <= 999) return false;
+            int x = Arg(0) - 3, y = Arg(1) - 4;
+            if (fill is not null)
+            {
+                fill([(short)x, (short)y, 23, 5, 5]);
+                return true;
+            }
             ushort entry = p.ReadWord(0x15BA);
-            foreach (var (field, value) in new[] { (0x00, Arg(0) - 3), (0x02, Arg(1) - 4), (0x0C, 23), (0x0E, 5), (0x10, 5), (0x1A, 11) })
+            foreach (var (field, value) in new[] { (0x00, x), (0x02, y), (0x0C, 23), (0x0E, 5), (0x10, 5), (0x1A, 11) })
                 p.WriteWord((ushort)(entry + field), (ushort)value);
             p.WriteWord(0x15BA, (ushort)(entry + 0x1C));
             p.WriteWord(0x15BE, (ushort)(p.ReadWord(0x15BE) + 1));
@@ -77,7 +86,7 @@ internal static partial class CorrectedOriginal
         At(0x1F63, 0x0EF4, () =>
         {
             int stock = (short)p.ReadWord((ushort)(0x3CFA + 8 * (sbyte)p.ReadByte(0x37AA)));
-            if (Frame(2) == 0x05CD) stock += (short)p.ReadWord(0x54B8);
+            if (Frame(2) == 0x05CD) stock = Math.Max(stock, (short)(stock + (short)p.ReadWord(0x54B8)));
             if (stock <= 999) return false;
             SetArg(2, 24);
             return true;
