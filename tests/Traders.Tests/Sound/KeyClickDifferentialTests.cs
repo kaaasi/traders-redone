@@ -250,7 +250,7 @@ public sealed class KeyClickDifferentialTests(ITestOutputHelper output)
 
         var inputs = new StationsInputs(StationsLockstep.Rakete.Value, StationsLockstep.Masks.Value, StationsLockstep.Font(0), texts);
         bool set = !atText;
-        var step = new StationsStep(inputs, KeyboardOnlyDevices.Instance, SoundRequests.Stations(e =>
+        var step = new StationsStep(inputs, SoundRequests.Stations(e =>
         {
             if (!set && e.Call is (StationCall.TypedText or StationCall.TypedLines))
             {

@@ -15,15 +15,12 @@ namespace Traders.Core.FatMike;
 /// <param name="field">Receiver of the requests shared with the field layer (the scene).</param>
 /// <param name="fatMike">Receiver of the segment's own drawing requests (the scene).</param>
 /// <param name="farString">Zero-terminated string at a far address, without the terminator.</param>
-/// <param name="devices">Control devices besides the key table (joystick, mouse); keyboard only if null.</param>
 /// <param name="secondRound">
 /// The field's host for the contest's second field round 0609:0080 (<see cref="ContestFieldHost"/>); only the contest needs it.
 /// </param>
 public sealed class FatMikeHost(Action<FieldEvent> field, Action<FatMikeEvent> fatMike, Func<ushort, ushort, byte[]> farString,
-    IControlDevices? devices = null, IPlantingHost? secondRound = null, Phases.LogicCost? cost = null) : IContestHost
+    IPlantingHost? secondRound = null, Phases.LogicCost? cost = null) : IContestHost
 {
-    private readonly IControlDevices _devices = devices ?? KeyboardOnlyDevices.Instance;
-
     // 0609:0080 – ContestPhase.SecondRoundFrames on the field's host
     public IEnumerable<FieldWait> SecondRound(Dgroup d, OriginalRandom random) =>
         ContestPhase.SecondRoundFrames(d, random,
@@ -36,7 +33,7 @@ public sealed class FatMikeHost(Action<FieldEvent> field, Action<FatMikeEvent> f
     public Phases.LogicCost? Cost => cost;
 
     // 0E9E:037A – ControlReader.ReadActions
-    public void ReadControls(Dgroup d) => ControlReader.ReadActions(d, _devices, cost);
+    public void ReadControls(Dgroup d) => ControlReader.ReadActions(d, cost);
 
     // 21FD:0245 – Planting.Pause
     public IEnumerable<FieldWait> PauseCheck(Dgroup d) => Planting.Pause(d);
@@ -51,7 +48,7 @@ public sealed class FatMikeHost(Action<FieldEvent> field, Action<FatMikeEvent> f
     // 21FD:0004 – Week.WaitLoop (lane bilanz), called from 1F63:08D1 with mode 0 and from 1F63:0C67 with mode 4
     public IEnumerable<FieldWait> WaitLoop(Dgroup d, OriginalRandom random, short mode)
     {
-        var loop = new WaitLoop(d, random, _devices, mode) { Cost = cost };
+        var loop = new WaitLoop(d, random, mode) { Cost = cost };
         foreach (var w in loop.Run())
         {
             Play(loop.DrainEvents());

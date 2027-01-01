@@ -98,7 +98,7 @@ public class RobotShopRoutineProbe(ITestOutputHelper output)
                     expected = -1;
                     switch (name)
                     {
-                        case "0E9E:000E": Traders.Core.Input.ControlReader.ReadAll(d, KeyboardOnlyDevices.Instance, c); expected = c.Instructions; break;
+                        case "0E9E:000E": Traders.Core.Input.ControlReader.ReadAll(d, c); expected = c.Instructions; break;
                         case "16D6:06F6": Traders.Core.Ai.RobotPurchase.Control(d, c); expected = c.Instructions; break;
                         case "0641": Traders.Core.Robots.Purchase.RobotPurchaseRules.MovePointer(d, c); expected = c.Instructions; break;
                     }

@@ -387,7 +387,7 @@ internal static class EndingFrameHarness
 
         private static IEnumerable<FieldWait> ReportWith1(Dgroup d, OriginalRandom random)
         {
-            var report = new Traders.Core.Week.Report(d, random, Traders.Core.Input.KeyboardOnlyDevices.Instance, 1);
+            var report = new Traders.Core.Week.Report(d, random, 1);
             foreach (var w in report.Run())
             {
                 report.DrainEvents();

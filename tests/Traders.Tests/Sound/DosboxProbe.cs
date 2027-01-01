@@ -393,8 +393,6 @@ public static class DosboxProbe
         public bool LoadGame(Dgroup state) => false;
 
         public bool SaveGame(Dgroup state) => false;
-
-        public bool CalibrationFailed(int stick, int step) => false;
     }
 }
 

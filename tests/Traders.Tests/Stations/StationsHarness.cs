@@ -190,7 +190,7 @@ internal sealed class StationsHarness
         var d = new Dgroup((byte[])input.Bytes.Clone());
         var random = new OriginalRandom(new RecordedClock(_clock.ToList()), d.U32(DgroupLayout.RandomSeed));
         // The output is stubbed on both sides, so the frames of the typed texts are not compared here (no text buffer).
-        var phase = new StationPhase(d, random, KeyboardOnlyDevices.Instance) { TextLength = (_, _) => 0, Cost = cost };
+        var phase = new StationPhase(d, random) { TextLength = (_, _) => 0, Cost = cost };
         KeyTable.Write(d, keys(0));
         var (run, result) = port(phase);
         int passes = 0;

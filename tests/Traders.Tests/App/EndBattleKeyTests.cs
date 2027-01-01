@@ -35,7 +35,6 @@ public class EndBattleKeyTests(ITestOutputHelper output)
     {
         public bool LoadGame(Dgroup state) => false;
         public bool SaveGame(Dgroup state) => false;
-        public bool CalibrationFailed(int stick, int step) => true;
     }
 
     /// <summary>
@@ -69,7 +68,7 @@ public class EndBattleKeyTests(ITestOutputHelper output)
             for (int p = 0; p < 4; p++)
             {
                 D.Set(L.IsComputer + p, (byte)(p < 2 ? 0 : 1));
-                D.Set(ControlReader.ControlType + p, p % 2 == 0 ? KeyboardControls.RightKeys : KeyboardControls.LeftKeys);
+                D.Set(ControlReader.ControlType + p, p % 2 == 0 ? KeyControls.RightKeys : KeyControls.LeftKeys);
                 D.Set(L.RobotFights + p, (byte)1);
                 for (int i = 0; i < 6; i++) D.Set(L.RobotParts + 6 * p + i, (byte)59);
                 D.Set(L.Robot376C + 4 * p, (short)(p < 2 ? 100 : 0));
@@ -487,7 +486,7 @@ public class EndBattleKeyTests(ITestOutputHelper output)
                 {
                     seat = (d.U8(L.IsComputer), d.U8(ControlReader.ControlType));
                     d.Set(L.IsComputer, (byte)0);
-                    d.Set(ControlReader.ControlType, KeyboardControls.RightKeys);
+                    d.Set(ControlReader.ControlType, KeyControls.RightKeys);
                     d.Set(L.RobotFights, (byte)1);
                     for (int i = 0; i < 6; i++) d.Set(L.RobotParts + i, (byte)59);
                     for (int p = 0; p < 4; p++) d.Set(L.Robot376C + 4 * p, 0u);

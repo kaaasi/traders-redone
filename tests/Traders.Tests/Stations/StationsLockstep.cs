@@ -212,7 +212,7 @@ internal static class StationsLockstep
         }
         page.SelectDrawPage(draw);
         var random = new OriginalRandom(new RecordedClock(o.Clock.ToList()), d.U32(DgroupLayout.RandomSeed));
-        var phase = new StationPhase(d, random, KeyboardOnlyDevices.Instance)
+        var phase = new StationPhase(d, random)
         {
             Pixels = new StationsPage(page, Rakete.Value, Masks.Value, Font(font), o.Texts, d),
         };

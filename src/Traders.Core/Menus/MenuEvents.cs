@@ -13,13 +13,12 @@ public enum MenuEventKind
     FadeOut,
 
     /// <summary>
-    /// A menu screen is built (192D:00C5, 042F, 0A26, 0FB7, 1263, 12A6, 19A4, 1B90): A = routine of the screen, B = its
-    /// argument (joystick for 1B90); <see cref="MenuEvent.Ops"/> = the random backdrop (wall and plaques) in draw order. The
-    /// scene draws the whole routine after its fade-out (21FD:03B4) and before its fade-in.
+    /// A menu screen is built (192D:00C5, 042F, 0A26, 0FB7, 1263, 12A6, 19A4): A = routine of the screen;
+    /// <see cref="MenuEvent.Ops"/> = the random backdrop (wall and plaques) in draw order. The scene draws the whole routine after its fade-out (21FD:03B4) and before its fade-in.
     /// </summary>
     Screen,
 
-    /// <summary>A part of a screen is redrawn: A = drawing routine in 192D, B = its argument (player, prompt line …).</summary>
+    /// <summary>A part of a screen is redrawn: A = drawing routine in 192D, B = its argument (player).</summary>
     Draw,
 
     /// <summary>Fade-in: A = 21FD:0353 (fast) or 21FD:0329 (slow).</summary>
@@ -36,9 +35,6 @@ public enum MenuEventKind
 
     /// <summary>192D:120C: message of the disk menu (A = DS offset of the text pointer).</summary>
     DiskMessage,
-
-    /// <summary>27C6:00E6(A, B): joystick calibration step B for joystick A (C = 1 when it failed).</summary>
-    Calibration,
 }
 
 /// <summary>An event of the menus with the frame in which it happened.</summary>
@@ -64,8 +60,7 @@ public enum MenuWait
 }
 
 /// <summary>
-/// Services of the host the menus need: the save file (decision F2 = A) and the joystick calibration (27C6:00E6, hardware;
-/// decision F3 = A: the host offers only the keyboard for now).
+/// Service of the host the menus need: the save file (decision F2 = A).
 /// </summary>
 public interface IMenuHost
 {
@@ -74,7 +69,4 @@ public interface IMenuHost
 
     /// <summary>2336:000A: write SAVEGAME.DAT from the data segment; true (AL = 1) on success.</summary>
     bool SaveGame(State.Dgroup state);
-
-    /// <summary>27C6:00E6(stick, step): one calibration step; true when it failed (AX ≠ 0).</summary>
-    bool CalibrationFailed(int stick, int step);
 }

@@ -228,7 +228,7 @@ internal static class FatMikeFrameHarness
                 events.Add(e.ToString());
             output.Scene.Apply(e);
         }
-        var secondRound = new ContestFieldHost(Field, FarString, null, core, ProgramStartDifferentialTests.Files);
+        var secondRound = new ContestFieldHost(Field, FarString, core, ProgramStartDifferentialTests.Files);
         var host = new FatMikeHost(Field, e =>
         {
             if (e.Kind != FatMikeEventKind.CopyAtlas) events.Add(e.ToString());
@@ -243,7 +243,7 @@ internal static class FatMikeFrameHarness
                     return;
             }
             output.Scene.Apply(e);
-        }, FarString, null, secondRound);
+        }, FarString, secondRound);
         IWeekStepHandler step = contest
             ? new ContestStep(host, ProgramStartDifferentialTests.Files)
             : new FatMikeStep(host, ProgramStartDifferentialTests.Files);

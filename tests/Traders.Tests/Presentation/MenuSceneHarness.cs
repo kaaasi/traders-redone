@@ -17,7 +17,7 @@ namespace Traders.Tests.Presentation;
 /// <summary>
 /// The main menu 192D:0007 with all graphics live: the original booted to the entry of 192D:0007 (snapshot), and the port's
 /// <see cref="MenuRunner"/> with <see cref="MenuScene"/> on the graphics state of that snapshot. Keys change at the frame
-/// boundaries: every retrace wait (end of 0D73:00D3) and every taken back edge of a key wait loop; save file and joystick are stubbed with the
+/// boundaries: every retrace wait (end of 0D73:00D3) and every taken back edge of a key wait loop; the save file is stubbed with the
 /// same scripted results on both sides. At the entry of every flip (21FD:051F), fade-out (03B4) and fade-in (0353, 0329)
 /// and at the end, VRAM (all four planes), DAC and CRTC start are captured; the port captures before it plays the
 /// corresponding event. The sequences of captures must agree.
@@ -40,8 +40,8 @@ internal static class MenuSceneHarness
     /// <summary>A capture: VRAM/DAC/start hash and the retrace waits so far (entries into 0D73:00D3 resp. the port's counter).</summary>
     public sealed record Capture(string Kind, ulong Hash, int DisplayStart, int Retraces);
 
-    /// <summary>Keys per frame, scripted save/load/calibration results, bytes set in the data segment before the start.</summary>
-    public sealed record Script(KeyScript Keys, bool[] Loads, bool[] Saves, bool[] Calibrations, (int Offset, byte Value)[]? Set = null);
+    /// <summary>Keys per frame, scripted save/load results, bytes set in the data segment before the start.</summary>
+    public sealed record Script(KeyScript Keys, bool[] Loads, bool[] Saves, (int Offset, byte Value)[]? Set = null);
 
     public sealed class Result
     {
@@ -106,7 +106,6 @@ internal static class MenuSceneHarness
 
         var loads = new Queue<bool>(script.Loads);
         var saves = new Queue<bool>(script.Saves);
-        var calibrations = new Queue<bool>(script.Calibrations);
         void Stub(ushort seg, ushort off, Queue<bool> results) => m.AddCodeHook(p.Segment(seg), off, mm =>
         {
             var c = mm.Cpu;
@@ -117,14 +116,13 @@ internal static class MenuSceneHarness
         });
         Stub(0x2336, 0x0539, loads);
         Stub(0x2336, 0x000A, saves);
-        Stub(0x27C6, 0x00E6, calibrations);
 
         WriteKeys(script.Keys.At(0));
         m.RunFor(60, mm => mm.Cpu.Cs == retCs && mm.Cpu.IP == retIp);
         Assert.True(m.Cpu.Cs == retCs && m.Cpu.IP == retIp,
             $"192D:0007 did not return: frame {frame}, at {m.Cpu.Cs - p.Segment(0):X4}:{m.Cpu.IP:X4}, captures {captures.Count}");
         Take("end");
-        Assert.True(loads.Count == 0 && saves.Count == 0 && calibrations.Count == 0, "original: scripted results left over");
+        Assert.True(loads.Count == 0 && saves.Count == 0, "original: scripted results left over");
         kept = keptPlanes;
         return new Result { Captures = captures, DataSegment = p.DataSegment(), Al = m.Cpu.Ax & 0xFF };
     }
@@ -223,7 +221,6 @@ internal static class MenuSceneHarness
         var host = new ScriptedMenuHost();
         foreach (bool b in script.Loads) host.LoadResults.Enqueue(b);
         foreach (bool b in script.Saves) host.SaveResults.Enqueue(b);
-        foreach (bool b in script.Calibrations) host.CalibrationFailures.Enqueue(b);
         var random = new OriginalRandom(new RecordedClock([]), core.U32(DgroupLayout.RandomSeed));
         var runner = new MenuRunner(core, random, host);
         runner.Start(0, script.Keys.At(0));
@@ -237,7 +234,7 @@ internal static class MenuSceneHarness
         }
         scene.Finish();
         Take("end");
-        Assert.True(host.LoadResults.Count == 0 && host.SaveResults.Count == 0 && host.CalibrationFailures.Count == 0,
+        Assert.True(host.LoadResults.Count == 0 && host.SaveResults.Count == 0,
             "port: scripted results left over");
         kept = keptPlanes;
         return new Result { Captures = captures, DataSegment = core.Bytes, Al = runner.Menu.Result ?? -1 };

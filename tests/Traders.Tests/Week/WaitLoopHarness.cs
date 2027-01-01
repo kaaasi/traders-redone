@@ -167,7 +167,7 @@ internal sealed class WaitLoopHarness
     {
         var d = new Dgroup((byte[])input.Bytes.Clone());
         var random = new OriginalRandom(new RecordedClock([]), d.U32(DgroupLayout.RandomSeed));
-        var loop = new WaitLoop(d, random, KeyboardOnlyDevices.Instance, mode);
+        var loop = new WaitLoop(d, random, mode);
         long frames = Drive(d, random, loop.Run(), f => loop.Frame = f, keys);
         return (new PortOutcome(d, frames, Expand(loop.Events)), loop);
     }
@@ -177,7 +177,7 @@ internal sealed class WaitLoopHarness
     {
         var d = new Dgroup((byte[])input.Bytes.Clone());
         var random = new OriginalRandom(new RecordedClock([]), d.U32(DgroupLayout.RandomSeed));
-        var report = new Report(d, random, KeyboardOnlyDevices.Instance, arg);
+        var report = new Report(d, random, arg);
         long frames = Drive(d, random, report.Run(), f => report.Frame = f, keys);
         return (new PortOutcome(d, frames, Expand(report.Events)), report);
     }

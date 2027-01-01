@@ -28,7 +28,6 @@ public class WalkWhileHeldTests(ITestOutputHelper output)
     {
         public bool LoadGame(Dgroup state) => false;
         public bool SaveGame(Dgroup state) => false;
-        public bool CalibrationFailed(int stick, int step) => true;
     }
 
     /// <summary>A program in the robot shop of week 0: players 1 and 2 (3 and 4 too with four humans) are human, with the right and the left keys.</summary>
@@ -42,7 +41,7 @@ public class WalkWhileHeldTests(ITestOutputHelper output)
             for (int p = 0; p < 4; p++)
             {
                 d.Set(DgroupLayout.IsComputer + p, (byte)(p < humans ? 0 : 1));
-                d.Set(DgroupLayout.ControlDevice + p, p % 2 == 0 ? KeyboardControls.RightKeys : KeyboardControls.LeftKeys);
+                d.Set(DgroupLayout.ControlDevice + p, p % 2 == 0 ? KeyControls.RightKeys : KeyControls.LeftKeys);
                 d.Set(DgroupLayout.Cash + 4 * p, 20_000);
             }
             d.Set(DgroupLayout.RobotBattle, (byte)1);
@@ -459,7 +458,7 @@ public class WalkWhileHeldTests(ITestOutputHelper output)
         var d = new Dgroup();
         new Random(511).NextBytes(d.Bytes);
         var walk = new WalkWhileHeld();
-        var shop = new RobotShop(d, new OriginalRandom(new RecordedClock([])), KeyboardOnlyDevices.Instance);
+        var shop = new RobotShop(d, new OriginalRandom(new RecordedClock([])));
         for (int mode = 0; mode < 256; mode++)
             for (int computer = 0; computer < 2; computer++)
             {

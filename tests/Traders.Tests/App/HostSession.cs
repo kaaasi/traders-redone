@@ -190,7 +190,5 @@ internal sealed class HostSession
             File = Traders.Core.State.SaveGame.Write(state);
             return true;
         }
-
-        public bool CalibrationFailed(int stick, int step) => true;
     }
 }

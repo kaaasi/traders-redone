@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using Traders.Core.Input;
 using Traders.Core.Phases;
 using Traders.Core.State;
 using L = Traders.Core.State.DgroupLayout;
@@ -98,7 +99,9 @@ public sealed class GameSnapshot
 
     private static string Device(sbyte device, bool original) => device switch
     {
-        0 => "Joystick 1", 1 => "Joystick 2", 2 => "Maus", 3 => original ? "Tasten Q, A, Y, X, Leertaste" : "Tasten W, A, S, D, Leertaste", 4 => "Pfeiltasten", 5 => "Parallelport", _ => $"{device}",
+        KeyControls.LeftKeys => original ? "Tasten Q, A, Y, X, Leertaste" : "Tasten W, A, S, D, Leertaste",
+        KeyControls.RightKeys => "Pfeiltasten",
+        _ => $"keine (Art {device})", // computer players keep what the original gave them
     };
 
     /// <summary>

@@ -16,8 +16,7 @@ public class OriginalControlProbeTests
     private const ushort KeyTable = 0x3D47;
     private const ushort ControlType = 0x083C, IsComputer = 0x0840, Bits = 0x37C3, Action = 0x3308;
     private const ushort MoveDelay = 0x3786, FireDelay = 0x302E; // 32-bit counters, 4 bytes per player
-    private const ushort MouseInstalled = 0x2BE6, PlayerIndex = 0x2C10;
-    private const ushort Unused7E = KeyTable + 0x7E;
+    private const ushort PlayerIndex = 0x2C10;
 
     // Set-1 make codes read by control types 3 and 4.
     private const byte Q = 0x10, A = 0x1E, Z = 0x2C, X = 0x2D, Space = 0x39;
@@ -61,9 +60,6 @@ public class OriginalControlProbeTests
         { 3, [Space], BitFire },
         { 3, [A, Z, Space], BitDown | BitLeft | BitFire },
         { 3, [Up, Down, Left, Right, Ins], 0 },    // keys of type 4 are ignored
-        { 2, [], 0 },                              // mouse without driver (2BE6h = 0)
-        { 2, [Ins, Space], 0 },
-        { 2, [0x7E], BitFire },                    // the mouse type also fires with key-state byte 7Eh
     };
 
     [GameDataTheory]
@@ -79,29 +75,6 @@ public class OriginalControlProbeTests
             for (int i = 0; i < 4; i++)
                 Assert.Equal(i == player ? expected : (byte)0xAA, p.ReadByte((ushort)(Bits + i))); // computer players untouched
         }
-    }
-
-    [GameDataFact]
-    public void Mouse_type_is_idle_without_a_mouse_driver()
-    {
-        var p = Load(0, 2);
-        Assert.Equal(0, p.ReadWord(MouseInstalled));
-        Hold(p);
-        p.Call(Seg, ReadBits);
-        Assert.Equal(0, p.ReadByte(Bits));
-        Assert.Equal(0, p.ReadByte(Unused7E));
-    }
-
-    [GameDataFact]
-    public void Parallel_port_type_reads_down_from_an_absent_adapter()
-    {
-        // Type 5 writes ~(1 << player) to the LPT1 base from 0040:0008 and reads the status port base+1. Without an
-        // adapter (status FFh: busy bit set, all other inputs high) the reader reports "down" only.
-        var p = Load(1, 5);
-        p.Machine.Mem.Write16(0x40, 0x08, 0x0378);
-        Hold(p);
-        p.Call(Seg, ReadBits);
-        Assert.Equal(BitDown, p.ReadByte(Bits + 1));
     }
 
     [GameDataFact]

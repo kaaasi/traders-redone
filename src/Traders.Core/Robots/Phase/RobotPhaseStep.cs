@@ -87,7 +87,6 @@ public sealed class RobotPhaseStep : IHaltingWeekStepHandler
     private IWeekStepHandler? _current;
     private RobotPhasePart _part;
 
-    /// <param name="devices">Control devices of the humans (0E9E:000E in the purchase and the lineup).</param>
     /// <param name="outputs">Receivers of the output (scenes, sound).</param>
     /// <param name="files">Lengths of the picture files (picture table of 186C:0002 in the purchase).</param>
     /// <param name="battle">The rest 0EDE:0009 and 0535:06CE (ported in R11 as <c>BattleStep</c>); null = not given to the step, which then halts at its entry.</param>
@@ -96,15 +95,15 @@ public sealed class RobotPhaseStep : IHaltingWeekStepHandler
     /// core's data segment already holds the output's page state (a test that takes over the original's data segment).
     /// </param>
     /// <param name="cost">Receiver of the computing time of the game logic (#429), or null.</param>
-    public RobotPhaseStep(IControlDevices devices, RobotPhaseOutputs outputs, Func<int, ImageFileLengths> files,
+    public RobotPhaseStep(RobotPhaseOutputs outputs, Func<int, ImageFileLengths> files,
         IWeekStepHandler? battle = null, Func<ReadOnlyMemory<byte>>? outputPages = null, LogicCost? cost = null)
     {
         _outputs = outputs;
         _battle = battle;
         _outputPages = outputPages;
-        _purchase = new RobotPurchaseStep(devices, outputs.Purchase, files, cost);
+        _purchase = new RobotPurchaseStep(outputs.Purchase, files, cost);
         _cost = cost;
-        _lineupHost = new LineupHost(outputs.Lineup, outputs.Shared, devices, cost);
+        _lineupHost = new LineupHost(outputs.Lineup, outputs.Shared, cost);
     }
 
     /// <summary>The battle field of the current or last call (diagnostics).</summary>

@@ -206,7 +206,7 @@ internal static class StationsSceneHarness
             page.Blit(StationsLockstep.VramPage(snap, i), 0, 0, RulePage.Width, RulePage.Height, 0, 0);
         }
         page.SelectDrawPage(draw);
-        var phase = new StationPhase(core, random, KeyboardOnlyDevices.Instance)
+        var phase = new StationPhase(core, random)
         {
             Pixels = new StationsPage(page, StationsLockstep.Rakete.Value, StationsLockstep.Masks.Value, StationsLockstep.Font(font),
                 texts, core),
@@ -248,7 +248,7 @@ internal static class StationsSceneHarness
         Action take, Action<Func<StationPhase?>> phaseSource, int originalPictures)
     {
         var step = new StationsStep(new StationsInputs(StationsLockstep.Rakete.Value, StationsLockstep.Masks.Value,
-            StationsLockstep.Font(font), texts), KeyboardOnlyDevices.Instance, scene.Apply, _ => new ImageFileLengths(100, 200));
+            StationsLockstep.Font(font), texts), scene.Apply, _ => new ImageFileLengths(100, 200));
         var machine = new PhaseMachine(core, random, new Dictionary<int, IWeekStepHandler> { [11] = step }, nextStep: 11);
         phaseSource(() => step.Phase);
         int pass = 0, frames = 0;

@@ -201,7 +201,7 @@ public sealed partial class StationPhase
             K(1);
             SetComputerControls();
             K(1);
-            ControlReader.ReadAll(_d, _devices, Cost); // 0E9E:000E
+            ControlReader.ReadAll(_d, Cost); // 0E9E:000E
             K(2);
             for (SetP(0); P < 4; SetP(P + 1))
             {

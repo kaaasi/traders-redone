@@ -51,7 +51,7 @@ public class WaitLoopCostTests
             var d = new Dgroup(p.DataSegment());
             var random = new OriginalRandom(new Clock(), seed);
             var cost = new LogicCost();
-            new WaitLoop(d, random, KeyboardOnlyDevices.Instance, 4) { Cost = cost }.Indicator();
+            new WaitLoop(d, random, 4) { Cost = cost }.Indicator();
             long before = stubs();
             long original = LogicCostTests.Count(p, 0x1F63, 0x113E, []);
             long drawn = stubs() - before;

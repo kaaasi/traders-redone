@@ -48,7 +48,7 @@ public sealed class ReportMultiWeekTests
             Assert.Equal(1, p.StackArgument(0));
             var core = new Dgroup(p.DataSegment().AsSpan(0, DgroupLayout.Size).ToArray());
             var random = new OriginalRandom(new RecordedClock([]), core.U32(DgroupLayout.RandomSeed));
-            var report = new Report(core, random, KeyboardOnlyDevices.Instance, 1);
+            var report = new Report(core, random, 1);
             long frames = 0;
             KeyTable.Write(core, []);
             foreach (var _ in report.Run())

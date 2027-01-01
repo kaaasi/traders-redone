@@ -41,9 +41,8 @@ aus Ihrer eigenen Kopie der DOS-Fassung stammen.
   --ohne-roboter     überspringt die Roboterphase (Abweichung vom Original; Standard: Roboterphase wird gespielt)
   --original-roboter Roboterphase spielen (Standard; Gegenstück zu --ohne-roboter, die zuletzt genannte Option gilt)
   --original-ende    nach dem Spielende beendet sich das Programm wie das Original (Standard: zurück ins Hauptmenü)
-  --original-tasten  Tasten und Steuerungsarten wie im Original: Enter feuert nicht, das Steuerungsmenü bietet wieder alle
-                     sechs Arten an, die linken Tasten sind Q, A, Y, X (Standard: Enter feuert, nur Tastatur, W, A, S, D;
-                     Abschnitt 3)
+  --original-tasten  Tasten wie im Original: Enter feuert nicht, die linken Tasten sind Q, A, Y, X (Standard: Enter feuert,
+                     die linken Tasten sind W, A, S, D; Abschnitt 3)
   --original-musik   im Menü beendet der erste Klick die Musik wie im Original (Standard: sie läuft weiter; Abschnitt 4)
   --original-laufen  im Roboterladen läuft die Figur nach einem Tastendruck von selbst weiter wie im Original (Standard: sie
                      läuft nur, solange die Taste gedrückt ist; Abschnitt 4)
@@ -72,8 +71,8 @@ der Taste, nicht ihre Beschriftung.
 - Welcher Spieler welche Tasten hat, wechseln Sie im Steuerungsmenü vor dem Spiel mit F1 bis F4 (F1 = Spieler 1).
 - Spieler 3 und 4 beginnen mit den Tasten von Spieler 1 bzw. 2. Ab drei Menschen teilen sich deshalb zwei Spieler dieselben
   Tasten: Jeder Tastendruck gilt dann für beide.
-- Joystick, Maus und Parallelport sind in dieser Version nicht angeschlossen und stehen nicht zur Wahl. Ein Spielstand mit einer
-  solchen Steuerung bekommt beim Laden die Tasten der Tabelle.
+- Gesteuert wird nur mit der Tastatur; Joystick, Maus und Parallelport des Originals gibt es nicht. Ein Spielstand mit einer solchen
+  Steuerung bekommt beim Laden die Tasten der Tabelle.
 - In den Menüs behalten Q, A und S ihre Bedeutung aus dem Original (Beenden, altes Spiel fortsetzen, Ton bzw. Speichern).
 - K beendet den Roboterkampf, solange unten im Fenster "Last robot: K ends the battle" steht (Abschnitt 4). Esc beendet ihn wie im
   Original jederzeit, für alle Spieler.
@@ -82,8 +81,9 @@ der Taste, nicht ihre Beschriftung.
 
 4. Bewusste Abweichungen vom Original
 -------------------------------------
-- Enter ist auch Feuertaste der rechten Tasten (Original: nur Einfg und Ziffernblock 0), und das Steuerungsmenü bietet nur die
-  beiden Tastensteuerungen an. Die linken Tasten sind W, A, S, D statt Q, A, Y, X (alles abschaltbar mit --original-tasten).
+- Enter ist auch Feuertaste der rechten Tasten (Original: nur Einfg und Ziffernblock 0), und die linken Tasten sind
+  W, A, S, D statt Q, A, Y, X (beides abschaltbar mit --original-tasten).
+- Das Steuerungsmenü bietet nur die beiden Tastensteuerungen an (Original: auch zwei Joysticks, Maus und Parallelport).
 - Die Musik im Hauptmenü läuft weiter, bis eine Partie beginnt (Original: Der erste Klick beendet sie; abschaltbar mit
   --original-musik). Nach dem Vorspann (rund dreieinhalb Minuten) folgt die Menümusik und wiederholt sich.
   S in den Einstellungen schaltet alles stumm; wieder eingeschaltet, geht die Musik an derselben Stelle weiter.

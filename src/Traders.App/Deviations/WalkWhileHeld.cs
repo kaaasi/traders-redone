@@ -1,3 +1,4 @@
+using Traders.Core.Input;
 using Traders.Core.Robots.Purchase;
 using Traders.Core.State;
 
@@ -69,12 +70,12 @@ public sealed class WalkWhileHeld
 
     private bool Tapped(byte code) => _seen.Contains(code) && !_atPass.Contains(code);
 
-    /// <summary>Codes of right and left of a control type; 0, never held, for a device that is not connected.</summary>
+    /// <summary>Codes of right and left of a control type; 0, never held, for a type without keys.</summary>
     // [ORIGINAL] 0E9E:0035 – cases at 006F (type 4) and 00C1 (type 3)
     private static (byte Right, byte Left) Directions(sbyte type, bool leftHand) => type switch
     {
-        KeyboardControls.RightKeys => (0x4D, 0x4B),
-        KeyboardControls.LeftKeys => leftHand ? ((byte)0x20, (byte)0x1E) : ((byte)0x2D, (byte)0x2C),
+        KeyControls.RightKeys => (0x4D, 0x4B),
+        KeyControls.LeftKeys => leftHand ? ((byte)0x20, (byte)0x1E) : ((byte)0x2D, (byte)0x2C),
         _ => (0, 0),
     };
 }

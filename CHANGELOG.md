@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Steuerung nur noch mit der Tastatur (Wunsch des Nutzers, #536): Joystick, Maus und Parallelport samt Kalibrierung sind entfernt. Im Spiel ändert sich mit den
+  Standardeinstellungen nichts; Spielstände mit einer solchen Steuerung bekommen beim Laden wie bisher Tasten. `--original-tasten` betrifft nur noch Enter und W, A, S, D.
 - Handel: Ein Computergegner wird nicht mehr durch einen zufälligen Rest im Speicher zum Käufer oder Verkäufer (Fehler des Originals, #537).
 - Negative Geldbeträge bringen das Spiel nicht mehr zum Absturz: Ölpreis, Mindestpreise im Handel, Budget der Computer und Maßstab der Wochenbilanz
   rechnen auch dann weiter, wenn das Original durch null teilt (#537).

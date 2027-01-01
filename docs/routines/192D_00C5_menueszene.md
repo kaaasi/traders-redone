@@ -20,13 +20,13 @@
   `042F` Tastenhilfe `0653` (nur Stufe −1), Zeilen `076C…0935`; `0A26` Kopf `3C78`, `0DC0…0F16`, `0F6E`; `0FB7` Mauer, zwei Tafeln,
   Titel `3A74` in Schrift 1, Zeilen `3A78`, `3A7C`, Fuß `3A84`; `1263`/`12A6` nur `16AF` und `0C3F`; `19A4` vier Zeilen `1B06`,
   `026C`; `1B90` je Joystick: Name (Text 125h/126h, x = 5Ah − strlen·3), `3C74`, Aufforderung `3C68`, `026C`; vor Schritt 1 und 2
-  jeweils Liste leeren, Aufforderung `3C6C` bzw. `3C70`, ausführen, `0C3F` (`1CAB`, `1D00`).
+  jeweils Liste leeren, Aufforderung `3C6C` bzw. `3C70`, ausführen, `0C3F` (`1CAB`, `1D00`); `1B90` ist bewusst nicht portiert, Nutzer 31.12.2026 (#536).
 - **Teilzeichnungen:** `03AB(p)` Text `3BEC`+4·B[`0840`+p] bei (78h, 78h + 7p); `0653` sechs Zeilen `0BB0` bei (46h, 4Ch + 7i)
   ohne `5334`; `05DD` bei Stufe 0 Tafelfarbe (45h, 47h, 18h × 2Ah); `076C` Stufe −1 Text `DS:0C74`, sonst Zahl Stufe + 1;
   `07AC` IQ-Text `39F0` und Bild (IQ·15h, 6Dh); `07FC/084A/0899/08E7` Text `398C`+4·Wert und `09B0`; `0935` Piratentext `3A00`
   und Bild (Wert·1Ah + 1Dh, 51h) bzw. Tafelfarbe; `0DC0`/`0E11` Betrag mit `$` (`0A69:0164`, 5 Stellen) über Tafelfarbe;
   `0E64` (`8F9` vorzeichenbehaftet), `0EAE`, `0F6E` (`10A7` als Wort) Texte; `0E8E`, `0ED9`, `0EF8`, `0F16` Zahlen; `1B06(p)`
-  Computer `3C3C`, Gerät 0…4 `3C40`+4·Gerät, Gerät 5 `3C7C`; `120C(Text)` Meldung der Diskette bei 2·`5334` + 6Ah.
+  Computer `3C3C`, Gerät 0…4 `3C40`+4·Gerät, Gerät 5 `3C7C` (im Port nur Art 3 und 4); `120C(Text)` Meldung der Diskette bei 2·`5334` + 6Ah.
 - **Schleifen:** Am Schleifenanfang Liste leeren; je Durchlauf `21FD:051F`, ausführen, leeren, Tasten (Teilzeichnungen nur
   eingereiht), am Ende ausführen. So erscheint eine Teilzeichnung auf der Zeichenseite sofort und nach dem nächsten Seitenwechsel
   noch einmal auf der anderen Seite.
@@ -63,9 +63,9 @@ So liegt jeder Rücklauf im Bild, in dem der Kern ihn wartet, und das sichtbare 
 Original bis zum Eintritt `192D:0007` gestartet (Schnappschuss), Grafik ungestubbt; Port mit `MenuRunner` und `MenuScene` auf dem
 Grafikzustand des Schnappschusses. Vor jedem `21FD:051F`, `03B4`, `0353`, `0329` und am Ende: alle vier VRAM-Ebenen, DAC,
 CRTC-Start und Zahl der Rücklaufwartungen gleich. Szenarien: Hauptmenü, Spieler, alle Stufen und Einzeloptionen, alle
-Einstellungen, Diskette (Laden/Speichern mit Erfolg und Fehlschlag), Info, Steuerung mit zwei Kalibrierläufen, Fortsetzen,
+Einstellungen, Diskette (Laden/Speichern mit Erfolg und Fehlschlag), Info, Steuerung, Fortsetzen,
 Keypad-Minus. Gegenproben lokal (je eine Änderung → rot): Schattenfarbe in `17F9`, x von `0F6E`, Lücke für `'` in `16AF`,
-y in `120C`, Aufforderungen in `1B90` vertauscht, Tastenspiegel vor dem Seitenwechsel entfernt (Rücklaufzahl). Bildgrenzen des
+y in `120C`, Tastenspiegel vor dem Seitenwechsel entfernt (Rücklaufzahl). Bildgrenzen des
 Originals dort: Ende jedes `0D73:00D3` und jede genommene Rückkante einer Tastenwarteschleife. Bild für Bild mit echten
 Tasteninterrupts: `MenuFrameDifferentialTests` (siehe [192D_0007_menues.md](192D_0007_menues.md) „Prüfung“). Schrittformen der
 Schichten: `tests/Traders.Tests/Vga/FrameStepsTests.cs` (je Rücklauf DS, DAC, CRTC-Start gleich dem Original bei `21FD:03B4`,
