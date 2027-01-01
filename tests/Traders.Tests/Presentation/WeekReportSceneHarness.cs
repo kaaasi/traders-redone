@@ -70,7 +70,7 @@ internal static class WeekReportSceneHarness
     {
         var p = OriginalProgram.Resume(TestGameData.DosDir, AtReport(script.Week));
         if (corrected) p.CorrectZeroDivisors();
-        if (hits is not null) p.CorrectMoney(h => hits.Add(h));
+        if (hits is not null) p.CorrectMoney(h => hits.Add(h)).CorrectFields(h => hits.Add(h));
         var m = p.Machine;
         ushort retIp = m.Mem.Read16(m.Cpu.Ss, m.Cpu.Sp), retCs = m.Mem.Read16(m.Cpu.Ss, (ushort)(m.Cpu.Sp + 2));
         long frame = 0;

@@ -49,7 +49,7 @@ public enum IncidentEventKind
 
     /// <summary>
     /// 2295:0001(A, B, text C + 2): amount A as text of width B into text C (index of the table DS:37CC) from its third
-    /// character on.
+    /// character on (width 5 from 10,000 on: from its second).
     /// </summary>
     Number,
 

@@ -127,7 +127,7 @@ internal sealed class FatMikeHarness
 
     public FatMikeHarness(OriginalProgram? program = null, bool stubSecondRound = true)
     {
-        Program = program ?? OriginalProgram.LoadOnly(TestGameData.DosDir);
+        Program = (program ?? OriginalProgram.LoadOnly(TestGameData.DosDir)).CorrectFields(); // stocks from 1,000 on (#546); smaller ones: the unchanged original
         Initial = Program.DataSegment();
         StubSecondRound = stubSecondRound;
         var m = Program.Machine;

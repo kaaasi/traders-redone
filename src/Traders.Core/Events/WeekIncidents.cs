@@ -677,13 +677,19 @@ public sealed class WeekIncidents
 
     /// <summary>
     /// [ORIGINAL] 2295:0001 – called by 17CB:02BD/039D with (amount, 4, text pointer of line <paramref name="text"/> + 2): the amount
-    /// goes into the text from its third character on (<see cref="IncidentText.FormatNumber"/>).
+    /// goes into the text from its third character on (<see cref="IncidentText.FormatNumber"/>). From 10,000 on it has five digits
+    /// and begins at the second character, the blank behind the "$": the line keeps its length, nothing behind it is touched.
+    /// Every smaller amount puts the blank back, so nothing of a long one stays for a later week or game.
     /// </summary>
+    // [APPROX] 17CB:02BD, 17CB:039D – korrigierter Fehler des Originals, Nutzer 01.01.2027 (#546): four digits always, 10,500 appeared
+    // as 1050. From 100,000 on the first five digits are shown, as everywhere in the game.
     private void Number(int amount, short text)
     {
-        Emit(IncidentEventKind.Number, amount, 4, text);
+        short width = amount < 10_000 ? (short)4 : (short)5;
+        Emit(IncidentEventKind.Number, amount, width, text);
         var (offset, segment) = TextPointer(text);
-        IncidentText.FormatNumber(_d, _texts, unchecked((uint)amount), 4, Int16Math.U(offset + 2), segment);
+        _texts.Write(segment, Int16Math.U(offset + 1), (byte)' ');
+        IncidentText.FormatNumber(_d, _texts, unchecked((uint)amount), width, Int16Math.U(offset + 6 - width), segment);
     }
 
     /// <summary>
