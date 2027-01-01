@@ -28,6 +28,8 @@ Gemeinsame Dateien (`CHANGELOG.md`, `STATUS.md`, Restliste) nur mit den eigenen 
 
 **Status `geldbetraege`** (Issue #541, Claude, 31.12.2026): fertig, Erstreview #545 mit Empfehlung ja, Befund GB-1 (P3) behoben, wartet auf Delta-Prüfung. Befund: [geldbetraege-32-bit.md](analyse/geldbetraege-32-bit.md).
 
+**Status `dosbox-nachvergleich`** (Issue #547, Claude, 01.01.2027): in Arbeit, nur Messung und Doku. Datei: `docs/analyse/DOSBOX-VERGLEICH.md` (Nachtrag §8).
+
 **Offene Issues:** #534 (Testlücke, P3) – in Runde 14 mit dem Ordnen der Testdateien.
 
 ## Fahrplan
