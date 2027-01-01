@@ -235,6 +235,7 @@ public class EndlessBattleSessionTests(ITestOutputHelper output)
     public void A_human_last_robot_is_left_alone()
     {
         var d = Stand();
+        foreach (int p in new[] { 0, Gone, 3 }) d.Set(L.RobotFights + p, (byte)0); // or they would come back to attack the human (WEH-1)
         Assert.Equal(Last, LostThreat.StandsForEver(d));
         d.Set(L.IsComputer + Last, (byte)0);
         Assert.Null(LostThreat.StandsForEver(d));
@@ -245,6 +246,25 @@ public class EndlessBattleSessionTests(ITestOutputHelper output)
         Assert.Equal(Last, LostThreat.StandsForEver(d));
         d.Set(L.BattleAlive, (byte)(d.U8(L.BattleAlive) | 1 << Gone)); // the human waits at his start: he still is in the battle
         Assert.Null(LostThreat.StandsForEver(d));
+    }
+
+    /// <summary>While a flag, a rocket or a field animation is still under way something can change: the stand is not proved (WEH-1).</summary>
+    [GameDataFact]
+    public void A_running_event_is_waited_for()
+    {
+        (string Name, Action<Dgroup> Set)[] events =
+        [
+            ("flag", d => d.Set(L.BattleFlags, (byte)1)),
+            ("rocket", d => d.Set(L.RocketsInFlight, (byte)1)),
+            ("field animation", d => d.Set(L.FieldAnimFrames, (short)1)),
+        ];
+        foreach (var (name, set) in events)
+        {
+            var d = Stand();
+            Assert.Equal(Last, LostThreat.StandsForEver(d));
+            set(d);
+            Assert.True(LostThreat.StandsForEver(d) is null, name);
+        }
     }
 
     /// <summary>Without the repair of #557 the general proof (#559) would find this stand as well and end the battle.</summary>
