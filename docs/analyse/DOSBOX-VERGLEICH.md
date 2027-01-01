@@ -15,9 +15,11 @@ Fat Mike mit 3 statt 2 Bildern je Schritt. Befund #429 (P2). Nachtrag Fortsetzun
 (A064, Nutzerentscheidung zu #426); die Rechenzeit ist #429.
 
 **Nachvergleich 01.01.2027 (§8, #547, `main` `c150c29` nach #539, #540, #542):** Ton H1 bis H7, Bildtakt und Abläufe sind außerhalb des
-Handels gleich dem Stand davor (`7c000ed`). Im Handel ändern sich in zwei Partien nur 53 Bilder; alle neuen zeigt auch der RefEmu mit
-der Korrektur aus #537, keines das unveränderte Original. Größte Drift 3 statt 2 an einer Stelle der Roboterphase: Dort weichen schon
-unverändertes und korrigiertes Original um 3 Bilder voneinander ab (A066). Kein neuer Befund, keine neue Aufnahme nötig.
+Handels gleich dem Stand davor (`7c000ed`). Im Handel entfallen in zwei Partien 58 Bilder, 51 kommen neu dazu; alle neuen zeigt auch der
+RefEmu mit der Korrektur aus #537, keines das unveränderte Original. Über ±2 Bilder Drift liegen gegen das korrigierte Original fünf
+Folgen: In einer (Roboterphase) ist der Port 3 Bilder schneller, in vier (dreimal Roboterkauf, einmal Endbilder) 3 bis 4 Bilder
+langsamer. Alle liegen im Maßstab für Stellen, an denen das Original selbst schwankt (A066, §8.4). Kein neuer Befund, keine neue
+Aufnahme nötig.
 
 ## 1. Verfahren
 
@@ -962,9 +964,11 @@ Die weiterlaufende Menümusik der Vorgabe (#502) ist eine eigene Stimme und steh
 |---|---|---|---|---|
 | `h2-h6-partie`, Woche 0 | 10 | 10 / 0 | 8 | 8 / 0 |
 | `roboter`, Wochen 0, 3, 5, 8, 9 | 43 | 43 / 0 | 38 | 38 / 0 |
+| `roboter`, Woche 10 (Läufe mit 2700 s) | 5 | 5 / 0 | 5 | 5 / 0 |
+| zusammen | 58 | 58 / 0 | 51 | 51 / 0 |
 
 Jedes weggefallene Bild gehört also zum unveränderten, jedes neue zum korrigierten Original. Die Dauer des Handels ist je Woche gleich.
-In Woche 10 von `roboter` ersetzt der Port weitere 5 Bilder; so weit reicht der RefEmu-Lauf nicht.
+Der RefEmu-Lauf mit 2500 s endet vor dem Handel der Woche 10; dafür sind O, K, alt und neu mit 2700 s gerechnet (bis Woche 11).
 
 ### 8.2 Ton
 
@@ -1006,7 +1010,8 @@ gegen O (1218 → 1217).
 ### 8.4 Bewegte Abläufe, Port gegen RefEmu
 
 `vergleich.py ablaeufe`, Spalten wie §7.14: Bildwechsel Port · gepaart (gleiches Bild) · Abstände gleich/verglichen · größte Drift
-(Bewegungen mit Drift > 1). Alt gegen O ergibt in jeder Zelle die Head-Spalte aus §7.14, mit einer Ausnahme: Wochenbilanz in
+(Bewegungen mit Drift > 1). Das Werkzeug zählt nur die Richtung „Original langsamer“ (Port schneller), auch in §7; ist der Port
+langsamer, steht hier 0. Diese Richtung steht unter den Tabellen. Alt gegen O ergibt in jeder Zelle die Head-Spalte aus §7.14, mit einer Ausnahme: Wochenbilanz in
 `roboter`, dort 447 statt 448 RefEmu-Wechsel (jetzt 448 · 448 (297) · 436/437 · 0).
 
 | `h2-h6-partie` | alt gegen O | neu gegen O | neu gegen K |
@@ -1032,7 +1037,23 @@ Außerhalb des Handels ist „neu gegen O“ gleich „alt gegen O“, weil der 
 Unterschiede in der Spalte K kommen also vom RefEmu: O und K haben ab dem ersten Handel eine andere Lage der Zeitgeber-Interrupts
 (A066).
 
-**Drift 3 in der Roboterphase** (Woche 9, 234 Abstände ab RefEmu-Bild 161469) liegt als Zahl über dem Maßstab ±2. Kein Fehler des Ports:
+**Port langsamer als das Original** (RefEmu- und Port-Datei vertauscht; „−4“ = Port 4 Bilder hinter dem Original). Über ±2 liegen vier
+Folgen, alt und neu gleich:
+
+| Folge (RefEmu-Bild, Abstände) | alt und neu gegen O | neu gegen K | Spanne des Originals über 16 Interruptphasen, Port |
+|---|---:|---:|---|
+| `roboter` Woche 0, Kauf (7343, 180) | −4 | −4 | Laden 475–477, Port 477 |
+| `roboter` Woche 4, Kauf (68214, 379) | −4 | −4 | Laden 829–833, Port 833 |
+| `roboter` Woche 9, Kauf (160591 in K, 160592 in O; 407) | −2 | −4 | Laden 865–869, Port 869 |
+| `h2-h6-partie`, Endbilder (21511, 468) | −3 | −3 | Abend und Rangbild 4678–4686, Port 4688 |
+
+Kein Fehler des Ports und keine Folge von #539, #540 oder #542: Der Port liegt im Laden in der Spanne, in den Endbildern 2 Bilder
+darüber, also im Maßstab ±2 um die Spanne (§7.10). Die Spannen zählen den ganzen Abschnitt, nicht die einzelne Folge. Gemessen mit
+`Robot_phase_takes_frames_within_the_span…`, lokal vom Laden der Wochen 0 bis 3 auf die Wochen 0 bis 9 erweitert (grün, der Port liegt in
+jedem Laden und jeder Aufstellung in der Spanne), und mit `End_screens_count_the_work_of_the_original` (grün). Sonst ist der Port in der
+Roboterphase höchstens 2, in allen anderen Abläufen höchstens 1 Bild langsamer.
+
+**Port schneller: Drift 3 in der Roboterphase** (Woche 9, 234 Abstände ab RefEmu-Bild 161469) liegt als Zahl über dem Maßstab ±2. Kein Fehler des Ports:
 O und K haben dort dieselbe Partie und weichen in derselben Folge selbst um 3 Bilder voneinander ab. Der Port liegt an jedem der 262
 gemeinsamen Bilder zwischen O und K; gegen O ist seine Drift hier höchstens 2. In den zwei anderen Folgen, in denen sich O und K um 2 bis 3
 Bilder unterscheiden (Woche 9 ab 160590, Woche 8 ab 144734), liegt er höchstens 2 bzw. 1 Bild neben der Spanne. Das ist der Maßstab aus
@@ -1043,8 +1064,8 @@ Wettbewerb, Endbilder), an denselben Stellen wie im alten Stand. Länger als im 
 
 ### 8.5 Bewegte Abläufe gegen DOSBox
 
-Neu gegenüber §7: Die Bildfolgen der DOSBox-Läufe `dosbox-1`, `dosbox-2` aus `windows-abschluss/v0.9/bildfolgen/` (jedes ZMBV-Bild, Hash
-wie `bildfolge.py`) lassen sich über den Bildinhalt mit Port und K paaren, obwohl es andere Partien sind. Dauer gleicher Bildfolgen in
+Neu gegenüber §7: Die Bildfolgen der DOSBox-Läufe `dosbox-1`, `dosbox-2` aus `windows-abschluss/v0.9/bildfolgen/` (jedes ZMBV-Bild: `dosbox-1-2`, `dosbox-2-2`; Hash
+wie `bildfolge.py`, §8.7) lassen sich über den Bildinhalt mit Port und K paaren, obwohl es andere Partien sind. Dauer gleicher Bildfolgen in
 Bildern (DOSBox 70,086 Hz, sonst 70 Hz):
 
 | Folge (Abstände) | DOSBox 1 / 2 | K | Port neu | Port alt |
@@ -1075,7 +1096,9 @@ Gemessen sind zwei Partien (Uhrwert `2847C48B`, zwei Einstellungen) ohne Tonger�
 Geldbeträgen kommen darin nicht vor; sie prüfen die Tests aus #539 und #542. Neue Issues: keine.
 
 Die Probe liegt seit Dezember 2026 im Repo (die Angabe „nicht eingecheckt“ in §1, §5 und §7 ist überholt). Lokal geändert und nicht eingecheckt: Schalter des Ports, Ereignisse mit `DS:10D2` und
-Bargeld je Aufruf, Zähler im Zweig `141D:03E7` und der Lauf K:
+Bargeld je Aufruf, Zähler im Zweig `141D:03E7`, ein zweiter Bildhash und der Lauf K. Den zweiten Hash braucht nur §8.5: Die Probe schreibt
+SHA-1 über das ganze Bild, `bildfolge.py` dagegen BLAKE2b (6 Byte) über die 6-Bit-RGB-Werte ohne 4 Bildpunkte Rand. Nur mit dem zweiten
+Hash lassen sich die DOSBox-Folgen paaren (`roboter`: 998 gemeinsame Bilder mit K, 989 mit dem Port; mit SHA-1 keines). Der Lauf K:
 
 ```csharp
 DosboxProbe.RefEmu(dosDir, outDir, name, (p, o) =>
@@ -1093,4 +1116,8 @@ DOSBOX_PROBE_OUT=<p> DOSBOX_PROBE_ONLY=h2-h6-partie,h2-menue,h7-ton-aus,a059-bil
 python3 -I tools/dosbox/vergleich.py folge <ref>/audio/dosbox-0.74-3/h2-menue.dro <p>/port-h2-menue-opl.txt --dro-ab 200 --ab 164.3 --bis 64
 python3 -I tools/dosbox/vergleich.py folge <ref>/audio/dosbox-0.74-3/h2-h6-partie.dro <p>/port-h2-h6-partie-opl.txt --dro-ab 286 --ab 220.02 --bis 145
 python3 -I tools/dosbox/vergleich.py ablaeufe <p>/refemu-roboter-bildwechsel.csv <p>/port-roboter-bildwechsel.csv --folgen 5
+# Port langsamer: Dateien vertauschen (die Ausgabe nennt den Port dann „RefEmu“ und umgekehrt)
+python3 -I tools/dosbox/vergleich.py ablaeufe <p>/port-roboter-bildwechsel.csv <p>/refemu-roboter-bildwechsel.csv --folgen 5
 ```
+
+Für Woche 10 (§8.1) gilt dieselbe Probe mit `DOSBOX_PROBE_LANG=2700`.
