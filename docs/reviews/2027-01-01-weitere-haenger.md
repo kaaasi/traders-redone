@@ -11,7 +11,7 @@ andere Fehler #559, der auf der Base genauso auftritt.
 
 ## 2. Befunde
 
-**WH-1 (P3) – Der Schutz für Menschen und die Prüfung auf laufende Ereignisse haben keinen wirksamen Test.**
+**WEH-1 (P3) – Der Schutz für Menschen und die Prüfung auf laufende Ereignisse haben keinen wirksamen Test.**
 [`EndlessBattleSessionTests.cs` Zeile 235](https://github.com/kaaasi/traders-redone/blob/2c41c5ec4cadb66f678fb0eab679cf717152d295/tests/Traders.Tests/App/EndlessBattleSessionTests.cs#L235),
 [`LostThreat.cs` Zeilen 50 und 64](https://github.com/kaaasi/traders-redone/blob/2c41c5ec4cadb66f678fb0eab679cf717152d295/src/Traders.Core/Ai/Combat/LostThreat.cs#L50).
 
@@ -49,8 +49,7 @@ Alle eigenen Proben und Mutationen liefen in Kopien außerhalb des geprüften Ch
 - Original gelesen: `0609:074D` (Güte 3, frei, links und rechts kein Laden), `0609:069F`, `135D:04F5`. Die Güte 3 unter dem Laden setzt auch `111D:0315`–`0326` im Zweig `0264`.
 - Vollständige Wegprobe für die Frage der Leitstelle zu #555: alle Anordnungen von bis zu vier Läden auf 4 × 3, 4 × 4, 4 × 5, 5 × 3 und 5 × 4, jeder Start, jedes feste
   Ziel, zusammen 6.152.213 Wege. Mit `StraightOn` kommt die Figur **immer** an. Mit der Sperre des Originals blieben 133.082 Wege mit benachbarten Läden stehen. Ein festes Ziel
-  wie in #555 (`TargetLoop`) erreicht die Figur also auch mit benachbarten Läden, wenn `StraightOn` danach läuft (Reihenfolge wie im PR beschrieben). Beide PRs zusammen habe ich
-  nicht ausgeführt.
+  wie in #555 (`TargetLoop`) erreicht die Figur also auch mit benachbarten Läden, wenn `StraightOn` danach läuft (Reihenfolge wie im PR beschrieben).
 - Ernte, Wettbewerb, Bilanz, Partie-Ende: 14 der 15 auf der Base hängenden Partien sind reine Computerpartien und laufen jetzt bis zum Ende, die 15. (mit zwei Menschen) bis zur Grenze der Probe (Woche 12).
 - Bild angesehen (4 × 3, Läden auf (1, 1) und (2, 1) nebeneinander, Wochen 0 und 1): alle vier Läden richtig gezeichnet.
 - Spielstand laden: nur mit dem Test des PR geprüft (`SmallFieldSessionTests`, Startwert 4824), grün.
@@ -87,10 +86,17 @@ Alle eigenen Proben und Mutationen liefen in Kopien außerhalb des geprüften Ch
 **5. Tests**
 - Im Diff nur neue Testdateien; keine Toleranz gelockert, kein Test gestrichen, die vorhandenen Differenztests unverändert.
 - 18 Mutationen: 16 rot (Laden immer überall, kein Ersatzziel, Ersatzziel immer, ohne `StraightOn`, Läden sperren immer, kein Ende ohne freies Feld, Boden bleibt; `LostThreat` ohne Wirkung, ohne Minen,
-  Rückkehr, `18A0`, Schaden, Schuss und Minenziel, Stärke, Raketenvorrat, Aufträge), 2 grün (WH-1).
+  Rückkehr, `18A0`, Schaden, Schuss und Minenziel, Stärke, Raketenvorrat, Aufträge), 2 grün (WEH-1).
+
+**Zusatz: neuer Stand mit #555.** Während der Prüfung kam `bef95669` auf den Branch (`main` mit #555 geholt, Konflikt in `PlantingHost.ComputerTurn` gelöst, ein neuer Test).
+**Die Empfehlung oben gilt nur für `2c41c5e`.** Auf `bef95669` habe ich nur das Zusammenspiel geprüft, nicht `tools/pruefen.sh`:
+- 300 Partien auf 4 × 3 und 4 × 4, zur Hälfte ohne Ölverbrauch, 75 davon mit Menschen: kein Stillstand.
+- 48.000 erste Wochen auf 4 × 3, 4 × 4 und 5 × 3 (Zahl der Startwerte im vorhandenen Test auf 1.000 erhöht): alle enden; wo kein Platz fehlt, gleich dem Original. In 1.990 fehlte ein Platz.
+- `HqAnywhereTests` mit dem neuen Test für benachbarte Läden (Anbau und Wettbewerb) und `TargetLoopTests`: grün.
+- Das Delta im Spielcode besteht nur aus #555 und der Aufrufreihenfolge `ChooseTarget`, `Chosen`, `StraightOn`.
 
 **Akzeptierte `[APPROX]`:** A185 und A186 (Klasse E, Entscheidung des Nutzers vom 01.01.2027). Dazu gehören zwei im PR genannte Folgen:
 - Ein Mensch ohne Laden auf einem ganz vollen Feld ist sofort fertig. Bauen könnte er dort ohnehin nicht.
 - Hat ein Mensch den Kampf verlassen, wartet der letzte Computerroboter nicht mehr auf seine Rückkehr. Ein solcher Kampf kann deshalb anders verlaufen als im Original, wenn der Mensch zurückkommt.
 
-**Nicht geprüft:** ein ganzer Lauf mit Menschen bis zum Partie-Ende, #555 und #558 zusammen, Windows.
+**Nicht geprüft:** ein ganzer Lauf mit Menschen bis zum Partie-Ende, Roboterkampf und volle Prüfung auf `bef95669`, Windows.
