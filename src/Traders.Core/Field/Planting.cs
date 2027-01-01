@@ -16,6 +16,11 @@ public interface IPlantingHost : IFieldOutput
     /// <summary>0609:074D – AL ≠ 0 if an HQ may be built on the field (DS:2EB0, DS:2F00).</summary>
     bool CanPlaceHq(Dgroup d);
 
+    /// <summary>
+    /// The player at turn has no HQ and no free field is left to build one: the turn ends (<see cref="HqAnywhere.NoPlaceLeft"/>). Never in the original.
+    /// </summary>
+    bool NoPlaceForHq(Dgroup d) => false;
+
     /// <summary>0609:100F(x, y) – AL = 1 if a neighbour field belongs to the player at turn.</summary>
     bool HasOwnNeighbour(Dgroup d, short x, short y);
 
@@ -592,6 +597,11 @@ public static class Planting
                 c?.Charge(2);
                 return;
             }
+            if (host.NoPlaceForHq(d))
+            {
+                FieldCursor.OutOfTime(d, host);
+                return;
+            }
             c?.Charge(6 + 3);
             if (d.S16(At(FieldCursor.MoveTimer + 2 * p)) != 0) Move(d, host, c);
             else
@@ -752,8 +762,19 @@ public static class Planting
         p = P(d);
         d.Set(At(DgroupLayout.HqX + p), d.U8(At(FieldCursor.CursorX + p)));
         d.Set(At(DgroupLayout.HqY + p), d.U8(At(FieldCursor.CursorY + p)));
-        if (c is not null) c.Charge(FieldPictureCost.Field(d, d.S8(DgroupLayout.LoopX), d.S8(DgroupLayout.LoopY)));
-        Emit(host, FieldEventKind.DrawField, d.S8(DgroupLayout.LoopX), d.S8(DgroupLayout.LoopY));
+        short x = d.S8(DgroupLayout.LoopX), y = d.S8(DgroupLayout.LoopY);
+        int ground = At(DgroupLayout.FieldQuality + Cell(x, y));
+        if (d.S8(ground) == 3)
+        {
+            if (c is not null) c.Charge(FieldPictureCost.Field(d, x, y));
+            Emit(host, FieldEventKind.DrawField, x, y);
+        }
+        else // only without an allowed place (HqAnywhere); the ground's picture follows its neighbours
+        {
+            d.Set(ground, (sbyte)3);
+            if (c is not null) c.Charge(FieldPictureCost.FieldAndNeighbours(d, x, y));
+            Emit(host, FieldEventKind.DrawFieldAndNeighbours, x, y);
+        }
         if (c is not null) c.ChargeSound(SoundCost.Effect(d));
         Sound(host, 0, 7);
         p = P(d);

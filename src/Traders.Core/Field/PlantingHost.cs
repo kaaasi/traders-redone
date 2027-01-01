@@ -23,14 +23,22 @@ public sealed class PlantingHost(Action<FieldEvent> output, LogicCost? cost = nu
 
     public void Emit(FieldEvent e) => output(e);
 
-    // 135D:000E – called from 0609:047B (PlantingAi.ComputerTurn)
+    // 135D:000E – called from 0609:047B (PlantingAi.ComputerTurn); then the choice without an allowed place for the HQ (HqAnywhere, #556)
     public void ComputerTurn(Dgroup d, short x, short y)
     {
+        bool waits = PlantingAi.WaitingTurnCost(d) is not null;
         PlantingAi.ComputerTurn(d, x, y, cost);
+        if (waits) return;
+        HqAnywhere.ChooseTarget(d);
+        HqAnywhere.StraightOn(d, x, y);
     }
 
-    // 0609:074D – PlantingAiHelpers.CanPlant
-    public bool CanPlaceHq(Dgroup d) => PlantingAiHelpers.CanPlant(d);
+    // 0609:074D – PlantingAiHelpers.CanPlant, and any free field when it allows none (#556)
+    public bool CanPlaceHq(Dgroup d) => HqAnywhere.CanPlaceHq(d);
+
+    public bool HqBlocks(Dgroup d, short x, short y) => HqAnywhere.Blocks(d, x, y);
+
+    public bool NoPlaceForHq(Dgroup d) => HqAnywhere.NoPlaceLeft(d);
 
     // 0609:100F – PlantingAiHelpers.HasOwnNeighbour
     public bool HasOwnNeighbour(Dgroup d, short x, short y) => PlantingAiHelpers.HasOwnNeighbour(d, x, y);

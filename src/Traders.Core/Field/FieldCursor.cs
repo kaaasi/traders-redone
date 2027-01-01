@@ -93,6 +93,9 @@ public interface IFieldOutput
     void ComputerTurn(Dgroup d, short x, short y);
 
     void Emit(FieldEvent e);
+
+    /// <summary>The field (x, y) has an HQ that blocks the way up from it and down onto it (every HQ in the original; <see cref="HqAnywhere.Blocks"/>).</summary>
+    bool HqBlocks(Dgroup d, short x, short y) => d.U8(Int16Math.U(FieldGrid.Kind + Int16Math.U(Int16Math.S(x * 6) + y))) == 4;
 }
 
 /// <summary>
@@ -152,7 +155,6 @@ public static class FieldCursor
             return;
         }
         cost?.Charge(8);
-        int field = Int16Math.U(Int16Math.S(x * 6) + y);
         switch ((ushort)d.S8(At(Action + p)))
         {
             case 0: // right
@@ -169,7 +171,7 @@ public static class FieldCursor
                 if (d.S8(At(CursorY + p)) > 0)
                 {
                     cost?.Charge(6);
-                    if (d.U8(At(FieldGrid.Kind + field)) != 4) Move(d, p, CursorY, 2, 0x0C, 0x0B, -1, cost);
+                    if (!output.HqBlocks(d, x, y)) Move(d, p, CursorY, 2, 0x0C, 0x0B, -1, cost);
                 }
                 break;
             case 3: // down; an HQ on the field below blocks
@@ -177,7 +179,7 @@ public static class FieldCursor
                 if (d.S8(At(CursorY + p)) < Int16Math.S(d.S16(FieldGrid.Rows) - 1))
                 {
                     cost?.Charge(6);
-                    if (d.U8(At(FieldGrid.Kind + field + 1)) != 4) Move(d, p, CursorY, 3, 0x0C, 1, +1, cost);
+                    if (!output.HqBlocks(d, x, Int16Math.S(y + 1))) Move(d, p, CursorY, 3, 0x0C, 1, +1, cost);
                 }
                 break;
             default:

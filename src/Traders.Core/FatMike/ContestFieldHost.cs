@@ -33,6 +33,8 @@ public sealed class ContestFieldHost(Action<FieldEvent> output, Func<ushort, ush
 
     public void ComputerTurn(Dgroup d, short x, short y) => _host.ComputerTurn(d, x, y);
     public bool CanPlaceHq(Dgroup d) => _host.CanPlaceHq(d);
+    public bool HqBlocks(Dgroup d, short x, short y) => _host.HqBlocks(d, x, y);
+    public bool NoPlaceForHq(Dgroup d) => _host.NoPlaceForHq(d);
     public bool HasOwnNeighbour(Dgroup d, short x, short y) => _host.HasOwnNeighbour(d, x, y);
     public void ComputerPlacedHq(Dgroup d) => _host.ComputerPlacedHq(d);
     public void ComputerBoughtField(Dgroup d) => _host.ComputerBoughtField(d);

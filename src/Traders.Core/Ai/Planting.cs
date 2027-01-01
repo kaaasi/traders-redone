@@ -22,7 +22,7 @@ public static class PlantingAi
     private const int MoveDelayHi = 0x3788;
     private const int Action = 0x3308;        // sbyte[4]
     private const int RefX = 0x43F6, RefY = 0x43F8;     // word
-    private const int TargetX = 0x40CE, TargetY = 0x40D6; // word[4]
+    internal const int TargetX = 0x40CE, TargetY = 0x40D6; // word[4]
     private const int PickX = 0x410A, PickY = 0x4112;     // word[4]
     private const int NoneFound = 0x4BBE;     // byte[4]
     private const int CandIndex = 0x3C90;     // word[4]
@@ -147,7 +147,19 @@ public static class PlantingAi
     // 6 + 1 for the test and 2, per field 6 + 1 for the test, 1 + 074D + 2 (not plantable: 1 more), 10 + 11 with 1 or 4 for
     // each edge distance, 27 + 0240 to the score test (lower: 1 more), 5 + 0263 (equal score: 3; farther: 1 more), 20 for
     // the store, 1 for the increment; 6 for the last tests and 1 per row end, 3 for the return
-    private static void ChooseFreeField(Dgroup d, LogicCost? c)
+    private static void ChooseFreeField(Dgroup d, LogicCost? c) => ChooseFreeField(d, c, anywhere: false);
+
+    /// <summary>
+    /// 135D:00AC and 04F5 once more for the player at turn with every free field as a place for the HQ, not only those of
+    /// 0609:074D (#556, <see cref="HqAnywhere"/>); replaces target and action.
+    /// </summary>
+    internal static void ChooseAnyFreeField(Dgroup d)
+    {
+        ChooseFreeField(d, null, anywhere: true);
+        d.Set(Int16Math.U(Action + P(d)), unchecked((byte)ActionToTargetCore(d, out _)));
+    }
+
+    private static void ChooseFreeField(Dgroup d, LogicCost? c, bool anywhere)
     {
         int p = P(d);
         Span<byte> quadCount = stackalloc byte[4];
@@ -184,7 +196,7 @@ public static class PlantingAi
                 c?.Charge(6 + 1 + 1); // field test with its jump, increment
                 d.Set(LoopX, (sbyte)x);
                 if (c is not null) c.Charge(1 + PlantingAiHelpers.CanPlantCost(d) + 2);
-                if (!PlantingAiHelpers.CanPlant(d))
+                if (anywhere ? !HqAnywhere.IsFree(d, x, y) : !PlantingAiHelpers.CanPlant(d))
                 {
                     c?.Charge(1);
                     continue;

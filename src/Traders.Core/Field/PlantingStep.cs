@@ -59,6 +59,8 @@ public sealed class PlantingStep(IPlantingHost host, Func<int, ImageFileLengths>
 
         public void ComputerTurn(Dgroup d, short x, short y) => host.ComputerTurn(d, x, y);
         public bool CanPlaceHq(Dgroup d) => host.CanPlaceHq(d);
+        public bool HqBlocks(Dgroup d, short x, short y) => host.HqBlocks(d, x, y);
+        public bool NoPlaceForHq(Dgroup d) => host.NoPlaceForHq(d);
         public bool HasOwnNeighbour(Dgroup d, short x, short y) => host.HasOwnNeighbour(d, x, y);
         public void ComputerPlacedHq(Dgroup d) => host.ComputerPlacedHq(d);
         public void ComputerBoughtField(Dgroup d) => host.ComputerBoughtField(d);
