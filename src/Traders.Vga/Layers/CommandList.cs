@@ -237,6 +237,44 @@ public sealed partial class GraphicsLayers
         AddNumber(x, y, number, digits, color, shadow, dollar: false, amount: true);
 
     /// <summary>
+    /// 0A96:057A for a count in a box without room for more than <paramref name="digits"/> characters (the stock in the trade): a
+    /// longer number in whole thousands, 1,040 as " 1K" (the letters of <see cref="NegativeAmount"/>).
+    /// </summary>
+    // [APPROX] 0A96:057A – korrigierter Fehler des Originals, Nutzer 01.01.2027 (#546): the original cuts the number, 1,040 appeared as 104.
+    public void AddBoxedNumber(ushort x, ushort y, uint number, ushort digits, ushort color, ushort shadow)
+    {
+        string s = number.ToString(CultureInfo.InvariantCulture);
+        if (unchecked((int)number) < 0 || s.Length <= digits)
+        {
+            AddNumber(x, y, number, digits, color, shadow);
+            return;
+        }
+        Driver.Charge(41 + FormatNumberCost(number, (short)digits)); // the computing time stays that of the original's call
+        AddNumberText(x, y, digits, color, shadow, ((number / 1_000).ToString(CultureInfo.InvariantCulture) + "K").PadLeft(digits, (char)Ds[NumberFill]));
+    }
+
+    /// <summary>A type 13 entry (0A96:057A) with its text given.</summary>
+    private void AddNumberText(ushort x, ushort y, ushort digits, ushort color, ushort shadow, string s)
+    {
+        ushort seg = EntrySegment, text = StartNumber(x, y, digits, color, shadow);
+        for (int i = 0; i < s.Length; i++) WriteFar(seg, (ushort)(text + i), (byte)s[i]);
+        WriteFar(seg, (ushort)(text + s.Length), 0);
+        Advance();
+    }
+
+    /// <summary>The fields of a type 13 entry without its text; returns the offset of the text.</summary>
+    private ushort StartNumber(ushort x, ushort y, ushort digits, ushort color, ushort shadow)
+    {
+        SetField(0x0, x);
+        SetField(0x2, y);
+        SetField(0x10, color);
+        SetField(0x8, shadow);
+        SetField(0x4, digits);
+        SetField(0x1A, 13);
+        return (ushort)(EntryOffset + 0x12);
+    }
+
+    /// <summary>
     /// [ORIGINAL] 0A96:05FB: like 057A with a leading "$" (digits from + 13h). Everything the game prints with it is money, so a
     /// number with the sign bit is a debt (<see cref="NegativeAmount"/>).
     /// </summary>
@@ -247,22 +285,14 @@ public sealed partial class GraphicsLayers
     {
         // [ORIGINAL] 0A96:057A instruction count 41, 0A96:05FB 44 (each with its call of 2295:0001, charged there)
         Driver.Charge(dollar ? 44 : 41);
-        ushort seg = EntrySegment, text = (ushort)(EntryOffset + 0x12);
-        SetField(0x0, x);
-        SetField(0x2, y);
-        SetField(0x10, color);
-        SetField(0x8, shadow);
-        SetField(0x4, digits);
-        SetField(0x1A, 13);
         if (amount && unchecked((int)number) < 0)
         {
             string s = NegativeAmount(unchecked((int)number), (short)digits, dollar, (char)Ds[NumberFill]);
             Driver.Charge(FormatNumberCost(number, (short)digits)); // the computing time stays that of the original's call
-            for (int i = 0; i < s.Length; i++) WriteFar(seg, (ushort)(text + i), (byte)s[i]);
-            WriteFar(seg, (ushort)(text + s.Length), 0);
-            Advance();
+            AddNumberText(x, y, digits, color, shadow, s);
             return;
         }
+        ushort seg = EntrySegment, text = StartNumber(x, y, digits, color, shadow);
         if (dollar)
         {
             WriteFar(seg, text, (byte)'$');

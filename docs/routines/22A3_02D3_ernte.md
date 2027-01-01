@@ -38,6 +38,9 @@
   `0A96:04D7(p·40h + 46h, 0Ch, 4, 1Eh, 5)` (Rechteck); `082F(v)` = `0A96:057A(p·40h + 32h, 8·45D0 + 12h, min(v, 999) als
   Doppelwort, 3, 2, 5)`; `0874` = dasselbe mit dem Vorrat und Farbe 0Dh.
 
+Vorräte ab 1.000 (nach der Zusatzphase `1DEF:0751`) zeigt `0874` im Port mit vier Ziffern bei p·40h + 2Fh; `082F` füllt diese Fläche vor seiner Zahl, solange der Vorrat über 999 liegt
+(`[APPROX]`, korrigierter Fehler des Originals, Nutzer 01.01.2027, #546, [anzeigefelder.md](../analyse/anzeigefelder.md)).
+
 ## Kern und Zeichnen
 
 | Routine | Kern (Zustand, Zufall) | Zeichnen/Ausgabe |

@@ -75,6 +75,7 @@ Transitiv gerufen und noch nicht portiert: `21A7:0054` (Ton, R10, Ereignis). Die
   (`[APPROX]`, korrigierter Fehler des Originals, Nutzer 31.12.2026, #537).
 - Hohe Beträge und Schulden: Der Maßstab ist im Port mindestens 1 und hat 32 Bit (Wort `DS:1584` dann 32.767), die Kurvenhöhe liegt in 0…78h, Beträge mit „$“
   zeigen Schulden mit Minuszeichen (`[APPROX]`, korrigierter Fehler des Originals, Nutzer 31.12.2026, #541, [geldbetraege-32-bit.md](../analyse/geldbetraege-32-bit.md)).
+- Ab Woche 100 zeigt `047D` im Port drei Ziffern, mittig zur Linie (`[APPROX]`, korrigierter Fehler des Originals, Nutzer 01.01.2027, #546, [anzeigefelder.md](../analyse/anzeigefelder.md)).
 
 ## C#-Umsetzung
 `src/Traders.Core/Week/Report.cs`: `Report.Run()` als Koroutine wie `MainMenu` (Rangfolge, Spalten mit Werten im Ereignis

@@ -46,6 +46,8 @@
   bleibt Zelle 0 das Ziel (und wird beansprucht).
 - **`0751`:** `3CF4[8p + 2k]` += `5482[8p + 2k]` für alle p, k = 0 … 3 – 16 Bit **ohne Obergrenze** (anders als die Ernte mit 999).
 
+Ab 1.000 zeigt `06F8` im Port vier Ziffern (`[APPROX]`, korrigierter Fehler des Originals, Nutzer 01.01.2027, #546, [anzeigefelder.md](../analyse/anzeigefelder.md)). Der Vorrat nach `0751` bleibt ohne Obergrenze; die Folgen für spätere Anzeigen stehen ebenfalls dort.
+
 ## Zustand
 
 | DS-Offset | Breite | Vorzeichen | Bedeutung | gelesen/geschrieben |

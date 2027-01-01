@@ -81,6 +81,9 @@ internal sealed class IncidentsHarness
     /// </summary>
     private readonly bool _cost;
 
+    /// <summary>Places of the corrections of #546 that took effect in the last run.</summary>
+    public HashSet<(ushort, ushort)> Corrections { get; } = [];
+
     private readonly List<long> _work = [];
     private readonly List<long> _stubs = [];
     private long _mark;
@@ -95,6 +98,7 @@ internal sealed class IncidentsHarness
         // set in every real state; one call here gives the inputs the same bytes.
         _program.Call(0x0000, 0x3405, 0, 0);
         _initial = _program.DataSegment();
+        _program.CorrectFields(h => Corrections.Add(h)); // amounts from 10,000 on (#546); smaller ones: the unchanged original
         var m = _program.Machine;
         var exe = m.Files.Load("T.EXE") ?? throw new FileNotFoundException("T.EXE");
         foreach (var (seg, off) in MzLoader.FarCallTargets(exe))
@@ -203,8 +207,8 @@ internal sealed class IncidentsHarness
                 _calls.Add(new(_frame, seg, off, ArgAt(0), ArgAt(1), ArgAt(2), (sbyte)_program.ReadByte(DgroupLayout.ActivePlayer)));
                 break;
             case (0x2295, 0x0001):
-                // number (long), width, far target = text pointer + 2
-                _calls.Add(new(_frame, seg, off, ArgAt(0) | (ArgAt(1) << 16), ArgAt(2), TextIndex(ArgAt(3) - 2, ArgAt(4))));
+                // number (long), width, far target = text pointer + 2 (width 5, #546: + 1)
+                _calls.Add(new(_frame, seg, off, ArgAt(0) | (ArgAt(1) << 16), ArgAt(2), TextIndex(ArgAt(3) - 6 + ArgAt(2), ArgAt(4))));
                 break;
             case (0x0A69, 0x0288):
                 // 17CB:09E0: (0, 86h − 7·lines, 140h, far pointer to the table entry, lines, colour, 5)
@@ -348,6 +352,7 @@ internal sealed class IncidentsHarness
         _random.Clear();
         _clock.Clear();
         _visited.Clear();
+        Corrections.Clear();
         WriteKeys(keys(0));
         _work.Clear();
         _stubs.Clear();
@@ -367,14 +372,15 @@ internal sealed class IncidentsHarness
 
     /// <summary>
     /// Port run: frame 0 runs the coroutine to its first wait, every later frame resumes it once with the keys of that frame
-    /// written to the key table first; random() is synchronised with DS:10D2 around every resume.
+    /// written to the key table first; random() is synchronised with DS:10D2 around every resume. <paramref name="textMemory"/>: the
+    /// texts as an earlier run left them.
     /// </summary>
     public static PortOutcome RunPort(Dgroup input, Func<long, IReadOnlyCollection<byte>> keys, IReadOnlyList<int> clock,
-        bool cost = false)
+        bool cost = false, byte[]? textMemory = null)
     {
         var d = new Dgroup((byte[])input.Bytes.Clone());
         var random = new OriginalRandom(new RecordedClock(clock), d.U32(DgroupLayout.RandomSeed));
-        var texts = new TextMarks(MarkedTextMemory());
+        var texts = new TextMarks(textMemory ?? MarkedTextMemory());
         var work = new List<long> { 0 };
         var logic = cost ? new Traders.Core.Phases.LogicCost { Charged = n => work[^1] += n } : null;
         var incidents = new WeekIncidents(d, random, texts) { Cost = logic };

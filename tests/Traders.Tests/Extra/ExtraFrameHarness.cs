@@ -158,7 +158,9 @@ internal static class ExtraFrameHarness
     private static ulong PictureHash(OriginalProgram o) =>
         Traders.Tests.Presentation.MenuSceneHarness.Hash(o.Machine.Vga.Planes, o.Machine.Vga.Dac, o.Machine.Vga.StartAddress);
 
-    public static Result Run(Script script, Mutation mutation = Mutation.None)
+    /// <param name="hits">Given: the original runs with the corrections of #546 (<see cref="CorrectedOriginal.CorrectFields"/>); gets the
+    /// places that took effect.</param>
+    public static Result Run(Script script, Mutation mutation = Mutation.None, HashSet<(ushort, ushort)>? hits = null)
     {
         var o = OriginalProgram.Resume(TestGameData.DosDir, AtEntry[script.Week].Value);
         var m = o.Machine;
@@ -171,6 +173,7 @@ internal static class ExtraFrameHarness
         }
         foreach (var (at, bytes) in script.Set)
             for (int i = 0; i < bytes.Length; i++) o.WriteByte((ushort)(at + i), bytes[i]);
+        if (hits is not null) o.CorrectFields(h => hits.Add(h));
 
         long period = m.Vga.FramePeriod;
         long frame0 = m.FrameNumber + 1;

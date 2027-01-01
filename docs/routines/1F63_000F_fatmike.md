@@ -60,6 +60,9 @@
   `21AF:0412(i, 0)` für 0 … 6, `06E9`, `051F`, `06E9`; `143E` x = `54CA` + `B[102E+i]`, y = `B[1035+i]`; `147B(Preis)` Ziel =
   Preis/`54B2` + 20, höchstens 100h; je Bild Schritt = Abstand/8, mindestens ±1, höchstens ±4; `143E`, `06E9`, `051F`, `071C`.
 
+Vorräte ab 1.000 (nach der Zusatzphase `1DEF:0751`) zeigt `0EC7` im Port mit vier Ziffern; die Seitenkopie davor ist 18h statt 14h breit, solange die neue oder die bisherige Zahl vier hat
+(`[APPROX]`, korrigierter Fehler des Originals, Nutzer 01.01.2027, #546, [anzeigefelder.md](../analyse/anzeigefelder.md)).
+
 ## Zustand
 
 | DS-Offset | Breite | Vorzeichen | Bedeutung | gelesen/geschrieben |

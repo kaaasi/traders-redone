@@ -3,6 +3,7 @@ using Traders.Core.Field;
 using Traders.Core.Harvest;
 using Traders.Core.Input;
 using Traders.Core.Phases;
+using Traders.Core.Rules;
 using Traders.Core.State;
 using Traders.Core.Week;
 
@@ -199,7 +200,7 @@ public static class FatMikePhase
                 c?.Charge(1);
                 ShowExcluded(d, host);
             }
-            else ShowStock(d, host);
+            else ShowStock(d, host, d.S16(StockOf(p)));
         });
         foreach (var w in BothPages(d, host)) yield return w;
         Sound(d, host, 0, 0x24);
@@ -431,14 +432,15 @@ public static class FatMikePhase
                     c?.Charge(1);
                     continue;
                 }
-                d.Set(StockOf(p), Int16Math.S(d.S16(StockOf(p)) - d.S16(Price)));
+                short before = d.S16(StockOf(p));
+                d.Set(StockOf(p), Int16Math.S(before - d.S16(Price)));
                 c?.Charge(8 + 23 + 1);
                 Emit(h, FatMikeEventKind.ShadowText, 0x93, Int16Math.S(Row(p) + 0x2D), PaidText, unchecked((short)DgroupLayout.Segment),
                     d.U8(At(Colour + p)), 0, -1, 1);
                 c?.Charge(1);
                 Sound(d, h, 0, 0x25);
                 c?.Charge(1);
-                ShowStock(d, h);
+                ShowStock(d, h, before);
                 c?.Charge(12 + 1);
                 ShowBar(d, h, Int16Math.S(0x78 - Int16Math.Div(d.S16(StockOf(P(d))), d.S16(Unit))));
                 c?.Charge(1 + 5 + 1);
@@ -900,18 +902,23 @@ public static class FatMikePhase
         Emit(host, FatMikeEventKind.Tile, 0x2C, 0x4C, 0x0A, 0x10, Int16Math.S(0xA0 - w), Int16Math.S(Row(P(d)) + 0x14), w, 0x10);
     }
 
-    /// <summary>1F63:0EC7 – stock 3 of DS:37AA: the box restored (page copy) and the number, three digits, in the player's colour.</summary>
+    /// <summary>
+    /// 1F63:0EC7 – stock 3 of DS:37AA: the box restored (page copy) and the number, three digits, in the player's colour. From 1,000
+    /// on (Fat Mike's gift 1DEF:0751 has no upper bound) four digits; the box restored is as wide as the longer one of the number
+    /// and <paramref name="before"/>, the one shown there until now.
+    /// </summary>
     // [ORIGINAL] 1F63:0EC7
     // [ORIGINAL] 1F63:0EC7 instruction count: 2 + 20 + 1 with the call of 0A96:00E2, 1 + 32 + 1 with the call of 0A69:011B, 1 + 2
     // (60)
-    public static void ShowStock(Dgroup d, IFatMikeHost host)
+    // [APPROX] 1F63:0EC7 – korrigierter Fehler des Originals, Nutzer 01.01.2027 (#546): three digits always.
+    public static void ShowStock(Dgroup d, IFatMikeHost host, short before)
     {
         host.Cost?.Charge(60);
         int p = P(d);
         short y = Int16Math.S(Row(p) + 0x28);
-        Emit(host, FatMikeEventKind.CopyPage, 0x46, y, 0x14, 7, 0x28, y);
         short v = d.S16(StockOf(p));
-        Emit(host, FatMikeEventKind.ShadowNumber, 0x29, Int16Math.S(Row(p) + 0x2D), v, (short)(v < 0 ? -1 : 0), 3,
+        Emit(host, FatMikeEventKind.CopyPage, 0x46, y, Math.Max(v, before) > 999 ? (short)0x18 : (short)0x14, 7, 0x28, y);
+        Emit(host, FatMikeEventKind.ShadowNumber, 0x29, Int16Math.S(Row(p) + 0x2D), v, (short)(v < 0 ? -1 : 0), NumberFields.Digits(v, NumberFields.StockDigits),
             d.U8(At(Colour + p)), 0, -1, 1);
     }
 

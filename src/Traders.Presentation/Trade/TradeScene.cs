@@ -38,6 +38,7 @@ public sealed class TradeScene
     private const int HeapColour = 0x0566;        // [player]
     private const int BarDx = 0x056A, BarDy = 0x05CF; // [stock / 10], end point of a bar of picture B
     private const int NeedColour = 0x063C, ShownColour = 0x0640; // [player], bars of picture B
+    private const short HeapRows = 99, DialEnd = 100;           // rows of a full tank (picture A), last position of the dial (B)
     private const int NumberBuffer = 0x02A6;      // far pointer to the number buffer (DS:0644)
 
     private readonly GraphicsLayers _gfx;
@@ -357,7 +358,7 @@ public sealed class TradeScene
     /// [ORIGINAL] 0C29:09BB: cash (five digits, colour B[0240 + 4·picture + player]) and stock (cwd, three digits, colour
     /// B[025C + picture]) of the player in his panel at (x, y) = (DS:2BD0, DS:2BDA): picture A at (x + 0Dh, y + 90h) and
     /// (x + 29h, y + 90h); picture B at (x + 17h, y + 4Ch) and (x + 1Ah, y + 44h) for a buyer, (x + 17h, y + 15h) and
-    /// (x + 1Ah, y + 4Ah) otherwise. Shadow colour 0.
+    /// (x + 1Ah, y + 4Ah) otherwise. Shadow colour 0. The box of the stock holds three characters: from 1,000 on whole thousands.
     /// </summary>
     private void PlayerNumbers(int p, short role, int cash, short stock)
     {
@@ -367,33 +368,38 @@ public sealed class TradeScene
         if (Picture == 0)
         {
             _gfx.AddPlainAmount(W(x + 0x0D), W(y + 0x90), cashValue, 5, colour, 0);
-            _gfx.AddNumber(W(x + 0x29), W(y + 0x90), stockValue, 3, stockColour, 0);
+            _gfx.AddBoxedNumber(W(x + 0x29), W(y + 0x90), stockValue, 3, stockColour, 0);
             return;
         }
         _gfx.AddPlainAmount(W(x + 0x17), W(y + (role == 0 ? 0x4C : 0x15)), cashValue, 5, colour, 0);
-        _gfx.AddNumber(W(x + 0x1A), W(y + (role == 0 ? 0x44 : 0x4A)), stockValue, 3, stockColour, 0);
+        _gfx.AddBoxedNumber(W(x + 0x1A), W(y + (role == 0 ? 0x44 : 0x4A)), stockValue, 3, stockColour, 0);
     }
 
     /// <summary>
     /// [ORIGINAL] 0C29:0B60: in picture A, for a need DS:43B6[p] &gt; 0 (long), a black line 8 wide (0A69:000B) at
-    /// (DS:2BD0 + 18h, DS:2BDA + 89h − need / 10) (long division 0000:4F89, low word).
+    /// (DS:2BD0 + 18h, DS:2BDA + 89h − need / 10) (long division 0000:4F89, low word), at most at the top of the tank.
     /// </summary>
+    // [APPROX] 0C29:0B60 – korrigierter Fehler des Originals, Nutzer 01.01.2027 (#546): no upper end; from 37 fields of a kind on the
+    // line left the tank.
     private void NeedBar(int p)
     {
         int need = NeedOf(p);
         if (need <= 0 || Picture == 1) return;
-        _gfx.AddHorizontalLine(W(PanelX(p) + 0x18), W(PanelY(p) + 0x89 - (short)(need / 10)), 8, 0);
+        _gfx.AddHorizontalLine(W(PanelX(p) + 0x18), W(PanelY(p) + 0x89 - (short)Math.Min(need / 10, DialEnd)), 8, 0);
     }
 
     /// <summary>
     /// [ORIGINAL] 0C29:109F: picture A – for i = 0 … stock / 10 − 1: list emptied, heap row 0C29:1163(i, 1), list executed;
-    /// then the need bar 0C29:0B60 the same way. Picture B – list emptied, bars 0C29:134D, list executed.
+    /// then the need bar 0C29:0B60 the same way. Picture B – list emptied, bars 0C29:134D, list executed. The tank is full at
+    /// <see cref="HeapRows"/> rows (990 units and more).
     /// </summary>
+    // [APPROX] 0C29:109F – korrigierter Fehler des Originals, Nutzer 01.01.2027 (#546): a stock from 1,000 on (left by Fat Mike's gift
+    // 1DEF:0751) drew rows above the tank, for player 1 with widths read before their table.
     private void Stock(int p)
     {
         if (Picture == 0)
         {
-            short rows = Int16Math.Div(StockOf(p), 10);
+            short rows = Math.Min(Int16Math.Div(StockOf(p), 10), HeapRows);
             for (short i = 0; rows > i; i++)
             {
                 _gfx.ClearList();
@@ -413,6 +419,7 @@ public sealed class TradeScene
     /// <summary>
     /// [ORIGINAL] 0C29:1108(direction): picture A – with n = stock / 10 − 1 the row n added (direction 1, bought) or the row
     /// n + 1 removed (sold), then the need bar 0C29:0B60; picture B – the bars 0C29:134D. The stock is the one after the deal.
+    /// A row above the full tank (see <see cref="Stock"/>) was never drawn and is left alone.
     /// </summary>
     private void StockChange(short direction, int p, short role, short stock, short shown)
     {
@@ -435,6 +442,11 @@ public sealed class TradeScene
     /// </summary>
     private void HeapRow(int p, short row, bool add)
     {
+        if (row >= HeapRows)
+        {
+            _gfx.Driver.Charge(8 + 2 + 1 + 4); // as the original for a player beyond its jump table
+            return;
+        }
         int table, size, index;
         switch (p)
         {
@@ -502,10 +514,13 @@ public sealed class TradeScene
     /// [ORIGINAL] 0C29:146B(x, y, k, colour): line (0A96:0433) from (x + 20h, y + 13h) to (x + B[056A + k] + 4,
     /// y + B[05CF + k]).
     /// </summary>
+    // [APPROX] 0C29:146B – korrigierter Fehler des Originals, Nutzer 01.01.2027 (#546): the tables have 101 positions, a stock or need
+    // beyond 1,000 units read what follows them and the hand pointed anywhere; here it stays at the end of the dial.
     // [ORIGINAL] 0C29:146B instruction count: 23 with the call of 0A96:0433, 4 after it (#429, rechenzeit-folge part 5)
     private void Bar(short x, short y, short k, ushort colour)
     {
         _gfx.Driver.Charge(27);
+        k = Math.Min(k, DialEnd);
         _gfx.AddLine(W(x + 0x20), W(y + 0x13), W(x + B(BarDx + k) + 4), W(y + B(BarDy + k)), colour);
     }
 
