@@ -264,7 +264,7 @@ public static class CombatHelpers
         foreach (int table in (ReadOnlySpan<int>)[SparkOffset1, SparkOffset2])
         {
             if (k is not null) k.Charge(3 + OriginalRandom.Cost(random.Seed, 3) + 3);
-            if (random.Next(3) == 0) continue;
+            if (random.NextUndecided(3) == 0) continue;
             k?.Charge(17 + 4);
             byte offset = d.U8(At(table, si));
             ushort x = Int16Math.U(bx + (offset >> 4));
@@ -361,7 +361,7 @@ public static class CombatHelpers
     public static void Debris(OriginalRandom random, ushort x, ushort y, IList<CombatCommand> commands, LogicCost? k = null)
     {
         if (k is not null) k.Charge(6 + OriginalRandom.Cost(random.Seed, 1) + 20 + 4);
-        ushort s = Int16Math.U(random.Next(1) << 3);
+        ushort s = Int16Math.U(random.NextUndecided(1) << 3);
         commands.Add(new CombatCommand(CombatCommandKind.MaskedBlit, s, 0x20, Int16Math.U(s + 0x60), 0x3F, 8, 8, x, y));
     }
 }

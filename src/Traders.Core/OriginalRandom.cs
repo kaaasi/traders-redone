@@ -32,10 +32,29 @@ public sealed class OriginalRandom
     /// <summary>Number of calls so far (diagnostics for differential tests).</summary>
     public long Calls { get; private set; }
 
+    /// <summary>
+    /// Number of draws that may have decided something: all but those of <see cref="NextUndecided"/>. The battle needs it to prove that it only
+    /// repeats itself (<see cref="Robots.Combat.BattleCycle"/>, #559); nothing else depends on it.
+    /// </summary>
+    public long Decisions { get; private set; }
+
+    /// <summary>The same draw as <see cref="Next"/>, for a number no state of the game depends on (a spark, a piece of debris).</summary>
+    public short NextUndecided(short n)
+    {
+        long decisions = Decisions;
+        short value = Next(n);
+        Decisions = decisions;
+        return value;
+    }
+
+    /// <summary>A number drawn with <see cref="NextUndecided"/> has decided something after all.</summary>
+    public void Decide() => Decisions++;
+
     /// <summary>Exactly reproduces <c>random(n)</c>; <paramref name="n"/> is the original 16-bit int argument.</summary>
     public short Next(short n)
     {
         Calls++;
+        Decisions++;
         if (n == 0)
         {
             Seed = unchecked((uint)_clock.TimeSeconds());

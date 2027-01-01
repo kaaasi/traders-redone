@@ -76,7 +76,7 @@ public static class Battle
     /// <summary>
     /// 0EDE:0009 – the battle: fade-out 21FD:03B4(0), objects 20AC, battle AI 150F:004C, start 0388; BattleFlags = 0,
     /// BattleAlive = 0Fh, BattleCountdown = 1, RocketsInFlight = 0; palette 1CBB, fade-in 21FD:0353, an empty list; the loop
-    /// (tested first) while BattleAlive, BattleFlags or RocketsInFlight ≠ 0, left without a frame when Esc (DS:3D48) is held;
+    /// (tested first) while BattleAlive, BattleFlags or RocketsInFlight ≠ 0, left without a frame when Esc (DS:3D48) is held or the battle only repeats itself (<see cref="BattleCycle"/>, #559);
     /// the last frame 21FD:0665; per player 2333, 23AA and 1C2D.
     /// </summary>
     // [ORIGINAL] 0EDE:0009
@@ -107,12 +107,13 @@ public static class Battle
         foreach (var w in FadeIn(d, host)) yield return w;
         c?.Charge(1 + 1);
         Emit(host, FieldEventKind.ClearList);
+        var cycle = new BattleCycle();
         while (true)
         {
             c?.Charge(d.U8(L.BattleAlive) != 0 ? 2 : d.U8(L.BattleFlags) != 0 ? 4 : 6);
             if (!Running(d)) break;
             c?.Charge(2);
-            if (d.U8(L.BattleEscKey) != 0)
+            if (d.U8(L.BattleEscKey) != 0 || cycle.Endless(d, random)) // #559: a battle that only repeats itself ends as with Esc
             {
                 c?.Charge(1);
                 break;

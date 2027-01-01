@@ -68,10 +68,43 @@ frühen Wochen der Probepartien findet so kein Computer ein Ziel. Belegt im Glei
 Durchlauf, Ausklang; #357).
 Wie im Original; keine Abweichung.
 
-## Kampf ohne Ende (#557)
+## Kampf ohne Ende (Fehler des Originals, #557, #559)
 
-Der letzte Computerroboter kann im Original für immer stehen und Feuer halten. Ursache (`150F:0C7E`) und Behebung (`LostThreat`, gerufen im Durchlauf vor `150F:06E4`, `[APPROX]`
-A186) in [150F_0000_kampf_ki.md](150F_0000_kampf_ki.md), „Endloses Stehen“. Kämpfe, die von selbst enden, bleiben gleich.
+Die Schleife endet erst, wenn alle Roboter den Kampf verlassen haben (`3488` = 0) oder jemand Esc drückt. In seltenen Fällen kommt ein Computerroboter nie nach Hause, und im
+Original endet der Kampf dann nur mit Esc:
+
+- **Im Kreis (#559):** Der Roboter stößt auf dem Weg zum Ziel `48E4` an, `150F:0844` macht eine freie Nachbarzelle zum Zwischenziel `3480`, und von dort steuert `0AB4` wieder dieselbe
+  Ecke an. Keine der Routinen merkt sich den letzten Versuch, kein Zufallswert entscheidet. Das gibt es auch mit zwei Robotern zugleich: Der eine kreist, der andere wartet auf ihn.
+- **Stehen (#557):** `150F:0C7E` hält Feuer auf einen Gegner, der schon fort ist; Ursache und Behebung (`LostThreat`, `[APPROX]` A186) in
+  [150F_0000_kampf_ki.md](150F_0000_kampf_ki.md), „Endloses Stehen“.
+
+**Absicherung (`[APPROX]` A190, `Robots/Combat/BattleCycle.cs`):** Ist vor einem Durchlauf bewiesen, dass sich der Kampf für immer wiederholt, endet die Schleife an derselben Stelle wie mit Esc
+(K, #517): Ausklang und Beute `1C2D` laufen normal. Sie gilt immer und für jede Ursache; eine Zeitgrenze gibt es nicht. Der Beweis:
+
+- **Derselbe Zustand ein zweites Mal:** Verglichen wird das ganze Datensegment bis auf das unten Genannte, also Ort, Richtung, Modus, Aufträge, Zwischenziele, Munition, Teile und
+  Feld aller vier Roboter. Ein Durchlauf hängt nur davon ab; kommt ein Zustand wieder, folgen dieselben Durchläufe noch einmal. Fehlte in der Liste der Ausnahmen etwas, bliebe nur der
+  Beweis aus; einen Kampf mit Ende träfe es nie.
+- **Kein Zufallswert hat entschieden:** `OriginalRandom.Decisions` zählt alle Ziehungen außer denen, von denen kein Zustand abhängt: Funken (`1FC3`), Trümmer (`1E7E:0E21`) und der
+  Anfang der Zielsuche `150F:18F1`, wenn sie kein Ziel findet (sie prüft stets alle vier Spieler). Die Ziehungen selbst sind unverändert.
+- **Nur Computer im Kampf:** kein Mensch mit Bit in `3488` oder im Feld, auch keiner, der am Start wartet. Wer den Kampf verlassen hat, zählt nur, solange er „runter“ hält (`0224`).
+  Die Zahl der Computerroboter ist egal, der Beweis ist derselbe.
+- **Nichts unterwegs, in keinem der Durchläufe:** kein Schuss, keine Rakete, kein offener Schaden, keine laufende Mine, keine Feldanimation, kein Bit in `37C7`.
+
+Nicht verglichen werden:
+
+| Daten | Warum sie den Ablauf nicht ändern |
+|---|---|
+| `10D2` Zufall | wird durch die Funken nie gleich; siehe oben |
+| `3D1A` Kampfzähler | gelesen nur modulo 6 (`16D2` offener Schaden, `0FA1` Explosion: beides ausgeschlossen) und modulo 50 (`06E4`, Zielsuche eines wartenden Computers, der noch kämpfen kann). Kommt diese Zielsuche in der Runde vor, muss auch modulo 50 übereinstimmen; der Sprung 0 → 10.000 stört diesen Takt nicht |
+| `0749`, `0751` Minenuhren | laufen für sich (`189C`) und zählen nur, wenn eine Mine gerade dann sucht, wenn ein Roboter in ihrer Reichweite ist. Die Absicherung rechnet alle Zusammentreffen von Mine und Platz in der Runde durch; gibt es eines, müssen auch die Uhren gleich sein |
+| `157A` Blinken, `33E4` Rücksetzsätze | nur Bild (`0535:0AE1`, `23CD:071C`) |
+| `3D47` Tasten, Steuerfelder und Wartezeiten der Menschen | wirken nur auf Menschen; die sind nicht im Kampf |
+
+- **Kosten:** je Durchlauf ein Vergleich der Plätze, erst bei gleichem Platz der des Segments. Gemerkt wird ein Zustand nach 1, 2, 4 … Durchläufen seit dem letzten Ereignis (Brent); der
+  Kampf endet damit spätestens nach rund drei Runden bzw. dem Dreifachen der Zeit seit dem letzten Ereignis. Keine gezählte Rechenzeit, kein Bild, kein Zufall.
+- **`--original-kampf`** schaltet nur den Hinweis und die Taste K ab (Host). Die Absicherung gilt dort auch: Sie betrifft nur Kämpfe, die sonst nie enden, und jeder andere bleibt gleich dem Original.
+- **Zusammen mit #557:** `LostThreat` lässt den Roboter weiterspielen, statt den Kampf zu beenden, und greift früher. Ohne diese Behebung fände die Absicherung den Stillstand ebenfalls.
+- **Prüfung:** `App/RepeatingBattleSessionTests` (ganze Partie aus #559, Einzelkämpfe, derselbe Kreis im RefEmu, Mensch als letzter Spieler), `Robots/Combat/BattleCycleTests` (jede Bedingung für sich).
 
 ## Zustand
 

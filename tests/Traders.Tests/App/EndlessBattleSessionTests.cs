@@ -246,4 +246,21 @@ public class EndlessBattleSessionTests(ITestOutputHelper output)
         d.Set(L.BattleAlive, (byte)(d.U8(L.BattleAlive) | 1 << Gone)); // the human waits at his start: he still is in the battle
         Assert.Null(LostThreat.StandsForEver(d));
     }
+
+    /// <summary>Without the repair of #557 the general proof (#559) would find this stand as well and end the battle.</summary>
+    [GameDataFact]
+    public void The_proof_of_a_repeating_battle_finds_the_stand_without_the_repair()
+    {
+        var d = Stand();
+        var random = RandomOf(d);
+        var cycle = new BattleCycle();
+        int passes = 0;
+        for (; !cycle.Endless(d, random); passes++)
+        {
+            Assert.True(passes < 2000, "not found");
+            BarePass(d, random);
+        }
+        output.WriteLine($"found after {passes} passes");
+        Assert.NotNull(LostThreat.StandsForEver(d));
+    }
 }

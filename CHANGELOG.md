@@ -17,6 +17,8 @@
   Platz mehr übrig, darf er auf jedes freie Feld. Das gilt für Computer und Menschen; der Boden darunter wird zum Ladengrund.
 - Im Roboterkampf bleibt der letzte Computerroboter nicht mehr für immer stehen (Fehler des Originals, #557): Sehr selten zielte er auf einen Gegner, der schon fort war,
   und der Kampf endete nie. Jetzt gibt er ihn auf und spielt weiter.
+- Ein Roboterkampf, der nie enden würde, endet jetzt von selbst, als hätte jemand K gedrückt (Fehler des Originals, #559): Sehr selten liefen Computerroboter an einem Hindernis
+  immer im Kreis. Das Spiel greift nur ein, wenn sich der Kampf nachweislich endlos wiederholt, und nie, solange noch ein Mensch im Kampf ist; die Beute bleibt erhalten.
 
 ## Version 0.91.0 – Testversion, Stand Runde 13 (Nummer vom Nutzer, 28.12.2026; kein Release, kein Tag)
 

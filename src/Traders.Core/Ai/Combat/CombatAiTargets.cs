@@ -259,7 +259,7 @@ public static partial class CombatAi
             return;
         }
         if (k is not null) k.Charge(3 + OriginalRandom.Cost(random.Seed, 3) + 4);
-        short q = random.Next(3);
+        short q = random.NextUndecided(3); // without a target the start of the search has decided nothing
         for (int n = 0; n <= 3; n++)
         {
             k?.Charge(2 + 1 + 5 + 4 + 1);
@@ -311,6 +311,7 @@ public static partial class CombatAi
             k?.Charge(9);
             d.Set(At(AttackTarget + c), unchecked((byte)q));
             d.Set(At(Goal + c), (byte)0);
+            random.Decide();
         }
         k?.Charge(2 + 1 + 5);
     }
