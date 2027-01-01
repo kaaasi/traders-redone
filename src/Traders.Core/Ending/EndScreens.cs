@@ -94,7 +94,7 @@ public static class EndScreens
     public static IEnumerable<FieldWait> Report(Dgroup d, OriginalRandom random, Action<IReadOnlyList<Week.WeekEvent>> events,
         Phases.LogicCost? cost = null)
     {
-        var report = new Week.Report(d, random, Input.KeyboardOnlyDevices.Instance, 0) { Cost = cost };
+        var report = new Week.Report(d, random, 0) { Cost = cost };
         foreach (var w in report.Run())
         {
             events(report.DrainEvents());

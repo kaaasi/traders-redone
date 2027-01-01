@@ -181,7 +181,7 @@ internal static class EventsSceneHarness
 
         var clock = new RecordedClock(OriginalClock(script));
         var random = new OriginalRandom(clock, core.U32(DgroupLayout.RandomSeed));
-        var incidents = new WeekIncidents(core, random, KeyboardOnlyDevices.Instance, texts);
+        var incidents = new WeekIncidents(core, random, texts);
         var events = new List<IncidentEvent>();
         using var run = incidents.Run().GetEnumerator();
         for (frame = 0; ; frame++)

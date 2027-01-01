@@ -34,8 +34,8 @@ internal static class MenuFrameHarness
     /// <summary>A key held from frame <c>From</c> for <c>Frames</c> frames (70 Hz, counted from the menu's start).</summary>
     public sealed record Press(long From, long Frames, byte Key);
 
-    /// <summary>Script: presses, scripted save/load/calibration results, bytes set in the data segment before the start.</summary>
-    public sealed record Script(Press[] Presses, bool[] Loads, bool[] Saves, bool[] Calibrations, (int Offset, byte Value)[]? Set = null);
+    /// <summary>Script: presses, scripted save/load results, bytes set in the data segment before the start.</summary>
+    public sealed record Script(Press[] Presses, bool[] Loads, bool[] Saves, (int Offset, byte Value)[]? Set = null);
 
     /// <summary>State at a retrace: VRAM/DAC/start hash, random state, random() calls so far.</summary>
     public sealed record Frame(ulong Hash, int DisplayStart, uint Seed, int RandomCalls);
@@ -158,7 +158,6 @@ internal static class MenuFrameHarness
 
         var loads = new Queue<bool>(script.Loads);
         var saves = new Queue<bool>(script.Saves);
-        var calibrations = new Queue<bool>(script.Calibrations);
         void Stub(ushort seg, ushort off, Queue<bool> results) => m.AddCodeHook(p.Segment(seg), off, mm =>
         {
             var c = mm.Cpu;
@@ -169,13 +168,12 @@ internal static class MenuFrameHarness
         });
         Stub(0x2336, 0x0539, loads);
         Stub(0x2336, 0x000A, saves);
-        Stub(0x27C6, 0x00E6, calibrations);
 
         long last = script.Presses.Max(x => x.From + x.Frames);
         m.RunFor(last / 70.0 + 30, mm => mm.Cpu.Cs == retCs && mm.Cpu.IP == retIp);
         Assert.True(m.Cpu.Cs == retCs && m.Cpu.IP == retIp,
             $"192D:0007 did not return: at {m.Cpu.Cs - p.Segment(0):X4}:{m.Cpu.IP:X4}, retraces {run.Retraces.Count}; key changes: {string.Join("; ", run.Changes)}");
-        Assert.True(loads.Count == 0 && saves.Count == 0 && calibrations.Count == 0, "original: scripted results left over");
+        Assert.True(loads.Count == 0 && saves.Count == 0, "original: scripted results left over");
         run.DataSegment = p.DataSegment();
         run.Al = m.Cpu.Ax & 0xFF;
         return run;
@@ -213,7 +211,6 @@ internal static class MenuFrameHarness
         var host = new ScriptedMenuHost();
         foreach (bool b in script.Loads) host.LoadResults.Enqueue(b);
         foreach (bool b in script.Saves) host.SaveResults.Enqueue(b);
-        foreach (bool b in script.Calibrations) host.CalibrationFailures.Enqueue(b);
         var random = new OriginalRandom(new RecordedClock([]), core.U32(DgroupLayout.RandomSeed));
         var runner = new MenuRunner(core, random, host);
 
@@ -274,7 +271,7 @@ internal static class MenuFrameHarness
             for (int i = 0; i < n; i++)
                 Assert.True(original.DataSegment[at + i] == core.U8(at + i),
                     $"{label}: {name} DS:{at + i:X4} original {original.DataSegment[at + i]:X2} port {core.U8(at + i):X2}");
-        Assert.True(host.LoadResults.Count == 0 && host.SaveResults.Count == 0 && host.CalibrationFailures.Count == 0,
+        Assert.True(host.LoadResults.Count == 0 && host.SaveResults.Count == 0,
             $"{label}: port: scripted results left over");
         long realFrames = original.RealFrames.Count > 0 ? original.RealFrames[^1] : 0;
         Console.WriteLine($"{label}: {k} retraces equal, {original.Retraces.Select(r => r.Seed).Distinct().Count()} random states, " +

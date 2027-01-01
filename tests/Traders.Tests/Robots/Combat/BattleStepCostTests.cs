@@ -262,7 +262,7 @@ public class BattleStepCostTests(ITestOutputHelper output)
             var cost = new LogicCost();
             long effect = Traders.Core.Sound.SoundCost.Effect(ported), sounds = 0;
             cost.SoundIssued = () => sounds++;
-            Battle.MovesAndHits(ported, random, new CombatHost(null, null, null, null, cost));
+            Battle.MovesAndHits(ported, random, new CombatHost(null, null, null, cost));
             long port = cost.Instructions - effect * sounds;
             Assert.True(original == port, $"00F1 case {n}: original {original}, port {port}");
         }

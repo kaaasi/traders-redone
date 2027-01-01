@@ -188,7 +188,7 @@ public static class ProgramSteps
     /// <summary>
     /// Initialisation and the sound steps only (tests of single steps); without <paramref name="sound"/> the sound stubs. The
     /// whole program is <see cref="All"/>: the program start needs the host's file lengths and text file, the main menu the
-    /// host's save file and joystick.
+    /// host's save file.
     /// </summary>
     public static Dictionary<int, IProgramStepHandler> Defaults(short soundDevice = ProgramInitialisation.AdLib, ProgramSound? sound = null)
     {

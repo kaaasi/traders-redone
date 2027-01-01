@@ -24,14 +24,12 @@ public sealed class RobotShop
 {
     private readonly Dgroup _d;
     private readonly OriginalRandom _random;
-    private readonly IControlDevices _devices;
     private readonly List<PurchaseEvent> _events = [];
 
-    public RobotShop(Dgroup state, OriginalRandom random, IControlDevices devices)
+    public RobotShop(Dgroup state, OriginalRandom random)
     {
         _d = state;
         _random = random;
-        _devices = devices;
     }
 
     /// <summary>Computing time of the shop logic (#429), or null.</summary>
@@ -222,7 +220,7 @@ public sealed class RobotShop
             Emit(PurchaseCall.Pause);
             foreach (var w in Planting.Pause(_d)) yield return w;
             RobotPurchase.Control(_d, Cost); // 16D6:06F6
-            ControlReader.ReadAll(_d, _devices, Cost); // 0E9E:000E
+            ControlReader.ReadAll(_d, Cost); // 0E9E:000E
             for (SetP(0); P < 4; SetP(P + 1))
             {
                 switch (_d.U8(At(L.RobotPhaseMode + P)))

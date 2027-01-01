@@ -1,3 +1,4 @@
+using Traders.Core.Input;
 using Traders.Core.State;
 
 namespace Traders.Core.Menus;
@@ -46,6 +47,7 @@ public sealed class MainMenu
     /// <summary>[ORIGINAL] 192D:0007 – the whole main menu up to its return.</summary>
     public IEnumerable<MenuWait> Run()
     {
+        KeyControls.Require(_d); // initial types 0 and 1 of players 3 and 4, if they are humans
         Emit(MenuEventKind.LoadPicture, _d.U16(MenuLayout.PictureResource));
         CountComputers();
         _d.Set(MenuLayout.EditColumns, _d.U16(DgroupLayout.FieldColumns)); // 192D:0092
@@ -175,6 +177,7 @@ public sealed class MainMenu
     private void TogglePlayer(int p)
     {
         _d.Set(DgroupLayout.IsComputer + p, (byte)(_d.U8(DgroupLayout.IsComputer + p) == 0 ? 1 : 0));
+        KeyControls.Require(_d, p);
         Emit(MenuEventKind.Draw, 0x03AB, p);
         Sound(0, 2);
         CountComputers();
@@ -431,6 +434,7 @@ public sealed class MainMenu
                 Sound(0, 2);
                 if (_host.LoadGame(_d))
                 {
+                    KeyControls.Require(_d); // a game saved by the original may hold any type
                     Emit(MenuEventKind.DiskMessage, 0x3A88);
                     _d.Set(MenuLayout.GameInProgress, (byte)1);
                 }
@@ -502,25 +506,19 @@ public sealed class MainMenu
 
     // ------------------------------------------------------------------ controls
 
-    /// <summary>[ORIGINAL] 192D:197F – controls menu unless all players are computers; repeated while a calibration fails.</summary>
+    /// <summary>[ORIGINAL] 192D:197F – controls menu unless all players are computers. The calibration 1B90 is not ported: it concerns joysticks only.</summary>
     private IEnumerable<MenuWait> Controls()
     {
         CountComputers();
         if (_d.U8(MenuLayout.AllComputers) == 1) yield break;
-        while (true)
-        {
-            // 19A4
-            foreach (var w in Panel(0x19A4, 0x64)) yield return w;
-            _d.Set(DgroupLayout.ActivePlayer, (sbyte)4); // label loop variable DS:37AA
-            foreach (var w in FadeIn(slow: false)) yield return w;
-            foreach (var w in ControlsLoop()) yield return w;
-            bool ok = false;
-            foreach (var w in Calibrate(r => ok = r)) yield return w;
-            if (ok) yield break;
-        }
+        // 19A4
+        foreach (var w in Panel(0x19A4, 0x64)) yield return w;
+        _d.Set(DgroupLayout.ActivePlayer, (sbyte)4); // label loop variable DS:37AA
+        foreach (var w in FadeIn(slow: false)) yield return w;
+        foreach (var w in ControlsLoop()) yield return w;
     }
 
-    /// <summary>[ORIGINAL] 192D:1A04 – F1–F4 next control device of a human player (1ACE), RETURN; random(1) per pass.</summary>
+    /// <summary>[ORIGINAL] 192D:1A04 – F1–F4 the other key control of a human player (1ACE; the original counts through six types, <see cref="KeyControls"/>), RETURN; random(1) per pass.</summary>
     private IEnumerable<MenuWait> ControlsLoop()
     {
         bool done = false;
@@ -537,8 +535,7 @@ public sealed class MainMenu
                 if (!Key(key)) continue;
                 if (_d.U8(DgroupLayout.IsComputer + p) != 1) // 1ACE
                 {
-                    sbyte v = unchecked((sbyte)(_d.S8(DgroupLayout.ControlDevice + p) + 1));
-                    _d.Set(DgroupLayout.ControlDevice + p, v > 5 ? (sbyte)0 : v);
+                    _d.Set(DgroupLayout.ControlDevice + p, KeyControls.Next(_d.S8(DgroupLayout.ControlDevice + p)));
                     Emit(MenuEventKind.Draw, 0x1B06, p);
                     Sound(0, 2);
                 }
@@ -553,36 +550,6 @@ public sealed class MainMenu
             Random(1); // 192D:1AAD
         }
         Sound(0, 1);
-    }
-
-    /// <summary>
-    /// [ORIGINAL] 192D:1B90 – for every human player with joystick 1 or 2 (device 0 → stick 1, device 1 → stick 2) the three
-    /// calibration steps of 27C6:00E6; result false as soon as one step fails.
-    /// </summary>
-    private IEnumerable<MenuWait> Calibrate(Action<bool> result)
-    {
-        for (int p = 0; p < 4; p++)
-        {
-            if (_d.U8(DgroupLayout.IsComputer + p) == 1) continue;
-            int stick = _d.U8(DgroupLayout.ControlDevice + p) switch { 0 => 1, 1 => 2, _ => 0 };
-            if (stick == 0) continue;
-            foreach (var w in Panel(0x1B90, 0x64, stick)) yield return w;
-            foreach (var w in FadeIn(slow: false)) yield return w;
-            for (int step = 0; step < 3; step++)
-            {
-                if (step > 0) Emit(MenuEventKind.Draw, 0x1B90, 0x10 + step); // next prompt line
-                foreach (var w in Flip()) yield return w;
-                bool failed = _host.CalibrationFailed(stick, step);
-                Emit(MenuEventKind.Calibration, stick, step, failed ? 1 : 0);
-                if (failed)
-                {
-                    result(false);
-                    yield break;
-                }
-                Sound(0, 2);
-            }
-        }
-        result(true);
     }
 
     // ------------------------------------------------------------------ shared pieces

@@ -38,11 +38,8 @@
   40h/80h von Port 201h). Ohne Kalibrierung (Schrittweite 0) endet die Zählschleife in `0268` nicht.
   **Wartet jeder Schritt von `00E6`** über `0213` auf einen Knopf (Port 201h, Bits 4/5 bzw. 6/7 aktiv niedrig) oder Esc
   (`DS:3D48`): Ohne Gerät liest Port 201h `FFh`, kein Knopf kommt, nur Esc beendet den Schritt – mit Rückgabe 1 (Kalibrierung
-  gescheitert), danach zeigt `192D:197F` das Steuerungsmenü erneut und der Joystick ist nicht gewählt. Host (#403, Entscheidung
-  Leitstelle F5): `SaveFileHost.CalibrationFailed` meldet in jedem Schritt Misserfolg (`[ORIGINAL] 27C6:00E6`, nur diese Rückgabe,
-  kein Port-Zugriff). Tests: `HostCalibrationDifferentialTests.cs` – `00E6` im RefEmu ohne Gerät mit Esc (AX = 1, alle sechs
-  Kombinationen von Joystick 1/2 und Schritt 0–2), ohne Esc und Knopf endet der Aufruf nicht; Hauptmenü mit Host gegen Original
-  (Joystick gewählt → Misserfolg → Menü erneut → anderes Gerät).
+  gescheitert), danach zeigt `192D:197F` das Steuerungsmenü erneut und der Joystick ist nicht gewählt (im RefEmu belegt, #403).
+  `00E6` und `0268` sind bewusst nicht portiert, Nutzer 31.12.2026 (#536): Der Port kennt nur die beiden Tastensteuerungen.
 - Übrige Einsprünge ohne Bezug zur Eingabe: `042E` (DAC-Register laden, aus `0D73`/`2295`), `048B`/`04CE` (Bytekopie über
   Segmentgrenzen rückwärts/vorwärts, `186C`), `0511` (AdLib-Register über Port `DS:2BE8`, `0D73`).
 
@@ -75,7 +72,7 @@ ein DGROUP-Bytefeld mit `CopyTo`), `Timing/TimerTicks.cs` (`03E4`: Rückruf, bei
 Host-Ersatz ohne Original: `Input/HostKeyMap.cs` (Tastenplatz → Set-1-Bytes mit `E0h`; siehe „Tasten nach Platz“),
 `Input/HostKeyboard.cs` (gehaltene Tasten → Scancodes des Spiels), `Input/KeyboardEdges.cs` (Reihenfolge gleichzeitiger Änderungen, keine Tastenwiederholung, `[APPROX]`),
 `HostGame.MaxStep` (Stillstand > 0,25 s wird nicht nachgeholt, `[APPROX]`). Nicht portiert: Vektor- und PIT-Verwaltung, DOS-Filter,
-`00D2` (Warteschleife; im Host Sache der Phasenmaschine), Joystick.
+`00D2` (Warteschleife; im Host Sache der Phasenmaschine), Joystick (`00E6`, `0268`; Nutzer 31.12.2026).
 
 ## Tasten nach Platz, Enter als Feuer (#490)
 

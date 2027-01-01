@@ -74,9 +74,9 @@ public class LogicCostTests
             ArrangeControls(h, r);
             (ushort Offset, Action<Dgroup, LogicCost> Port) routine = ((n + 1) % 5) switch
             {
-                0 => ((ushort)0x000E, (d, c) => C.ReadAll(d, KeyboardOnlyDevices.Instance, c)),
-                4 => ((ushort)0x037A, (d, c) => C.ReadActions(d, KeyboardOnlyDevices.Instance, c)),
-                1 => ((ushort)0x0035, (d, c) => C.ReadBits(d, KeyboardOnlyDevices.Instance, c)),
+                0 => ((ushort)0x000E, (d, c) => C.ReadAll(d, c)),
+                4 => ((ushort)0x037A, (d, c) => C.ReadActions(d, c)),
+                1 => ((ushort)0x0035, (d, c) => C.ReadBits(d, c)),
                 2 => ((ushort)0x0264, (d, c) => C.UpdateMoveFlags(d, c)),
                 _ => ((ushort)0x0312, (d, c) => C.UpdateFireFlag(d, c)),
             };

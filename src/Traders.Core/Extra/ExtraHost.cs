@@ -15,12 +15,9 @@ namespace Traders.Core.Extra;
 /// <param name="field">Receiver of the requests shared with the field layer (the scene).</param>
 /// <param name="extra">Receiver of the phase's own drawing requests (the scene).</param>
 /// <param name="farString">Zero-terminated string at a far address, without the terminator.</param>
-/// <param name="devices">Control devices besides the key table (joystick, mouse); keyboard only if null.</param>
 public sealed class ExtraHost(Action<FieldEvent> field, Action<ExtraEvent> extra, Func<ushort, ushort, byte[]> farString,
-    IControlDevices? devices = null, Phases.LogicCost? cost = null) : IExtraHost
+    Phases.LogicCost? cost = null) : IExtraHost
 {
-    private readonly IControlDevices _devices = devices ?? KeyboardOnlyDevices.Instance;
-
     public Phases.LogicCost? Cost => cost;
 
     public void Emit(FieldEvent e) => field(e);
@@ -28,7 +25,7 @@ public sealed class ExtraHost(Action<FieldEvent> field, Action<ExtraEvent> extra
     public void Emit(ExtraEvent e) => extra(e);
 
     // 0E9E:037A – ControlReader.ReadActions
-    public void ReadControls(Dgroup d) => ControlReader.ReadActions(d, _devices, cost);
+    public void ReadControls(Dgroup d) => ControlReader.ReadActions(d, cost);
 
     // 21FD:0245 – Planting.Pause
     public IEnumerable<FieldWait> PauseCheck(Dgroup d) => Planting.Pause(d);
@@ -43,7 +40,7 @@ public sealed class ExtraHost(Action<FieldEvent> field, Action<ExtraEvent> extra
     // 21FD:0004 – Week.WaitLoop (lane bilanz), called from 1DEF:00B5 with mode 0
     public IEnumerable<FieldWait> WaitLoop(Dgroup d, OriginalRandom random, short mode)
     {
-        var loop = new WaitLoop(d, random, _devices, mode) { Cost = cost };
+        var loop = new WaitLoop(d, random, mode) { Cost = cost };
         foreach (var w in loop.Run())
         {
             Play(loop.DrainEvents());

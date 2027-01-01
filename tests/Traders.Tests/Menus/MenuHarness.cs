@@ -12,8 +12,8 @@ namespace Traders.Tests.Menus;
 /// Runs a menu routine of 192D in the original (T.EXE loaded with <see cref="OriginalProgram.LoadOnly"/>) and the port on the
 /// same data segment and the same keys per frame, and compares the data segment, random() and the calls to the layers.
 ///
-/// Graphics, sound, resources, save file and joystick are the scene's resp. the host's business, so in the original their far
-/// routines return at once (stubs: 0A96, 0A69, 21A7, 186C, 2336, 27C6:00E6 and the palette, fade, flip and font routines of
+/// Graphics, sound, resources and save file are the scene's resp. the host's business, so in the original their far
+/// routines return at once (stubs: 0A96, 0A69, 21A7, 186C, 2336 and the palette, fade, flip and font routines of
 /// 21FD). Frames: the original's frame boundaries are the page flip 21FD:051F (two retraces: 0B67:0196/01B5 and 0B67:028F; one with keypad plus, four more with keypad minus held), the
 /// fades (21FD:03B4 24, 0353 16, 0329 32 retraces) and every taken back edge of a key wait loop; at each boundary the key table
 /// gets the keys of the next frame. The port yields at exactly these points (<see cref="MainMenu"/>), so frame numbers,
@@ -62,7 +62,7 @@ internal sealed class MenuHarness
         var exe = m.Files.Load("T.EXE") ?? throw new FileNotFoundException("T.EXE");
         foreach (var (seg, off) in MzLoader.FarCallTargets(exe))
         {
-            bool stub = seg is 0x0A96 or 0x0A69 or 0x21A7 or 0x186C or 0x2336 || (seg == 0x27C6 && off == 0x00E6)
+            bool stub = seg is 0x0A96 or 0x0A69 or 0x21A7 or 0x186C or 0x2336
                 || (seg == Seg21FD && Stubs21FD.ContainsKey(off));
             if (stub) m.AddCodeHook(_program.Segment(seg), off, mm => Stub(mm, seg, off));
         }
@@ -77,12 +77,10 @@ internal sealed class MenuHarness
     private readonly List<(long Frame, short Arg)> _draws = [];
     private readonly List<(ushort Seg, ushort Off, ushort[] Args, ushort Caller)> _calls = [];
 
-    /// <summary>Results the stubbed save/load and calibration routines return, in call order.</summary>
+    /// <summary>Results the stubbed save/load routines return, in call order.</summary>
     public Queue<bool> LoadResults { get; } = new();
 
     public Queue<bool> SaveResults { get; } = new();
-
-    public Queue<bool> CalibrationFailures { get; } = new();
 
     private void Stub(PcMachine m, ushort seg, ushort off)
     {
@@ -99,7 +97,6 @@ internal sealed class MenuHarness
 
         }
         if (seg == 0x2336) c.Ax = (ushort)(Dequeue(off == 0x0539 ? LoadResults : SaveResults) ? 1 : 0);
-        if (seg == 0x27C6) c.Ax = (ushort)(Dequeue(CalibrationFailures) ? 1 : 0);
         c.IP = ip;
         c.Cs = cs;
         if (seg == Seg21FD && off == 0x051F)
@@ -212,18 +209,15 @@ internal sealed class MenuHarness
     }
 }
 
-/// <summary>Host for the port with scripted save/load and calibration results (same queues as the original's stubs).</summary>
+/// <summary>Host for the port with scripted save/load results (same queues as the original's stubs).</summary>
 internal sealed class ScriptedMenuHost : IMenuHost
 {
     public Queue<bool> LoadResults { get; } = new();
     public Queue<bool> SaveResults { get; } = new();
-    public Queue<bool> CalibrationFailures { get; } = new();
 
     public bool LoadGame(Dgroup state) => LoadResults.Count > 0 && LoadResults.Dequeue();
 
     public bool SaveGame(Dgroup state) => SaveResults.Count > 0 && SaveResults.Dequeue();
-
-    public bool CalibrationFailed(int stick, int step) => CalibrationFailures.Count > 0 && CalibrationFailures.Dequeue();
 }
 
 /// <summary>Key script: presses as (first frame, number of frames held, scancode).</summary>

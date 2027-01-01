@@ -29,7 +29,6 @@ namespace Traders.Tests.Menus;
 // [DIFFERENTIAL] 192D:16AF (through 192D:0007)
 // [DIFFERENTIAL] 192D:197F (through 192D:0007)
 // [DIFFERENTIAL] 192D:1A04 (through 192D:0007)
-// [DIFFERENTIAL] 192D:1B90 (through 192D:0007)
 // [DIFFERENTIAL] 21FD:0245 (through 192D:0007)
 
 /// <summary>
@@ -56,89 +55,82 @@ public sealed class MainMenuDifferentialTests
 
     public static TheoryData<string> Scenarios => new(ScenarioTable.Keys);
 
-    private static readonly Dictionary<string, Func<Dgroup, (KeyScript Keys, bool[] Loads, bool[] Saves, bool[] Calibrations)>>
+    private static readonly Dictionary<string, Func<Dgroup, (KeyScript Keys, bool[] Loads, bool[] Saves)>>
         ScenarioTable = new()
         {
-            ["enter"] = _ => (KeyScript.Sequence(Start, Gap, Hold, MenuKeys.Enter), [], [], []),
-            ["quit"] = _ => (KeyScript.Sequence(Start, Gap, Hold, MenuKeys.Q), [], [], []),
-            ["quit-and-enter-same-frame"] = _ => (new KeyScript().Hold(Start, 5, MenuKeys.Q).Hold(Start, 8, MenuKeys.Enter), [], [], []),
+            ["enter"] = _ => (KeyScript.Sequence(Start, Gap, Hold, MenuKeys.Enter), [], []),
+            ["quit"] = _ => (KeyScript.Sequence(Start, Gap, Hold, MenuKeys.Q), [], []),
+            ["quit-and-enter-same-frame"] = _ => (new KeyScript().Hold(Start, 5, MenuKeys.Q).Hold(Start, 8, MenuKeys.Enter), [], []),
             ["players-and-controls"] = d =>
             {
                 d.Set(DgroupLayout.ControlDevice + 0, (sbyte)3);
-                d.Set(DgroupLayout.ControlDevice + 1, (sbyte)5);
+                d.Set(DgroupLayout.ControlDevice + 1, (sbyte)3);
+                // players 3 and 4: the original keeps its joysticks (types 0 and 1) for them, the port does not
+                d.Set(DgroupLayout.ControlDevice + 2, (sbyte)4);
+                d.Set(DgroupLayout.ControlDevice + 3, (sbyte)3);
                 return (KeyScript.Sequence(Start, Gap, Hold, MenuKeys.F1, MenuKeys.F2, MenuKeys.F3, MenuKeys.F3, MenuKeys.F4,
-                    MenuKeys.F4, MenuKeys.Enter, MenuKeys.F1, MenuKeys.F2, MenuKeys.F2, MenuKeys.F3, MenuKeys.Enter), [], [], []);
-            },
-            ["controls-joystick-calibration"] = d =>
-            {
-                d.Set(DgroupLayout.ControlDevice + 0, (sbyte)5);
-                d.Set(DgroupLayout.ControlDevice + 1, (sbyte)1);
-                // player 1 → device 0 (joystick 1), player 2 device 1 (joystick 2); the first run fails in step 1, the second
-                // fails in step 0 of player 2, the third passes
-                return (KeyScript.Sequence(Start, 2 * Gap, Hold, MenuKeys.F1, MenuKeys.F2, MenuKeys.Enter, MenuKeys.F1, MenuKeys.Enter,
-                    MenuKeys.Enter, MenuKeys.Enter), [], [], [false, true, false, false, false, true, false, false, false, false, false, false]);
+                    MenuKeys.F4, MenuKeys.Enter, MenuKeys.F1, MenuKeys.F2, MenuKeys.F3, MenuKeys.Enter), [], []);
             },
             ["level-menu"] = _ => (KeyScript.Sequence(Start, Gap, Hold, MenuKeys.F6, MenuKeys.F1, MenuKeys.F5, MenuKeys.F1,
                 MenuKeys.F1, MenuKeys.F5, MenuKeys.F6, MenuKeys.F7, MenuKeys.F8, MenuKeys.F9, MenuKeys.F10, MenuKeys.F5, MenuKeys.F5,
                 MenuKeys.F10, MenuKeys.F10, MenuKeys.F10, MenuKeys.F1, MenuKeys.Enter, MenuKeys.F6, MenuKeys.F1, MenuKeys.F1,
-                MenuKeys.F5, MenuKeys.Enter, MenuKeys.Enter), [], [], []),
+                MenuKeys.F5, MenuKeys.Enter, MenuKeys.Enter), [], []),
             ["settings-menu"] = _ => (KeyScript.Sequence(Start, Gap, Hold, MenuKeys.F7, MenuKeys.F1, MenuKeys.F1, MenuKeys.F1,
                 MenuKeys.F1, MenuKeys.F2, MenuKeys.F2, MenuKeys.F2, MenuKeys.F2, MenuKeys.F3, MenuKeys.F3, MenuKeys.F4, MenuKeys.F4,
                 MenuKeys.F4, MenuKeys.F5, MenuKeys.F6, MenuKeys.F6, MenuKeys.F6, MenuKeys.F6, MenuKeys.Left, MenuKeys.Left,
                 MenuKeys.Left, MenuKeys.Left, MenuKeys.Left, MenuKeys.Right, MenuKeys.Up, MenuKeys.Up, MenuKeys.Up, MenuKeys.Up,
-                MenuKeys.Down, MenuKeys.S, MenuKeys.S, MenuKeys.S, MenuKeys.Enter, MenuKeys.Enter), [], [], []),
+                MenuKeys.Down, MenuKeys.S, MenuKeys.S, MenuKeys.S, MenuKeys.Enter, MenuKeys.Enter), [], []),
             // 192D:0D10 / 0D42 (#397): columns 4…9 and rows 3…6, every bound is hit and passed from both sides; the Draw events
             // of the blocked presses are missing in both runs
             ["settings-field-size-limits"] = _ => (KeyScript.Sequence(Start, Gap, Hold, [MenuKeys.F7, .. Rep(MenuKeys.Right, 6),
                 .. Rep(MenuKeys.Left, 7), .. Rep(MenuKeys.Up, 5), .. Rep(MenuKeys.Down, 6), MenuKeys.Enter, MenuKeys.Enter]),
-                [], [], []),
+                [], []),
             ["settings-then-quit"] = _ => (KeyScript.Sequence(Start, Gap, Hold, MenuKeys.F7, MenuKeys.Right, MenuKeys.Down,
-                MenuKeys.Enter, MenuKeys.Q), [], [], []),
+                MenuKeys.Enter, MenuKeys.Q), [], []),
             ["disk-menu-continue"] = _ => (KeyScript.Sequence(Start, Gap, Hold, MenuKeys.F8, MenuKeys.S, MenuKeys.L, MenuKeys.L,
-                MenuKeys.S, MenuKeys.S, MenuKeys.Enter, MenuKeys.Enter, MenuKeys.V), [false, true], [true, false], []),
+                MenuKeys.S, MenuKeys.S, MenuKeys.Enter, MenuKeys.Enter, MenuKeys.V), [false, true], [true, false]),
             ["settings-new-game"] = d =>
             {
                 d.Set(MenuLayout.GameInProgress, (byte)1);
                 return (KeyScript.Sequence(Start, Gap, Hold, MenuKeys.F7, MenuKeys.Left, MenuKeys.Enter, MenuKeys.Enter,
-                    MenuKeys.N, MenuKeys.A), [], [], []);
+                    MenuKeys.N, MenuKeys.A), [], []);
             },
             ["continue-keys-o"] = d =>
             {
                 d.Set(MenuLayout.GameInProgress, (byte)1);
-                return (KeyScript.Sequence(Start, Gap, Hold, MenuKeys.Enter, MenuKeys.O), [], [], []);
+                return (KeyScript.Sequence(Start, Gap, Hold, MenuKeys.Enter, MenuKeys.O), [], []);
             },
             ["info-and-pause"] = _ => (KeyScript.Sequence(Start, Gap, Hold, MenuKeys.F9, MenuKeys.Enter, MenuKeys.P, MenuKeys.F1,
-                MenuKeys.P, MenuKeys.F1, MenuKeys.Enter, MenuKeys.Enter), [], [], []),
+                MenuKeys.P, MenuKeys.F1, MenuKeys.Enter, MenuKeys.Enter), [], []),
             ["slow-flips-and-long-holds"] = _ => (new KeyScript().Hold(Start, 40, MenuKeys.KeypadMinus).Hold(Start + 10, 25, MenuKeys.F1)
                 .Hold(Start + 50, 1, MenuKeys.F2).Hold(Start + 51, 1, MenuKeys.F2).Hold(Start + 60, 30, MenuKeys.F6)
                 .Hold(Start + 200, 2, MenuKeys.Enter).Hold(Start + 300, 2, MenuKeys.Enter).Hold(Start + 400, 2, MenuKeys.Enter),
-                [], [], []),
+                [], []),
             ["fast-flips"] = _ => (new KeyScript().Hold(Start, 60, MenuKeys.KeypadPlus).Hold(Start + 10, 3, MenuKeys.F1)
-                .Hold(Start + 20, 3, MenuKeys.F2).Hold(Start + 100, 2, MenuKeys.Enter).Hold(Start + 200, 2, MenuKeys.Enter), [], [], []),
+                .Hold(Start + 20, 3, MenuKeys.F2).Hold(Start + 100, 2, MenuKeys.Enter).Hold(Start + 200, 2, MenuKeys.Enter), [], []),
             ["custom-level-start"] = d =>
             {
                 d.Set(DgroupLayout.Level, (short)-1);
                 d.Set(DgroupLayout.ComputerIq, (short)3);
                 d.Set(DgroupLayout.PiratePresence, (short)3);
                 return (KeyScript.Sequence(Start, Gap, Hold, MenuKeys.F6, MenuKeys.F5, MenuKeys.F10, MenuKeys.Enter,
-                    MenuKeys.Enter), [], [], []);
+                    MenuKeys.Enter), [], []);
             },
         };
 
     private static byte[] Rep(byte key, int n) => [.. Enumerable.Repeat(key, n)];
 
     /// <summary>What a scenario must reach (guards the scripts; the values themselves are compared with the original).</summary>
-    private static readonly Dictionary<string, (byte Al, byte Choice, int Calibrations)> Expected = new()
+    private static readonly Dictionary<string, (byte Al, byte Choice)> Expected = new()
     {
-        ["enter"] = (1, 1, 0),
-        ["quit"] = (0, 0, 0),
-        ["quit-and-enter-same-frame"] = (1, 1, 0), // Q first, RETURN still held after the release of Q overrides it
-        ["controls-joystick-calibration"] = (1, 1, 12),
-        ["disk-menu-continue"] = (1, 2, 0),
-        ["settings-new-game"] = (1, 1, 0),
-        ["continue-keys-o"] = (1, 2, 0),
-        ["settings-then-quit"] = (0, 0, 0),
-        ["settings-field-size-limits"] = (1, 1, 0),
+        ["enter"] = (1, 1),
+        ["quit"] = (0, 0),
+        ["quit-and-enter-same-frame"] = (1, 1), // Q first, RETURN still held after the release of Q overrides it
+        ["disk-menu-continue"] = (1, 2),
+        ["settings-new-game"] = (1, 1),
+        ["continue-keys-o"] = (1, 2),
+        ["settings-then-quit"] = (0, 0),
+        ["settings-field-size-limits"] = (1, 1),
     };
 
     [GameDataTheory]
@@ -150,52 +142,72 @@ public sealed class MainMenuDifferentialTests
         {
             var input = new Dgroup((byte[])d.Bytes.Clone());
             input.Set(DgroupLayout.RandomSeed, seed);
-            var (keys, loads, saves, calibrations) = ScenarioTable[scenario](input);
+            var (keys, loads, saves) = ScenarioTable[scenario](input);
             string label = $"{scenario} seed {seed:X8}";
 
             h.LoadResults.Clear();
             h.SaveResults.Clear();
-            h.CalibrationFailures.Clear();
             foreach (bool b in loads) h.LoadResults.Enqueue(b);
             foreach (bool b in saves) h.SaveResults.Enqueue(b);
-            foreach (bool b in calibrations) h.CalibrationFailures.Enqueue(b);
             var original = h.RunOriginal(input, 0x0007, keys.At);
 
             var host = new ScriptedMenuHost();
             foreach (bool b in loads) host.LoadResults.Enqueue(b);
             foreach (bool b in saves) host.SaveResults.Enqueue(b);
-            foreach (bool b in calibrations) host.CalibrationFailures.Enqueue(b);
             var port = MenuHarness.RunPort(input, keys.At, host);
 
-            Assert.True((original.Ax & 0xFF) == port.Runner.Menu.Result, $"{label}: AL original {original.Ax & 0xFF}, port {port.Runner.Menu.Result}");
             if (Expected.TryGetValue(scenario, out var expected))
             {
                 Assert.Equal(expected.Al, port.Runner.Menu.Result);
                 if (expected.Al == 1) Assert.Equal(expected.Choice, port.State.U8(MenuLayout.Choice));
-                Assert.Equal(expected.Calibrations, port.Runner.Menu.Events.Count(e => e.Kind == MenuEventKind.Calibration));
             }
-            Assert.True(original.Frames == port.Runner.LastFrame, $"{label}: frames original {original.Frames}, port {port.Runner.LastFrame}");
-            MenuHarness.AssertSameDs(original.DataSegment, port.State, label);
-
-            var originalPerFrame = original.Draws.GroupBy(x => x.Frame).ToDictionary(g => g.Key, g => g.Count());
-            var portPerFrame = port.DrawsPerFrame.Where(x => x.Count > 0).ToDictionary(x => x.Frame, x => x.Count);
-            Assert.Equal(originalPerFrame, portPerFrame);
-            Assert.Equal(original.Draws, port.Runner.Menu.RandomCalls);
-
-            var originalCalibrations = original.Calls.Where(c => c.Seg == 0x27C6).Select(c => ((int)c.Args[0], (int)c.Args[1])).ToList();
-            var portCalibrations = port.Runner.Menu.Events.Where(e => e.Kind == MenuEventKind.Calibration).Select(e => (e.A, e.B)).ToList();
-            Assert.Equal(originalCalibrations, portCalibrations);
-
-            var originalSounds = original.Calls.Where(c => c.Seg == 0x21A7).Select(c => (c.Args[0], c.Args[1])).ToList();
-            var portSounds = port.Runner.Menu.Events.Where(e => e.Kind == MenuEventKind.Sound)
-                .Select(e => ((ushort)e.A, (ushort)e.B)).ToList();
-            Assert.Equal(originalSounds, portSounds);
-
-            var originalOps = original.Calls.Where(c => c.Caller is >= 0x131B and < 0x16AF).Select(ToOp).ToList();
-            var portOps = port.Runner.Menu.Events.Where(e => e.Kind == MenuEventKind.Screen).SelectMany(e => e.Ops!).ToList();
-            Assert.Equal(originalOps.Count, portOps.Count);
-            Assert.Equal(originalOps, portOps);
+            AssertSame(original, port, label);
         }
+    }
+
+    /// <summary>
+    /// From the right to the left keys (F1 in the controls menu): the original gets to the left keys only from the mouse, so player 1 starts there with
+    /// type 2 and in the port with type 4. Everything after the key – data segment, frames, random(), sounds – must agree.
+    /// </summary>
+    // [DIFFERENTIAL] 192D:1A04 (through 192D:0007) – type 3 as the next one
+    [GameDataFact]
+    public void The_left_keys_follow_the_right_keys_as_they_follow_the_mouse_in_the_original()
+    {
+        var (h, d) = Setup();
+        Dgroup Input(sbyte type)
+        {
+            var input = new Dgroup((byte[])d.Bytes.Clone());
+            input.Set(DgroupLayout.RandomSeed, 0x12345678u);
+            input.Set(DgroupLayout.ControlDevice, type);
+            return input;
+        }
+        var keys = KeyScript.Sequence(Start, Gap, Hold, MenuKeys.F1, MenuKeys.Enter, MenuKeys.F1, MenuKeys.Enter);
+        var original = h.RunOriginal(Input(2), 0x0007, keys.At);
+        var port = MenuHarness.RunPort(Input(4), keys.At, new ScriptedMenuHost());
+        Assert.Equal(3, port.State.S8(DgroupLayout.ControlDevice));
+        AssertSame(original, port, "left keys");
+    }
+
+    private static void AssertSame(MenuHarness.Outcome original, MenuHarness.PortRun port, string label)
+    {
+        Assert.True((original.Ax & 0xFF) == port.Runner.Menu.Result, $"{label}: AL original {original.Ax & 0xFF}, port {port.Runner.Menu.Result}");
+        Assert.True(original.Frames == port.Runner.LastFrame, $"{label}: frames original {original.Frames}, port {port.Runner.LastFrame}");
+        MenuHarness.AssertSameDs(original.DataSegment, port.State, label);
+
+        var originalPerFrame = original.Draws.GroupBy(x => x.Frame).ToDictionary(g => g.Key, g => g.Count());
+        var portPerFrame = port.DrawsPerFrame.Where(x => x.Count > 0).ToDictionary(x => x.Frame, x => x.Count);
+        Assert.Equal(originalPerFrame, portPerFrame);
+        Assert.Equal(original.Draws, port.Runner.Menu.RandomCalls);
+
+        var originalSounds = original.Calls.Where(c => c.Seg == 0x21A7).Select(c => (c.Args[0], c.Args[1])).ToList();
+        var portSounds = port.Runner.Menu.Events.Where(e => e.Kind == MenuEventKind.Sound)
+            .Select(e => ((ushort)e.A, (ushort)e.B)).ToList();
+        Assert.Equal(originalSounds, portSounds);
+
+        var originalOps = original.Calls.Where(c => c.Caller is >= 0x131B and < 0x16AF).Select(ToOp).ToList();
+        var portOps = port.Runner.Menu.Events.Where(e => e.Kind == MenuEventKind.Screen).SelectMany(e => e.Ops!).ToList();
+        Assert.Equal(originalOps.Count, portOps.Count);
+        Assert.Equal(originalOps, portOps);
     }
 
     private static BackdropOp ToOp((ushort Seg, ushort Off, ushort[] Args, ushort Caller) c)

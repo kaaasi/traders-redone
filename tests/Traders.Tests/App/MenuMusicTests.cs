@@ -52,7 +52,6 @@ public class MenuMusicTests(ITestOutputHelper output)
     {
         public bool LoadGame(Dgroup state) => false;
         public bool SaveGame(Dgroup state) => false;
-        public bool CalibrationFailed(int stick, int step) => true;
     }
 
     /// <summary>The program as the window runs it, on a simulated clock and device.</summary>

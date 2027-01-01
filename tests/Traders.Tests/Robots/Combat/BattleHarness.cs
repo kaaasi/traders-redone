@@ -174,7 +174,7 @@ internal sealed class BattleHarness
 
         public void ComputerTurn(Dgroup d, short x, short y) => throw new InvalidOperationException();
 
-        public void ReadControls(Dgroup d) => Traders.Core.Input.ControlReader.ReadAll(d, Traders.Core.Input.KeyboardOnlyDevices.Instance);
+        public void ReadControls(Dgroup d) => Traders.Core.Input.ControlReader.ReadAll(d);
 
         public IEnumerable<FieldWait> PauseCheck(Dgroup d) => Planting.Pause(d);
     }

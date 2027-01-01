@@ -202,7 +202,7 @@ internal static class WeekReportSceneHarness
         });
 
         var random = new OriginalRandom(new RecordedClock([]), core.U32(DgroupLayout.RandomSeed));
-        var report = new Report(core, random, KeyboardOnlyDevices.Instance, 1);
+        var report = new Report(core, random, 1);
         using var run = report.Run().GetEnumerator();
         for (long f = 0; ; f++)
         {

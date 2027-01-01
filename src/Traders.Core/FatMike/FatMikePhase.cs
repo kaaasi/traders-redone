@@ -82,7 +82,7 @@ public static class FatMikePhase
     {
         var h = new Listing(host);
         var c = host.Cost;
-        var indicator = new WaitLoop(d, random, KeyboardOnlyDevices.Instance, 4) { Cost = host.Cost };
+        var indicator = new WaitLoop(d, random, 4) { Cost = host.Cost };
         c?.Charge(2 + 2);
         Emit(h, FieldEventKind.LoadImage, d.S16(PictureNumber));
         c?.Charge(1 + 1);

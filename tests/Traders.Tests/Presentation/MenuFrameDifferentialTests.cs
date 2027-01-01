@@ -27,7 +27,7 @@ public sealed class MenuFrameDifferentialTests
     private static Press[] Sequence(long start, long gap, long hold, params byte[] keys) =>
         keys.Select((k, i) => At(start + i * gap, hold, k)).ToArray();
 
-    private static MenuFrameHarness.Script Keys(Press[] presses) => new(presses, [], [], []);
+    private static MenuFrameHarness.Script Keys(Press[] presses) => new(presses, [], []);
 
     public static TheoryData<string> Scenarios => new(Table.Keys);
 
@@ -36,8 +36,10 @@ public sealed class MenuFrameDifferentialTests
         // dwell in the main menu (random(1) every pass), then RETURN
         ["idle-enter"] = Keys([At(150, 4, MenuKeys.Enter)]),
         // players with different holds and dwell times, Q
-        ["players"] = Keys([At(80, 2, MenuKeys.F1), At(95, 9, MenuKeys.F2), At(140, 1, MenuKeys.F3),
-            At(141 + 30, 5, MenuKeys.F4), At(230, 3, MenuKeys.F1), At(300, 3, MenuKeys.Q)]),
+        // (players 3 and 4 preset to the two key controls: the original keeps its joysticks for them, the port does not)
+        ["players"] = new([At(80, 2, MenuKeys.F1), At(95, 9, MenuKeys.F2), At(140, 1, MenuKeys.F3),
+            At(141 + 30, 5, MenuKeys.F4), At(230, 3, MenuKeys.F1), At(300, 3, MenuKeys.Q)], [], [],
+            [(DgroupLayout.ControlDevice + 2, 4), (DgroupLayout.ControlDevice + 3, 3)]),
         ["level"] = Keys(Sequence(80, 70, 3, MenuKeys.F6, MenuKeys.F1, MenuKeys.F1, MenuKeys.F1, MenuKeys.F1, MenuKeys.F5,
             MenuKeys.F10, MenuKeys.F1, MenuKeys.Enter, MenuKeys.Q)),
         ["settings"] = Keys(Sequence(80, 70, 4, MenuKeys.F7, MenuKeys.F1, MenuKeys.F2, MenuKeys.F3, MenuKeys.F4, MenuKeys.F5,
@@ -49,12 +51,11 @@ public sealed class MenuFrameDifferentialTests
         ["keypad"] = Keys([At(60, 120, MenuKeys.KeypadMinus), At(100, 3, MenuKeys.F1), At(250, 120, MenuKeys.KeypadPlus),
             At(290, 3, MenuKeys.F2), At(450, 3, MenuKeys.Enter), At(600, 3, MenuKeys.Enter)]),
         // disk menu: load succeeds, back, RETURN → continue dialog (slow fade-in 0329), A
-        ["disk-continue"] = new(Sequence(80, 90, 3, MenuKeys.F8, MenuKeys.L, MenuKeys.Enter, MenuKeys.Enter, MenuKeys.A), [true], [], []),
+        ["disk-continue"] = new(Sequence(80, 90, 3, MenuKeys.F8, MenuKeys.L, MenuKeys.Enter, MenuKeys.Enter, MenuKeys.A), [true], []),
         ["info"] = Keys(Sequence(80, 90, 3, MenuKeys.F9, MenuKeys.Enter, MenuKeys.Q)),
-        // control menu (192D:1A04, random(1) per pass) with two joystick calibrations, the first one failing
-        ["controls"] = new(Sequence(80, 150, 3, MenuKeys.F1, MenuKeys.F2, MenuKeys.Enter, MenuKeys.F1, MenuKeys.F2, MenuKeys.F2,
-            MenuKeys.F3, MenuKeys.Enter, MenuKeys.Enter), [], [], [false, true, false, false, false, false, false, false],
-            [(DgroupLayout.ControlDevice + 0, 5), (DgroupLayout.ControlDevice + 1, 5)]),
+        // control menu (192D:1A04, random(1) per pass) from the left to the right keys, F3 of a computer player does nothing
+        ["controls"] = new(Sequence(80, 150, 3, MenuKeys.F1, MenuKeys.F2, MenuKeys.Enter, MenuKeys.F1, MenuKeys.F2,
+            MenuKeys.F3, MenuKeys.Enter), [], [], [(DgroupLayout.ControlDevice + 0, 3), (DgroupLayout.ControlDevice + 1, 3)]),
     };
 
     [GameDataTheory]

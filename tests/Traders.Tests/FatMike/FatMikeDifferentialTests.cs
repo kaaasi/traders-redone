@@ -261,7 +261,7 @@ public class FatMikeDifferentialTests
             h.Script = Script(r.Next(), r.Next(2) == 0);
             int before = h.Program.ReadByte(P.Players);
             AssertSame(h, $"04D8 case {n}", 0x04D8, (d, random, rec) =>
-                Drain(M.OfferFrames(d, random, rec, new WaitLoop(d, random, Traders.Core.Input.KeyboardOnlyDevices.Instance, 4))));
+                Drain(M.OfferFrames(d, random, rec, new WaitLoop(d, random, 4))));
             if (h.Program.ReadByte(P.Players) < before) paid++;
             h.Script = null;
         }

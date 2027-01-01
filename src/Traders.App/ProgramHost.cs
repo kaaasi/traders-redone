@@ -84,7 +84,7 @@ public sealed class ProgramHost
 
     /// <param name="dosDirectory">Directory of the original files.</param>
     /// <param name="clock">Clock values for random(0).</param>
-    /// <param name="menuHost">Save file and calibration of the disk menu (SAVEGAME.DAT in the directory if null).</param>
+    /// <param name="menuHost">Save file of the disk menu (SAVEGAME.DAT in the directory if null).</param>
     /// <param name="skipRobotPhase">
     /// Robot switch: true (the constructor's default) skips call 18 (<see cref="RobotPhaseSkip"/>); false plays it in the core with
     /// <paramref name="originalRobots"/> (what the program passes since R11, F1 = A, unless <c>--ohne-roboter</c> skips), else leaves
@@ -405,24 +405,11 @@ public sealed class ProgramHost
         return Time;
     }
 
-    /// <summary>True when human players get key controls only (<see cref="UseKeyboardControls"/>).</summary>
-    public bool KeyboardControlsOnly { get; private set; }
-
-    /// <summary>
-    /// Human players control the game with the keyboard only (<see cref="KeyboardControls"/>, #490). Off by default (the differential tests compare
-    /// with the original); the window host turns it on (<c>HostArguments.CreateProgram</c>).
-    /// </summary>
-    public void UseKeyboardControls()
-    {
-        KeyboardControlsOnly = true;
-        KeyboardControls.Apply(Core, []);
-    }
-
     /// <summary>The keys W, A, S and D of the control "left keys" (<see cref="LeftHandKeys"/>, #501), null when off.</summary>
     public LeftHandKeys? LeftHand { get; private set; }
 
     /// <summary>
-    /// The control "left keys" is steered with W, A, S and D. Off by default as <see cref="UseKeyboardControls"/>; the window host turns it on; before the
+    /// The control "left keys" is steered with W, A, S and D. Off by default (the differential tests compare with the original); the window host turns it on; before the
     /// first frame only.
     /// </summary>
     public void UseLeftHandKeys()
@@ -435,7 +422,7 @@ public sealed class ProgramHost
     public WalkWhileHeld? Walk { get; private set; }
 
     /// <summary>
-    /// Humans walk in the robot shop only while left or right is held. Off by default as <see cref="UseKeyboardControls"/>; the window host turns it on;
+    /// Humans walk in the robot shop only while left or right is held. Off by default as <see cref="UseLeftHandKeys"/>; the window host turns it on;
     /// before the first frame only.
     /// </summary>
     public void UseWalkWhileHeld()
@@ -452,7 +439,7 @@ public sealed class ProgramHost
     public EndBattleKey? BattleEnd { get; private set; }
 
     /// <summary>
-    /// K ends the battle when only one robot is left in it. Off by default as <see cref="UseKeyboardControls"/>; the window host turns it on; before the
+    /// K ends the battle when only one robot is left in it. Off by default as <see cref="UseLeftHandKeys"/>; the window host turns it on; before the
     /// first frame only.
     /// </summary>
     public void UseEndBattleKey()
@@ -535,7 +522,6 @@ public sealed class ProgramHost
         if (MenuReturn?.Continue(Machine, events) is { } next) Machine = next;
         if (_menuMusic is not null) TellMenuMusic(_menuMusic);
         var menuEvents = Menu.DrainEvents();
-        if (KeyboardControlsOnly) KeyboardControls.Apply(Core, menuEvents);
         Scene.NextFrame();
         foreach (var e in menuEvents) Scene.Apply(e);
         PlayEarlier();
@@ -702,9 +688,7 @@ public sealed class ProgramHost
 }
 
 /// <summary>
-/// Save file of the disk menu (decision F2 = A): SAVEGAME.DAT through <see cref="SaveGame"/> (2336:000A/0539); the joystick
-/// calibration always fails, as the host has no joystick (F3 = A): the original without a device waits at every step of
-/// 27C6:00E6 for a button and Esc fails it (AX = 1), so the joystick is not chosen (#403).
+/// Save file of the disk menu (decision F2 = A): SAVEGAME.DAT through <see cref="SaveGame"/> (2336:000A/0539).
 /// </summary>
 /// <remarks>
 /// Where the file lives is a deliberate host decision (R12A-3, user 03.12.2026), not original behaviour; its content is unchanged.
@@ -778,7 +762,4 @@ public sealed class SaveFileHost(string directory, string? fallbackDirectory = n
         }
         return false;
     }
-
-    // [ORIGINAL] 27C6:00E6 – no joystick: no button ever comes (port 201h reads FFh), Esc fails the calibration (returns 1).
-    public bool CalibrationFailed(int stick, int step) => true;
 }

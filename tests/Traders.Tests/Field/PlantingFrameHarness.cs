@@ -381,7 +381,7 @@ internal static class PlantingFrameHarness
             if (e.Kind is FieldEventKind.Sound or FieldEventKind.DrawField or FieldEventKind.DrawFieldAndNeighbours
                 or FieldEventKind.DrawRank or FieldEventKind.DrawSelection or FieldEventKind.DrawPurchaseUsed)
                 Events.Add(e.ToString());
-        }, KeyboardOnlyDevices.Instance);
+        });
 
         public List<string> Events { get; } = [];
 

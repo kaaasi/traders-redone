@@ -63,7 +63,6 @@ public sealed class WeekSteps
 
     /// <param name="planting">Output of the planting phase (scene and sound) and its controls.</param>
     /// <param name="files">Lengths of the picture files (picture table of 186C:0002).</param>
-    /// <param name="devices">Control devices besides the key table; keyboard only if null.</param>
     /// <param name="catastrophes">Handler for call 4 beyond its guard (null = pending, the machine stops there).</param>
     /// <param name="incidents">Handler for call 9 (null = pending).</param>
     /// <param name="stations">Handler for call 11 (null = pending).</param>
@@ -77,16 +76,15 @@ public sealed class WeekSteps
     /// <param name="contest">Handler for call 30 (null = pending).</param>
     /// <param name="cost">Receiver of the computing time of the planting phase's logic and the report's wait loop (#429); null
     /// charges nothing.</param>
-    public WeekSteps(Action<FieldEvent> planting, Func<int, ImageFileLengths> files, IControlDevices? devices = null,
+    public WeekSteps(Action<FieldEvent> planting, Func<int, ImageFileLengths> files,
         IWeekStepHandler? catastrophes = null, IWeekStepHandler? incidents = null, IWeekStepHandler? stations = null,
         IWeekStepHandler? harvest = null, IWeekStepHandler? robots = null, IWeekStepHandler? endRest = null,
         IWeekStepHandler? trade = null, IWeekStepHandler? extra = null, IWeekStepHandler? fatMike = null,
         IWeekStepHandler? purchase = null, IWeekStepHandler? contest = null, ProgramSound? sound = null, LogicCost? cost = null)
     {
-        devices ??= KeyboardOnlyDevices.Instance;
-        Report = new ReportStep(devices, cost: cost);
+        Report = new ReportStep(cost: cost);
         var report = new ReportPictureStep(Report, files);
-        Planting = new PlantingStep(new PlantingHost(planting, devices, cost), files);
+        Planting = new PlantingStep(new PlantingHost(planting, cost), files);
         Handlers = WeekRuleSteps.Handlers();
         Handlers[ReportCall] = sound is null ? report
             : new SoundAfterStep(report, () => Report.Report?.Events is { } e ? [.. SoundRequests.Of(e)] : null, sound);

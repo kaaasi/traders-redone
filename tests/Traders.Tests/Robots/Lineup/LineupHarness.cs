@@ -158,7 +158,7 @@ internal sealed class LineupRecorder : ILineupHost
         var keys = Keys?.Invoke(Pressed.Count, d) ?? [];
         Pressed.Add(keys);
         LineupHarness.WriteKeys(d, keys);
-        ControlReader.ReadAll(d, KeyboardOnlyDevices.Instance);
+        ControlReader.ReadAll(d);
     }
 
     public IEnumerable<FieldWait> PauseCheck(Dgroup d)
