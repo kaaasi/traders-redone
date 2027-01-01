@@ -266,6 +266,77 @@ public class HqAnywhereTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>
+    /// Fields in play with at least two HQs side by side: the contest's second field round (moves cost nothing) and the planting phase, without
+    /// oil consumption and with it. Together with the end of the endless walk (<see cref="TargetLoop"/>, #554) every round ends, and every
+    /// winner of the contest gets one field. Counter-check, red: HQs side by side block as in the original.
+    /// </summary>
+    [Theory]
+    [InlineData(4, 3)]
+    [InlineData(4, 4)]
+    [InlineData(5, 4)]
+    [InlineData(8, 6)]
+    public void Every_round_ends_with_headquarters_side_by_side(int columns, int rows)
+    {
+        int longest = 0, endless = 0, bareRounds = 0;
+        var r = new Random(columns * 100 + rows);
+        for (int n = 0; n < 6000; n++)
+        {
+            bool contest = n % 3 == 0;
+            var d = FirstWeek(columns, rows, n % 2, n % 3 == 1 ? 0 : 1, 4, r.Next(1, int.MaxValue));
+            short x0 = (short)r.Next(columns - 1), y0 = (short)r.Next(rows);
+            for (int p = 0; p < 4; p++)
+            {
+                short x, y;
+                do (x, y) = p == 0 ? (x0, y0) : p == 1 ? ((short)(x0 + 1), y0) : ((short)r.Next(columns), (short)r.Next(rows));
+                while (!HqAnywhere.IsFree(d, x, y));
+                FieldGrid.Set(d, x, y, (short)p, 4);
+                d.Set(L.FieldQuality + 6 * x + y, (byte)3);
+                d.Set(L.HqX + p, (byte)x);
+                d.Set(L.HqY + p, (byte)y);
+                d.Set(0x40F6 + 2 * p, (short)r.Next(3));
+                d.Set(L.Rockets + 2 * p, (short)r.Next(4));
+                for (int w = 0; w < 4; w++) d.Set(L.Stock + 8 * p + 2 * w, (short)r.Next(60));
+            }
+            int free = r.Next(1, 7);
+            foreach (var (x, y) in Cells(d).OrderBy(_ => r.Next()).ToList())
+                if (d.U8(FieldGrid.FreeFields) > free && HqAnywhere.IsFree(d, x, y)) FieldGrid.Set(d, x, y, (short)r.Next(4), -2);
+            int winners = r.Next(1, 16);
+            for (int p = 0; p < 4; p++)
+            {
+                bool plays = !contest || (winners >> p & 1) != 0;
+                d.Set(Planting.Mode + p, (byte)(contest ? plays ? 5 : 6 : 3));
+                d.Set(Planting.Purchase + p, (byte)(contest ? plays ? 1 : 0 : r.Next(2)));
+                if (contest) continue;
+                int count = 0; // land of the player that the computer wants to plant (135D:0935)
+                foreach (var (x, y) in Cells(d))
+                {
+                    int cell = 6 * x + y;
+                    if (d.S8(FieldGrid.Owner + cell) != p || d.S8(FieldGrid.Kind + cell) == 4 || r.Next(2) == 0) continue;
+                    d.Set(0x4654 + 54 * p + count, (byte)x);
+                    d.Set(0x472C + 54 * p + count, (byte)y);
+                    d.Set(0x2F31 + 54 * p + count, (byte)r.Next(3));
+                    count++;
+                }
+                d.Set(0x48EC + 2 * p, (short)count);
+            }
+            d.Set(Planting.NoTime, (byte)(contest ? 1 : 0));
+
+            var game = Play(d, bare: false);
+            Assert.True(game.Ended, $"{columns} x {rows}, field {n}: the round does not end");
+            longest = Math.Max(longest, game.Passes);
+            AssertCounters(game.State);
+            if (contest && free >= 4)
+                for (int p = 0; p < 4; p++)
+                    Assert.Equal(d.U8(FieldGrid.OwnedFields + p) + (winners >> p & 1), game.State.U8(FieldGrid.OwnedFields + p));
+            if (n % 100 > 1) continue;
+            bareRounds++;
+            if (!Play(d, bare: true).Ended) endless++;
+        }
+        output.WriteLine($"{columns} x {rows}: passes at most {longest}; with the original's rules {endless} of {bareRounds} are endless");
+        Assert.True(endless > 0);
+    }
+
     /// <summary>A single HQ blocks as in the original, two or more side by side do not; an HQ above or below makes no difference.</summary>
     [Fact]
     public void Only_a_single_headquarters_blocks()

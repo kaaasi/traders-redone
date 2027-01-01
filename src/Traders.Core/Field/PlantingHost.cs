@@ -21,15 +21,23 @@ public sealed class PlantingHost(Action<FieldEvent> output, LogicCost? cost = nu
 {
     public LogicCost? Cost => cost;
 
-    public void Emit(FieldEvent e) => output(e);
+    private readonly TargetLoop _loop = new();
 
-    // 135D:000E – called from 0609:047B (PlantingAi.ComputerTurn); then the choice without an allowed place for the HQ (HqAnywhere, #556)
+    public void Emit(FieldEvent e)
+    {
+        if (e.Kind == FieldEventKind.InitObjects) _loop.Reset(); // 21AF:000D opens both field rounds (0609:0004, 0609:0080)
+        output(e);
+    }
+
+    // 135D:000E – called from 0609:047B (PlantingAi.ComputerTurn); then the choice without an allowed place for the HQ
+    // (HqAnywhere, #556), the end of an endless walk (TargetLoop, #554) and the way past HQs side by side (HqAnywhere)
     public void ComputerTurn(Dgroup d, short x, short y)
     {
         bool waits = PlantingAi.WaitingTurnCost(d) is not null;
         PlantingAi.ComputerTurn(d, x, y, cost);
         if (waits) return;
         HqAnywhere.ChooseTarget(d);
+        _loop.Chosen(d, x, y);
         HqAnywhere.StraightOn(d, x, y);
     }
 

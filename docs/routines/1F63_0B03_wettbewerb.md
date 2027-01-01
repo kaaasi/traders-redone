@@ -30,6 +30,9 @@
   abgelaufenem Zähler `DS:54B0` `random(200)`) und in der zweiten Feldrunde (Randziehungen `0609:13C5` in `1BE5`, Computerzug
   `135D:000E`). Damit ist die Spalte „Zufall“ in BESTAND §1.4 belegt.
 
+- **Ohne Ende (Fehler des Originals, #554):** Eine Computerfigur kann in der zweiten Feldrunde zwischen ihrem Laden und dem Nachbarfeld pendeln; Ursache und
+  Behebung (`[APPROX]` A175) in [`135D_000E_computerzug.md`](135D_000E_computerzug.md), Abschnitt „Endloses Pendeln“.
+
 ## Zustand
 
 | DS-Offset | Breite | Vorzeichen | Bedeutung | gelesen/geschrieben |

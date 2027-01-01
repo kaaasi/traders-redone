@@ -13,6 +13,9 @@
 - Zahlen werden nicht mehr abgeschnitten (Fehler des Originals, #546): Gewinne und Verluste ab 10.000 beim Geldereignis (aus 10.500 wurde `1050`), Raketenpreise ab 1.000,
   Wochen ab 100 an der Achse der Bilanz und Vorräte ab 1.000, die Fat Mikes Geschenk hinterlassen kann (Ernte, Geschenk, Fat Mike, Wettbewerb, Beute im Roboterkampf).
   Im Handel steht bei solchen Vorräten `1K`, und Tanks und Zeiger laufen nicht mehr über ihren Rand.
+- Der Wettbewerb bei Fat Mike bleibt nicht mehr stehen (Fehler des Originals, #554): Selten lief die Figur eines Computers beim Aussuchen ihres freien Felds endlos
+  zwischen zwei Feldern hin und her, und die Partie war verloren. Jetzt nimmt sie eines der beiden. Dasselbe gilt für den Anbau, wenn der Ölverbrauch
+  ausgeschaltet ist; dort kam es öfter vor.
 - Sehr kleine Spielfelder (vor allem 4 × 3) bleiben in der ersten Woche nicht mehr stehen (Fehler des Originals, #556): Ist für den Laden eines Spielers kein erlaubter
   Platz mehr übrig, darf er auf jedes freie Feld. Das gilt für Computer und Menschen; der Boden darunter wird zum Ladengrund.
 - Im Roboterkampf bleibt der letzte Computerroboter nicht mehr für immer stehen (Fehler des Originals, #557): Sehr selten zielte er auf einen Gegner, der schon fort war,

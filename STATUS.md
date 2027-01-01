@@ -542,7 +542,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `12C8:0621` | [12C8_000B_aufstellung_ki.md](docs/routines/12C8_000B_aufstellung_ki.md) | `src/Traders.Core/Ai/RobotLineupAi.cs` | `RobotLineupAiDifferentialTests.cs`, `RobotLineupAiGameStateDifferentialTests.cs` | ✅ |
 | `12C8:06D6` | [12C8_000B_aufstellung_ki.md](docs/routines/12C8_000B_aufstellung_ki.md) | `src/Traders.Core/Ai/RobotLineupAi.cs` | `RobotLineupAiDifferentialTests.cs`, `RobotLineupAiGameStateDifferentialTests.cs`, `LineupCostTests.cs` | ✅ |
 | `12C8:08EA` | [12C8_000B_aufstellung_ki.md](docs/routines/12C8_000B_aufstellung_ki.md) | `src/Traders.Core/Ai/RobotLineupAi.cs` | `RobotLineupAiDifferentialTests.cs`, `RobotLineupAiGameStateDifferentialTests.cs` | ✅ |
-| `135D:000E` | [135D_000E_computerzug.md](docs/routines/135D_000E_computerzug.md) | `src/Traders.Core/Ai/Planting.cs` | `PlantingDifferentialTests.cs`, `PlantingGameStateDifferentialTests.cs`, `HqAnywhereTests.cs`, `ComputingTimeDifferentialTests.cs`, `LogicCostTests.cs` | ✅ |
+| `135D:000E` | [135D_000E_computerzug.md](docs/routines/135D_000E_computerzug.md) | `src/Traders.Core/Ai/Planting.cs` | `PlantingDifferentialTests.cs`, `PlantingGameStateDifferentialTests.cs`, `TargetLoopTests.cs`, `HqAnywhereTests.cs`, `ComputingTimeDifferentialTests.cs`, `LogicCostTests.cs` | ✅ |
 | `135D:00AC` | [135D_000E_computerzug.md](docs/routines/135D_000E_computerzug.md) | `src/Traders.Core/Ai/Planting.cs` | `PlantingDifferentialTests.cs` | ✅ |
 | `135D:0240` | [135D_000E_computerzug.md](docs/routines/135D_000E_computerzug.md) | `src/Traders.Core/Ai/Planting.cs` | `PlantingDifferentialTests.cs` | ✅ |
 | `135D:0263` | [135D_000E_computerzug.md](docs/routines/135D_000E_computerzug.md) | `src/Traders.Core/Ai/Planting.cs` | `PlantingDifferentialTests.cs` | ✅ |
@@ -1159,6 +1159,8 @@ Nicht integriert und für Runde 2 vorgesehen: `dev/ap1-refemu`, `dev/ap2-vga`, `
   ([geldbetraege-32-bit.md](docs/analyse/geldbetraege-32-bit.md)). Nicht negative Beträge ab 100.000 zeigen wie im Original nur ihre ersten fünf Ziffern.
 - Ebenso zu schmale Zahlenfelder (Nutzer 01.01.2027, #546): alle 51 Zahlenausgaben, Balken und Zeiger geprüft; neun Zahlenfelder, Tank, Bedarfslinie und Zeiger des Handels korrigiert
   ([anzeigefelder.md](docs/analyse/anzeigefelder.md)).
+- Ebenso das endlose Pendeln einer Computerfigur bei der Feldwahl (Nutzer 01.01.2027, #554): Wettbewerb `0609:0080` und Anbau ohne Ölverbrauch enden jetzt immer
+  ([135D_000E_computerzug.md](docs/routines/135D_000E_computerzug.md), „Endloses Pendeln“).
 - Ebenso zwei seltene Hänger (Nutzer 01.01.2027): erster Laden ohne zulässigen Platz auf kleinen Feldern (#556,
   [0609_0004_anbau.md](docs/routines/0609_0004_anbau.md)) und letzter Computerroboter, der im Kampf für immer steht (#557,
   [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md)). Abläufe, die im Original enden, bleiben gleich.
