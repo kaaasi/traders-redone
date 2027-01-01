@@ -4,7 +4,7 @@ Alle `[APPROX]`-Zeilen in `src/` mit stabiler ID und einer Klasse je Zeile. Grun
 Abdeckungsüberblicks ([abdeckung-grafik/](abdeckung-grafik/README.md)): Klasse E = blau, K und D = gelb.
 Übernommen aus `kaaasi/eishockey-manager-redone` (`docs/analyse/restliste-v1.md`, Werkzeug
 `tools/reverse-engineering/markerliste.py`) und an dieses Repo angepasst. Erste Einordnung 26.11.2026 (Stand `main` `08c086a`),
-zuletzt nachgeführt 01.01.2027 (PR #539, #540, #542 und #548). A024 und A067–A069 sind mit Joystick, Maus und Parallelport entfallen: bewusst nicht
+zuletzt nachgeführt 01.01.2027 (PR #539, #540, #542, #548 und #555; A170 bis A174 frei). A024 und A067–A069 sind mit Joystick, Maus und Parallelport entfallen: bewusst nicht
 portiert, Nutzer 31.12.2026 (#536); A135 im Kern ersetzt A122 im Host.
 
 ## Erzeugung
@@ -25,13 +25,13 @@ portiert, Nutzer 31.12.2026 (#536); A135 im Kern ersetzt A122 im Host.
 
 <!-- BEGIN generiert: tools/markerliste.py – nicht von Hand ändern -->
 
-**Zählung:** 76 Dateien, 125 Markerzeilen (= `grep -rc '\[APPROX\]' src/ | awk -F: '$2>0{n++;s+=$2}END{print n,s}'`); 40 IDs entfallen.
+**Zählung:** 77 Dateien, 126 Markerzeilen (= `grep -rc '\[APPROX\]' src/ | awk -F: '$2>0{n++;s+=$2}END{print n,s}'`); 40 IDs entfallen.
 
 | Klasse | Bedeutung | Stellen |
 |---|---|---:|
 | V | v1.0-Blocker | 0 |
 | D | nur DOSBox/Video | 1 |
-| E | bewusst | 97 |
+| E | bewusst | 98 |
 | K | kosmetisch | 27 |
 | X | Marker veraltet | 0 |
 | – | unklassifiziert | 0 |
@@ -93,6 +93,7 @@ Stelle relativ zu `src/`; Schlüssel = Datei + Wortlaut (`tools/markerliste.py`,
 | A020 | `Traders.Audio/Music/FxMusicDriver.cs:220` | `55850c11a6` | &lt;remarks&gt;[ORIGINAL-FX] 3657 – [APPROX] cells of a channel beyond the pattern buffer are dropped (the original | neu | K | Ton | FXDRIVER Musterpuffer | Zellen eines Kanals jenseits des Musterpuffers fallen weg. | Kommentar FxMusicDriver.cs; kommt mit den drei Musikdateien nicht vor |  |  |
 | A056 | `Traders.Audio/Opl/OplStream.cs:12` | `a8667116d6` | [APPROX] One write per chip sample (20.1 µs) instead of the original's real write timing (the driver's status… | neu | E | Ton | OPL-Schreibzeitpunkte | Je Chipsample (20,1 µs) eine OPL-Schreibung statt der echten Wartezeiten des Treibers. | Plattformersatz; Messung gegen die DOSBox-Aufnahme in allen Grenzen (R12, docs/analyse/TON.md §6); Kommentar OplStream.cs |  |  |
 | A140 | `Traders.Core/Ai/Combat/CombatAiMoves.cs:77` | `ebda84d153` | [APPROX] 150F:004C – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#541): the original compares witho… | neu | E | Roboterkampf | Gemeinsames Ziel der Computer | Neun Zehntel des Ziels werden mit Vorzeichen mit dem Vermögen des Ersten verglichen; im Original gilt ein negatives Vermögen als riesig. | Korrigierter Fehler des Originals (Nutzer 31.12.2026, #541); docs/routines/150F_0000_kampf_ki.md |  |  |
+| A175 | `Traders.Core/Ai/TargetLoop.cs:20` | `fd415f3a86` | [APPROX] 135D:04F5 – korrigierter Fehler des Originals, Nutzer 01.01.2027 (#554): in the original the figure… | neu | E | Regeln | Feldwahl im Wettbewerb und im Anbau | Steht fest, dass alle noch spielenden Computerfiguren endlos zwischen zwei Feldern pendeln, behält die Figur ihr Ziel; im Original endet die Phase nie. | Korrigierter Fehler des Originals (Nutzer 01.01.2027, #554); docs/routines/135D_000E_computerzug.md |  |  |
 | A130 | `Traders.Core/Ai/TradeAi.cs:52` | `0bcb1d1623` | [APPROX] 141D:0397 – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#537): with the countdown above 4… | neu | E | Regeln | Handel Seitenwahl der Computer | Sind beide random(3) ungleich 0 (Countdown &gt; 4), tut der Computer nichts; im Original entscheidet ein zufälliger Rest auf dem Stapel, ob er Käufer oder Verkäufer wird. Gilt immer. | Korrigierter Fehler des Originals (Nutzer 31.12.2026, #537), PR #539; docs/routines/141D_0008_handelski.md |  |  |
 | A141 | `Traders.Core/Ai/TradeAi.cs:140` | `652aba498c` | [APPROX] 141D:021A – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#541): the original adds in 16 bit… | neu | E | Regeln | Handel Bedarf und Reserve | Bedarf + Reserve hat 32 Bit, Stückzahlen höchstens 32.760; im Original läuft das Wort um und ein sehr reicher Computer bietet Waren an, die er nicht hat. | Korrigierter Fehler des Originals (Nutzer 31.12.2026, #541); docs/routines/141D_0008_handelski.md |  |  |
 | A131 | `Traders.Core/Ai/TradeAi.cs:409` | `12efe92fda` | [APPROX] 141D:0029 – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#537): a cash of −2532 … −2450 giv… | neu | E | Regeln | Handelsbudget bei Schulden | Bei Bargeld −2532 … −2450 ist das Budget 0; das Original bricht mit einer Division durch 0 ab. | Korrigierter Fehler des Originals (Nutzer 31.12.2026, #537), PR #539; docs/analyse/negative-geldbetraege.md |  |  |

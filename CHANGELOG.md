@@ -13,6 +13,9 @@
 - Zahlen werden nicht mehr abgeschnitten (Fehler des Originals, #546): Gewinne und Verluste ab 10.000 beim Geldereignis (aus 10.500 wurde `1050`), Raketenpreise ab 1.000,
   Wochen ab 100 an der Achse der Bilanz und Vorräte ab 1.000, die Fat Mikes Geschenk hinterlassen kann (Ernte, Geschenk, Fat Mike, Wettbewerb, Beute im Roboterkampf).
   Im Handel steht bei solchen Vorräten `1K`, und Tanks und Zeiger laufen nicht mehr über ihren Rand.
+- Der Wettbewerb bei Fat Mike bleibt nicht mehr stehen (Fehler des Originals, #554): Selten lief die Figur eines Computers beim Aussuchen ihres freien Felds endlos
+  zwischen zwei Feldern hin und her, und die Partie war verloren. Jetzt nimmt sie eines der beiden. Dasselbe gilt für den Anbau, wenn der Ölverbrauch
+  ausgeschaltet ist; dort kam es öfter vor.
 
 ## Version 0.91.0 – Testversion, Stand Runde 13 (Nummer vom Nutzer, 28.12.2026; kein Release, kein Tag)
 
