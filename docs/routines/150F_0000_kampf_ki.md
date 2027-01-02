@@ -103,7 +103,8 @@ c wie oben; „Feld (x, y)“ ist `48F4[26·cbw(x) + cbw(y)]`, „Plan (x, y)“
   (x, y) += Richtung e (Bytes); Plan (x, y) = 0 → `37C8[c]` = 2s (Byte), `37AB[c]` = 1; sonst `15AB(3x + 2, 3y + 2, 0)`.
 - **`11E9(x, y, s)`** → AL: s = 8: k = (`4BE2[c]` − 1) mod 3 + 3·((`4BEA[c]` − 1) mod 3) (Reste mit Vorzeichen, Byte), über 4
   (mit Vorzeichen) k − 1, Ergebnis `0804[k]`. Sonst `random(4)` ≠ 0 → s. Sonst k = s + `random(2)` − 1 (über 7 → 0, unter 0 →
-  7); Nachbar (x, y) + Richtung k innerhalb 0…7 und Plan ≠ 0 → k, sonst s.
+  7); Nachbar (x, y) + Richtung k innerhalb 0…7 und Plan ≠ 0 → k, sonst s. Sind beide Nachbarrichtungen gesperrt, ist das Ergebnis
+  immer s; im Port zählen die Ziehungen dann nicht als Entscheidung ([0EDE_0009_kampf.md](0EDE_0009_kampf.md), „Kampf ohne Ende“).
 - **`12CF(x0, y0, x1, y1)`** → AL: `45C0[c]` = 1. Gleiche Punkte → FFh. Oktant o: +1 für x1 > x0, +2 für y1 > y0, +4 für
   |dy| > |dx| (Wörter mit Vorzeichen); q = (Wort)(1000·klein) / groß (`imul`, Low-Wort, `idiv`); r = `080C[o]`, plus
   `0814[o]` bei q > 250 und noch einmal bei q > 750; 16 → 0; r = `43E6[c]` → FFh, sonst r.

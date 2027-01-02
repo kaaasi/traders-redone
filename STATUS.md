@@ -598,7 +598,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `150F:0FA3` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
 | `150F:0FD4` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
 | `150F:100B` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
-| `150F:11E9` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
+| `150F:11E9` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs`, `RepeatingBattleSessionTests.cs` | ✅ |
 | `150F:12CF` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
 | `150F:13C6` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
 | `150F:140E` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |

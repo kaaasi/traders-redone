@@ -4,6 +4,7 @@ using Traders.Core.Ai.Combat;
 using Traders.Core.Input;
 using Traders.Core.Robots.Combat;
 using Traders.Core.Robots.Combat.Hits;
+using Traders.Core.Robots.Field;
 using Traders.Core.Robots.Lineup;
 using Traders.Core.Robots.Shared;
 using Traders.Core.State;
@@ -83,6 +84,46 @@ public class BattleCycleTests
         Assert.Equal(-1, Found(Field(), (i, r) => { if (i % Round == 1) r.Next(4); }));
         Assert.Equal(-1, Found(Field(), (i, r) => { r.NextUndecided(3); if (i % Round == 1) r.Decide(); }));
         Assert.InRange(Found(Field(), (i, r) => { if (i < 500) r.Next(4); }), 500, 500 + 3 * Round + 1);
+    }
+
+    /// <summary>
+    /// The draws of 150F:11E9 for a detour decide if and only if one of the two neighbour directions is open, whatever they are: otherwise every draw gives the
+    /// same step (KK-1).
+    /// </summary>
+    [Fact]
+    public void The_draws_for_a_detour_decide_only_with_an_open_neighbour()
+    {
+        (int X, int Y)[] ways = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)];
+        var d = Field();
+        for (int w = 0; w < 8; w++)
+        {
+            d.Set(RobotBattlePreparation.DirectionX + w, unchecked((byte)ways[w].X));
+            d.Set(RobotBattlePreparation.DirectionY + w, unchecked((byte)ways[w].Y));
+        }
+        var plans = new Random(559);
+        int closed = 0, open = 0;
+        for (int plan = 0; plan < 6; plan++)
+        {
+            for (int i = 0; i < 64; i++) d.Set(BattleFieldLayout.Plan + i, (byte)(plans.Next(4) == 0 ? 1 : 0));
+            for (byte x = 0; x < 8; x++)
+                for (byte y = 0; y < 8; y++)
+                    for (byte s = 0; s < 16; s++)
+                    {
+                        if (s == 8) continue; // no way: nothing is drawn
+                        var steps = new HashSet<byte>();
+                        var decided = new HashSet<bool>();
+                        for (uint seed = 0; seed < 60; seed++)
+                        {
+                            var random = new OriginalRandom(new RecordedClock([]), seed * 12_345_678);
+                            steps.Add(CombatAi.Step(d, random, x, y, s));
+                            decided.Add(random.Decisions > 0);
+                        }
+                        Assert.True(decided.SetEquals([steps.Count > 1]), $"plan {plan}, ({x}, {y}), {s}: {steps.Count} steps, decided {string.Join("/", decided)}");
+                        if (steps.Count > 1) open++;
+                        else closed++;
+                    }
+        }
+        Assert.True(open > 200 && closed > 200, $"{open} and {closed}");
     }
 
     [Fact]

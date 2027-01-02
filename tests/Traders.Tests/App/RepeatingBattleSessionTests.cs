@@ -44,6 +44,41 @@ public class RepeatingBattleSessionTests(ITestOutputHelper output)
 
     private static readonly Lazy<Game> Played = new(Play);
 
+    /// <summary>As <see cref="Proof"/>, for the two robots at the gap: their joint round has 5,777 passes.</summary>
+    private const int GapProof = 18_000;
+
+    private const int GapWeek = 96;
+
+    /// <summary>
+    /// Battles from the state before the battle of week 96 in another game (KK-1): a robot without bridge parts stands at a gap in the plan for ever. 150F:11E9 draws for a
+    /// detour again and again, but both neighbour directions are closed. One and two robots are left.
+    /// </summary>
+    private static readonly uint[] Gaps = [1087404362, 2654949861];
+
+    private static readonly Lazy<byte[]> BeforeGap = new(PlayToGap);
+
+    private static byte[] PlayToGap()
+    {
+        var s = new HostSession(robots: true);
+        s.ToMenu(1);
+        s.Keys(MenuKeys.F6, MenuKeys.F1, MenuKeys.Enter);
+        foreach (int columns in new[] { L.FieldColumns, 0x5330 }) s.Core.Set(columns, (short)6);
+        foreach (int rows in new[] { L.FieldRows, 0x5332 }) s.Core.Set(rows, (short)3);
+        Rules(s.Core, land: 0, iq: 1, pirates: 2);
+        s.Start(581783169, false, MenuKeys.Enter);
+        s.Core.Set(L.Target, 80_000);
+        Rules(s.Core, land: 0, iq: 1, pirates: 2);
+        byte[] before = new byte[L.Size];
+        for (; ; s.Frame())
+        {
+            Assert.Null(s.Host.Halt);
+            Assert.Null(s.Ending);
+            if (s.Host.Machine.WeekMachine is not { Week: GapWeek, NextStep: WeekSteps.RobotCall }) continue;
+            if (s.Host.Robots!.Parts is [.., (RobotPhasePart.Lineup, _)]) s.Core.Bytes.AsSpan(0, L.Size).CopyTo(before);
+            if (s.Host.Robots!.Parts is [.., (RobotPhasePart.Battle, _)]) return before;
+        }
+    }
+
     private static Game Play()
     {
         var s = new HostSession(robots: true);
@@ -78,15 +113,15 @@ public class RepeatingBattleSessionTests(ITestOutputHelper output)
         return new Game(starts, last, circle, week);
     }
 
-    private static void Rules(Dgroup d)
+    private static void Rules(Dgroup d, byte land = 1, short iq = 2, short pirates = 3)
     {
-        d.Set(L.LandType, (byte)1);
-        d.Set(L.ComputerIq, (short)2);
+        d.Set(L.LandType, land);
+        d.Set(L.ComputerIq, iq);
         d.Set(L.OilConsumption, (byte)1);
         d.Set(L.RobotBattle, (byte)1);
         d.Set(L.GemTrading, (byte)0);
         d.Set(L.Catastrophes, (byte)0);
-        d.Set(L.PiratePresence, (short)3);
+        d.Set(L.PiratePresence, pirates);
     }
 
     [GameDataFact]
@@ -175,15 +210,15 @@ public class RepeatingBattleSessionTests(ITestOutputHelper output)
     /// Goes on without the proof for more than a round of every clock: the robots only do again what they did, whatever the random numbers are. Returns the
     /// passes of a round.
     /// </summary>
-    private static int Round(Fight fight, bool bare = false)
+    private static int Round(Fight fight, bool bare = false, int passes = Proof)
     {
         var seen = new string[2][];
         for (int other = 0; other < 2; other++)
         {
             var d = new Dgroup((byte[])fight.State.Bytes.Clone());
             var random = RandomOf(fight.Random.Seed + (uint)other * 99);
-            seen[other] = new string[Proof];
-            for (int i = 0; i < Proof; i++)
+            seen[other] = new string[passes];
+            for (int i = 0; i < passes; i++)
             {
                 seen[other][i] = Robots(d);
                 if (bare) BarePass(d, random);
@@ -221,6 +256,28 @@ public class RepeatingBattleSessionTests(ITestOutputHelper output)
             int retraces = 0;
             foreach (var _ in Battle.Run(d, RandomOf(seed), Silent)) Assert.True(++retraces < BattleLimit, $"week {week}, {seed}: does not end");
             Assert.Equal(fight.State.U8(L.BattleAlive), d.U8(L.BattleAlive));
+        }
+    }
+
+    /// <summary>
+    /// Draws without effect do not hide the endless stand at a gap (KK-1): it is found although 150F:11E9 goes on drawing, nothing else happens whatever is drawn, and the battle
+    /// as the game runs it ends.
+    /// </summary>
+    [GameDataFact]
+    public void A_robot_that_stands_at_a_gap_for_ever_ends_the_battle()
+    {
+        foreach (uint seed in Gaps)
+        {
+            var d = new Dgroup((byte[])BeforeGap.Value.Clone());
+            int retraces = 0;
+            foreach (var _ in Battle.Run(d, RandomOf(seed), Silent)) Assert.True(++retraces < BattleLimit, $"{seed}: does not end");
+            var fight = Play(BeforeGap.Value, seed);
+            Assert.True(fight.Endless, $"{seed}: ends by itself after {fight.Passes} passes");
+            Assert.Equal(seed == Gaps[0] ? 0x02 : 0x0A, fight.State.U8(L.BattleAlive));
+            Assert.Equal(fight.State.U8(L.BattleAlive), d.U8(L.BattleAlive));
+            var (ended, passes, waited, _, _) = Ahead(BeforeGap.Value, seed);
+            Assert.True(ended && passes <= fight.Passes);
+            output.WriteLine($"{seed}: found after {fight.Passes} passes, ahead {passes} ({waited} after the last event), a round {Round(fight, passes: GapProof)}");
         }
     }
 
@@ -262,7 +319,18 @@ public class RepeatingBattleSessionTests(ITestOutputHelper output)
     public void The_original_repeats_itself_as_well(int battle)
     {
         var (week, seed) = Circles[battle];
-        var fight = Play(Played.Value.Starts[week], seed);
+        RepeatsInTheOriginal(Play(Played.Value.Starts[week], seed), 1500);
+    }
+
+    /// <summary>The same for the stand at a gap: the original draws for a detour, too, and nothing comes of it.</summary>
+    // [DIFFERENTIAL] 150F:11E9 – draws without effect at a gap (KK-1)
+    [GameDataTheory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void The_original_stands_at_the_gap_as_well(int battle) => RepeatsInTheOriginal(Play(BeforeGap.Value, Gaps[battle]), GapProof);
+
+    private void RepeatsInTheOriginal(Fight fight, int passes)
+    {
         var (d, random) = (fight.State, fight.Random);
         var o = OriginalProgram.LoadOnly(TestGameData.DosDir);
         d.Set(L.RandomSeed, random.Seed);
@@ -270,9 +338,9 @@ public class RepeatingBattleSessionTests(ITestOutputHelper output)
         ushort pixel = o.Segment(0x23CD);
         o.Machine.Mem.Write8(pixel, 0x06DE, 0xCB); // the sparks 0EDE:1FC3 ask for a pixel of the picture, which is not there: retf
         var seen = new List<string>();
-        for (int pass = 1; pass <= 1500; pass++)
+        for (int pass = 1; pass <= passes; pass++)
         {
-            short counter = (short)(5000 - pass);
+            short counter = (short)(20_000 - pass);
             o.WriteWord(L.BattleCountdown, (ushort)counter);
             d.Set(L.BattleCountdown, counter);
             o.Call(0x0A96, 0x001B); // the command list starts empty
