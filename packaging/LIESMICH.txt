@@ -47,8 +47,8 @@ aus Ihrer eigenen Kopie der DOS-Fassung stammen.
   --original-musik   im Menü beendet der erste Klick die Musik wie im Original (Standard: sie läuft weiter; Abschnitt 4)
   --original-laufen  im Roboterladen läuft die Figur nach einem Tastendruck von selbst weiter wie im Original (Standard: sie
                      läuft nur, solange die Taste gedrückt ist; Abschnitt 4)
-  --original-kampf   im Roboterkampf erscheint kein Hinweis beim letzten Roboter, und K tut nichts; nur Esc bricht ab, wie im
-                     Original (Standard: K beendet den Kampf; Abschnitte 3 und 4)
+  --original-kampf   im Roboterkampf erscheint kein Hinweis beim letzten Roboter, und K tut nichts; von Hand bricht nur Esc ab,
+                     wie im Original (Standard: K beendet den Kampf; Abschnitte 3 und 4)
   --ohne-rechenzeit  ohne die Rechenzeit des Originals (nur für Vergleiche; Standard: Abläufe so schnell wie das
                      Original auf einem Rechner mit 3 Mio. Befehlen je Sekunde)
   --frames <n>       beendet das Programm nach n Bildern (nur für Messungen)
@@ -108,10 +108,11 @@ der Taste, nicht ihre Beschriftung.
   dieser Spanne). Was schneller wirkt als gewohnt, bitte melden (Abschnitt 6).
 - Der Ton soll dem Original gleichen; hörbare Abweichungen sind Fehler und sollen gemeldet werden (Abschnitt 6).
 - Diese Fehler des Originals sind behoben (immer, ohne Schalter):
-    Geld       Beträge über 32.767 und unter 0 stimmen überall, und ein negatives Vermögen beendet die Partie nicht mehr.
-               Schulden haben ein Minuszeichen, sehr hohe sind gekürzt (z. B. -1234K).
+    Geld       Das Spiel rechnet auch mit Beträgen über 32.767 und unter 0 richtig. Schulden bringen es nicht mehr zum
+               Absturz und beenden die Partie nicht mehr. Sie haben ein Minuszeichen, hohe sind gekürzt (z. B. -1234K, im
+               Handel schon -10K).
     Anzeigen   Große Zahlen werden nicht mehr abgeschnitten (Geldereignisse ab 10.000, Raketenpreise und Vorräte ab 1.000,
-               Wochen ab 100). Im Handel steht bei Vorräten ab 1.000 "1K"; die genaue Zahl zeigen Ernte und Fat Mike.
+               Wochen ab 100). Im Handel steht bei Vorräten ab 1.000 "1K"; die genaue Zahl zeigt die Ernte.
     Handel     Ein Computerspieler wird nicht mehr durch Zufallsreste im Speicher zum Käufer oder Verkäufer.
     Hänger     Der Wettbewerb bei Fat Mike, der Anbau und der Roboterkampf bleiben nicht mehr endlos stehen, wenn Computerfiguren
                oder ihre Roboter im Kreis laufen oder feststecken. Ein Kampf, der sich nur noch wiederholt, endet von selbst wie
