@@ -198,3 +198,37 @@ Partie. Rücktaste (`0Eh`) bricht an der Wochenbilanz ins Hauptmenü ab. Tab kol
 - **Bedingte Läufe vorab anlegen** trägt über Nacht: Keine Spur brauchte eine Fortsetzung, alle Reviews lagen am Morgen vor. Das Anlegen kann auf die Freigabe des Nutzers warten;
   mehrere Aufrufe in einer Nachricht schlugen teils fehl, einzeln gingen sie durch.
 - **Doppelte Bearbeitung:** Den Fixlauf zu #522 begann die Spur-Sitzung selbst, der angelegte Lauf erkannte es an der Übernahme im PR und endete ohne Änderung.
+
+## Nachtrag nach dem Abschluss (31.12.2026 – 02.01.2027)
+
+Aufträge des Nutzers im Chat, nach dem Gesamtreview #533 und noch in Runde 13 umgesetzt. Jede Spur mit eigenem PR und unabhängigem Erstreview.
+
+| PR | Inhalt | Review |
+|---|---|---|
+| #538 | Plan des Nachtrags | Leitstelle (nur Doku) |
+| #539 | `originalfehler` (#537): Computer im Handel, negative Geldbeträge | #544 |
+| #540 | `nur-tasten` (#536): Joystick, Maus und Parallelport entfernt | #543 |
+| #542 | `geldbetraege` (#541): Geld in 32 Bit | #545 |
+| #549 | `testluecke-k` (#534) | #551 |
+| #550 | `dosbox-nachvergleich` (#547): kein Portfehler, keine neue Aufnahme nötig | #552 |
+| #548 | `anzeigefehler` (#546): abgeschnittene Zahlen, Handel mit großen Vorräten | #553 |
+| #555 | `wettbewerb-haenger` (#554): Computerfigur pendelt endlos | #561 |
+| #558 | `weitere-haenger` (#556, #557): kleine Felder, letzter Roboter steht | #562, #565 |
+| #560 | `kampf-kreis` (#559): endloser Kampf endet von selbst | #564 |
+| @HQ@ | `testluecke-hq` (#566): Test zur Reihenfolge im Computerzug | @HQR@ |
+
+**Entscheidungen des Nutzers**
+
+| Datum | Entscheidung |
+|---|---|
+| 31.12.2026 | Joystick, Maus und Parallelport aus dem Kern entfernen; Handelsfehler der Computer beheben; negatives Geld darf nicht zum Absturz führen; weitere Originalfehler beim Geld beheben, Datentyp wählt die Leitstelle (32 Bit). |
+| 01.01.2027 | Alle Stellen auf Anzeigefehler prüfen; `1K` im Handel ist in Ordnung; #534 und der DOSBox-Vergleich noch in Runde 13; Hänger #554, #556, #557 und #559 beheben, #559 mit allgemeiner Absicherung. |
+| 01.01.2027 | #563 (1 von rund 3 Millionen Einzelkämpfen, Esc hilft) wird nicht behoben. |
+
+**Erfahrungen**
+
+- **Große Partienproben finden, was Differenztests nicht zeigen:** Alle Hänger stecken auch im Original und fielen erst in Hunderten schnellen Partien über alle Feldgrößen und Regeln auf.
+  Jede Behebung deckte den nächsten, selteneren auf. Solche Proben gehören an das Ende jeder Runde mit Regeländerungen.
+- **Behebungen gegeneinander prüfen:** #556 hob eine Annahme auf, auf die sich #555 stützte (Läden nie nebeneinander). Die Leitstelle muss solche Annahmen zwischen parallelen Spuren suchen.
+- **Ersatzläufe erst mit Beleg:** Ein wartender Lauf gilt erst als beendet, wenn sein Ergebnis das zeigt. Ein vorschnell angelegter zweiter Fixlauf arbeitete doppelt.
+- **Zusätze per Kommentar:** Ein Lauf folgt seinem Startauftrag, nicht einem späteren Kommentar, der darüber hinausgeht (WEH-2 in #560). Dafür einen eigenen Lauf anlegen.
