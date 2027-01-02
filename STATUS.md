@@ -1,6 +1,6 @@
 # Portierungsstatus
 
-Stand: 30.12.2026 · Runde 12 (v0.9 zum Test durch den Nutzer) mit Nachtrag umgesetzt ([archiv/runde-12.md](docs/archiv/runde-12.md)); [v0.9](https://github.com/kaaasi/traders-redone/releases/tag/v0.9) am 26.12.2026 als Vorabversion veröffentlicht (Freigabe des Nutzers); Runde 13 (offene Issues nach v0.9, Testversion 0.91) abgeschlossen, Gesamtreview ja ([archiv/runde-13.md](docs/archiv/runde-13.md)); nächste: Runde 14 (Aufräumen vor v1.0)
+Stand: 02.01.2027 · Runde 12 (v0.9 zum Test durch den Nutzer) mit Nachtrag umgesetzt ([archiv/runde-12.md](docs/archiv/runde-12.md)); [v0.9](https://github.com/kaaasi/traders-redone/releases/tag/v0.9) am 26.12.2026 als Vorabversion veröffentlicht (Freigabe des Nutzers); Runde 13 (offene Issues nach v0.9, Testversion 0.91) abgeschlossen, Gesamtreview ja, danach Nachtrag mit korrigierten Originalfehlern ([archiv/runde-13.md](docs/archiv/runde-13.md)); nächste: Runde 14 (Aufräumen vor v1.0)
 
 **Legende:** ✅ portiert und gegen Original geprüft · 🟢 portiert, Tests grün, Originalvergleich
 (RefEmu) noch offen · 🟡 in Arbeit · 🔍 analysiert, noch nicht portiert · ⬜ offen
