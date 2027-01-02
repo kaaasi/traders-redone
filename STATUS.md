@@ -585,10 +585,10 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `150F:065A` | [150F_012E_kampfvorbereitung.md](docs/routines/150F_012E_kampfvorbereitung.md) | `src/Traders.Core/Ai/RobotBattlePreparation.cs` | `RobotBattlePreparationDifferentialTests.cs` | ✅ |
 | `150F:06E4` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiGameDifferentialTests.cs`, `CombatAiMovesDifferentialTests.cs`, `CombatSceneDifferentialTests.cs`, `BattleCostTests.cs` | ✅ |
 | `150F:07C2` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiGameDifferentialTests.cs`, `CombatAiMovesDifferentialTests.cs`, `BattleCostTests.cs` | ✅ |
-| `150F:0844` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
+| `150F:0844` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs`, `RepeatingBattleSessionTests.cs` | ✅ |
 | `150F:0964` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
 | `150F:09CA` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
-| `150F:0AB4` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
+| `150F:0AB4` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs`, `RepeatingBattleSessionTests.cs` | ✅ |
 | `150F:0BB6` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
 | `150F:0C0B` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
 | `150F:0C60` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
@@ -598,7 +598,7 @@ sind. Mitgeprüfte Laufzeithilfen (`0000:4F4E`/`5058`/`4FA0` Long-Arithmetik, `0
 | `150F:0FA3` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
 | `150F:0FD4` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
 | `150F:100B` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
-| `150F:11E9` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
+| `150F:11E9` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs`, `RepeatingBattleSessionTests.cs` | ✅ |
 | `150F:12CF` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
 | `150F:13C6` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
 | `150F:140E` | [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md) | `src/Traders.Core/Ai/Combat/CombatAiMoves.cs` | `CombatAiMovesDifferentialTests.cs` | ✅ |
@@ -1164,7 +1164,10 @@ Nicht integriert und für Runde 2 vorgesehen: `dev/ap1-refemu`, `dev/ap2-vga`, `
 - Ebenso zwei seltene Hänger (Nutzer 01.01.2027): erster Laden ohne zulässigen Platz auf kleinen Feldern (#556,
   [0609_0004_anbau.md](docs/routines/0609_0004_anbau.md)) und letzter Computerroboter, der im Kampf für immer steht (#557,
   [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md)). Abläufe, die im Original enden, bleiben gleich.
-- Offen: Der letzte Computerroboter kann sehr selten an einem Hindernis im Kreis laufen, der Kampf endet dann nur mit K oder Esc (#559, wie im Original).
+- Ebenso der Kampf ohne Ende (Nutzer 01.01.2027, #559): Wiederholt sich ein Kampf nur noch unter Computern nachweislich für immer, endet er von selbst wie mit K
+  ([0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md)). Kämpfe, die im Original enden, bleiben gleich.
+- Bekannte Einschränkung (Nutzer 01.01.2027, #563): Ändert zwischendurch selten ein Zufallswert den Weg, ist das nicht beweisbar; ein solcher Kampf zweier Computerroboter endet nur mit Esc, wie im Original.
+  Ebenso, wenn drei oder vier Roboter getrennt kreisen (KK-2, nur auf künstlichen Feldern gesehen): Der Beweis dauert dort zu lange.
 - Differenztests gegen das ausgeführte Original: `random()` sowie Speichern/Laden (AP3 Stand 2); weitere Routinen folgen mit den Paketen.
 - Die Videos zeigen eine andere Fassung (© 1991) als unsere T.EXE (© 1992). Bei Abweichungen gilt der RefEmu.
 - IQ ist im Original ein globaler Wert (`DS:2E8E`); IQ je Gegner (E2) ist eine echte Erweiterung.

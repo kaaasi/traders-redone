@@ -68,10 +68,59 @@ frühen Wochen der Probepartien findet so kein Computer ein Ziel. Belegt im Glei
 Durchlauf, Ausklang; #357).
 Wie im Original; keine Abweichung.
 
-## Kampf ohne Ende (#557)
+## Kampf ohne Ende (Fehler des Originals, #557, #559)
 
-Der letzte Computerroboter kann im Original für immer stehen und Feuer halten. Ursache (`150F:0C7E`) und Behebung (`LostThreat`, gerufen im Durchlauf vor `150F:06E4`, `[APPROX]`
-A186) in [150F_0000_kampf_ki.md](150F_0000_kampf_ki.md), „Endloses Stehen“. Kämpfe, die von selbst enden, bleiben gleich.
+Die Schleife endet erst, wenn alle Roboter den Kampf verlassen haben (`3488` = 0) oder jemand Esc drückt. In seltenen Fällen kommt ein Computerroboter nie nach Hause, und im
+Original endet der Kampf dann nur mit Esc:
+
+- **Im Kreis (#559):** Der Roboter stößt auf dem Weg zum Ziel `48E4` an, `150F:0844` macht eine freie Nachbarzelle zum Zwischenziel `3480`, und von dort steuert `0AB4` wieder dieselbe
+  Ecke an. Keine der Routinen merkt sich den letzten Versuch, kein Zufallswert entscheidet. Das gibt es auch mit zwei Robotern zugleich: Der eine kreist, der andere wartet auf ihn.
+- **An einer Lücke (#559, KK-1):** Der Roboter will über eine Lücke im Plan, hat aber keine Brückenteile mehr (`377C` = 0). Er hält Feuer, lässt los und beginnt alle 53 Durchläufe von vorn.
+  Dabei zieht `150F:11E9` für einen Umweg, aber beide Nachbarrichtungen sind gesperrt: Der Zufall wird gezogen und ändert nichts.
+- **Stehen (#557):** `150F:0C7E` hält Feuer auf einen Gegner, der schon fort ist; Ursache und Behebung (`LostThreat`, `[APPROX]` A186) in
+  [150F_0000_kampf_ki.md](150F_0000_kampf_ki.md), „Endloses Stehen“.
+
+**Absicherung (`[APPROX]` A190, `Robots/Combat/BattleCycle.cs`, `BattleForecast.cs`):** Ist vor einem Durchlauf bewiesen, dass sich der Kampf für immer wiederholt, endet die Schleife an derselben Stelle wie mit Esc
+(K, #517): Ausklang und Beute `1C2D` laufen normal. Sie gilt immer und hängt nicht von der Ursache ab; was sie nicht oder zu spät beweist, steht unten. Eine Zeitgrenze gibt es nicht. Der Beweis:
+
+- **Derselbe Zustand ein zweites Mal:** Verglichen wird das ganze Datensegment bis auf das unten Genannte, also Ort, Richtung, Modus, Aufträge, Zwischenziele, Munition, Teile und
+  Feld aller vier Roboter. Ein Durchlauf hängt nur davon ab; kommt ein Zustand wieder, folgen dieselben Durchläufe noch einmal. Fehlte in der Liste der Ausnahmen etwas, bliebe nur der
+  Beweis aus; einen Kampf mit Ende träfe es nie.
+- **Kein Zufallswert hat entschieden:** `OriginalRandom.Decisions` zählt alle Ziehungen außer denen, von denen kein Zustand abhängt: Funken (`1FC3`), Trümmer (`1E7E:0E21`) und der
+  Anfang der Zielsuche `150F:18F1`, wenn sie kein Ziel findet (sie prüft stets alle vier Spieler), und der Umweg `150F:11E9`, wenn beide Nachbarrichtungen gesperrt sind (außerhalb
+  0…7 oder Plan = 0). Ist eine offen, zählt die Ziehung immer, gleich was gezogen wird. Die Ziehungen selbst sind unverändert.
+- **Nur Computer im Kampf:** kein Mensch mit Bit in `3488` oder im Feld, auch keiner, der am Start wartet. Wer den Kampf verlassen hat, zählt nur, solange er „runter“ hält (`0224`).
+  Die Zahl der Computerroboter ist egal, der Beweis ist derselbe.
+- **Nichts unterwegs, in keinem der Durchläufe:** kein Schuss, keine Rakete, kein offener Schaden, keine laufende Mine, keine Feldanimation, kein Bit in `37C7`.
+
+Nicht verglichen werden:
+
+| Daten | Warum sie den Ablauf nicht ändern |
+|---|---|
+| `10D2` Zufall | wird durch die Funken nie gleich; siehe oben |
+| `3D1A` Kampfzähler | gelesen nur modulo 6 (`16D2` offener Schaden, `0FA1` Explosion: beides ausgeschlossen) und modulo 50 (`06E4`, Zielsuche eines wartenden Computers, der noch kämpfen kann). Die Zielsuche wird in jedem Durchlauf der Runde probiert; fände sie irgendwo etwas, muss auch modulo 50 übereinstimmen. Der Sprung 0 → 10.000 stört diesen Takt nicht |
+| `0749`, `0751` Minenuhren | laufen für sich (`189C`) und zählen nur, wenn eine Mine gerade dann sucht, wenn ein Roboter in ihrer Reichweite ist. Die Absicherung rechnet alle Zusammentreffen von Mine und Platz in der Runde durch; gibt es eines, müssen auch die Uhren gleich sein |
+| `157A` Blinken, `33E4` Rücksetzsätze | nur Bild (`0535:0AE1`, `23CD:071C`) |
+| `3D47` Tasten, Steuerfelder und Wartezeiten der Menschen | wirken nur auf Menschen; die sind nicht im Kampf |
+
+- **Vorausschau (`BattleForecast`):** Kreisen zwei Roboter, ist die gemeinsame Runde oft hundertmal so lang wie die einzelne. Deshalb läuft eine Kopie dem Kampf voraus, 256 Durchläufe je
+  Durchlauf, bis etwas geschieht, das nicht feststeht (Zufall entscheidet, Schuss, Mine), der Kampf endet oder der Beweis gelingt. Bis dahin liegt nichts Ungewisses, also gilt er auch für den
+  Kampf. Beendet wird, sobald die Roboter, die noch nach Hause kommen, fort sind. Kommt ein Mensch zurück, ist die Vorausschau hinfällig.
+- **Kosten:** rund 1 µs je Durchlauf der Kopie, also höchstens etwa 0,3 ms je Durchlauf des Kampfs (rund 28 ms), und nur, solange nichts unterwegs ist. Im Beweis ein Vergleich der Plätze, erst bei
+  gleichem Platz der des Segments; gemerkt wird ein Zustand nach 1, 2, 4 … Durchläufen (Brent). Keine gezählte Rechenzeit, kein Bild, kein Zufall des Spiels, keine Uhr.
+- **Häufigkeit:** In der Probe (1.080 ganze Partien mit 60.607 Kämpfen) endete 1 Kampf so, und alle Partien liefen bis zum Ende; dazu 42 von 1.065.000 Kämpfen, die mit anderen Zufallswerten
+  nachgespielt wurden (ohne die Behebung aus #557: 44 von 266.000). Nach jedem beendeten Kampf liefen zur Gegenprobe zweimal 25.000 Durchläufe weiter: keiner endete, kein Zufallswert entschied. Vom letzten Ereignis bis zum Ende vergingen
+  höchstens 619 Durchläufe (rund 18 s).
+- **Nachtrag KK-1:** Die Zahlen oben stammen von vor der Ausnahme für `150F:11E9`. Aus dem Anfang von Woche 96 der Partie im Test blieben zuvor alle Stillstände an der Lücke unerkannt; jetzt werden
+  sie beendet (124 von 1.500 nachgespielten Kämpfen, jeder zur Gegenprobe zweimal 60.000 Durchläufe weitergespielt: keiner endete, kein Zufallswert entschied).
+- **Dauert zu lange (KK-2, Restlücke):** Kreisen drei oder vier Roboter unabhängig voneinander, ist die gemeinsame Runde das kleinste gemeinsame Vielfache der einzelnen (379, 217 und 166
+  Durchläufe: rund 13,7 Millionen), und der Beweis dauert trotz Vorausschau 25 Minuten und mehr. Gesehen nur auf künstlich veränderten Spielfeldern (43 von 105.682 Kämpfen), nie auf
+  Feldern aus echten Partien. Esc hilft wie im Original.
+- **Nicht erfasst (#563, bleibt so nach Entscheidung des Nutzers vom 01.01.2027):** Kämpfe, in denen zwischendurch doch ein Zufallswert entscheidet, aber jeder Ausgang wieder in dasselbe Hin und Her führt (1 Fall in rund 3 Millionen nachgespielten
+  Kämpfen, anders als an der Lücke ändert der Zufallswert dort den Weg). Esc hilft dort wie im Original.
+- **`--original-kampf`** schaltet nur den Hinweis und die Taste K ab (Host). Die Absicherung gilt dort auch: Sie betrifft nur Kämpfe, die sonst nie enden, und jeder andere bleibt gleich dem Original.
+- **Zusammen mit #557:** `LostThreat` lässt den Roboter weiterspielen, statt den Kampf zu beenden, und greift früher. Ohne diese Behebung fände die Absicherung den Stillstand ebenfalls.
+- **Prüfung:** `App/RepeatingBattleSessionTests` (ganze Partie aus #559, Einzelkämpfe, Stillstand an der Lücke, beides auch im RefEmu, Mensch als letzter Spieler), `Robots/Combat/BattleCycleTests` (jede Bedingung für sich).
 
 ## Zustand
 

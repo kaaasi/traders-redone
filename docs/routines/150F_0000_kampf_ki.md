@@ -103,7 +103,8 @@ c wie oben; „Feld (x, y)“ ist `48F4[26·cbw(x) + cbw(y)]`, „Plan (x, y)“
   (x, y) += Richtung e (Bytes); Plan (x, y) = 0 → `37C8[c]` = 2s (Byte), `37AB[c]` = 1; sonst `15AB(3x + 2, 3y + 2, 0)`.
 - **`11E9(x, y, s)`** → AL: s = 8: k = (`4BE2[c]` − 1) mod 3 + 3·((`4BEA[c]` − 1) mod 3) (Reste mit Vorzeichen, Byte), über 4
   (mit Vorzeichen) k − 1, Ergebnis `0804[k]`. Sonst `random(4)` ≠ 0 → s. Sonst k = s + `random(2)` − 1 (über 7 → 0, unter 0 →
-  7); Nachbar (x, y) + Richtung k innerhalb 0…7 und Plan ≠ 0 → k, sonst s.
+  7); Nachbar (x, y) + Richtung k innerhalb 0…7 und Plan ≠ 0 → k, sonst s. Sind beide Nachbarrichtungen gesperrt, ist das Ergebnis
+  immer s; im Port zählen die Ziehungen dann nicht als Entscheidung ([0EDE_0009_kampf.md](0EDE_0009_kampf.md), „Kampf ohne Ende“).
 - **`12CF(x0, y0, x1, y1)`** → AL: `45C0[c]` = 1. Gleiche Punkte → FFh. Oktant o: +1 für x1 > x0, +2 für y1 > y0, +4 für
   |dy| > |dx| (Wörter mit Vorzeichen); q = (Wort)(1000·klein) / groß (`imul`, Low-Wort, `idiv`); r = `080C[o]`, plus
   `0814[o]` bei q > 250 und noch einmal bei q > 750; 16 → 0; r = `43E6[c]` → FFh, sonst r.
@@ -137,7 +138,8 @@ verbraucht, der Roboter steht, und alles wiederholt sich. Der Auftrag `48E4` ble
   - nichts mehr von außen kommt: kein Schuss, keine Rakete, keine Feldanimation, kein offener Schaden, keine laufende oder erreichbare Mine (`189C`, 3 Zellen);
   - kein anderer Computer zurückkäme: sein Roboter kämpft nicht mehr, oder `18A0` findet für ihn kein Ziel (hängt nicht vom Zufall ab).
 - **Menschen:** Steuert ein Mensch den letzten Roboter, greift das nie. Ein Mensch, der den Kampf verlassen hat, kann wie bisher mit „runter“ zurückkommen; auf ihn wartet der Computer nicht.
-- **Nicht behoben:** Der letzte Roboter kann auch an einem Hindernis im Kreis laufen (`0844` weicht aus, `0AB4` steuert wieder dasselbe Hindernis an). Andere Ursache, #559.
+- **Andere Ursache, gleiches Ende (#559):** Der letzte Roboter kann auch an einem Hindernis im Kreis laufen (`0844` weicht aus, `0AB4` steuert wieder dasselbe Hindernis an). Das fängt die
+  allgemeine Absicherung in der Kampfschleife ab, [0EDE_0009_kampf.md](0EDE_0009_kampf.md), „Kampf ohne Ende“; sie fände auch das Stehen hier.
 - **Prüfung:** `App/EndlessBattleSessionTests`: die ganze Partie; 3.000 Durchläufe ab dem Stillstand im RefEmu, je Durchlauf gleich; 600 abgewandelte Zustände: Was mit den Regeln des Originals
   endet, bleibt gleich, und wo der Stillstand gemeldet wird, ändert sich mit diesen Regeln auch in 12.000 weiteren Durchläufen nichts (Zähler `3D1A`: 10.000).
 

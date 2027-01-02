@@ -4,7 +4,7 @@ Alle `[APPROX]`-Zeilen in `src/` mit stabiler ID und einer Klasse je Zeile. Grun
 Abdeckungsüberblicks ([abdeckung-grafik/](abdeckung-grafik/README.md)): Klasse E = blau, K und D = gelb.
 Übernommen aus `kaaasi/eishockey-manager-redone` (`docs/analyse/restliste-v1.md`, Werkzeug
 `tools/reverse-engineering/markerliste.py`) und an dieses Repo angepasst. Erste Einordnung 26.11.2026 (Stand `main` `08c086a`),
-zuletzt nachgeführt 01.01.2027 (PR #539, #540, #542, #548, #555 und #558; A170 bis A174 und A176 bis A184 frei). A024 und A067–A069 sind mit Joystick, Maus und Parallelport entfallen: bewusst nicht
+zuletzt nachgeführt 01.01.2027 (PR #539, #540, #542, #548, #555, #558 und #560; A170 bis A174, A176 bis A184 und A187 bis A189 frei). A024 und A067–A069 sind mit Joystick, Maus und Parallelport entfallen: bewusst nicht
 portiert, Nutzer 31.12.2026 (#536); A135 im Kern ersetzt A122 im Host.
 
 ## Erzeugung
@@ -25,13 +25,13 @@ portiert, Nutzer 31.12.2026 (#536); A135 im Kern ersetzt A122 im Host.
 
 <!-- BEGIN generiert: tools/markerliste.py – nicht von Hand ändern -->
 
-**Zählung:** 79 Dateien, 128 Markerzeilen (= `grep -rc '\[APPROX\]' src/ | awk -F: '$2>0{n++;s+=$2}END{print n,s}'`); 40 IDs entfallen.
+**Zählung:** 80 Dateien, 129 Markerzeilen (= `grep -rc '\[APPROX\]' src/ | awk -F: '$2>0{n++;s+=$2}END{print n,s}'`); 40 IDs entfallen.
 
 | Klasse | Bedeutung | Stellen |
 |---|---|---:|
 | V | v1.0-Blocker | 0 |
 | D | nur DOSBox/Video | 1 |
-| E | bewusst | 100 |
+| E | bewusst | 101 |
 | K | kosmetisch | 27 |
 | X | Marker veraltet | 0 |
 | – | unklassifiziert | 0 |
@@ -129,6 +129,7 @@ Stelle relativ zu `src/`; Schlüssel = Datei + Wortlaut (`tools/markerliste.py`,
 | A036 | `Traders.Core/Pixels/StationsPage.cs:29` | `4eeeacbfc6` | [APPROX] the panel texts 0A69:004D/011B/0243/0288 are not drawn: they lie in the message panel 70h…CFh × AFh…… | neu | K | Regeln | Stationen Regelseite | Die Fenstertexte 0A69:004D/011B/0243/0288 werden auf der Regelseite nicht gezeichnet; ihre Pixel sind dort nie 1. | Kommentar StationsPage.cs; Kollisionsprüfung bleibt gleich |  |  |
 | A146 | `Traders.Core/Purchase/PurchaseRules.cs:750` | `f3d5439d81` | [APPROX] 08CF:0AF0 – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#541): the original compares witho… | neu | E | Regeln | Raketenwunsch der Computer | Preis und Anteil am Bargeld werden mit Vorzeichen verglichen; im Original findet ein Computer mit Schulden jeden Preis niedrig genug. | Korrigierter Fehler des Originals (Nutzer 31.12.2026, #541); docs/routines/08CF_0004_einkauf.md |  |  |
 | A162 | `Traders.Core/Purchase/PurchaseRules.cs:1150` | `0b147ed2d4` | [APPROX] 08CF:1543 – korrigierter Fehler des Originals, Nutzer 01.01.2027 (#546): the original keeps the give… | neu | E | Einkauf | Preiszeile | Ein Preis mit mehr Ziffern steht ganz da (Rakete ab 1.000), der Rest der Zeile rückt nach; im Original fehlt die letzte Ziffer. | Korrigierter Fehler des Originals (Nutzer 01.01.2027, #546); docs/routines/08CF_0004_einkauf.md |  |  |
+| A190 | `Traders.Core/Robots/Combat/BattleCycle.cs:73` | `0a75a2ab55` | [APPROX] 0EDE:0009 – korrigierter Fehler des Originals, Nutzer 01.01.2027 (#559): in the original a battle th… | neu | E | Roboterkampf | Kampf ohne Ende | Ist bewiesen, dass sich ein Kampf nur noch unter Computern für immer wiederholt, endet er von selbst wie mit Esc oder K; im Original läuft er weiter, bis jemand Esc drückt. Kein Schalter. Bekannte Lücken: Kämpfe, in denen selten ein Zufallswert den Weg ändert (#563, bleibt so), und drei oder vier getrennte Kreise, deren Beweis zu lange dauert (KK-2). | Korrigierter Fehler des Originals (Nutzer 01.01.2027, #559); docs/routines/0EDE_0009_kampf.md |  |  |
 | A163 | `Traders.Core/Robots/Combat/Hits/CombatHits.cs:579` | `507946afc6` | [APPROX] 0EDE:141A – korrigierter Fehler des Originals, Nutzer 01.01.2027 (#546): three digits always. | neu | E | Roboterkampf | Erbeutete Waren | Ab 1.000 vier Ziffern; im Original fällt die letzte weg. | Korrigierter Fehler des Originals (Nutzer 01.01.2027, #546); docs/routines/0EDE_0BEF_treffer.md |  |  |
 | A147 | `Traders.Core/Rules/AmountText.cs:16` | `a979b35f6d` | [APPROX] 2295:0001 – korrigierter Fehler des Originals, Nutzer 31.12.2026 (#541): the original prints every n… | neu | E | Anzeige | Schulden in den Endbildern | Negative Beträge stehen mit Minuszeichen im Feld, zu lange gekürzt mit K, M, G; im Original erscheint der Anfang von 2^32 − n. | Korrigierter Fehler des Originals (Nutzer 31.12.2026, #541); docs/routines/2295_0001_zahl.md |  |  |
 | A164 | `Traders.Core/Rules/NumberFields.cs:13` | `2ca1d8272c` | [APPROX] 2295:0001 – korrigierter Fehler des Originals, Nutzer 01.01.2027 (#546): the original cuts the numbe… | neu | E | Anzeige | Breite der Zahlenfelder | So viele Ziffern, wie die Zahl braucht, mindestens die des Originals; gemeinsame Regel der Stellen A157 bis A168. | Korrigierter Fehler des Originals (Nutzer 01.01.2027, #546); docs/routines/2295_0001_zahl.md |  |  |

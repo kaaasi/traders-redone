@@ -40,6 +40,8 @@ Gemeinsame Dateien (`CHANGELOG.md`, `STATUS.md`, Restliste) nur mit den eigenen 
 
 **Status `weitere-haenger`** (Issues #556 und #557, Claude, 01.01.2027): fertig, PR #558, Erstreview ja (#562), WEH-1 (P3, Tests) behoben, wartet auf die Prüfung des Deltas. Laden auf jedem freien Feld, wenn kein zulässiger Platz bleibt; der letzte Computerroboter gibt ein fortgegangenes Ziel auf. Partienprobe (1.036 Partien mit der Behebung aus #555): ein weiterer Hänger mit anderer Ursache, Issue #559.
 
+**Status `kampf-kreis`** (Issue #559, Claude, 01.01.2027): fertig, PR #560, baut auf #558 auf, Erstreview #564 (ja), KK-1 (P2) behoben, KK-2 (P3) als Restlücke im Befund; wartet auf die Delta-Prüfung. Wiederholt sich ein Roboterkampf unter Computern nachweislich für immer, endet er von selbst wie mit K; der Beweis hängt nicht von der Ursache ab und gilt auch für mehrere Roboter. Befund: [0EDE_0009_kampf.md](routines/0EDE_0009_kampf.md), „Kampf ohne Ende“.
+
 ## Fahrplan
 
 Nach Runde 2, je Runde 2–4 Spuren; Vorschlag nach BESTAND §3.2 (Leitstelle 11.11.2026), jede Runde mit eigenem Plan und Go:

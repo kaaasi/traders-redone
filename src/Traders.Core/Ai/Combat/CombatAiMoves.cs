@@ -850,9 +850,10 @@ public static partial class CombatAi
             return Byte(d, CellDirection, unchecked((sbyte)k8));
         }
         if (k is not null) k.Charge(3 + OriginalRandom.Cost(random.Seed, 4) + 3 + 2);
-        if (random.Next(4) != 0) return s;
+        if (PlanOpen(d, x, y, s - 1) || PlanOpen(d, x, y, s + 1)) random.Decide(); // whatever is drawn
+        if (random.NextUndecided(4) != 0) return s;
         if (k is not null) k.Charge(3 + OriginalRandom.Cost(random.Seed, 2) + 8 + 2 + 12);
-        byte turn = unchecked((byte)(s + random.Next(2) - 1));
+        byte turn = unchecked((byte)(s + random.NextUndecided(2) - 1));
         if (unchecked((sbyte)turn) > 7) turn = 0;
         else
         {
@@ -874,6 +875,18 @@ public static partial class CombatAi
         k?.Charge(12);
         if (d.U8(At(BattleFieldLayout.Plan + (nx << 3) + ny)) == 0) return s;
         return turn;
+    }
+
+    /// <summary>
+    /// The plan cell next to (x, y) in direction <paramref name="way"/> (8 is 0, −1 is 7) is inside and solid. If neither neighbour direction of a step is, the draws of
+    /// <see cref="Step"/> decide nothing (<see cref="OriginalRandom.Decisions"/>, #559).
+    /// </summary>
+    private static bool PlanOpen(Dgroup d, byte x, byte y, int way)
+    {
+        way = way > 7 ? 0 : way < 0 ? 7 : way;
+        sbyte nx = unchecked((sbyte)(x + Byte(d, RobotBattlePreparation.DirectionX, way)));
+        sbyte ny = unchecked((sbyte)(y + Byte(d, RobotBattlePreparation.DirectionY, way)));
+        return nx is >= 0 and <= 7 && ny is >= 0 and <= 7 && d.U8(At(BattleFieldLayout.Plan + (nx << 3) + ny)) != 0;
     }
 
     /// <summary>
