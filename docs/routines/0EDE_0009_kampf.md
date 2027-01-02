@@ -116,8 +116,8 @@ Nicht verglichen werden:
 - **Dauert zu lange (KK-2, Restlücke):** Kreisen drei oder vier Roboter unabhängig voneinander, ist die gemeinsame Runde das kleinste gemeinsame Vielfache der einzelnen (379, 217 und 166
   Durchläufe: rund 13,7 Millionen), und der Beweis dauert trotz Vorausschau 25 Minuten und mehr. Gesehen nur auf künstlich veränderten Spielfeldern (43 von 105.682 Kämpfen), nie auf
   Feldern aus echten Partien. Esc hilft wie im Original.
-- **Nicht erfasst (#563):** Kämpfe, in denen zwischendurch doch ein Zufallswert entscheidet, aber jeder Ausgang wieder in dasselbe Hin und Her führt (1 Fall in rund 3 Millionen nachgespielten
-  Kämpfen). Esc hilft dort wie im Original.
+- **Nicht erfasst (#563, bleibt so nach Entscheidung des Nutzers vom 01.01.2027):** Kämpfe, in denen zwischendurch doch ein Zufallswert entscheidet, aber jeder Ausgang wieder in dasselbe Hin und Her führt (1 Fall in rund 3 Millionen nachgespielten
+  Kämpfen, anders als an der Lücke ändert der Zufallswert dort den Weg). Esc hilft dort wie im Original.
 - **`--original-kampf`** schaltet nur den Hinweis und die Taste K ab (Host). Die Absicherung gilt dort auch: Sie betrifft nur Kämpfe, die sonst nie enden, und jeder andere bleibt gleich dem Original.
 - **Zusammen mit #557:** `LostThreat` lässt den Roboter weiterspielen, statt den Kampf zu beenden, und greift früher. Ohne diese Behebung fände die Absicherung den Stillstand ebenfalls.
 - **Prüfung:** `App/RepeatingBattleSessionTests` (ganze Partie aus #559, Einzelkämpfe, Stillstand an der Lücke, beides auch im RefEmu, Mensch als letzter Spieler), `Robots/Combat/BattleCycleTests` (jede Bedingung für sich).

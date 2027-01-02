@@ -1166,7 +1166,8 @@ Nicht integriert und für Runde 2 vorgesehen: `dev/ap1-refemu`, `dev/ap2-vga`, `
   [150F_0000_kampf_ki.md](docs/routines/150F_0000_kampf_ki.md)). Abläufe, die im Original enden, bleiben gleich.
 - Ebenso der Kampf ohne Ende (Nutzer 01.01.2027, #559): Wiederholt sich ein Kampf nur noch unter Computern nachweislich für immer, endet er von selbst wie mit K
   ([0EDE_0009_kampf.md](docs/routines/0EDE_0009_kampf.md)). Kämpfe, die im Original enden, bleiben gleich.
-- Offen: Entscheidet zwischendurch selten ein Zufallswert, ist das nicht beweisbar; ein solcher Kampf zweier Computerroboter endet nur mit Esc (#563, wie im Original).
+- Bekannte Einschränkung (Nutzer 01.01.2027, #563): Ändert zwischendurch selten ein Zufallswert den Weg, ist das nicht beweisbar; ein solcher Kampf zweier Computerroboter endet nur mit Esc, wie im Original.
+  Ebenso, wenn drei oder vier Roboter getrennt kreisen (KK-2, nur auf künstlichen Feldern gesehen): Der Beweis dauert dort zu lange.
 - Differenztests gegen das ausgeführte Original: `random()` sowie Speichern/Laden (AP3 Stand 2); weitere Routinen folgen mit den Paketen.
 - Die Videos zeigen eine andere Fassung (© 1991) als unsere T.EXE (© 1992). Bei Abweichungen gilt der RefEmu.
 - IQ ist im Original ein globaler Wert (`DS:2E8E`); IQ je Gegner (E2) ist eine echte Erweiterung.
