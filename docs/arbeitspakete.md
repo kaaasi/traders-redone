@@ -7,40 +7,17 @@ abschnitte ändert die Leitstelle. Abgeschlossene Runden stehen in [archiv/](arc
 
 ## Aktuelle Runde: keine
 
-Runde 13 ist abgeschlossen ([archiv/runde-13.md](archiv/runde-13.md)). Als Nächstes Runde 14 = Aufräumen vor v1.0 (F6 = A), Plan durch eine neue Leitstelle, sobald der Nutzer
-den Test von v0.9/v0.91 für abgeschlossen hält. Bis dahin gemeldete Fehler (F12) gehen vor.
+Runde 13 ist samt Nachtrag (31.12.2026 bis 02.01.2027) abgeschlossen ([archiv/runde-13.md](archiv/runde-13.md)). Als Nächstes Runde 14 = Aufräumen vor v1.0 (F6 = A), Plan
+durch eine neue Leitstelle, sobald der Nutzer den Test der nächsten Testversion für abgeschlossen hält. Bis dahin gemeldete Fehler (F12) gehen vor.
 
-### Nachtrag vor Runde 14 (Auftrag des Nutzers im Chat, 31.12.2026)
+**Vor dem Plan:** Testversion 0.92 mit dem Nachtrag (Freigabe des Nutzers 02.01.2027, PR #569; kein Release, kein Tag) unter Windows testen. Technische Punkte prüft auf
+Wunsch des Nutzers eine lokale Claude-Sitzung (Auftrag als Kommentar in #569); Ton, Tempo und Steuerungsgefühl beurteilt er selbst.
 
-Zwei unabhängige Spuren (Claude Opus 5.6), je eigener PR und Erstreview. Auftrag und Abnahme stehen im Issue.
+**Vorgemerkt für Runde 14:** Testdateien ordnen · `tools/dosbox/vergleich_ablaeufe.py` soll Drift in beiden Richtungen ausgeben · erneutes Gesamtreview nach dem Aufräumen,
+denn das Gesamtreview #533 kennt den Nachtrag nicht.
 
-| Spur | Issue | Dateien |
-|---|---|---|
-| `nur-tasten` | #536 | `src/Traders.Core/Input/`, `src/Traders.Core/Menus/`, Geräte-Parameter in den Hosts der Phasen, `src/Traders.App/` (Steuerung, Schalter), `src/Traders.Presentation/Menus/`, Tests dazu, `packaging/LIESMICH.txt` |
-| `originalfehler` | #537 | `src/Traders.Core/Trade/`, `src/Traders.Core/Ai/TradeAi.cs`, `src/Traders.Core/Rules/`, `src/Traders.Core/Week/` und weitere geldabhängige Rechnungen, Tests dazu |
-
-Beide ändern `TradeHost.cs`/`TradeRules.cs` höchstens an verschiedenen Stellen; die zweite Spur holt `main` nach dem Merge der ersten.
-Gemeinsame Dateien (`CHANGELOG.md`, `STATUS.md`, Restliste) nur mit den eigenen Zeilen.
-
-**Status `nur-tasten`:** fertig (Claude), PR #540, Erstreview „ja“ ([Review](reviews/2027-01-01-nur-tasten.md)), T-1 (P3) behoben, Delta-Prüfung offen.
-
-**Status `originalfehler`** (Claude, 31.12.2026): beide Teile fertig, PR #539, wartet auf Erstreview. Befund: [negative-geldbetraege.md](analyse/negative-geldbetraege.md).
-
-**Status `geldbetraege`** (Issue #541, Claude, 31.12.2026): fertig, Erstreview #545 mit Empfehlung ja, Befund GB-1 (P3) behoben, wartet auf Delta-Prüfung. Befund: [geldbetraege-32-bit.md](analyse/geldbetraege-32-bit.md).
-
-**Status `anzeigefehler`** (Issue #546, Claude, 01.01.2027): fertig, PR #548, Erstreview #553 mit Empfehlung ja, Befund A1 (P3) behoben, wartet auf Delta-Prüfung. Befund: [anzeigefelder.md](analyse/anzeigefelder.md).
-
-**Status `dosbox-nachvergleich`** (Issue #547, Claude, 01.01.2027): fertig, PR #550, Erstreview #552 mit Empfehlung ja, Befunde DN-1 bis DN-3 (P3) behoben, wartet auf Delta-Prüfung. Außerhalb des Handels alles wie vor #539; im Handel zeigt der Port die Bilder des korrigierten Originals. Kein neuer Befund, keine neue Aufnahme nötig. Ergebnis: [DOSBOX-VERGLEICH.md](analyse/DOSBOX-VERGLEICH.md) §8.
-
-**Offene Issues:** #534 (Testlücke, P3) – in Runde 14 mit dem Ordnen der Testdateien.
-
-**Status `testluecke-k`** (Issue #534, Claude, 01.01.2027; vom Nutzer vorgezogen): fertig, PR #549, wartet auf Prüfung. Nur ein Test, kein Spielcode.
-
-**Status `wettbewerb-haenger`** (Issue #554, Claude, 01.01.2027): fertig, PR #555, Erstreview #561: ja; WH-1 (P3) behoben. Befund: [135D_000E_computerzug.md](routines/135D_000E_computerzug.md), „Endloses Pendeln“.
-
-**Status `weitere-haenger`** (Issues #556 und #557, Claude, 01.01.2027): fertig, PR #558, Erstreview ja (#562), WEH-1 (P3, Tests) behoben, wartet auf die Prüfung des Deltas. Laden auf jedem freien Feld, wenn kein zulässiger Platz bleibt; der letzte Computerroboter gibt ein fortgegangenes Ziel auf. Partienprobe (1.036 Partien mit der Behebung aus #555): ein weiterer Hänger mit anderer Ursache, Issue #559.
-
-**Status `kampf-kreis`** (Issue #559, Claude, 01.01.2027): fertig, PR #560, baut auf #558 auf, Erstreview #564 (ja), KK-1 (P2) behoben, KK-2 (P3) als Restlücke im Befund; wartet auf die Delta-Prüfung. Wiederholt sich ein Roboterkampf unter Computern nachweislich für immer, endet er von selbst wie mit K; der Beweis hängt nicht von der Ursache ab und gilt auch für mehrere Roboter. Befund: [0EDE_0009_kampf.md](routines/0EDE_0009_kampf.md), „Kampf ohne Ende“.
+**Offene Issues:** keine. Bekannte Einschränkungen im Roboterkampf: #563 (Nutzer 01.01.2027: wird nicht behoben) und KK-2, beide im Befund
+[0EDE_0009_kampf.md](routines/0EDE_0009_kampf.md).
 
 ## Fahrplan
 
