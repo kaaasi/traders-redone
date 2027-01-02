@@ -12,8 +12,9 @@ namespace Traders.Core.Ai;
 /// The loop is proved, not guessed from a time: a figure that comes to a place where it has been since anything last changed
 /// will repeat its walk. Once that holds for every figure still playing (a human could still change the field) and moves cost no
 /// time (else the time ends the walk), nothing can ever happen again. Only then the figure keeps the target the original has
-/// just chosen for it until it has acted or the field has changed. A walk to a fixed target always arrives: two HQs are never
-/// side by side, so after one step aside the way up or down is free.
+/// just chosen for it until it has acted or the field has changed. A walk to a fixed target always arrives: beside
+/// an HQ that blocks there is never a second one, so after one step aside the way up or down is free. (HQs side by side, possible since
+/// #556, do not block: <see cref="HqAnywhere"/>.)
 /// </para>
 /// Every phase that ends in the original therefore runs unchanged: state, random numbers, output and computing time.
 /// </summary>

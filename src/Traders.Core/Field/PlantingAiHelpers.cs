@@ -21,9 +21,11 @@ public static class PlantingAiHelpers
     /// and no horizontally adjacent HQ (left when x &gt; 0, right when x &lt; columns-1).
     /// </summary>
     // [ORIGINAL] 0609:074D
-    public static bool CanPlant(Dgroup d)
+    public static bool CanPlant(Dgroup d) => CanPlant(d, d.S8(LoopX), d.S8(LoopY));
+
+    /// <summary>The same for the field (x, y).</summary>
+    public static bool CanPlant(Dgroup d, short x, short y)
     {
-        short x = d.S8(LoopX), y = d.S8(LoopY);
         int cell = Cell(x, y);
         if (d.S8(Int16Math.U(DgroupLayout.FieldQuality + cell)) != 3) return false; // only quality-3 terrain
         if (d.U8(Int16Math.U(FieldGrid.Owner + cell)) != 0xFF) return false;         // and only while free

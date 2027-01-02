@@ -191,6 +191,7 @@ public static class Battle
         foreach (var w in host.PauseCheck(d)) yield return w;
         foreach (var w in Flags(d, host)) yield return w;
         c?.Charge(10);
+        LostThreat.GiveUp(d); // #557; never in a battle that ends by itself in the original
         CombatAi.ChooseMoves(d, random, c);
         host.ReadControls(d);
         d.Set(L.BattleMoved, (byte)0);

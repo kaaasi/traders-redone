@@ -37,7 +37,8 @@ Gemeinsame Dateien (`CHANGELOG.md`, `STATUS.md`, Restliste) nur mit den eigenen 
 **Status `testluecke-k`** (Issue #534, Claude, 01.01.2027; vom Nutzer vorgezogen): fertig, PR #549, wartet auf Prüfung. Nur ein Test, kein Spielcode.
 
 **Status `wettbewerb-haenger`** (Issue #554, Claude, 01.01.2027): fertig, PR #555, Erstreview #561: ja; WH-1 (P3) behoben. Befund: [135D_000E_computerzug.md](routines/135D_000E_computerzug.md), „Endloses Pendeln“.
-Zwei weitere Stillstände mit anderer Ursache: #556 (Anbau auf 4 × 3, 4 × 4), #557 (Roboterkampf, mit Esc oder K zu beenden).
+
+**Status `weitere-haenger`** (Issues #556 und #557, Claude, 01.01.2027): fertig, PR #558, Erstreview ja (#562), WEH-1 (P3, Tests) behoben, wartet auf die Prüfung des Deltas. Laden auf jedem freien Feld, wenn kein zulässiger Platz bleibt; der letzte Computerroboter gibt ein fortgegangenes Ziel auf. Partienprobe (1.036 Partien mit der Behebung aus #555): ein weiterer Hänger mit anderer Ursache, Issue #559.
 
 ## Fahrplan
 

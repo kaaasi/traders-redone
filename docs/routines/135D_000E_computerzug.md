@@ -115,6 +115,9 @@ Ziel-y < Cursor-y und Feld (x, y) kein HQ → 2 (hoch); Ziel-x > Cursor-x → 0 
 wenn Ziel-y = Cursor-y → 0Ah (am Ziel, ausführen); andernfalls (y gleich erschöpft, x blockiert) 0 falls Spalten/2 > Cursor-x,
 sonst 1. HQ-Prüfung über Feldart `2EB1[43F6·6 + 43F8]` (hoch) bzw. `2EB2[…]` = Feld (x, y+1) (runter).
 
+**Nachtrag #556:** Findet `00AC` keinen zulässigen Platz, wählt der Port danach mit derselben Bewertung unter allen freien Feldern (`PlantingAi.ChooseAnyFreeField`,
+gerufen von `PlantingHost.ComputerTurn`; `[APPROX]` A185, [0609_0004_anbau.md](0609_0004_anbau.md), „Kein Platz für den Laden“). `000E` selbst bleibt das Original.
+
 ### Endloses Pendeln (Fehler des Originals, #554)
 
 Die Figur merkt sich weder Ziel noch Weg: `000E` wählt bei jedem Schritt neu (`0480` → `05AF` bei `04BA`), unter gleich guten Feldern das nächste.
@@ -136,8 +139,8 @@ Von (3, 3) ist (3, 1) näher, nach oben gesperrt → rechts; von (4, 3) ist (4, 
 - **Port (`[APPROX]` A175):** `Ai/TargetLoop.cs`, gerufen von `PlantingHost.ComputerTurn` nach `000E`. Der Stillstand wird bewiesen, nicht über eine
   Zeitgrenze geschätzt: Jede noch spielende Figur gehört einem Computer und ist auf einem Feld, auf dem sie seit der letzten Änderung des
   Spielfelds schon einmal gewählt hat, und Züge kosten keine Zeit. Erst dann behält die Figur das Ziel, das `000E` zuletzt gewählt hat, bis sie
-  handelt oder das Spielfeld sich ändert. Zu einem festen Ziel kommt sie immer: Zwei Läden stehen nie nebeneinander, nach einem Schritt zur
-  Seite ist der Weg frei. Das Ziel ist eines der bestbewerteten Felder des Originals. Alle Abläufe, die im Original enden, bleiben gleich.
+  handelt oder das Spielfeld sich ändert. Zu einem festen Ziel kommt sie immer: Nach einem Schritt zur Seite ist der Weg frei, denn neben einem
+  sperrenden Laden steht nie ein zweiter; seit #556 möglich gewordene Läden nebeneinander sperren nicht (`HqAnywhere.StraightOn`, gerufen danach). Das Ziel ist eines der bestbewerteten Felder des Originals. Alle Abläufe, die im Original enden, bleiben gleich.
 
 ### `0A59` – Aktion Modus 4 (Art umschalten)
 
