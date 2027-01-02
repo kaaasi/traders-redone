@@ -1,8 +1,9 @@
-TRADERS REDONE 0.91 - Testversion
+TRADERS REDONE 0.92 - Testversion
 =================================
 
 Traders Redone ist eine Neuumsetzung von "Traders - The Intergalactic Trading Game" (Linel, DOS 1991/92) in C#/.NET.
-Diese Version 0.91 ist zum Test gedacht: Sie soll sich in Regeln, Zufall, Abläufen, Bild und Ton wie das Original verhalten.
+Diese Version 0.92 ist zum Test gedacht: Sie soll sich in Regeln, Zufall, Abläufen, Bild und Ton wie das Original verhalten, außer
+wo Abschnitt 4 es nennt.
 Fehler bitte melden (siehe unten).
 
 WICHTIG: Dieses Paket enthält KEINE Originaldateien des Spiels (T.EXE, *.PP, *.CMF usw.). Sie werden benötigt und müssen
@@ -106,6 +107,17 @@ der Taste, nicht ihre Beschriftung.
   der Endmusik der Endbilder (dort schwankt schon das Original je nach Zeitgeber um einige Bilder, der Port bleibt in
   dieser Spanne). Was schneller wirkt als gewohnt, bitte melden (Abschnitt 6).
 - Der Ton soll dem Original gleichen; hörbare Abweichungen sind Fehler und sollen gemeldet werden (Abschnitt 6).
+- Diese Fehler des Originals sind behoben (immer, ohne Schalter):
+    Geld       Beträge über 32.767 und unter 0 stimmen überall, und ein negatives Vermögen beendet die Partie nicht mehr.
+               Schulden haben ein Minuszeichen, sehr hohe sind gekürzt (z. B. -1234K).
+    Anzeigen   Große Zahlen werden nicht mehr abgeschnitten (Geldereignisse ab 10.000, Raketenpreise und Vorräte ab 1.000,
+               Wochen ab 100). Im Handel steht bei Vorräten ab 1.000 "1K"; die genaue Zahl zeigen Ernte und Fat Mike.
+    Handel     Ein Computerspieler wird nicht mehr durch Zufallsreste im Speicher zum Käufer oder Verkäufer.
+    Hänger     Der Wettbewerb bei Fat Mike, der Anbau und der Roboterkampf bleiben nicht mehr endlos stehen, wenn Computerfiguren
+               oder ihre Roboter im Kreis laufen oder feststecken. Ein Kampf, der sich nur noch wiederholt, endet von selbst wie
+               mit K, aber nie, solange ein Mensch im Kampf ist. In äußerst seltenen Fällen hilft weiter nur Esc.
+    Kleine     Ist für das Hauptquartier eines Spielers kein erlaubter Platz mehr frei, darf er es auf jedes freie Feld bauen.
+    Felder
 - Alles andere soll dem Original entsprechen. Jede Abweichung, die Ihnen auffällt, ist ein Fehler.
 
 

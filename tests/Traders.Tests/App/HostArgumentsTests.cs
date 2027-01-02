@@ -104,12 +104,12 @@ public class HostArgumentsTests
         Assert.Equal(show, HostArguments.Parse(args).ShowVersion);
     }
 
-    /// <summary>The version comes from the assembly version set in <c>Directory.Build.props</c> (release 0.91.0); title text is major.minor.</summary>
+    /// <summary>The version comes from the assembly version set in <c>Directory.Build.props</c> (release 0.92.0); title text is major.minor.</summary>
     [Fact]
     public void The_version_text_is_the_release_version()
     {
-        Assert.Equal("0.91.0", HostArguments.VersionText);
-        Assert.Equal("0.91", HostArguments.ShortVersionText);
+        Assert.Equal("0.92.0", HostArguments.VersionText);
+        Assert.Equal("0.92", HostArguments.ShortVersionText);
     }
 
     /// <summary>
