@@ -1,6 +1,6 @@
 # Zwischenstände
 
-## Unveröffentlicht
+## Version 0.92.0 – Testversion, Stand Runde 13 mit Nachtrag (Nummer vom Nutzer, 02.01.2027; kein Release, kein Tag)
 
 - Steuerung nur noch mit der Tastatur (Wunsch des Nutzers, #536): Joystick, Maus und Parallelport samt Kalibrierung sind entfernt. Im Spiel ändert sich mit den
   Standardeinstellungen nichts; Spielstände mit einer solchen Steuerung bekommen beim Laden wie bisher Tasten. `--original-tasten` betrifft nur noch Enter und W, A, S, D.

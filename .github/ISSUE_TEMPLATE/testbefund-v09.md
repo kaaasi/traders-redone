@@ -4,7 +4,7 @@ about: Fehler oder Abweichung vom Original, gefunden im Test der Version 0.9 (La
 labels: v0.9-test
 ---
 <!-- Bitte keine Originaldateien und keine Bilder oder Aufnahmen des Originalprogramms anhängen. -->
-**Version:** <!-- Ausgabe von `Traders.exe --version`, z. B. Traders Redone 0.91.0 -->
+**Version:** <!-- Ausgabe von `Traders.exe --version`, z. B. Traders Redone 0.92.0 -->
 **Betriebssystem:** <!-- z. B. Windows 11 23H2 -->
 **Optionen beim Start:** <!-- z. B. --scale 3 --aspect, sonst „keine“ -->
 
