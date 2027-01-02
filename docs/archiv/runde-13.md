@@ -215,7 +215,7 @@ Aufträge des Nutzers im Chat, nach dem Gesamtreview #533 und noch in Runde 13 u
 | #555 | `wettbewerb-haenger` (#554): Computerfigur pendelt endlos | #561 |
 | #558 | `weitere-haenger` (#556, #557): kleine Felder, letzter Roboter steht | #562, #565 |
 | #560 | `kampf-kreis` (#559): endloser Kampf endet von selbst | #564 |
-| @HQ@ | `testluecke-hq` (#566): Test zur Reihenfolge im Computerzug | @HQR@ |
+| #568 | `testluecke-hq` (#566): Test zur Reihenfolge im Computerzug | #570 |
 
 **Entscheidungen des Nutzers**
 

@@ -10,8 +10,8 @@ abschnitte ändert die Leitstelle. Abgeschlossene Runden stehen in [archiv/](arc
 Runde 13 ist samt Nachtrag (31.12.2026 bis 02.01.2027) abgeschlossen ([archiv/runde-13.md](archiv/runde-13.md)). Als Nächstes Runde 14 = Aufräumen vor v1.0 (F6 = A), Plan
 durch eine neue Leitstelle, sobald der Nutzer den Test der nächsten Testversion für abgeschlossen hält. Bis dahin gemeldete Fehler (F12) gehen vor.
 
-**Vor dem Plan:** Testversion mit dem Nachtrag bauen (Nummer und Freigabe durch den Nutzer, Vorschlag 0.92) und unter Windows testen. Technische Punkte prüft auf Wunsch des
-Nutzers eine lokale Claude-Sitzung (Vorlage: Kommentar in #527); Ton, Tempo und Steuerungsgefühl beurteilt er selbst.
+**Vor dem Plan:** Testversion 0.92 mit dem Nachtrag (Freigabe des Nutzers 02.01.2027, PR #569; kein Release, kein Tag) unter Windows testen. Technische Punkte prüft auf
+Wunsch des Nutzers eine lokale Claude-Sitzung (Auftrag als Kommentar in #569); Ton, Tempo und Steuerungsgefühl beurteilt er selbst.
 
 **Vorgemerkt für Runde 14:** Testdateien ordnen · `tools/dosbox/vergleich_ablaeufe.py` soll Drift in beiden Richtungen ausgeben · erneutes Gesamtreview nach dem Aufräumen,
 denn das Gesamtreview #533 kennt den Nachtrag nicht.
