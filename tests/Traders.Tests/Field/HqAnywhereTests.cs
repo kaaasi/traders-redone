@@ -337,6 +337,37 @@ public class HqAnywhereTests(ITestOutputHelper output)
         Assert.True(endless > 0);
     }
 
+    /// <summary>
+    /// The contest's second field round with two HQs side by side, only player 2 chooses (WEH-2, #566): where <see cref="TargetLoop"/> holds the
+    /// target, it works out the action anew with the original's block, and <see cref="HqAnywhere.StraightOn"/> has to correct it afterwards.
+    /// Counter-check, red: StraightOn before Chosen in <see cref="PlantingHost.ComputerTurn"/> – the computer steps to and fro for ever.
+    /// </summary>
+    [Fact]
+    public void Held_target_goes_straight_past_headquarters_side_by_side()
+    {
+        var d = FirstWeek(4, 5, 0, 1, 4, 1);
+        foreach (var (x, y) in Cells(d)) d.Set(L.FieldQuality + 6 * x + y, (byte)1);
+        (short X, short Y)[] hqs = [(1, 1), (2, 1), (1, 2), (2, 3)];
+        for (int p = 0; p < 4; p++)
+        {
+            var (x, y) = hqs[p];
+            FieldGrid.Set(d, x, y, (short)p, 4);
+            d.Set(L.FieldQuality + 6 * x + y, (byte)3);
+            d.Set(L.HqX + p, (byte)x);
+            d.Set(L.HqY + p, (byte)y);
+            d.Set(Planting.Mode + p, (byte)(p == 2 ? 5 : 6));
+            d.Set(Planting.Purchase + p, (byte)(p == 2 ? 1 : 0));
+        }
+        string[] land = ["1.21", ".HH.", "0H11", "13H2", "22.3"]; // the owner, H: an HQ, '.': free
+        foreach (var (x, y) in Cells(d))
+            if (char.IsDigit(land[y][x])) FieldGrid.Set(d, x, y, (short)(land[y][x] - '0'), -2);
+        d.Set(Planting.NoTime, (byte)1);
+        var game = Play(d, bare: false);
+        Assert.True(game.Ended, "the round does not end");
+        Assert.Equal(d.U8(FieldGrid.OwnedFields + 2) + 1, game.State.U8(FieldGrid.OwnedFields + 2));
+        AssertCounters(game.State);
+    }
+
     /// <summary>A single HQ blocks as in the original, two or more side by side do not; an HQ above or below makes no difference.</summary>
     [Fact]
     public void Only_a_single_headquarters_blocks()
